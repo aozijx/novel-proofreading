@@ -10,8 +10,9 @@
 ├── .gitignore
 ├── .gitattributes         # 换行规范（全仓库 LF）
 ├── .editorconfig          # 编码与缩进规范（UTF-8 无 BOM、LF）
-└── 穷鬼的上下两千年/        # 书名目录（网络原名）
-    └── 《穷鬼的上下两千年》非玩家角色.txt   # 正文：书名＋作者
+├── scripts/               # 全仓库通用：自检、GBK 转码、导出 CRLF
+└── <书名>/                # 书名目录（网络原名）
+    └── 《书名》作者.txt     # 正文：书名＋作者
 ```
 
 每本书的目录内统一按下面长，缺哪项说明该项尚未做：
@@ -21,7 +22,6 @@
 ├── 《书名》作者.txt        # 正文，UTF-8、LF、段首两全角空格
 ├── 校对清单.csv            # 5 列：章节 / 原文 / 改为 / 类型依据 / 上下文
 ├── 待定_正文差异.csv        # 与权威本差异过大、暂不擅改的段落
-├── 书签/                   # 阅读器导出的批注与对应清单
 ├── 起点原文/               # 起点免费章快照：目录、免费章全文、逐章 txt（一本书一套）
 ├── 底本/                   # 该书的实体书版权页、目录截图等特有针对物
 └── scripts/                # 可重跑的处理脚本，均支持 --dry-run
@@ -43,61 +43,37 @@
 - **`.gitattributes`** 管换行：进库统一存 LF，检出也还原成 LF；`.bat` / `.cmd` 例外保留 CRLF，否则 Windows 脚本可能不执行。哪天用记事本打开另存成 CRLF，git 也会在提交时规范化掉，不污染历史。
 - **`.editorconfig`** 管编码与缩进：`charset=utf-8`、`end_of_line=lf`、`insert_final_newline=true`、`trim_trailing_whitespace=true`，`*.csv` 单独指定 `utf-8-bom`。VS Code、JetBrains、Vim、Sublime 都认这个文件，编辑器保存时自动照做。
 
-```
-# .gitattributes
-*      text=auto eol=lf
-*.txt  text eol=lf
-*.csv  text eol=lf
-*.bat  text eol=crlf
-*.epub binary
+### 提交前自检与转换
 
-# .editorconfig
-[*]
-charset = utf-8
-end_of_line = lf
-[*.csv]
-charset = utf-8-bom
-```
+口诀记不住不要紧，三条命令都在 `scripts/` 里，跑完看输出就行。
 
-Windows 上首次克隆建议再设一次客户端开关，避免检出阶段又变回 CRLF：
+**一、自检（换行 + 编码，一条命令）**
 
 ```
-git config core.autocrlf input
+python3 scripts/自检.py                # 查全仓库
+python3 scripts/自检.py --path 某目录   # 只查某个目录
+python3 scripts/自检.py --fix-eol      # 顺手把 CRLF 改成 LF（改完仍要用 git diff 复核）
 ```
 
-### 提交前自检
+它把四类问题分开报：`CRLF 换行`（txt/csv/md/json/py 一律要 LF）、`带 BOM（不该带）`（txt/md/json/py）、`缺 BOM（csv 应带）`（Excel 打开不乱码）、`非 UTF-8`。有问题退出码为 1，可以挂在提交前钩子上；全干净时只打一行「扫描 N 个文本文件：干净」。
 
-换行：有输出就是还有文件是 CRLF
-
-```
-grep -rlU $'\r' --include='*.txt' --include='*.csv' --include='*.md' .
-```
-
-编码：列出所有不是 UTF-8 或带 BOM 的 txt/md
+**二、新收的 txt 是 GBK 时**
 
 ```
-python - <<'EOF'
-import glob
-for f in glob.glob('**/*.txt',recursive=True)+glob.glob('**/*.md',recursive=True):
-    b=open(f,'rb').read()
-    if b.startswith(b'\xef\xbb\xbf'): print('BOM  ',f)
-    try: b.decode('utf-8')
-    except UnicodeDecodeError as e: print('非UTF8',f,e)
-print('自检结束')
-EOF
+python3 scripts/转码GBK.py 原文件.txt              # 生成 原文件_utf8.txt
+python3 scripts/转码GBK.py 原文件.txt -o 指定.txt   # 指定输出
 ```
 
-新收的 txt 若是 GBK，先在副本上转码、核对字数无误，再进仓库：
+脚本自动试 `utf-8 / gb18030 / gbk / big5`，只读原文件、绝不覆盖；转完核对**汉字数、总字符数、行数**三项，对不上就非零退出，别入库。转好的副本再过一遍 `scripts/自检.py` 才进仓库。
+
+**三、给阅读器导出 CRLF 副本**
 
 ```
-iconv -f GBK -t UTF-8 原文件.txt > 转码后.txt
+python3 scripts/导出CRLF.py <书名>/《书名》作者.txt
+# → …作者_CRLF.txt
 ```
 
-临时导出给阅读器（legado、多看、Kindle）时，在**导出副本**里转 CRLF，仓库里的源文件始终留 LF：
-
-```
-python -c "import sys;p=sys.argv[1];d=open(p,'rb').read().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n');open(p.replace('.txt','_CRLF.txt'),'wb').write(d)" 穷鬼的上下两千年/《穷鬼的上下两千年》非玩家角色.txt
-```
+legado、多看、Kindle 这类阅读器偶尔认死 CRLF；只在**导出副本**里转，仓库里的源文件始终 LF，副本名带 `_CRLF` 且已被 `.gitignore` 忽略，不会误提交。
 
 ## 体例
 
