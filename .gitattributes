@@ -1,0 +1,22 @@
+# 换行与编码：全仓库统一 LF + UTF-8，检出后也不要变成 CRLF
+* text=auto eol=lf
+
+*.txt   text eol=lf
+*.csv   text eol=lf
+*.md    text eol=lf
+*.json  text eol=lf
+*.py    text eol=lf
+*.ps1   text eol=lf
+
+# Windows 批处理脚本按 Windows 习惯保留 CRLF，否则可能不执行
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# 二进制文件，禁止任何换行/编码转换
+*.epub  binary
+*.zip   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.pdf   binary
+*.xlsx  binary
