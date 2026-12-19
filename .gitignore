@@ -13,3 +13,6 @@ __pycache__/
 *.tmp
 *.swp
 .tmp-tool-results/
+
+# 起点原文里由逐章 txt 合成的全文（生成物，不入库）
+起点原文/_免费章全文.txt
