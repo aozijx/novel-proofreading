@@ -1,0 +1,21 @@
+# 全仓库统一：UTF-8（无 BOM）+ LF + 文末留一个换行
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# csv 要带 BOM，Excel 打开中文才不乱码
+[*.csv]
+charset = utf-8-bom
+
+# Windows 脚本
+[*.{bat,cmd}]
+end_of_line = crlf
+
+[*.md]
+trim_trailing_whitespace = false

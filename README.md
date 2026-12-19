@@ -8,7 +8,8 @@
 小说校对/
 ├── README.md              # 本文件：仓库说明、书目、体例
 ├── .gitignore
-├── .gitattributes         # 换行与编码规范（全仓库 LF）
+├── .gitattributes         # 换行规范（全仓库 LF）
+├── .editorconfig          # 编码与缩进规范（UTF-8 无 BOM、LF）
 └── 穷鬼的上下两千年/        # 书名目录（网络原名）
     └── 《穷鬼的上下两千年》非玩家角色.txt   # 正文：书名＋作者
 ```
@@ -29,34 +30,69 @@
 
 | 项目 | 规定 | 为什么 |
 |---|---|---|
-| 换行 | **LF（`\n`）**，全仓库一致 | 原来混着 CRLF 与 LF 时，git 把每行结尾都当内容，改一句能报成整段重写，diff 全成噪音；脚本处理也得额外剥 `\r`，否则字符串比较、去重、正则全都悄悄失效 |
-| 编码 | **UTF-8 无 BOM**（csv 例外，带 BOM 方便 Excel） | GBK 到处乱码；BOM 会让某些阅读器第一行多出一个“﻿”，章号正则可能匹配不上 |
+| 编码 | **UTF-8，不带 BOM**（`*.csv` 例外，带 BOM） | GBK 在别的设备上满屏乱码；带 BOM 会让某些阅读器第一行多出一个“﻿”，章号正则 `^第X章` 直接匹配不上 |
+| 换行 | **LF（`\n`）**，全仓库一致 | 原来混着 CRLF 与 LF 时，git 把每行结尾都当内容，改一句能报成整段重写，diff 全成噪音；脚本也得额外剥 `\r`，否则字符串比较、去重、正则全都悄悄失效 |
 | 段首 | 两个全角空格 `　　`，章标题不缩进 | 阅读器缩进显示靠它；混用 4 个半角空格会时宽时窄 |
 | 空行 | 只在章标题前保留一个 | 段间空行会让朗读/滚动出现停顿，也让 diff 变碎 |
 
-这条规矩由仓库根目录的 **`.gitattributes`** 兜底，不靠记性：
+### 谁来保证
+
+两个配置文件兜底，不靠记性：
+
+- **`.gitattributes`** 管换行：进库统一存 LF，检出也还原成 LF；`.bat` / `.cmd` 例外保留 CRLF，否则 Windows 脚本可能不执行。哪天用记事本打开另存成 CRLF，git 也会在提交时规范化掉，不污染历史。
+- **`.editorconfig`** 管编码与缩进：`charset=utf-8`、`end_of_line=lf`、`insert_final_newline=true`、`trim_trailing_whitespace=true`，`*.csv` 单独指定 `utf-8-bom`。VS Code、JetBrains、Vim、Sublime 都认这个文件，编辑器保存时自动照做。
 
 ```
-* text=auto eol=lf
+# .gitattributes
+*      text=auto eol=lf
 *.txt  text eol=lf
+*.csv  text eol=lf
 *.bat  text eol=crlf
+*.epub binary
+
+# .editorconfig
+[*]
+charset = utf-8
+end_of_line = lf
+[*.csv]
+charset = utf-8-bom
 ```
 
-意思是：进库统一存 LF，检出也还原成 LF（`.bat` 除外，Windows 脚本要 CRLF 才能跑）。即使哪天用 Windows 记事本打开另存，git 也会在提交时把 CRLF 规范化掉，不会污染历史。
-
-Windows 上首次克隆建议再设一次客户端开关，避免检出阶段又变回去：
+Windows 上首次克隆建议再设一次客户端开关，避免检出阶段又变回 CRLF：
 
 ```
 git config core.autocrlf input
 ```
 
-改完换行后务必自检一次，有输出就是有文件还是 CRLF：
+### 提交前自检
+
+换行：有输出就是还有文件是 CRLF
 
 ```
-grep -rlU $'\r' --include='*.txt' --include='*.csv' .
+grep -rlU $'\r' --include='*.txt' --include='*.csv' --include='*.md' .
 ```
 
-临时导出给阅读器（legado、多看、Kindle）时，可在导出副本里转 CRLF，**仓库里的源文件始终留 LF**：
+编码：列出所有不是 UTF-8 或带 BOM 的 txt/md
+
+```
+python - <<'EOF'
+import glob
+for f in glob.glob('**/*.txt',recursive=True)+glob.glob('**/*.md',recursive=True):
+    b=open(f,'rb').read()
+    if b.startswith(b'\xef\xbb\xbf'): print('BOM  ',f)
+    try: b.decode('utf-8')
+    except UnicodeDecodeError as e: print('非UTF8',f,e)
+print('自检结束')
+EOF
+```
+
+新收的 txt 若是 GBK，先在副本上转码、核对字数无误，再进仓库：
+
+```
+iconv -f GBK -t UTF-8 原文件.txt > 转码后.txt
+```
+
+临时导出给阅读器（legado、多看、Kindle）时，在**导出副本**里转 CRLF，仓库里的源文件始终留 LF：
 
 ```
 python -c "import sys;p=sys.argv[1];d=open(p,'rb').read().replace(b'\r\n',b'\n').replace(b'\n',b'\r\n');open(p.replace('.txt','_CRLF.txt'),'wb').write(d)" 穷鬼的上下两千年/《穷鬼的上下两千年》非玩家角色.txt
