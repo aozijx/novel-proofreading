@@ -27,7 +27,7 @@ const ACTION_LABELS = {
 };
 
 const TYPE_LABELS = {
-  short: "短事件",
+  short: "单句对照",
   paragraph: "段落对照",
   chapter: "整章对照",
   title: "标题对照",
