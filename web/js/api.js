@@ -1,0 +1,38 @@
+// 数据访问层：路由解析与 JSON 分片读取（带缓存与 data_version 版本号）
+import { state } from "./state.js";
+
+export function decodePart(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function parseRoute() {
+  const parts = window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodePart);
+  if (parts[0] !== "book" || !parts[1]) return {};
+  return {
+    slug: parts[1],
+    chapterId: parts[2] === "chapter" ? parts[3] : null,
+    unassigned: parts[2] === "unassigned",
+    eventId: parts[3] === "event" ? parts[4] : (parts[4] === "event" ? parts[5] : null),
+  };
+}
+
+export async function fetchJSON(path) {
+  if (!state.cache.has(path)) {
+    const request = fetch(path)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .catch((error) => {
+        state.cache.delete(path);
+        throw new Error(`无法读取 ${path}：${error.message}`);
+      });
+    state.cache.set(path, request);
+  }
+  return state.cache.get(path);
+}
+

@@ -1,0 +1,146 @@
+// 入口：路由驱动加载，把交互事件接到渲染层
+import { state, dom, announce, setLoading } from "./state.js";
+import { parseRoute, fetchJSON } from "./api.js";
+import {
+  chapterHash,
+  unassignedHash,
+  eventHash,
+  renderAll,
+  renderEventList,
+  renderDetail,
+  renderError,
+} from "./render.js";
+
+async function loadRoute() {
+  const requestId = ++state.requestId;
+  setLoading(true);
+  try {
+    if (state.books.length === 0) {
+      const catalog = await fetchJSON("books.json");
+      state.books = Array.isArray(catalog.books) ? catalog.books : [];
+    }
+    if (state.books.length === 0) throw new Error("books.json 中没有可展示的书籍。");
+
+    const route = parseRoute();
+    const slug = route.slug || state.books[0].slug;
+    const book = state.books.find((candidate) => candidate.slug === slug);
+    if (!book) throw new Error(`找不到书目：${slug}`);
+
+    const index = await fetchJSON(`${book.data_path}?v=${encodeURIComponent(book.data_version)}`);
+    const dataBase = book.data_path.replace(/index\.json$/, "");
+    const cacheTag = `v=${encodeURIComponent(index.data_version)}`;
+    // 卷目录已内联在 index.json，省掉 5 个卷索引请求
+    const volumes = index.volumes.map((volume) => ({ ...volume, eventCount: volume.event_count }));
+
+    let currentVolume = null;
+    let chapterReference = null;
+    if (!route.unassigned) {
+      if (route.chapterId) {
+        for (const volume of volumes) {
+          const match = volume.chapters.find((chapter) => chapter.id === route.chapterId);
+          if (match) {
+            currentVolume = volume;
+            chapterReference = match;
+            break;
+          }
+        }
+        if (!chapterReference) throw new Error(`找不到章节：${route.chapterId}`);
+      } else {
+        currentVolume = volumes.find((volume) => volume.chapters.some((chapter) => chapter.event_count > 0)) || volumes[0] || null;
+        chapterReference = currentVolume?.chapters.find((chapter) => chapter.event_count > 0) || currentVolume?.chapters[0] || null;
+      }
+    }
+
+    let chapterData = null;
+    let events = [];
+    if (route.unassigned) {
+      events = index.unassigned_events || [];
+    } else if (chapterReference) {
+      chapterData = await fetchJSON(`${dataBase}${chapterReference.file}?${cacheTag}`);
+      events = chapterData.events || [];
+    }
+
+    const event = route.eventId
+      ? events.find((candidate) => candidate.eid === route.eventId)
+      : events[0] || null;
+    if (route.eventId && !event) throw new Error(`当前章节中找不到事件：${route.eventId}`);
+
+    let compare = null;
+    if (event?.compare_id) {
+      compare = await fetchJSON(`${dataBase}compares/${event.compare_id}.json?${cacheTag}`);
+    }
+    if (requestId !== state.requestId) return;
+
+    Object.assign(state, {
+      book,
+      index,
+      volumes,
+      chapterData,
+      events,
+      event,
+      compare,
+      scope: route.unassigned ? "unassigned" : "chapter",
+      currentVolumeId: currentVolume?.id || null,
+    });
+
+    renderAll();
+    const canonicalHash = event
+      ? eventHash(event.eid)
+      : route.unassigned
+        ? unassignedHash()
+        : chapterData
+          ? chapterHash(chapterData.chapter.id)
+          : `#/book/${encodeURIComponent(slug)}`;
+    if (window.location.hash !== canonicalHash) history.replaceState(null, "", canonicalHash);
+    document.title = `${chapterData?.chapter.title || "未分章事件"} · ${book.title}`;
+    announce(`已载入 ${book.title}，当前共 ${events.length} 条事件。`);
+  } catch (error) {
+    if (requestId === state.requestId) renderError(error);
+  } finally {
+    if (requestId === state.requestId) setLoading(false);
+  }
+}
+
+dom.bookSelect.addEventListener("change", () => {
+  window.location.hash = `#/book/${encodeURIComponent(dom.bookSelect.value)}`;
+});
+
+window.addEventListener("hashchange", loadRoute);
+
+dom.eventDetail.addEventListener("click", (event) => {
+  const control = event.target.closest("[data-action]");
+  if (!control) return;
+  const action = control.dataset.action;
+  if (action === "retry") {
+    loadRoute();
+  } else if (action === "reveal-sensitive" && state.event) {
+    state.pendingSensitive = state.event.eid;
+    dom.sensitiveDialog.returnValue = "";
+    dom.sensitiveDialog.showModal();
+  } else if (action === "hide-sensitive" && state.event) {
+    state.revealed.delete(state.event.eid);
+    renderEventList();
+    renderDetail();
+    announce("敏感原文已重新隐藏。");
+  } else if (action === "toggle-fold") {
+    const folded = control.nextElementSibling;
+    const expand = folded?.hidden;
+    if (!folded) return;
+    folded.hidden = !expand;
+    control.setAttribute("aria-expanded", String(expand));
+    control.textContent = expand ? "收起相同内容" : `展开相同内容 · ${formatNumber(Array.from(folded.textContent).length)} 字`;
+  }
+});
+
+dom.sensitiveDialog.addEventListener("close", () => {
+  if (dom.sensitiveDialog.returnValue === "confirm" && state.pendingSensitive) {
+    state.revealed.add(state.pendingSensitive);
+    renderEventList();
+    renderDetail();
+    announce("已确认，敏感原文仅在当前内部审阅会话中显示。");
+    dom.eventDetail.querySelector('[data-action="hide-sensitive"]')?.focus({ preventScroll: true });
+  }
+  state.pendingSensitive = null;
+});
+
+loadRoute();
