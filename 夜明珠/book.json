@@ -1,0 +1,18 @@
+{
+  "slug": "ye-ming-zhu",
+  "title": "夜明珠",
+  "author": "伯伦希尔",
+  "visibility": "private",
+  "volume_mode": "auto",
+  "volume_pattern": "^第[一二三四五六七八九十]+部(?:$|[　 ])",
+  "sources": {
+    "main_text": "《夜明珠》伯伦希尔.txt",
+    "chapters_csv": "source/chapters.csv",
+    "events_csv": "source/events.csv",
+    "review_csv": "review/review_decisions.csv"
+  },
+  "reference_labels": {
+    "epub": "EPUB",
+    "huaben": "话本"
+  }
+}
