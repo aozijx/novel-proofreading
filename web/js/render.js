@@ -93,7 +93,8 @@ function renderBook() {
   }
   dom.bookSelect.value = state.book.slug;
   dom.bookTitle.textContent = state.book.title;
-  dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章 · 数据 ${state.index.data_version.slice(0, 8)}`;
+  dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章`;
+  dom.bookAuthor.title = `数据版本 ${state.index.data_version}`;
   dom.bookCoverButton.hidden = false;
   if (state.book.cover) {
     dom.bookCover.src = state.book.cover;
@@ -119,6 +120,8 @@ function renderStats() {
     ["敏感事件", state.index.stats.sensitive],
   ];
   for (const [label, value] of entries) {
+    // 0 的项不占版面，只保留事件总数，避免侧栏被一排 0 撑满
+    if (label !== "校对事件" && !value) continue;
     const group = element("div", "stat-item");
     group.append(element("dt", "", label), element("dd", "", formatNumber(value)));
     dom.bookStats.append(group);
@@ -197,7 +200,6 @@ function renderChapterHeader() {
   dom.chapterMeta.append(
     element("span", "", `${formatNumber(state.events.length)} 条事件`),
     element("span", "", `${formatNumber(paragraphs.length)} 段正文`),
-    element("span", "", `正文第 ${chapter.source_line} 行起`),
   );
 
   const chapters = state.volumes.flatMap((item) => item.chapters);
@@ -264,25 +266,34 @@ export function renderEventList() {
     }
 
     const topLine = element("div", "event-item-topline");
-    topLine.append(element("span", "category-label", categoryLabel(event)), reviewBadge(event.review.status));
+    topLine.append(element("span", "category-label", categoryLabel(event)));
+    topLine.append(reviewBadge(event.review.status));
     link.append(topLine);
 
     if (hidden) {
       link.append(element("p", "event-long-preview", SENSITIVE_PLACEHOLDER));
     } else if (event.type === "short") {
-      const preview = element("div", "event-change-preview");
-      preview.append(
-        element("span", "preview-text preview-old", truncate(displayValue(previewValue(event.change.before)), 60)),
-        element("span", "preview-arrow", "→"),
-        element("span", "preview-text", truncate(displayValue(previewValue(event.change.after)), 60)),
-      );
-      link.append(preview);
+      const before = previewValue(event.change.before);
+      const after = previewValue(event.change.after);
+      if (!before && !after) {
+        link.append(element("p", "event-long-preview", truncate(event.problem.description || "整段调整，无对应正文片段", 60)));
+      } else {
+        const preview = element("div", "event-change-preview");
+        preview.append(
+          element("span", "preview-text preview-old", truncate(displayValue(before), 60)),
+          element("span", "preview-arrow", "→"),
+          element("span", "preview-text", truncate(displayValue(after), 60)),
+        );
+        link.append(preview);
+      }
     } else {
       link.append(element("p", "event-long-preview", truncate(event.problem.description || "查看长段双栏对照", 76)));
     }
 
     const footer = element("div", "event-item-footer");
-    const source = element("span", "event-source", `${event.source.origin} · ${event.source.row} 行`);
+    const listTags = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
+    const source = element("span", "event-source", listTags.join(" · "));
+    source.title = `来源：${event.source.origin} 第 ${event.source.row} 行`;
     const markerText = event.compliance
       ? "敏感内容"
       : event.location.status === "unresolved"
@@ -307,18 +318,19 @@ export function renderDetail() {
   const headingLine = element("div", "detail-heading-line");
   const headingGroup = element("div");
   headingGroup.append(
-    element("p", "eyebrow", categoryLabel(event)),
+    element("p", "eyebrow", event.problem.category.primary || "未分类"),
     element("h2", "", eventTitle(event)),
-    element("code", "eid", event.eid),
   );
+  header.dataset.eid = event.eid;
   headingLine.append(headingGroup, element("span", "type-badge", TYPE_LABELS[event.type] || event.type));
   header.append(headingLine);
   header.append(element("p", "detail-description", hidden
     ? "此事件包含敏感内容，原文、上下文与处理说明已默认隐藏。"
     : event.problem.description || "未记录修改理由。"));
-  if (event.problem.tags.length) {
+  const tagsText = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
+  if (tagsText.length) {
     const tags = element("div", "detail-tags");
-    for (const tag of event.problem.tags) tags.append(element("span", "tag", tag));
+    for (const tag of tagsText) tags.append(element("span", "tag", tag));
     header.append(tags);
   }
   dom.eventDetail.append(header, renderReviewStrip(event));
@@ -379,10 +391,13 @@ function renderSensitivePanel(event, hidden) {
 
 function renderChangeSection(event, hidden) {
   const section = element("section", "detail-section");
-  const action = element("span", "action-badge", ACTION_LABELS[event.change.action] || event.change.action);
-  const heading = sectionHeading("修改前后");
-  heading.append(action);
-  section.append(heading);
+  section.append(sectionHeading("修改前后"));
+  const beforeEmpty = !event.change.before;
+  const afterEmpty = !event.change.after;
+  if (beforeEmpty && afterEmpty) {
+    section.append(element("div", "notice", "整段或全书级调整，正文没有对应的修改片段。"));
+    return section;
+  }
   const grid = element("div", "change-grid");
   grid.append(
     renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before"),
@@ -408,7 +423,7 @@ function renderChangeBlock(label, value, kind) {
 
 function renderContextSection(event, hidden) {
   const section = element("section", "detail-section");
-  section.append(sectionHeading("正文上下文", "字符区间使用 Unicode 码点"));
+  section.append(sectionHeading("正文上下文"));
   if (hidden) {
     section.append(element("div", "notice", SENSITIVE_PLACEHOLDER));
     return section;
@@ -420,7 +435,9 @@ function renderContextSection(event, hidden) {
     appendHighlightedText(block, paragraph.text, event.location.span);
     section.append(block);
     const [start, end] = event.location.span;
-    section.append(element("p", "location-caption", `${paragraph.pid} · span [${start}, ${end}) · occurrence ${event.location.occurrence ?? "—"} · 正文第 ${paragraph.source_line} 行`));
+    const caption = element("p", "location-caption", `第 ${paragraph.source_line} 行`);
+    caption.title = `${paragraph.pid} · span [${start}, ${end}) · occurrence ${event.location.occurrence ?? "—"}`;
+    section.append(caption);
   } else {
     const notice = element("div", "notice");
     notice.append(element("p", "", "无法唯一定位到正文，系统未自动选择第一个匹配结果。请根据来源文件与原始章节人工核查。"));
@@ -457,7 +474,7 @@ function renderReferenceSection(event, hidden) {
 
 function renderCompareSection(event, hidden) {
   const section = element("section", "detail-section");
-  section.append(sectionHeading("长段双栏对照", event.compare_id));
+  section.append(sectionHeading("长段双栏对照"));
   if (!state.compare) {
     section.append(element("div", "notice", "未读取到关联对照文件。"));
     return section;
@@ -465,11 +482,9 @@ function renderCompareSection(event, hidden) {
 
   const summary = element("div", "compare-summary");
   const { added, deleted, unchanged } = state.compare.diff_summary;
-  summary.append(
-    element("span", "", `新增 ${formatNumber(added)} 字`),
-    element("span", "", `删除 ${formatNumber(deleted)} 字`),
-    element("span", "", `相同 ${formatNumber(unchanged)} 字`),
-  );
+  if (added) summary.append(element("span", "", `新增 ${formatNumber(added)} 字`));
+  if (deleted) summary.append(element("span", "", `删除 ${formatNumber(deleted)} 字`));
+  summary.append(element("span", "", `相同 ${formatNumber(unchanged)} 字`));
   section.append(summary);
 
   const referenceTitle = `${state.compare.reference_label || "参照来源"}文本`;
@@ -570,17 +585,17 @@ function renderConflictSection(conflict) {
 
 function renderSourceSection(event) {
   const section = element("section", "detail-section");
-  section.append(sectionHeading("来源与判断依据", `数据版本 ${state.index.data_version.slice(0, 12)}`));
+  section.append(sectionHeading("来源与判断依据"));
   const grid = element("dl", "source-grid");
   const ruleSource = event.problem.rule_source;
   const ruleSourceLabel = RULE_SOURCE_LABELS[ruleSource] || event.reference_label || ruleSource || "未记录";
-  const fields = [
-    ["事件来源", `${event.source.origin} · 第 ${event.source.row} 行`, false],
-    ["原始章节", event.source.chapter || "未记录", false],
-    ["规则来源", ruleSourceLabel, false],
-    ["判断依据", basisLabel(event), false],
-    ["来源引用", event.problem.reference || "未记录", true],
-  ];
+  const fields = [];
+  // 原始章节与当前章节同名时不重复展示
+  if (event.source.chapter && event.source.chapter !== state.chapterData?.chapter.title) {
+    fields.push(["原始章节", event.source.chapter, true]);
+  }
+  fields.push(["规则来源", ruleSourceLabel, false], ["判断依据", basisLabel(event), false]);
+  if (event.problem.reference) fields.push(["来源引用", event.problem.reference, true]);
   for (const [label, value, full] of fields) {
     const field = element("div", `source-field${full ? " full" : ""}`);
     field.append(element("dt", "", label), element("dd", label === "来源引用" ? "source-reference" : "", value));

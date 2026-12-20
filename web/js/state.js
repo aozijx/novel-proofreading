@@ -39,6 +39,7 @@ const LOCATION_LABELS = {
   located: "已定位",
   unresolved: "定位待确认",
   not_applicable: "不适用",
+  unassigned: "未定位",
 };
 
 const BASIS_LABELS = {
@@ -57,6 +58,7 @@ function basisLabel(event) {
 }
 
 const RULE_SOURCE_LABELS = {
+  qidian: "起点",
   original: "原始文本",
   editorial: "编辑规范",
   uncertain: "待确认",

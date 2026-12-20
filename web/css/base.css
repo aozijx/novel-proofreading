@@ -570,7 +570,6 @@ button {
 }
 
 .status-badge,
-.action-badge,
 .type-badge {
   display: inline-flex;
   align-items: center;
