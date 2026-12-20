@@ -138,6 +138,25 @@ legado、多看、Kindle 这类阅读器偶尔认死 CRLF；只在**导出副本
 
 仓库里的正文均为个人校对用的工作副本，版权归作者与原出版方所有；引用、比对仅限校勘目的。
 
+## 构建与校验
+
+台账与正文是唯一数据源，`tools/` 把它们构建成静态 JSON，`web/` 是只读审阅台。
+
+```bash
+python3 tools/build_data.py --book 穷鬼的上下两千年   # 只构建这一本
+python3 tools/build_data.py --all                    # 构建所有带 book.json 的书
+python3 tools/validate.py --all                       # 校验产物与源摘要
+python3 scripts/自检.py                               # 编码/换行/表头自检
+```
+
+产物只写一处：`web/data/<slug>/`——站点与数据同根，仓库里没有第二份副本。`index.json` 里已内联各卷的章目录，不再单独生成卷索引；章节正文与事件按 `volumes/<卷>/ch*.json` 分片，对照长段在 `compares/`；封面统一转无损 `cover.webp`。构建是增量的——只有内容变化的文件会被重写，多余文件自动清掉。
+
+`web/books.json` 由构建生成，`data_path`／`cover` 都是 `web/` 内的相对路径，所以直接把 `web/` 当站点根就能跑：
+
+```bash
+python3 -m http.server --directory web 8000   # 浏览器打开 http://localhost:8000/
+```
+
 ## 许可
 
 Copyright (C) 2026 aozijx

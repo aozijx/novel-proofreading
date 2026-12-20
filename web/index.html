@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>小说校对 · 审阅台</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#event-detail">跳到事件详情</a>
+
+  <header class="app-header">
+    <div class="brand" aria-label="小说校对审阅台">
+      <span class="brand-seal" aria-hidden="true">校</span>
+      <div>
+        <strong>小说校对</strong>
+        <span>审阅台</span>
+      </div>
+    </div>
+    <div class="book-heading">
+      <img id="book-cover" class="book-cover" alt="" hidden>
+      <div class="book-heading-copy">
+        <p id="book-author" class="eyebrow">正在读取书目</p>
+        <h1 id="book-title">小说校对审阅台</h1>
+      </div>
+    </div>
+    <div class="environment-badge" title="此页面仅供内部人工审阅，不会修改源文件">
+      <span class="environment-dot" aria-hidden="true"></span>
+      内部 · 只读
+    </div>
+  </header>
+
+  <div id="workspace" class="workspace">
+    <aside class="navigation-pane" aria-label="书籍、卷和章节导航">
+      <div class="book-control">
+        <label for="book-select">当前书目</label>
+        <select id="book-select" disabled>
+          <option>正在载入…</option>
+        </select>
+      </div>
+
+      <dl id="book-stats" class="book-stats" aria-label="书籍统计"></dl>
+
+      <nav class="volume-navigation" aria-label="卷章列表">
+        <div class="navigation-label">卷章目录</div>
+        <div id="volume-list" class="volume-list">
+          <p class="loading-copy">正在载入目录…</p>
+        </div>
+      </nav>
+
+      <a id="unassigned-link" class="unassigned-link" hidden>
+        <span>未分章事件</span>
+        <span id="unassigned-count" class="count-badge"></span>
+      </a>
+    </aside>
+
+    <section class="events-pane" aria-labelledby="chapter-title">
+      <header class="events-header">
+        <p id="chapter-kicker" class="eyebrow">事件列表</p>
+        <h2 id="chapter-title">请选择章节</h2>
+        <div id="chapter-meta" class="chapter-meta"></div>
+        <nav id="chapter-pager" class="chapter-pager" aria-label="切换章节"></nav>
+      </header>
+      <div id="event-list" class="event-list" role="list" aria-label="当前章节校对事件">
+        <div class="empty-state compact">
+          <span class="empty-state-mark" aria-hidden="true">阅</span>
+          <p>目录载入后，可从左侧选择章节。</p>
+        </div>
+      </div>
+    </section>
+
+    <main class="detail-pane" aria-label="事件详情">
+      <article id="event-detail" tabindex="-1">
+        <div class="empty-state">
+          <span class="empty-state-mark" aria-hidden="true">勘</span>
+          <h2>选择一条校对事件</h2>
+          <p>查看修改前后内容、正文定位与来源对照。</p>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <dialog id="sensitive-dialog" class="sensitive-dialog" aria-labelledby="sensitive-title" aria-describedby="sensitive-description">
+    <form method="dialog">
+      <span class="dialog-mark" aria-hidden="true">敏</span>
+      <p class="eyebrow">二次确认</p>
+      <h2 id="sensitive-title">查看敏感原文？</h2>
+      <p id="sensitive-description">原文与处理说明将显示在当前内部审阅页面。保留原文不代表允许公开展示，请确认当前环境适合查看。</p>
+      <div class="dialog-actions">
+        <button class="button secondary" value="cancel" autofocus>取消</button>
+        <button class="button danger" value="confirm">确认查看</button>
+      </div>
+    </form>
+  </dialog>
+
+  <p id="app-status" class="visually-hidden" role="status" aria-live="polite"></p>
+  <noscript>
+    <div class="noscript-message">此静态审阅台需要 JavaScript 读取本地 JSON 分片，请启用 JavaScript 后重试。</div>
+  </noscript>
+</body>
+</html>

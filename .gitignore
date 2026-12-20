@@ -21,3 +21,14 @@ _免费章全文.txt
 # 给阅读器导出的 CRLF 副本（生成物，不入库）
 *_CRLF.txt
 *_utf8.txt
+
+# 校对构建生成物：书籍规范数据、Web 自动同步副本与公开输出
+/*/data/
+/web/data/
+/web/books.json
+/dist/
+
+# 构建过程中的临时目录与回滚副本
+**/.data-build-*/
+**/*.backup-*/
+/web/data/.*-web-*/

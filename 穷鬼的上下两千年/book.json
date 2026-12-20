@@ -1,0 +1,41 @@
+{
+  "slug": "qiong-gui",
+  "title": "穷鬼的上下两千年",
+  "author": "非玩家角色",
+  "visibility": "private",
+  "volume_mode": "auto",
+  "cover": "image.png",
+  "sources": {
+    "main_text": "《穷鬼的上下两千年》非玩家角色.txt",
+    "review_csv": "校对清单.csv",
+    "pending_csv": {
+      "path": "待定_存疑未改.csv",
+      "columns": {
+        "chapter": "章节",
+        "base": "原文（现状）",
+        "question": "疑点",
+        "note": "处理",
+        "reference": "起点情况"
+      }
+    }
+  },
+  "comparisons": [
+    {
+      "source_id": "qidian",
+      "label": "起点",
+      "csv": "对照_与起点差异.csv",
+      "columns": {
+        "chapter": "章节",
+        "type": "类型",
+        "base": "本地原文（改前）",
+        "reference": "起点原文（对照）",
+        "note": "处理"
+      }
+    }
+  ],
+  "virtual_volume": {
+    "max_chapters": 50,
+    "max_characters": 100000
+  },
+  "extra_chapter_pattern": "^实体书要开售啦"
+}
