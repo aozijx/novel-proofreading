@@ -1,6 +1,6 @@
 // 入口：路由驱动加载，把交互事件接到渲染层
 import { state, dom, announce, setLoading } from "./state.js";
-import { parseRoute, fetchJSON } from "./api.js";
+import { parseRoute, fetchJSON, fetchJSONFresh } from "./api.js";
 import "./theme.js";
 import {
   chapterHash,
@@ -19,7 +19,7 @@ async function loadRoute() {
   setLoading(true);
   try {
     if (state.books.length === 0) {
-      const catalog = await fetchJSON("data/books.json");
+      const catalog = await fetchJSONFresh("data/books.json");
       state.books = Array.isArray(catalog.books) ? catalog.books : [];
     }
     if (state.books.length === 0) throw new Error("books.json 中没有可展示的书籍。");
@@ -148,5 +148,61 @@ dom.sensitiveDialog.addEventListener("close", () => {
   }
   state.pendingSensitive = null;
 });
+
+// —— 构建更新后自动换数据 ——
+// 轮询书目入口（几百字节，no-store），版本号变了就清掉分片缓存、原地重载当前路由，
+// 不清空用户所在的章节与事件；被删掉的事件回退到所属章节。
+const VERSION_POLL_MS = 60000;
+let checkingVersion = false;
+
+async function refreshIfStale(force = false) {
+  if (checkingVersion || !state.book) return;
+  checkingVersion = true;
+  dom.bookCoverButton?.setAttribute("aria-busy", "true");
+  try {
+    const catalog = await fetchJSONFresh("data/books.json");
+    const nextBooks = Array.isArray(catalog.books) ? catalog.books : [];
+    const next = nextBooks.find((candidate) => candidate.slug === state.book.slug);
+    if (!next) return;
+    if (next.data_version === state.index?.data_version) {
+      if (force) announce("已是最新构建。");
+      return;
+    }
+
+    const previous = parseRoute();
+    state.books = nextBooks;
+    state.cache.clear();
+    // loadRoute 失败时不会覆盖 state，先清掉旧的选中项，才能判断事件是否已被删
+    state.event = null;
+    state.events = [];
+    await loadRoute();
+    if (previous.eventId && !state.event) {
+      const fallback = previous.unassigned
+        ? unassignedHash()
+        : state.chapterData
+          ? chapterHash(state.chapterData.chapter.id)
+          : null;
+      if (fallback) {
+        history.replaceState(null, "", fallback);
+        await loadRoute();
+      }
+    }
+    announce("校对数据已更新到最新构建。");
+  } catch {
+    // 构建正在写盘时目录会短暂不可用，下一轮再试
+  } finally {
+    checkingVersion = false;
+    dom.bookCoverButton?.removeAttribute("aria-busy");
+  }
+}
+
+setInterval(() => {
+  if (!document.hidden) refreshIfStale();
+}, VERSION_POLL_MS);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshIfStale();
+});
+window.addEventListener("focus", () => refreshIfStale());
+dom.bookCoverButton?.addEventListener("click", () => refreshIfStale(true));
 
 loadRoute();

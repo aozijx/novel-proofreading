@@ -37,3 +37,13 @@ export async function fetchJSON(path) {
   return state.cache.get(path);
 }
 
+
+/**
+ * 跳过 HTTP 与内存缓存取一次 JSON：只用于书目入口这类「小、必须新鲜」的请求。
+ * 构建更新后要靠它拿到新的 data_version。
+ */
+export async function fetchJSONFresh(path) {
+  const response = await fetch(path, { cache: "no-store" });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}

@@ -97,9 +97,9 @@ function renderBook() {
   if (state.book.cover) {
     dom.bookCover.src = state.book.cover;
     dom.bookCover.alt = `${state.book.title}封面`;
-    dom.bookCover.hidden = false;
+    dom.bookCoverButton.hidden = false;
   } else {
-    dom.bookCover.hidden = true;
+    dom.bookCoverButton.hidden = true;
     dom.bookCover.removeAttribute("src");
     dom.bookCover.alt = "";
   }

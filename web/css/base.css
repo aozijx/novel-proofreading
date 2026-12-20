@@ -223,6 +223,29 @@ button {
   display: none;
 }
 
+.book-cover-button {
+  display: block;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  cursor: pointer;
+}
+
+.book-cover-button[hidden] {
+  display: none;
+}
+
+.book-cover-button[aria-busy="true"] {
+  opacity: 0.45;
+}
+
+.book-cover-button:focus-visible .book-cover {
+  outline: 2px solid var(--focus-ring, var(--line-strong));
+  outline-offset: 2px;
+}
+
 .workspace {
   display: grid;
   grid-template-columns: var(--nav-width) minmax(var(--chapter-pane-min), var(--chapter-pane-max)) minmax(0, 1fr);
