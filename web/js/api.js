@@ -12,11 +12,12 @@ function decodePart(value) {
 export function parseRoute() {
   const parts = window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodePart);
   if (parts[0] !== "book" || !parts[1]) return {};
+  const eventAt = parts.indexOf("event");
   return {
     slug: parts[1],
     chapterId: parts[2] === "chapter" ? parts[3] : null,
     unassigned: parts[2] === "unassigned",
-    eventId: parts[3] === "event" ? parts[4] : null,
+    eventId: eventAt > 0 ? parts[eventAt + 1] || null : null,
   };
 }
 
