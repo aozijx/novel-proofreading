@@ -217,6 +217,11 @@ function displayValue(value) {
   return value === null || value === undefined || value === "" ? "（空）" : value;
 }
 
+// 只作用于显示：整段改写常带段首全角缩进，比对与预览前去掉首尾空白，CSV 与统计不动
+function trimmedValue(value) {
+  return typeof value === "string" ? value.trim() : value;
+}
+
 export function renderEventList() {
   clear(dom.eventList);
   if (state.events.length === 0) {
@@ -245,9 +250,9 @@ export function renderEventList() {
     } else if (event.type === "short") {
       const preview = element("div", "event-change-preview");
       preview.append(
-        element("span", "preview-text preview-old", truncate(displayValue(event.change.before), 60)),
+        element("span", "preview-text preview-old", truncate(trimmedValue(displayValue(event.change.before)), 60)),
         element("span", "preview-arrow", "→"),
-        element("span", "preview-text", truncate(displayValue(event.change.after), 60)),
+        element("span", "preview-text", truncate(trimmedValue(displayValue(event.change.after)), 60)),
       );
       link.append(preview);
     } else {
@@ -358,8 +363,8 @@ function renderChangeSection(event, hidden) {
   section.append(heading);
   const grid = element("div", "change-grid");
   grid.append(
-    renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before"),
-    renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after"),
+    renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : trimmedValue(event.change.before), "before"),
+    renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : trimmedValue(event.change.after), "after"),
   );
   section.append(grid);
   return section;
@@ -439,7 +444,10 @@ function renderCompareSection(event, hidden) {
   if (hidden) {
     grid.append(renderCompareColumn("本地文本", null, true), renderCompareColumn(referenceTitle, null, true));
   } else {
-    const operations = diffTexts(state.compare.base_text, state.compare.reference_text);
+    const operations = diffTexts(
+      trimmedValue(state.compare.base_text) || "",
+      trimmedValue(state.compare.reference_text) || "",
+    );
     grid.append(
       renderCompareColumn("本地文本", operations, false, "left"),
       renderCompareColumn(referenceTitle, operations, false, "right"),
