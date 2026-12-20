@@ -220,7 +220,7 @@ function displayValue(value) {
 export function renderEventList() {
   clear(dom.eventList);
   if (state.events.length === 0) {
-    showEmpty(dom.eventList, "本章没有校对事件", "可从左侧目录选择带事件数量的章节。", true, "阅");
+    showEmpty(dom.eventList, "本章没有校对事件", "可从左侧目录选择带事件数量的章节。", true);
     return;
   }
 
@@ -271,7 +271,7 @@ export function renderDetail() {
   clear(dom.eventDetail);
   const event = state.event;
   if (!event) {
-    showEmpty(dom.eventDetail, "选择一条校对事件", "查看修改前后内容、正文定位与来源对照。", false, "勘");
+    showEmpty(dom.eventDetail, "选择一条校对事件", "查看修改前后内容、正文定位与来源对照。", false);
     return;
   }
 
@@ -559,20 +559,16 @@ function renderNoticeSection(title, message) {
   return section;
 }
 
-function showEmpty(container, title, copy, compact, mark) {
+function showEmpty(container, title, copy, compact) {
   clear(container);
   const empty = element("div", `empty-state${compact ? " compact" : ""}`);
-  empty.append(
-    element("span", "empty-state-mark", mark),
-    element("h2", "", title),
-    element("p", "", copy),
-  );
+  empty.append(element("h2", "", title), element("p", "", copy));
   container.append(empty);
 }
 
 export function renderError(error) {
   announce(`载入失败：${error.message}`);
-  showEmpty(dom.eventList, "暂时无法读取事件", "请检查静态服务和 JSON 分片后重试。", true, "错");
+  showEmpty(dom.eventList, "暂时无法读取事件", "请检查静态服务和 JSON 分片后重试。", true);
   clear(dom.eventDetail);
   const panel = element("section", "error-state");
   const retry = element("button", "button danger", "重新载入");

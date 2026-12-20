@@ -1,0 +1,120 @@
+/* 颜色层：只有变量，没有选择器逻辑。
+   浅色在 :root，深色在 [data-theme="dark"]——属性由 js/theme.js 与首页内联脚本写入。
+   布局文件（base.css / detail.css）不出现任何具体色值。 */
+:root {
+  color-scheme: light;
+
+  --paper: #f4f2ec;
+  --paper-deep: #ebe8df;
+  --surface: #fbfaf7;
+  --surface-hover: #f6f3ed;
+  --surface-sensitive: #f7f2ec;
+  --ink: #252a27;
+  --ink-soft: #4f554e;
+  --ink-faint: #666b63;
+  --line: #dcded6;
+  --line-strong: #c8ccc2;
+  --accent: #963f33;
+  --accent-fill: #963f33;
+  --accent-deep: #743027;
+  --accent-soft: #f3e5df;
+  --accent-line: rgb(150 63 51 / 35%);
+  --seal-ring: rgb(255 255 255 / 18%);
+  --accent-line-soft: #dfb9ae;
+  --on-accent: #fffaf3;
+  --green: #3d6854;
+  --green-soft: #e6eee8;
+  --green-line: #cfddd2;
+  --amber: #8a5b20;
+  --amber-soft: #f5eddd;
+  --amber-line: #e5d7b9;
+  --blue-gray: #526772;
+  --blue-gray-soft: #e7edef;
+  --blue-line: #cedadd;
+  --danger: #a13f35;
+  --red-line: #e4c5bd;
+  --red-line-soft: #d9b7ac;
+  --strike-line: #c69488;
+  --mark-bg: #efd2c4;
+  --del-ink: #813b32;
+  --del-bg: #f0d7cf;
+  --ins-ink: #315b45;
+  --ins-bg: #d9e9dc;
+  --ins-line: #7d9b85;
+  --before-ink: #755b54;
+  --before-bg: #f8f2ee;
+  --after-ink: #334d40;
+  --after-bg: #f1f5f0;
+  --selection-bg: #e8cbbd;
+  --wash: rgb(255 255 255 / 45%);
+  --wash-soft: rgb(255 255 255 / 40%);
+  --overlay: rgb(29 32 29 / 55%);
+  --shadow-dialog: 0 10px 30px rgb(31 35 31 / 18%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #171814;
+  --paper-deep: #1d1e1a;
+  --surface: #21221e;
+  --surface-hover: #262722;
+  --surface-sensitive: #272119;
+  --ink: #e7e5de;
+  --ink-soft: #adaea6;
+  --ink-faint: #888a81;
+  --line: #33352e;
+  --line-strong: #45473f;
+  --accent: #ca7058;
+  --accent-fill: #9e4d3c;
+  --accent-deep: #e0a294;
+  --accent-soft: #37251f;
+  --accent-line: rgb(202 112 88 / 40%);
+  --seal-ring: rgb(255 255 255 / 18%);
+  --accent-line-soft: #6d4136;
+  --on-accent: #fffaf3;
+  --green: #86b39a;
+  --green-soft: #1f2a24;
+  --green-line: #31453a;
+  --amber: #d3a76b;
+  --amber-soft: #2c2418;
+  --amber-line: #4a3c26;
+  --blue-gray: #9db2bc;
+  --blue-gray-soft: #212a30;
+  --blue-line: #33454b;
+  --danger: #dd8878;
+  --red-line: #4a322b;
+  --red-line-soft: #5a3a32;
+  --strike-line: #7d4d43;
+  --mark-bg: #452b25;
+  --del-ink: #f0b4a6;
+  --del-bg: #3a241f;
+  --ins-ink: #a8d3b9;
+  --ins-bg: #1f2c24;
+  --ins-line: #4c7057;
+  --before-ink: #e0bdb0;
+  --before-bg: #2a201d;
+  --after-ink: #b6d2c0;
+  --after-bg: #1e2622;
+  --selection-bg: #4a332c;
+  --wash: rgb(255 255 255 / 6%);
+  --wash-soft: rgb(255 255 255 / 5%);
+  --overlay: rgb(0 0 0 / 62%);
+  --shadow-dialog: 0 10px 30px rgb(0 0 0 / 50%);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-soft: #3a403a;
+    --ink-faint: #4d534c;
+    --line: #c3c7bd;
+    --line-strong: #9aa094;
+  }
+
+  :root[data-theme="dark"] {
+    --ink-soft: #c4c6bc;
+    --ink-faint: #a8aaa0;
+    --line: #4a4d44;
+    --line-strong: #6b6e63;
+  }
+}

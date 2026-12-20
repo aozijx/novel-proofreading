@@ -1,6 +1,7 @@
 // 入口：路由驱动加载，把交互事件接到渲染层
 import { state, dom, announce, setLoading } from "./state.js";
 import { parseRoute, fetchJSON } from "./api.js";
+import "./theme.js";
 import {
   chapterHash,
   unassignedHash,
@@ -13,6 +14,8 @@ import {
 
 async function loadRoute() {
   const requestId = ++state.requestId;
+  // 这一帧之前焦点是否在导航里：决定渲染完把焦点交给章节标题，别让键盘用户掉回 body
+  const cameFromNav = Boolean(document.activeElement?.closest("#volume-list, #chapter-pager, #unassigned-link"));
   setLoading(true);
   try {
     if (state.books.length === 0) {
@@ -30,7 +33,7 @@ async function loadRoute() {
     const dataBase = book.data_path.replace(/index\.json$/, "");
     const cacheTag = `v=${encodeURIComponent(index.data_version)}`;
     // 卷目录已内联在 index.json，省掉 5 个卷索引请求
-    const volumes = index.volumes.map((volume) => ({ ...volume, eventCount: volume.event_count }));
+    const volumes = index.volumes;
 
     let currentVolume = null;
     let chapterReference = null;
@@ -92,8 +95,11 @@ async function loadRoute() {
           ? chapterHash(chapterData.chapter.id)
           : `#/book/${encodeURIComponent(slug)}`;
     if (window.location.hash !== canonicalHash) history.replaceState(null, "", canonicalHash);
-    document.title = `${chapterData?.chapter.title || "未分章事件"} · ${book.title}`;
-    announce(`已载入 ${book.title}，当前共 ${events.length} 条事件。`);
+    const scopeLabel = route.unassigned ? "未分章事件" : chapterData?.chapter.title || "章节";
+    document.title = `${scopeLabel} · ${book.title}`;
+    const position = event ? `，第 ${events.indexOf(event) + 1} 条事件` : "";
+    announce(`${book.title} · ${scopeLabel}，共 ${events.length} 条事件${position}。`);
+    if (cameFromNav) dom.chapterTitle.focus();
   } catch (error) {
     if (requestId === state.requestId) renderError(error);
   } finally {

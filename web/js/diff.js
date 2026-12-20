@@ -1,5 +1,5 @@
 // 逐字 diff：Myers 最短编辑路径，超长差异退化为整段替换
-export function pushOperation(operations, type, text) {
+function pushOperation(operations, type, text) {
   if (!text) return;
   const previous = operations[operations.length - 1];
   if (previous?.type === type) previous.text += text;
@@ -35,7 +35,7 @@ export function diffTexts(leftText, rightText) {
 }
 
 // Myers 最短编辑路径；差异过大时由调用方退化为整段替换，避免长章消耗过多内存。
-export function shortestEditScript(left, right) {
+function shortestEditScript(left, right) {
   if (left.length === 0 && right.length === 0) return [];
   const max = left.length + right.length;
   const trace = [];

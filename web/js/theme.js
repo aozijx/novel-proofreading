@@ -1,0 +1,61 @@
+// 主题切换：只写 html[data-theme]，配色全在 css/colors.css 里
+const STORAGE_KEY = "proofread:theme";
+const root = document.documentElement;
+const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+
+function savedTheme() {
+  try {
+    const value = localStorage.getItem(STORAGE_KEY);
+    return value === "dark" || value === "light" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberTheme(theme) {
+  try {
+    localStorage.setItem(STORAGE_KEY, theme);
+  } catch {
+    /* 无痕模式下写不进去，仅当次生效 */
+  }
+}
+
+function currentTheme() {
+  return root.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function syncButton() {
+  const button = document.querySelector("#theme-toggle");
+  if (!button) return;
+  const dark = currentTheme() === "dark";
+  // 按钮显示的是「点下去会变成什么」：浅色时挂月亮，深色时挂太阳
+  button.dataset.mode = dark ? "dark" : "light";
+  button.setAttribute("aria-label", dark ? "切换到浅色配色" : "切换到深色配色");
+  button.setAttribute("aria-pressed", String(dark));
+}
+
+function syncMeta() {
+  // 浏览器地址栏/状态栏跟着底色走；属性一变就能取到新值
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (!meta || typeof getComputedStyle !== "function") return;
+  const paper = getComputedStyle(root).getPropertyValue("--paper").trim();
+  if (paper) meta.content = paper;
+}
+
+function applyTheme(theme, persist = false) {
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme;
+  if (persist) rememberTheme(theme);
+  syncButton();
+  syncMeta();
+}
+
+applyTheme(savedTheme() || (media?.matches ? "dark" : "light"));
+
+media?.addEventListener?.("change", (event) => {
+  if (!savedTheme()) applyTheme(event.matches ? "dark" : "light");
+});
+
+document.querySelector("#theme-toggle")?.addEventListener("click", () => {
+  applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+});

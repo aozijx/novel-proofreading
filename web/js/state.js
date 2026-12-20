@@ -131,7 +131,6 @@ function announce(message) {
 }
 
 function setLoading(loading) {
-  document.body.classList.toggle("is-loading", loading);
   dom.workspace.setAttribute("aria-busy", String(loading));
   dom.bookSelect.disabled = loading || state.books.length === 0;
 }

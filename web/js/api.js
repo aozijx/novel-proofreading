@@ -1,7 +1,7 @@
 // 数据访问层：路由解析与 JSON 分片读取（带缓存与 data_version 版本号）
 import { state } from "./state.js";
 
-export function decodePart(value) {
+function decodePart(value) {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -16,7 +16,7 @@ export function parseRoute() {
     slug: parts[1],
     chapterId: parts[2] === "chapter" ? parts[3] : null,
     unassigned: parts[2] === "unassigned",
-    eventId: parts[3] === "event" ? parts[4] : (parts[4] === "event" ? parts[5] : null),
+    eventId: parts[3] === "event" ? parts[4] : null,
   };
 }
 
