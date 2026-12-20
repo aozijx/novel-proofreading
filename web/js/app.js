@@ -19,7 +19,7 @@ async function loadRoute() {
   setLoading(true);
   try {
     if (state.books.length === 0) {
-      const catalog = await fetchJSON("books.json");
+      const catalog = await fetchJSON("data/books.json");
       state.books = Array.isArray(catalog.books) ? catalog.books : [];
     }
     if (state.books.length === 0) throw new Error("books.json 中没有可展示的书籍。");
