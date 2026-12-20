@@ -94,14 +94,19 @@ function renderBook() {
   dom.bookSelect.value = state.book.slug;
   dom.bookTitle.textContent = state.book.title;
   dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章 · 数据 ${state.index.data_version.slice(0, 8)}`;
+  dom.bookCoverButton.hidden = false;
   if (state.book.cover) {
     dom.bookCover.src = state.book.cover;
     dom.bookCover.alt = `${state.book.title}封面`;
-    dom.bookCoverButton.hidden = false;
+    dom.bookCover.hidden = false;
+    dom.bookCoverFallback.hidden = true;
   } else {
-    dom.bookCoverButton.hidden = true;
+    // 没有封面也给手动检查更新的入口：用书名首字占位，按钮照常可点
     dom.bookCover.removeAttribute("src");
     dom.bookCover.alt = "";
+    dom.bookCover.hidden = true;
+    dom.bookCoverFallback.textContent = Array.from(state.book.title)[0] || "书";
+    dom.bookCoverFallback.hidden = false;
   }
 }
 
@@ -217,9 +222,26 @@ function displayValue(value) {
   return value === null || value === undefined || value === "" ? "（空）" : value;
 }
 
-// 只作用于显示：整段改写常带段首全角缩进，比对与预览前去掉首尾空白，CSV 与统计不动
-function trimmedValue(value) {
-  return typeof value === "string" ? value.trim() : value;
+// 列表预览从半句起头时，段首空白与悬空的收尾标点不占位置；正文与 diff 不受影响
+function previewValue(value) {
+  if (typeof value !== "string") return value;
+  return value
+    .replace(/^[\s\u3000]+/, "")
+    .replace(/^[。，、；：！？…」』”’）】》〉]+/, "");
+}
+
+// 段首缩进只在显示层抵消：文本原样交出，diff 入参与构建统计口径一致
+function leadingIndent(value) {
+  if (typeof value !== "string") return 0;
+  const match = value.match(/^[\s\u3000]+/);
+  return match ? match[0].length : 0;
+}
+
+function applyHangingIndent(node, value) {
+  const lead = leadingIndent(value);
+  if (lead === 0) return;
+  node.classList.add("hanging-indent");
+  node.style.textIndent = `-${lead}em`;
 }
 
 export function renderEventList() {
@@ -250,9 +272,9 @@ export function renderEventList() {
     } else if (event.type === "short") {
       const preview = element("div", "event-change-preview");
       preview.append(
-        element("span", "preview-text preview-old", truncate(trimmedValue(displayValue(event.change.before)), 60)),
+        element("span", "preview-text preview-old", truncate(displayValue(previewValue(event.change.before)), 60)),
         element("span", "preview-arrow", "→"),
-        element("span", "preview-text", truncate(trimmedValue(displayValue(event.change.after)), 60)),
+        element("span", "preview-text", truncate(displayValue(previewValue(event.change.after)), 60)),
       );
       link.append(preview);
     } else {
@@ -363,8 +385,8 @@ function renderChangeSection(event, hidden) {
   section.append(heading);
   const grid = element("div", "change-grid");
   grid.append(
-    renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : trimmedValue(event.change.before), "before"),
-    renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : trimmedValue(event.change.after), "after"),
+    renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before"),
+    renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after"),
   );
   section.append(grid);
   return section;
@@ -374,8 +396,12 @@ function renderChangeBlock(label, value, kind) {
   const block = element("section", `change-block change-${kind}`);
   block.append(element("div", "change-block-label", label));
   const text = element("p", "change-text");
-  if (value === null || value === undefined || value === "") text.append(element("span", "empty-value", "（空）"));
-  else text.textContent = value;
+  if (value === null || value === undefined || value === "") {
+    text.append(element("span", "empty-value", "（空）"));
+  } else {
+    text.textContent = value;
+    applyHangingIndent(text, value);
+  }
   block.append(text);
   return block;
 }
@@ -406,10 +432,17 @@ function renderContextSection(event, hidden) {
 function appendHighlightedText(container, text, span) {
   const characters = Array.from(text);
   const [start, end] = span;
-  container.append(document.createTextNode(characters.slice(0, start).join("")));
-  const mark = element("mark", "", characters.slice(start, end).join(""));
-  mark.id = "active-fragment";
-  container.append(mark, document.createTextNode(characters.slice(end).join("")));
+  // 段首缩进（全角空格）不参与高亮：正文照原样显示，标记从第一个正文字符起画
+  let lead = 0;
+  while (lead < characters.length && /\s/.test(characters[lead])) lead += 1;
+  const markStart = Math.max(start, Math.min(lead, end));
+  container.append(document.createTextNode(characters.slice(0, markStart).join("")));
+  if (markStart < end) {
+    const mark = element("mark", "", characters.slice(markStart, end).join(""));
+    mark.id = "active-fragment";
+    container.append(mark);
+  }
+  container.append(document.createTextNode(characters.slice(end).join("")));
 }
 
 function renderReferenceSection(event, hidden) {
@@ -444,20 +477,17 @@ function renderCompareSection(event, hidden) {
   if (hidden) {
     grid.append(renderCompareColumn("本地文本", null, true), renderCompareColumn(referenceTitle, null, true));
   } else {
-    const operations = diffTexts(
-      trimmedValue(state.compare.base_text) || "",
-      trimmedValue(state.compare.reference_text) || "",
-    );
+    const operations = diffTexts(state.compare.base_text || "", state.compare.reference_text || "");
     grid.append(
-      renderCompareColumn("本地文本", operations, false, "left"),
-      renderCompareColumn(referenceTitle, operations, false, "right"),
+      renderCompareColumn("本地文本", operations, false, "left", state.compare.base_text),
+      renderCompareColumn(referenceTitle, operations, false, "right", state.compare.reference_text),
     );
   }
   section.append(grid);
   return section;
 }
 
-function renderCompareColumn(label, operations, hidden, side) {
+function renderCompareColumn(label, operations, hidden, side, indentSource) {
   const column = element("section", "compare-column");
   column.append(element("div", "compare-label", label));
   const body = element("div", "compare-text");
@@ -465,6 +495,7 @@ function renderCompareColumn(label, operations, hidden, side) {
     body.textContent = SENSITIVE_PLACEHOLDER;
   } else {
     appendDiffSide(body, operations, side);
+    applyHangingIndent(body, indentSource || "");
     if (!body.hasChildNodes()) body.append(element("span", "empty-value", "（此侧无文本）"));
   }
   column.append(body);

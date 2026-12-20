@@ -112,6 +112,7 @@ const dom = {
   bookTitle: document.querySelector("#book-title"),
   bookAuthor: document.querySelector("#book-author"),
   bookCover: document.querySelector("#book-cover"),
+  bookCoverFallback: document.querySelector("#book-cover-fallback"),
   bookCoverButton: document.querySelector("#book-cover-button"),
   bookStats: document.querySelector("#book-stats"),
   volumeList: document.querySelector("#volume-list"),

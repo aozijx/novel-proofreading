@@ -12,7 +12,7 @@ import {
   renderError,
 } from "./render.js";
 
-async function loadRoute() {
+async function loadRoute({ silent = false } = {}) {
   const requestId = ++state.requestId;
   // 这一帧之前焦点是否在导航里：决定渲染完把焦点交给章节标题，别让键盘用户掉回 body
   const cameFromNav = Boolean(document.activeElement?.closest("#volume-list, #chapter-pager, #unassigned-link"));
@@ -98,7 +98,7 @@ async function loadRoute() {
     const scopeLabel = route.unassigned ? "未分章事件" : chapterData?.chapter.title || "章节";
     document.title = `${scopeLabel} · ${book.title}`;
     const position = event ? `，第 ${events.indexOf(event) + 1} 条事件` : "";
-    announce(`${book.title} · ${scopeLabel}，共 ${events.length} 条事件${position}。`);
+    if (!silent) announce(`${book.title} · ${scopeLabel}，共 ${events.length} 条事件${position}。`);
     if (cameFromNav) dom.chapterTitle.focus();
   } catch (error) {
     if (requestId === state.requestId) renderError(error);
@@ -175,7 +175,7 @@ async function refreshIfStale(force = false) {
     // loadRoute 失败时不会覆盖 state，先清掉旧的选中项，才能判断事件是否已被删
     state.event = null;
     state.events = [];
-    await loadRoute();
+    await loadRoute({ silent: true });
     if (previous.eventId && !state.event) {
       const fallback = previous.unassigned
         ? unassignedHash()
@@ -184,10 +184,11 @@ async function refreshIfStale(force = false) {
           : null;
       if (fallback) {
         history.replaceState(null, "", fallback);
-        await loadRoute();
+        await loadRoute({ silent: true });
       }
     }
-    announce("校对数据已更新到最新构建。");
+    // 自动轮询不打扰读屏；手动检查（点封面）才播一次，且不覆盖路由播报
+    if (force) announce(`校对数据已更新到最新构建，共 ${state.events.length} 条事件。`);
   } catch {
     // 构建正在写盘时目录会短暂不可用，下一轮再试
   } finally {

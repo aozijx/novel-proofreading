@@ -171,6 +171,15 @@
   background: var(--after-bg);
 }
 
+/* 段首全角缩进只做视觉抵消：文本原样参与 diff，悬挂缩进把缩进推到裁剪框外 */
+.change-text.hanging-indent {
+  overflow: hidden;
+}
+
+.compare-text.hanging-indent {
+  overflow: auto;
+}
+
 .empty-value {
   color: var(--ink-faint);
   font-family: var(--font-sans);
