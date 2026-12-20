@@ -106,6 +106,10 @@
   text-align: end;
 }
 
+.change-grid.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .change-grid,
 .compare-grid {
   display: grid;

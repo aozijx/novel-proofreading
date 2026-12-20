@@ -277,6 +277,8 @@ export function renderEventList() {
       const after = previewValue(event.change.after);
       if (!before && !after) {
         link.append(element("p", "event-long-preview", truncate(event.problem.description || "整段调整，无对应正文片段", 60)));
+      } else if (!before || !after) {
+        link.append(element("p", "event-long-preview", truncate(displayValue(before || after), 60)));
       } else {
         const preview = element("div", "event-change-preview");
         preview.append(
@@ -398,7 +400,16 @@ function renderChangeSection(event, hidden) {
     section.append(element("div", "notice", "整段或全书级调整，正文没有对应的修改片段。"));
     return section;
   }
-  const grid = element("div", "change-grid");
+  const grid = element("div", beforeEmpty || afterEmpty ? "change-grid single" : "change-grid");
+  if (beforeEmpty || afterEmpty) {
+    grid.append(
+      afterEmpty
+        ? renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before")
+        : renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after"),
+    );
+    section.append(grid);
+    return section;
+  }
   grid.append(
     renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before"),
     renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after"),
