@@ -255,7 +255,7 @@ export function renderEventList() {
     }
 
     const footer = element("div", "event-item-footer");
-    const source = element("span", "event-source", `${event.source.file} · ${event.source.row} 行`);
+    const source = element("span", "event-source", `${event.source.origin} · ${event.source.row} 行`);
     const markerText = event.compliance
       ? "敏感内容"
       : event.location.status === "unresolved"
@@ -533,20 +533,18 @@ function renderSourceSection(event) {
   const section = element("section", "detail-section");
   section.append(sectionHeading("来源与判断依据", `数据版本 ${state.index.data_version.slice(0, 12)}`));
   const grid = element("dl", "source-grid");
-  const related = event.source.related.map((item) => `${item.file}#row=${item.row}`).join("；");
   const ruleSource = event.problem.rule_source;
   const ruleSourceLabel = RULE_SOURCE_LABELS[ruleSource] || event.reference_label || ruleSource || "未记录";
   const fields = [
-    ["来源文件", `${event.source.file} · 第 ${event.source.row} 行`, false],
+    ["事件来源", `${event.source.origin} · 第 ${event.source.row} 行`, false],
     ["原始章节", event.source.chapter || "未记录", false],
     ["规则来源", ruleSourceLabel, false],
     ["判断依据", basisLabel(event), false],
     ["来源引用", event.problem.reference || "未记录", true],
-    ["关联来源行", related || "无", true],
   ];
   for (const [label, value, full] of fields) {
     const field = element("div", `source-field${full ? " full" : ""}`);
-    field.append(element("dt", "", label), element("dd", label === "来源引用" || label === "关联来源行" ? "source-reference" : "", value));
+    field.append(element("dt", "", label), element("dd", label === "来源引用" ? "source-reference" : "", value));
     grid.append(field);
   }
   section.append(grid);
