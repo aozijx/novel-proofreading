@@ -117,7 +117,7 @@ gzip_vary on;
 gzip_types application/json text/css application/javascript text/plain image/svg+xml;
 ```
 
-`gzip_types` 一定要带 `application/json`——nginx 默认只压 `text/html`，本项目的流量几乎全是 JSON 分片，漏了这一项等于没压（`index.json` 116 KB → 19 KB，单章 33 KB → 7.4 KB）。数据分片带 `?v=<data_version>`，可以长缓存，但 `data/books.json` 要 `no-store`：前端靠轮询它发现新构建。
+`gzip_types` 一定要带 `application/json`——nginx 默认只压 `text/html`，本项目的流量几乎全是 JSON 分片，漏了这一项等于没压（`index.json` 66 KB → 17 KB，单章 18 KB → 5.9 KB）。数据分片带 `?v=<data_version>`，可以长缓存，但 `data/books.json` 要 `no-store`：前端靠轮询它发现新构建。
 
 改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。网页上点不改任何数据。
 
