@@ -12,7 +12,7 @@
     "review_csv": "review/review_decisions.csv"
   },
   "reference_labels": {
-    "epub": "EPUB",
-    "huaben": "话本"
+    "original": "原始版本",
+    "local_manuscript": "本地原稿"
   }
 }
