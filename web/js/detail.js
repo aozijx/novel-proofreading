@@ -26,6 +26,8 @@ import {
   isSensitiveHidden,
   sectionHeading,
   showEmpty,
+  paragraphLineNumber,
+  chapterTitleById,
 } from "./shared.js";
 
 function eventTitle(event) {
@@ -189,7 +191,9 @@ function renderContextSection(event, hidden) {
     return section;
   }
 
-  const paragraph = state.chapterData?.paragraphs.find((candidate) => candidate.pid === event.location.pid);
+  const paragraphs = state.chapterData?.paragraphs || [];
+  const paragraphIndex = paragraphs.findIndex((candidate) => candidate.pid === event.location.pid);
+  const paragraph = paragraphIndex >= 0 ? paragraphs[paragraphIndex] : null;
   if (event.location.status === "located" && paragraph && event.location.span) {
     const block = element("blockquote", "context-block");
     if (event.location.deletion) {
@@ -199,7 +203,8 @@ function renderContextSection(event, hidden) {
     }
     section.append(block);
     const [start, end] = event.location.span;
-    const caption = element("p", "location-caption", `第 ${paragraph.source_line} 行`);
+    const line = paragraphLineNumber(state.chapterData?.chapter, paragraphIndex);
+    const caption = element("p", "location-caption", line ? `第 ${line} 行` : "正文行号未记录");
     caption.title = `${paragraph.pid} · span [${start}, ${end}) · occurrence ${event.location.occurrence ?? "—"}`;
     section.append(caption);
   } else {
@@ -379,9 +384,10 @@ function renderSourceSection(event) {
   const ruleSource = event.problem.rule_source;
   const ruleSourceLabel = RULE_SOURCE_LABELS[ruleSource] || event.reference_label || ruleSource || "未记录";
   const fields = [];
-  // 原始章节与当前章节同名时不重复展示
-  if (event.source.chapter && event.source.chapter !== state.chapterData?.chapter.title) {
-    fields.push(["原始章节", event.source.chapter, true]);
+  // 原始章节与当前章节同名时不重复展示；事件里留的是记录时的章名，缺了再按 chapter_id 反查
+  const originChapter = event.source.chapter || chapterTitleById(event.location.chapter_id);
+  if (originChapter && originChapter !== state.chapterData?.chapter.title) {
+    fields.push(["原始章节", originChapter, true]);
   }
   fields.push(["规则来源", ruleSourceLabel, false], ["判断依据", basisLabel(event), false]);
   if (event.problem.reference) fields.push(["来源引用", event.problem.reference, true]);

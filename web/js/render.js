@@ -157,7 +157,7 @@ function renderChapterHeader() {
   dom.chapterTitle.textContent = chapter.title;
   dom.chapterMeta.append(
     element("span", "", `${formatNumber(state.events.length)} 条事件`),
-    element("span", "", `${formatNumber(paragraphs.length)} 段正文`),
+    element("span", "", `${formatNumber(chapter.paragraph_count ?? paragraphs.length)} 段正文`),
   );
 
   const chapters = state.volumes.flatMap((item) => item.chapters);

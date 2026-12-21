@@ -70,3 +70,24 @@ export function sectionHeading(title, note) {
   if (note) heading.append(element("span", "section-note", note));
   return heading;
 }
+
+// 段落行号＝章起始行 + 段落序号 + 章内的稀疏偏移；偏移只在段间夹了空行时才有
+export function paragraphLineNumber(chapter, index) {
+  if (!chapter || typeof chapter.source_line !== "number") return null;
+  let shift = 0;
+  for (const [at, delta] of chapter.line_gaps || []) {
+    if (index < at) break;
+    shift = delta;
+  }
+  return chapter.source_line + index + 1 + shift;
+}
+
+// 事件只在未分章视图里跨章：标题按 chapter_id 反查，不必逐条存在事件里
+export function chapterTitleById(chapterId) {
+  if (!chapterId) return "";
+  for (const volume of state.volumes || []) {
+    const found = (volume.chapters || []).find((chapter) => chapter.id === chapterId);
+    if (found) return found.title;
+  }
+  return "";
+}
