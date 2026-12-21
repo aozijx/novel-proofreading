@@ -108,6 +108,16 @@ python3 tools/validate.py --all             # 校验产物、源摘要与前端
 python3 -m http.server --directory web 8000   # http://localhost:8000/
 ```
 
+正式部署同样把 `web/` 当站点根（nginx、对象存储、任意静态托管都行），只要**开 gzip**，构建侧不再做预压缩。nginx 最少这几行：
+
+```nginx
+gzip on;
+gzip_vary on;
+gzip_types application/json text/css application/javascript text/plain image/svg+xml;
+```
+
+`gzip_types` 一定要带 `application/json`——nginx 默认只压 `text/html`，本项目的流量几乎全是 JSON 分片，漏了这一项等于没压（`index.json` 116 KB → 19 KB，单章 33 KB → 7.4 KB）。数据分片带 `?v=<data_version>`，可以长缓存，但 `data/books.json` 要 `no-store`：前端靠轮询它发现新构建。
+
 改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。网页上点不改任何数据。
 
 三份说明按需查：`docs/数据模型.md`（表结构）、`docs/构建管线.md`（构建步骤、统计口径、加类型／加列／加书、常见报错）、`docs/前端契约.md`（产物字段、缓存与路由）。
