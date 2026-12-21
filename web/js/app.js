@@ -153,11 +153,16 @@ dom.sensitiveDialog.addEventListener("close", () => {
 // 轮询书目入口（几百字节，no-store），版本号变了就清掉分片缓存、原地重载当前路由，
 // 不清空用户所在的章节与事件；被删掉的事件回退到所属章节。
 const VERSION_POLL_MS = 60000;
+// 切标签、点窗口、定时器三处都会触发，30 秒内的重复查询直接跳过，手动点封面不受限
+const VERSION_MIN_GAP_MS = 30000;
 let checkingVersion = false;
+let lastVersionCheck = 0;
 
 async function refreshIfStale(force = false) {
   if (checkingVersion || !state.book) return;
+  if (!force && Date.now() - lastVersionCheck < VERSION_MIN_GAP_MS) return;
   checkingVersion = true;
+  lastVersionCheck = Date.now();
   dom.bookCoverButton?.setAttribute("aria-busy", "true");
   try {
     const catalog = await fetchJSONFresh("data/books.json");
