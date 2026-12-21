@@ -250,6 +250,14 @@ function renderReferenceSection(event, hidden) {
   return section;
 }
 
+function describeElided(elided) {
+  if (!elided) return "";
+  if (elided.head && elided.tail) return "摘录两端省略，已对齐本地对应处";
+  if (elided.head) return "摘录开头省略，已对齐本地对应处";
+  if (elided.tail) return "摘录结尾省略，已对齐本地对应处";
+  return "";
+}
+
 function renderCompareSection(event, hidden) {
   const section = element("section", "detail-section");
   section.append(sectionHeading("长段双栏对照"));
@@ -263,6 +271,9 @@ function renderCompareSection(event, hidden) {
   if (added) summary.append(element("span", "", `新增 ${formatNumber(added)} 字`));
   if (deleted) summary.append(element("span", "", `删除 ${formatNumber(deleted)} 字`));
   summary.append(element("span", "", `相同 ${formatNumber(unchanged)} 字`));
+  // 摘录两端的省略号只是「还有、省略了」的记号，构建时已剥掉并把本地段对齐到同一处
+  const elidedNote = describeElided(state.compare.elided);
+  if (elidedNote) summary.append(element("span", "compare-elided", elidedNote));
   section.append(summary);
 
   const referenceTitle = `${state.compare.reference_label || "参照来源"}文本`;
