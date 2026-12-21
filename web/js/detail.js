@@ -355,6 +355,10 @@ function appendDiffSide(container, operations, side) {
     return null;
   };
   for (const operation of operations) {
+    // 另一侧独有的字不属于这一侧：不画标记也不能当正文塞进来，
+    // 否则「地→的」这种一字替换两侧都会渲染成「地的」
+    if (operation.type === "delete" && side !== "left") continue;
+    if (operation.type === "insert" && side !== "right") continue;
     const className = markFor(operation);
     operation.text.split(PARA_BREAK).forEach((piece, index) => {
       if (index > 0) container.append(paragraphBreakMarker());
