@@ -7,8 +7,8 @@
   "volume_pattern": "^第[一二三四五六七八九十]+部(?:$|[　 ])",
   "sources": {
     "main_text": "《夜明珠》伯伦希尔.txt",
-    "chapters_csv": "source/chapters.csv",
-    "events_csv": "source/events.csv",
+    "chapters_csv": "ledger/chapters.csv",
+    "events_csv": "ledger/events.csv",
     "review_csv": "review/review_decisions.csv"
   },
   "reference_labels": {

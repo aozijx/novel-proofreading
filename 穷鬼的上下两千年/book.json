@@ -6,8 +6,8 @@
   "volume_mode": "auto",
   "sources": {
     "main_text": "《穷鬼的上下两千年》非玩家角色.txt",
-    "chapters_csv": "source/chapters.csv",
-    "events_csv": "source/events.csv",
+    "chapters_csv": "ledger/chapters.csv",
+    "events_csv": "ledger/events.csv",
     "review_csv": "review/review_decisions.csv"
   },
   "virtual_volume": {
@@ -21,7 +21,7 @@
   },
   "qidian": {
     "book_id": 1010696881,
-    "source_dir": "来源/起点",
+    "source_dir": "reference/qidian",
     "free_only": true,
     "delay": 1.2
   }
