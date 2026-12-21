@@ -18,5 +18,11 @@
   "reference_labels": {
     "qidian": "起点",
     "local_manuscript": "本地原稿"
+  },
+  "qidian": {
+    "book_id": 1010696881,
+    "source_dir": "来源/起点",
+    "free_only": true,
+    "delay": 1.2
   }
 }

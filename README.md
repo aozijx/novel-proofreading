@@ -22,7 +22,7 @@
 ├── README.md              # 本文件：仓库约定
 ├── docs/                  # 数据模型、构建管线、前端契约
 ├── tools/                 # 构建与校验脚本、schema、类型词表
-├── scripts/               # 通用小工具：自检、转码、合并来源全文、导出 CRLF
+├── scripts/               # 通用小工具：自检、重抓起点、转码、合并来源全文、导出 CRLF
 └── <书名>/
     ├── 《书名》作者.txt     # 正文
     ├── book.json           # 书目配置：slug、封面、四份输入的位置
@@ -90,7 +90,7 @@ python3 scripts/自检.py              # 查全仓库：CRLF、BOM、非 UTF-8
 python3 scripts/自检.py --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要 git diff 复核
 ```
 
-另外三个小工具按需用：`scripts/转码GBK.py`（GBK 文本转 UTF-8）、`scripts/合并来源全文.py`（逐章 txt 拼全文）、`scripts/导出CRLF.py`（给阅读器导出副本，副本不入库）。都带 `--help`。
+另外四个小工具按需用：`scripts/抓起点免费章.py`（重抓起点免费章，正文不入库）、`scripts/转码GBK.py`（GBK 文本转 UTF-8）、`scripts/合并来源全文.py`（逐章 txt 拼全文）、`scripts/导出CRLF.py`（给阅读器导出副本，副本不入库）。都带 `--help`。
 
 ## 数据与产物
 
