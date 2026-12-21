@@ -191,6 +191,18 @@
   overflow-wrap: anywhere;
 }
 
+/* 跨段改动里的换段记号：⏎ 原样显示，压暗，不抢正文 */
+.para-break {
+  margin: 0 0.1em;
+  color: var(--ink-faint);
+  font-family: var(--font-sans);
+  font-size: 0.9em;
+}
+
+.context-block + .context-block {
+  margin-top: var(--space-3);
+}
+
 .context-block mark {
   padding: 0.12em 0.06em;
   color: var(--accent-deep);

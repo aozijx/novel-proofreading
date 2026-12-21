@@ -176,11 +176,26 @@ function renderChangeBlock(label, value, kind, operations, side) {
     appendDiffSide(text, operations, side);
     applyHangingIndent(text, value);
   } else {
-    text.textContent = value;
+    appendWithBreaks(text, value);
     applyHangingIndent(text, value);
   }
   block.append(text);
   return block;
+}
+
+const PARA_BREAK = "⏎";
+
+function paragraphBreakMarker() {
+  const marker = element("span", "para-break", PARA_BREAK);
+  marker.title = "此处换段";
+  return marker;
+}
+
+function appendWithBreaks(container, text, wrap) {
+  String(text ?? "").split(PARA_BREAK).forEach((piece, index) => {
+    if (index > 0) container.append(paragraphBreakMarker());
+    if (piece) container.append(wrap ? wrap(piece) : document.createTextNode(piece));
+  });
 }
 
 function renderContextSection(event, hidden) {
@@ -192,6 +207,28 @@ function renderContextSection(event, hidden) {
   }
 
   const paragraphs = state.chapterData?.paragraphs || [];
+  const parts = Array.isArray(event.location.parts) ? event.location.parts : null;
+  if (event.location.status === "located" && parts && parts.length) {
+    // 跨段改动：每段各起一条，高亮各自的区间，行号给首尾
+    const indexes = [];
+    for (const part of parts) {
+      const index = paragraphs.findIndex((candidate) => candidate.pid === part.pid);
+      if (index < 0 || !part.span) continue;
+      indexes.push(index);
+      const block = element("blockquote", "context-block");
+      appendHighlightedText(block, paragraphs[index].text, part.span);
+      section.append(block);
+    }
+    if (indexes.length) {
+      const first = paragraphLineNumber(state.chapterData?.chapter, Math.min(...indexes));
+      const last = paragraphLineNumber(state.chapterData?.chapter, Math.max(...indexes));
+      const label = first && last ? (first === last ? `第 ${first} 行` : `第 ${first}–${last} 行`) : "正文行号未记录";
+      const caption = element("p", "location-caption", label);
+      caption.title = `${parts.length} 段连续改动 · ${parts.map((part) => part.pid).join(" → ")}`;
+      section.append(caption);
+    }
+    return section;
+  }
   const paragraphIndex = paragraphs.findIndex((candidate) => candidate.pid === event.location.pid);
   const paragraph = paragraphIndex >= 0 ? paragraphs[paragraphIndex] : null;
   if (event.location.status === "located" && paragraph && event.location.span) {
@@ -312,14 +349,19 @@ function renderCompareColumn(label, operations, hidden, side, indentSource) {
 }
 
 function appendDiffSide(container, operations, side) {
+  const markFor = (operation) => {
+    if (operation.type === "delete" && side === "left") return "diff-delete";
+    if (operation.type === "insert" && side === "right") return "diff-insert";
+    return null;
+  };
   for (const operation of operations) {
-    if (operation.type === "equal") {
-      appendFoldableText(container, operation.text);
-    } else if (operation.type === "delete" && side === "left") {
-      container.append(element("mark", "diff-delete", operation.text));
-    } else if (operation.type === "insert" && side === "right") {
-      container.append(element("mark", "diff-insert", operation.text));
-    }
+    const className = markFor(operation);
+    operation.text.split(PARA_BREAK).forEach((piece, index) => {
+      if (index > 0) container.append(paragraphBreakMarker());
+      if (!piece) return;
+      if (className) container.append(element("mark", className, piece));
+      else appendFoldableText(container, piece);
+    });
   }
 }
 
