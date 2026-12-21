@@ -17,6 +17,7 @@
   },
   "extra_chapter_pattern": "^实体书要开售啦",
   "reference_labels": {
-    "qidian": "起点"
+    "qidian": "起点",
+    "local_manuscript": "本地原稿"
   }
 }
