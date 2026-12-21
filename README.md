@@ -100,6 +100,7 @@ python3 scripts/自检.py --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要
 python3 tools/validate_data.py              # 先校验三表自身
 python3 tools/build_data.py <书名>           # 构建一本；留空则重建全部
 python3 tools/validate.py --all             # 校验产物、源摘要与前端
+python3 tools/自测.py --build                # 重建后查产物不变量（定位/对照/统计自洽）
 ```
 
 产物只写一处：`web/data/<slug>/`，站点与数据同根，没有第二份副本。把 `web/` 当站点根就能打开审阅台：
