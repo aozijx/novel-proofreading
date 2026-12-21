@@ -96,19 +96,26 @@ function renderBook() {
   dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章`;
   dom.bookAuthor.title = `数据版本 ${state.index.data_version}`;
   dom.bookCoverButton.hidden = false;
-  if (state.book.cover) {
-    dom.bookCover.src = state.book.cover;
-    dom.bookCover.alt = `${state.book.title}封面`;
+  renderCover(state.book);
+}
+
+// 封面只有两条路：有图就放图，没图或图挂了都落到书名首字。占位字由构建算好，前端不写死
+function renderCover(book) {
+  const showFallback = () => {
+    dom.bookCover.hidden = true;
+    dom.bookCover.removeAttribute("src");
+    dom.bookCoverFallback.hidden = false;
+    dom.bookCoverFallback.textContent = book.cover_text || Array.from(book.title)[0] || "书";
+  };
+  const showImage = (src) => {
+    dom.bookCover.alt = "封面";
+    dom.bookCover.onerror = showFallback;
+    dom.bookCover.src = src;
     dom.bookCover.hidden = false;
     dom.bookCoverFallback.hidden = true;
-  } else {
-    // 没有封面也给手动检查更新的入口：用书名首字占位，按钮照常可点
-    dom.bookCover.removeAttribute("src");
-    dom.bookCover.alt = "";
-    dom.bookCover.hidden = true;
-    dom.bookCoverFallback.textContent = Array.from(state.book.title)[0] || "书";
-    dom.bookCoverFallback.hidden = false;
-  }
+  };
+  if (book.cover) showImage(book.cover);
+  else showFallback();
 }
 
 function renderStats() {

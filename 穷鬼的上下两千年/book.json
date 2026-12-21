@@ -4,7 +4,6 @@
   "author": "非玩家角色",
   "visibility": "private",
   "volume_mode": "auto",
-  "cover": "image.webp",
   "sources": {
     "main_text": "《穷鬼的上下两千年》非玩家角色.txt",
     "chapters_csv": "source/chapters.csv",
