@@ -1,5 +1,5 @@
 // 渲染层：只负责把 state 变成 DOM，不发起请求
-import { state, dom, announce, TYPE_LABELS } from "./state.js";
+import { state, dom, announce, TYPE_LABELS, SENSITIVE_PLACEHOLDER } from "./state.js";
 import { element, clear, formatNumber, truncate, displayValue, previewValue, isSensitiveHidden, reviewBadge, showEmpty } from "./shared.js";
 
 import { renderDetail } from "./detail.js";

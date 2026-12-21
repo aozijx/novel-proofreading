@@ -1,6 +1,7 @@
 // 入口：路由驱动加载，把交互事件接到渲染层
 import { state, dom, announce, setLoading } from "./state.js";
 import { parseRoute, fetchJSON, fetchJSONFresh } from "./api.js";
+import { formatNumber } from "./shared.js";
 import "./theme.js";
 import {
   chapterHash,
