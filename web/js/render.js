@@ -340,11 +340,16 @@ export function renderDetail() {
   if (event.compliance) dom.eventDetail.append(renderSensitivePanel(event, hidden));
   if (event.type === "short") {
     dom.eventDetail.append(renderChangeSection(event, hidden), renderContextSection(event, hidden));
-    if (event.reference_text !== null && event.reference_text !== undefined) {
+    if (typeof event.reference_text === "string" && event.reference_text.trim() !== "") {
       dom.eventDetail.append(renderReferenceSection(event, hidden));
     }
   } else if (event.compare_id) {
-    dom.eventDetail.append(renderCompareSection(event, hidden));
+    // 长段对照是整段证据，「修改前后」才是这一处到底改了什么：先给改动，再给整段
+    dom.eventDetail.append(
+      renderChangeSection(event, hidden),
+      renderContextSection(event, hidden),
+      renderCompareSection(event, hidden),
+    );
   } else {
     dom.eventDetail.append(renderNoticeSection("对照内容", "此事件没有关联的长段对照文件。"));
   }
@@ -401,29 +406,52 @@ function renderChangeSection(event, hidden) {
     return section;
   }
   const grid = element("div", beforeEmpty || afterEmpty ? "change-grid single" : "change-grid");
+  // 两侧都有内容才做逐字 diff：改前的删字标删除线，改后的新字标插入线
+  const operations = !hidden && !beforeEmpty && !afterEmpty ? diffTexts(event.change.before, event.change.after) : null;
   if (beforeEmpty || afterEmpty) {
+    // 单侧文本：另一侧没有字可摆，给一句实话，不要拿正文冒充改前
+    const placeholder = event.change.action === "replace" && afterEmpty ? "（删除）" : "（无）";
     grid.append(
-      afterEmpty
-        ? renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before")
-        : renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after"),
+      renderChangeBlock(
+        "本地 / 修改前",
+        hidden ? SENSITIVE_PLACEHOLDER : event.change.before || placeholder,
+        "before",
+        null,
+        "left",
+      ),
+      renderChangeBlock(
+        "修改后 / 当前",
+        hidden ? SENSITIVE_PLACEHOLDER : event.change.after || placeholder,
+        "after",
+        null,
+        "right",
+      ),
     );
     section.append(grid);
+    if (event.change.action === "replace" && afterEmpty && !hidden) {
+      section.append(
+        element("p", "section-note", "被删的字正文里已经不存在，改前文字取自审阅说明或起点原文。"),
+      );
+    }
     return section;
   }
   grid.append(
-    renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before"),
-    renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after"),
+    renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before", hidden ? null : operations, "left"),
+    renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after", hidden ? null : operations, "right"),
   );
   section.append(grid);
   return section;
 }
 
-function renderChangeBlock(label, value, kind) {
+function renderChangeBlock(label, value, kind, operations, side) {
   const block = element("section", `change-block change-${kind}`);
   block.append(element("div", "change-block-label", label));
   const text = element("p", "change-text");
   if (value === null || value === undefined || value === "") {
     text.append(element("span", "empty-value", "（空）"));
+  } else if (operations) {
+    appendDiffSide(text, operations, side);
+    applyHangingIndent(text, value);
   } else {
     text.textContent = value;
     applyHangingIndent(text, value);
@@ -443,7 +471,11 @@ function renderContextSection(event, hidden) {
   const paragraph = state.chapterData?.paragraphs.find((candidate) => candidate.pid === event.location.pid);
   if (event.location.status === "located" && paragraph && event.location.span) {
     const block = element("blockquote", "context-block");
-    appendHighlightedText(block, paragraph.text, event.location.span);
+    if (event.location.deletion) {
+      appendDeletionText(block, paragraph.text, event.location.deletion);
+    } else {
+      appendHighlightedText(block, paragraph.text, event.location.span);
+    }
     section.append(block);
     const [start, end] = event.location.span;
     const caption = element("p", "location-caption", `第 ${paragraph.source_line} 行`);
@@ -451,10 +483,23 @@ function renderContextSection(event, hidden) {
     section.append(caption);
   } else {
     const notice = element("div", "notice");
-    notice.append(element("p", "", "无法唯一定位到正文，系统未自动选择第一个匹配结果。请根据来源文件与原始章节人工核查。"));
+    notice.append(element("p", "", event.location.chapter_id
+      ? "本条没有落到具体段落，按章级记录，可在来源清单里核对。"
+      : "全书级记录，不绑定具体段落，改前文字见上方「修改前」。"));
     section.append(notice);
   }
   return section;
+}
+
+// 纯删字：正文里那个字已经不存在，在删除点落一个空格子，让 diff 有背景可染
+function appendDeletionText(container, text, deletion) {
+  const characters = Array.from(text);
+  const at = Math.max(0, Math.min(deletion.at ?? 0, characters.length));
+  container.append(document.createTextNode(characters.slice(0, at).join("")));
+  const mark = element("mark", "deletion-space", "");
+  mark.title = deletion.text ? `此处删去「${deletion.text}」` : "此处有删字";
+  container.append(mark);
+  container.append(document.createTextNode(characters.slice(at).join("")));
 }
 
 function appendHighlightedText(container, text, span) {

@@ -722,6 +722,21 @@ button {
   padding: var(--space-8) clamp(1.5rem, 3vw, 3rem) 4rem;
 }
 
+/* 列数放这里：detail.css 后加载，写在那边的列数会把下面的断点整段压掉 */
+.review-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.change-grid,
+.compare-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.source-grid,
+.compliance-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 @media (max-width: 73.75rem) {
   :root {
     --nav-width: 14rem;

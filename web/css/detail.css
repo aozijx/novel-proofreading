@@ -50,7 +50,6 @@
 
 .review-strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-block: var(--space-6);
   border-block: 1px solid var(--line-strong);
 }
@@ -113,7 +112,6 @@
 .change-grid,
 .compare-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
@@ -158,6 +156,12 @@
 .change-after .change-text {
   color: var(--after-ink);
   background: var(--after-bg);
+}
+
+/* 面板本身已经分色，行内只在字上划线，不再叠底色 */
+.change-text .diff-delete,
+.change-text .diff-insert {
+  background: none;
 }
 
 /* 段首全角缩进只做视觉抵消：文本原样参与 diff，悬挂缩进把缩进推到裁剪框外 */
@@ -290,6 +294,17 @@
   scrollbar-width: thin;
 }
 
+.context-block mark.deletion-space {
+  display: inline-block;
+  width: 0.62em;
+  height: 1em;
+  vertical-align: -0.12em;
+  padding: 0;
+  background: var(--del-bg);
+  border-bottom: 2px solid var(--del-ink);
+  border-radius: 2px;
+}
+
 .diff-delete,
 .diff-insert {
   padding: 1px 0;
@@ -326,7 +341,6 @@
 .source-grid,
 .compliance-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3) var(--space-6);
   margin: 0;
   padding: var(--space-4);
