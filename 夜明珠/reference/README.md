@@ -20,7 +20,7 @@
 
 ## OCR 覆盖进度
 
-第 1 册 321 页全做完；第 2 册做到 160 页，其中 127–160 是空页；第 3、4 册未开始。卡在 MediaKit OCR 免费额度，2026-12-28 18:47 恢复即可续跑。逐页文本在 `来源/zhuhai/ocr/第N册_ocr.txt`，管线是 `来源/zhuhai/ocr_pipeline.py`：`pdftoppm -r 260 -jpeg` 渲页、`mediakit-cli image image-ocr` 识别、并发 6、40 页一批，支持断点续跑；260dpi 是这套 PDF 的尺寸上限，300dpi 短边超 2160 会被拒。因此「出版本未覆盖」的 167 条集中在第 2 册后半到第 4 册，额度恢复重跑即可补齐，不用重新对一遍。工具是 `tools/扫描对照.py`（`--scan` 指 OCR 目录或单个 txt，`--fill` 回填，`--fill-missing` 只补空位）。
+第 1 册 321 页全做完；第 2 册做到 160 页，其中 127–160 是空页；第 3、4 册未开始。卡在 MediaKit OCR 免费额度，2026-12-28 18:47 恢复即可续跑。逐页文本在 `来源/zhuhai/ocr/第N册_ocr.txt`，管线是 `来源/zhuhai/ocr_pipeline.py`：`pdftoppm -r 260 -jpeg` 渲页、`mediakit-cli image image-ocr` 识别、并发 6、40 页一批，支持断点续跑；260dpi 是这套 PDF 的尺寸上限，300dpi 短边超 2160 会被拒。因此「出版本未覆盖」的 167 条集中在第 2 册后半到第 4 册，额度恢复重跑即可补齐，不用重新对一遍。工具是 `tools/cli.py scan`（`--scan` 指 OCR 目录或单个 txt，`--apply` 回填，`--only-missing` 只补空位）。
 
 ## 卷首「内容简介」
 

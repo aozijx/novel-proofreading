@@ -21,8 +21,9 @@
 小说校对/
 ├── README.md              # 本文件：仓库约定
 ├── docs/                  # 数据模型、构建管线、前端契约
-├── tools/                 # 构建与校验脚本、schema、类型词表
-├── scripts/               # 通用小工具：自检、重抓起点、转码、合并来源全文、导出 CRLF
+├── tools/                 # 工程层：cli.py 入口 + lib/（共享库）+ build/（构建与单页）
+│                          #           + check/（校验）+ ops/（定位、复核、对照）+ schemas/
+├── scripts/               # 外部边界：重抓起点、转码、合并来源全文、导出 CRLF
 └── <书名>/
     ├── 《书名》作者.txt     # 正文
     ├── book.json           # 书目配置：slug、封面、四份输入的位置
@@ -88,8 +89,8 @@
 `.gitattributes` 管换行，`.editorconfig` 管编码与缩进，编辑器保存时自动照做。提交前跑一遍自检：
 
 ```bash
-python3 scripts/自检.py              # 查全仓库：CRLF、BOM、非 UTF-8
-python3 scripts/自检.py --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要 git diff 复核
+python3 tools/cli.py check hygiene              # 查全仓库：CRLF、BOM、非 UTF-8
+python3 tools/cli.py check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要 git diff 复核
 ```
 
 另外四个小工具按需用：`scripts/抓起点免费章.py`（重抓起点免费章，正文不入库）、`scripts/转码GBK.py`（GBK 文本转 UTF-8）、`scripts/合并来源全文.py`（逐章 txt 拼全文）、`scripts/导出CRLF.py`（给阅读器导出副本，副本不入库）。都带 `--help`。
@@ -99,11 +100,12 @@ python3 scripts/自检.py --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/数据模型.md`。
 
 ```bash
-python3 tools/validate_data.py              # 先校验三表自身
-python3 tools/build_data.py <书名>           # 构建一本；留空则重建全部
-python3 tools/validate.py --all             # 校验产物、源摘要与前端
-python3 tools/自测.py --build                # 重建后查产物不变量（定位/对照/统计自洽）
+python3 tools/cli.py check pre      # 构建前：三表自身 + 编码换行
+python3 tools/cli.py build <书名>    # 构建一本；留空则重建全部
+python3 tools/cli.py check all      # 构建后：三表 + 产物 + 前端 + 不变量
 ```
+
+各命令的参数、退出码、以及「什么逻辑进 tools/、什么留在 scripts/」的切分，见 `tools/README.md`。
 
 产物只写一处：`web/data/<slug>/`，站点与数据同根，没有第二份副本。把 `web/` 当站点根就能打开审阅台：
 
