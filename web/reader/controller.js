@@ -20,6 +20,7 @@ import {
   togglePanel,
   toggleSettings,
   toggleFocus,
+  restoreFocus,
   syncPanels,
   requestSensitive,
   resetSettings,
@@ -178,6 +179,7 @@ window.addEventListener("keydown", (event) => {
 
 export function startReader() {
   syncPanels();
+  restoreFocus();
   applyReaderSettings();
   loadRoute();
 }

@@ -2,12 +2,29 @@
 import { dom, state, announce, SETTINGS_KEY, DEFAULT_SETTINGS, FONT_MIN, FONT_MAX } from "./store.js";
 
 const NUMERIC_SETTINGS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing", "paragraphGap"]);
+const FOCUS_KEY = "proofread:reader-focus";
 
 function persistSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
   } catch {
     // 无痕模式仅保留当次设置。
+  }
+}
+
+function readFocus() {
+  try {
+    return localStorage.getItem(FOCUS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function persistFocus(active) {
+  try {
+    localStorage.setItem(FOCUS_KEY, active ? "1" : "0");
+  } catch {
+    // 无痕模式仅保留当次状态。
   }
 }
 
@@ -100,6 +117,7 @@ export function setFocus(active, silent = false) {
   const was = dom.workspace.classList.contains("focus-mode");
   dom.workspace.classList.toggle("focus-mode", active);
   syncFocusButtons(active);
+  persistFocus(active);
   if (!silent && was !== active) {
     announce(active ? "已进入专注阅读，两侧栏收起。" : "已退出专注阅读。");
   }
@@ -107,6 +125,12 @@ export function setFocus(active, silent = false) {
 
 export function toggleFocus() {
   setFocus(!dom.workspace.classList.contains("focus-mode"));
+}
+
+export function restoreFocus() {
+  const active = readFocus();
+  dom.workspace.classList.toggle("focus-mode", active);
+  syncFocusButtons(active);
 }
 
 export function closeSettings() {
