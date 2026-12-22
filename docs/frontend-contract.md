@@ -81,7 +81,7 @@ web/data/
 | 章 | `file` | 分片相对路径，前端直接拼 `data/<slug>/` 请求 |
 | 章 | `event_count` | 本章事件数 |
 
-卷索引不再单独出文件，`index.json` 一次给全章节目录（旧版 `volumes/<id>/index.json` 已废弃，构建会删掉残留）。
+卷索引只出在 `index.json` 的 `volumes[].chapters` 里，`volumes/<id>/` 下只有章节分片，没有卷级索引文件。
 
 ### stats
 

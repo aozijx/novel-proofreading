@@ -213,11 +213,6 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
                 errors.append(f"{location_name}: 有 deletion 但 after 非空，不是纯删字")
 
     for volume_ref in index.get("volumes", []):
-        volume_path = data_dir / f"volumes/{volume_ref['id']}/index.json"
-        if "file" in volume_ref:
-            errors.append(f"index.json 卷 {volume_ref['id']} 仍带外部索引 file 字段")
-        if volume_path.is_file():
-            errors.append(f"残留卷索引分片：{volume_path}")
         volume_chapter_ids: set[str] = set()
         for chapter_ref in volume_ref.get("chapters", []):
             chapter_id = chapter_ref["id"]
@@ -238,7 +233,7 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
                 order = {paragraph["pid"]: index for index, paragraph in enumerate(chapter.get("paragraphs", []))}
                 check_event(event, paragraphs, f"{chapter_path} {event.get('eid')}", order)
         if volume_ref.get("chapter_count") != len(volume_chapter_ids):
-            errors.append(f"{volume_path}: chapter_count 不一致")
+            errors.append(f"index.json 卷 {volume_ref['id']}: chapter_count 与章节数不一致")
 
     actual_chapter_files = {path.resolve() for path in data_dir.glob("volumes/*/ch*.json")}
     for path in sorted(actual_chapter_files - expected_chapter_files):

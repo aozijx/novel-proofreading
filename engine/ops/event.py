@@ -81,12 +81,30 @@ def write_csv(path: Path, fields: list[str], rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def parse_span(text: str) -> tuple[int, int]:
+    """解析 `开始:结束`，半开区间，偏移从段落首字算 0。
+
+    只收冒号：区间是半开的，`12-14` 容易被读成「12 到 14 都含」，与产物里
+    `[start, end)` 的表达也不一致。
+    """
+    if ":" not in text:
+        raise SystemExit(f"区间写成 开始:结束（如 12:14，半开不含 end），收到 {text!r}")
+    start_text, _, end_text = text.partition(":")
+    try:
+        start, end = int(start_text), int(end_text)
+    except ValueError:
+        raise SystemExit(f"区间两端都应是整数，收到 {text!r}") from None
+    if start < 0 or end <= start:
+        raise SystemExit(f"区间需满足 0 <= start < end，收到 {text!r}")
+    return start, end
+
+
 def cmd_id(args) -> None:
     row = {"chapter_id": args.chapter or (args.pid or "").rsplit("-p", 1)[0],
            "paragraph_id": args.pid or "", "before_text": args.before or "",
            "after_text": args.after or "", "subcategory": args.subcategory or ""}
     if args.span:
-        start, end = (int(x) for x in args.span.replace("-", ":").split(":"))
+        start, end = parse_span(args.span)
         row["start_offset"], row["end_offset"] = start, end
     eid, did = ids_for([row])[0]
     print(f"{eid}\t{did}\t{canonical(payload_of(row, 0))}")
@@ -152,7 +170,7 @@ def main(argv: list[str] | None = None) -> None:
     p_id.add_argument("book")
     p_id.add_argument("--chapter", default="")
     p_id.add_argument("--pid", default="")
-    p_id.add_argument("--span", default="")
+    p_id.add_argument("--span", default="", help="改动区间，写成 开始:结束（半开，如 12:14）")
     p_id.add_argument("--before", default="")
     p_id.add_argument("--after", default="")
     p_id.add_argument("--subcategory", default="")

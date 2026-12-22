@@ -179,7 +179,7 @@ python3 engine/cli.py event regen 夜明珠 --apply    # 两边相等才落盘
 
 | 子命令 | 参数 | 说明 |
 |---|---|---|
-| `id` | `book`、`--chapter`、`--pid`、`--span 开始:结束`（`10-12` 也收）、`--before`、`--after`、`--subcategory` | 按内容铸 ID，只打印 |
+| `id` | `book`、`--chapter`、`--pid`、`--span 开始:结束`（半开区间，如 `12:14`，只认冒号）、`--before`、`--after`、`--subcategory` | 按内容铸 ID，只打印 |
 | `add` | `book`、`--json`（必填，事件各列）、`--status`（默认 `approved`）、`--apply` | 追加一条事件 + 对应决策 |
 | `regen` | `book`（留空＝全部）、`--apply` | 整表重铸 ID；默认干跑 |
 
