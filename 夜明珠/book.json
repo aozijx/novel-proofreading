@@ -12,8 +12,8 @@
     "review_csv": "review/review_decisions.csv"
   },
   "reference_labels": {
-    "original": "原始版本",
-    "isyd": "爱上阅读（144 章网络本）",
-    "local_manuscript": "本地原稿"
+    "zhuhai": "珠海版出版扫描（四册）",
+    "zxc": "知轩藏书全本 TXT",
+    "huaben": "话本转载本（起点连载转载，唯一含番外）"
   }
 }
