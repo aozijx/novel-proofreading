@@ -239,7 +239,7 @@ web/data/
 | 字段 | 说明 |
 |---|---|
 | `schema_version` | 产物结构版本 |
-| `build_version` | 构建工具的指纹（`engine/build/assemble.py` + `schemas/*.json` + `category_map.json` 的内容哈希，8 位），改了工具自动变，不靠人记着加一 |
+| `build_version` | 构建工具的指纹（`engine/lib/*.py` + `engine/build/*.py` + `schemas/*.json` + `category_map.json` 的内容哈希，8 位），改了工具自动变，不靠人记着加一 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |
@@ -278,4 +278,4 @@ web/data/
 
 ## 前端只读，决策回写在表里
 
-审阅台不提供写接口：改决策要改 `review/review_decisions.csv`，重跑 `engine/build/assemble.py`。要做「网页点按钮改状态」，得另加本地写服务或导出后合并，当前没有。
+审阅台不提供写接口：改决策要改 `review/review_decisions.csv`，重跑 `python3 engine/cli.py build`。要做「网页点按钮改状态」，得另加本地写服务或导出后合并，当前没有。

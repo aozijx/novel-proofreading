@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from .const import BASIS_BY_STATUS, LONG_TEXT
+from .reference import label_of, official_of
 
 def labels_of(category_map: dict[str, Any]) -> dict[str, dict[str, str]]:
     labels = category_map.get("labels") or {}
@@ -96,3 +97,40 @@ def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, 
         "reference_official": False,
         "reference_text": reference_text or None,
     }
+
+
+def assemble_events(
+    rows: list[dict[str, str]],
+    decisions: dict[str, dict[str, str]],
+    labels: dict[str, dict[str, str]],
+    book: dict[str, Any],
+    chapter_by_id: dict[str, dict[str, Any]],
+    add_issue: Any,
+) -> list[dict[str, Any]]:
+    """events.csv 每行配上决策、来源标签与记录位置，铸成事件对象。"""
+    events: list[dict[str, Any]] = []
+    for row_number, row in enumerate(rows, start=2):
+        decision = decisions.get(row["event_id"])
+        if decision is None:
+            raise ValueError(f"events.csv 第 {row_number} 行的事件 {row['event_id']} 没有对应决策")
+        event = make_event(row, decision, labels)
+        source_chapter = chapter_by_id.get(row["chapter_id"] or "", {})
+        # 记录时的卷与章名原样留存：章节改了归属或拆并，事件仍能追回当时的写法
+        event["location"]["volume_id"] = source_chapter.get("volume_id", "")
+        event["source"] = {
+            "origin": "events.csv",
+            "row": row_number,
+            "chapter": source_chapter.get("title", ""),
+            "raw_type": event["problem"]["category"]["primary"] + "·" + event["problem"]["category"]["secondary"],
+        }
+        if row["reference_source"]:
+            event["reference_source_id"] = row["reference_source"]
+            event["reference_label"] = label_of(book, row["reference_source"])
+            event["reference_official"] = official_of(book, row["reference_source"])
+        if not decision.get("status"):
+            add_issue(event, "status", "决策状态为空")
+        events.append(event)
+    orphans = set(decisions) - {event["eid"] for event in events}
+    if orphans:
+        raise ValueError(f"review_decisions.csv 有 {len(orphans)} 条决策找不到事件：{sorted(orphans)[:5]}")
+    return events

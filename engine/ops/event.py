@@ -26,11 +26,11 @@ from __future__ import annotations
 
 from pathlib import Path
 import argparse
-import csv
 import hashlib
 import json
 
-REPO = Path(__file__).resolve().parents[2]
+from ..lib.io import read_csv_fields, read_json, write_csv
+from ..lib.paths import discover_books, resolve_book
 
 IDENTITY_FIELDS = (
     "chapter_id", "paragraph_id", "start_offset", "end_offset",
@@ -63,22 +63,9 @@ def ids_for(rows: list[dict]) -> list[tuple[str, str]]:
 
 
 def book_paths(book: str) -> tuple[Path, Path]:
-    book_dir = REPO / book
-    meta = json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
+    book_dir = resolve_book(book)
+    meta = read_json(book_dir / "book.json")
     return book_dir / meta["sources"]["events_csv"], book_dir / meta["sources"]["review_csv"]
-
-
-def read_csv(path: Path) -> tuple[list[str], list[dict]]:
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        return list(reader.fieldnames or []), list(reader)
-
-
-def write_csv(path: Path, fields: list[str], rows: list[dict]) -> None:
-    with path.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
 
 
 def parse_span(text: str) -> tuple[int, int]:
@@ -112,8 +99,8 @@ def cmd_id(args) -> None:
 
 def cmd_add(args) -> None:
     events_path, review_path = book_paths(args.book)
-    fields, rows = read_csv(events_path)
-    _, decisions = read_csv(review_path)
+    fields, rows = read_csv_fields(events_path)
+    _, decisions = read_csv_fields(review_path)
     new_row = {key: "" for key in fields}
     new_row.update(json.loads(args.json))
     new_row["event_id"] = ""
@@ -121,7 +108,7 @@ def cmd_add(args) -> None:
     ids = ids_for(rows)
     eid, did = ids[-1]
     new_row["event_id"] = eid
-    fields_r, decisions = read_csv(review_path)
+    fields_r, decisions = read_csv_fields(review_path)
     decisions.append({"decision_id": did, "event_id": eid, "status": args.status or "approved",
                       "action_override": "", "final_text": "", "reviewer": "", "decided_at": "",
                       "note": "", "priority": "normal",
@@ -138,8 +125,8 @@ def cmd_add(args) -> None:
 def cmd_regen(args) -> None:
     for book in ([args.book] if args.book else [path.name for path in discover_books()]):
         events_path, review_path = book_paths(book)
-        fields, rows = read_csv(events_path)
-        fields_r, decisions = read_csv(review_path)
+        fields, rows = read_csv_fields(events_path)
+        fields_r, decisions = read_csv_fields(review_path)
         ids = ids_for(rows)
         mapping = {}
         changed = 0

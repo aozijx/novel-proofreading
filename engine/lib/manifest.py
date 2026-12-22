@@ -7,7 +7,7 @@ import hashlib
 import json
 
 from .const import SCHEMA_VERSION
-from .paths import BUILD_VERSION
+from .buildmeta import BUILD_VERSION
 
 def source_manifest(
     book_dir: Path,

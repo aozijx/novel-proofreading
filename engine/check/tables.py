@@ -8,17 +8,17 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
-import csv
-import json
 
-ROOT = Path(__file__).resolve().parents[2]
-REGISTRY = ROOT / "engine/category_map.json"
+from ..lib.io import read_csv, read_json
+from ..lib.paths import ENGINE, discover_books
+
+REGISTRY = ENGINE / "category_map.json"
 REFERENCE_STATUSES = {"matched", "also_wrong", "unavailable", "none", "editorial"}
 
 
 def load_vocabulary() -> tuple[set[str], set[str]]:
     """类型词表来自 category_map.json：新增类型只改数据文件。"""
-    labels = json.loads(REGISTRY.read_text(encoding="utf-8")).get("labels", {})
+    labels = read_json(REGISTRY).get("labels", {})
     return set(labels.get("primary", {})), set(labels.get("secondary", {}))
 
 
@@ -36,17 +36,20 @@ EXEC_RULES = {
 }
 
 
-def read(path: Path) -> list[dict[str, str]]:
-    with path.open(encoding="utf-8-sig", newline="") as handle:
-        return list(csv.DictReader(handle))
+def load_tables(book_dir: Path) -> tuple[list[dict[str, str]], list[dict[str, str]], list[dict[str, str]]]:
+    """按 book.json 声明的三表路径读取，不假设固定文件名。"""
+    sources = read_json(book_dir / "book.json")["sources"]
+    return (
+        read_csv(book_dir / sources["chapters_csv"]),
+        read_csv(book_dir / sources["events_csv"]),
+        read_csv(book_dir / sources["review_csv"]),
+    )
 
 
 def check_book(book_dir: Path) -> list[str]:
     errors: list[str] = []
     CATEGORY_CODES, SUBCATEGORY_CODES = load_vocabulary()
-    chapters = read(book_dir / "ledger" / "chapters.csv")
-    events = read(book_dir / "ledger" / "events.csv")
-    decisions = read(book_dir / "review/review_decisions.csv")
+    chapters, events, decisions = load_tables(book_dir)
 
     chapter_ids: list[str] = []
     for index, row in enumerate(chapters, start=1):
@@ -118,7 +121,7 @@ def check_book(book_dir: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     total = 0
-    for book_dir in sorted(path.parent for path in ROOT.glob("*/book.json")):
+    for book_dir in discover_books():
         errors = check_book(book_dir)
         if errors:
             total += len(errors)
@@ -126,9 +129,7 @@ def main(argv: list[str] | None = None) -> int:
             for error in errors[:30]:
                 print("  -", error)
             continue
-        chapters = read(book_dir / "ledger" / "chapters.csv")
-        events = read(book_dir / "ledger" / "events.csv")
-        decisions = read(book_dir / "review/review_decisions.csv")
+        chapters, events, decisions = load_tables(book_dir)
         print(
             f"[通过] {book_dir.name}：chapters={len(chapters)}，events={len(events)}，decisions={len(decisions)}，"
             f"by_status={dict(sorted(Counter(row['status'] for row in decisions).items()))}，"

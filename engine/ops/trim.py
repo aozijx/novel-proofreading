@@ -14,12 +14,11 @@ from __future__ import annotations
 
 from pathlib import Path
 import argparse
-import csv
 import jieba
-import json
 
+from ..build.inputs import load_book, load_chapters
 from ..config import get
-from ..lib.text import parse_main_text
+from ..lib.io import read_csv_fields, write_csv
 
 jieba.setLogLevel(60)
 jieba.initialize()
@@ -75,21 +74,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     book_dir = Path(args.book)
-    book = json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
-    main_text = (book_dir / book["sources"]["main_text"]).read_text(encoding="utf-8-sig")
-    _volumes, chapters = parse_main_text(book, main_text)
-    rows = list(csv.DictReader((book_dir / book["sources"]["chapters_csv"]).open(encoding="utf-8-sig")))
-    for index, (chapter, row) in enumerate(zip(chapters, rows), start=1):
-        prefix = f"ch{index:03d}-p"
-        for paragraph in chapter["paragraphs"]:
-            if paragraph["pid"].startswith(prefix):
-                paragraph["pid"] = row["chapter_id"] + "-p" + paragraph["pid"][len(prefix):]
-        chapter["id"] = row["chapter_id"]
-    by_id = {chapter["id"]: chapter for chapter in chapters}
+    book = load_book(book_dir)
+    by_id = load_chapters(book_dir, book)[2]
 
     path = book_dir / book["sources"]["events_csv"]
-    events = list(csv.DictReader(path.open(encoding="utf-8-sig")))
-    fields = list(events[0].keys())
+    fields, events = read_csv_fields(path)
     changed = 0
     shown = 0
     for event in events:
@@ -143,10 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.apply:
         print("（只报告，未写回；确认后加 --apply）")
         return 0
-    with path.open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(events)
+    write_csv(path, fields, events)
     return 0
 
 

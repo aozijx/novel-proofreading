@@ -8,9 +8,38 @@ import hashlib
 import json
 import shutil
 
+def read_json(path: Path) -> Any:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def read_csv(path: Path) -> list[dict[str, str]]:
     with path.open(encoding="utf-8-sig", newline="") as handle:
         return list(csv.DictReader(handle))
+
+
+def read_csv_fields(path: Path) -> tuple[list[str], list[dict[str, str]]]:
+    """连表头一起读：需要整表重写时用，列序保持文件原样。"""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        return list(reader.fieldnames or []), list(reader)
+
+
+def write_csv(path: Path, fields: list[str], rows: list[dict[str, str]]) -> None:
+    """整表覆写：UTF-8 BOM、LF，与台账现有格式一致。"""
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def append_csv(path: Path, fields: list[str], rows: list[dict[str, str]]) -> None:
+    """追加：文件已存在就不再写表头，避免中途多出一行列名。"""
+    exists = path.exists()
+    with path.open("a", encoding="utf-8-sig" if not exists else "utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, lineterminator="\n")
+        if not exists:
+            writer.writeheader()
+        writer.writerows(rows)
 
 
 def read_header(path: Path) -> list[str]:

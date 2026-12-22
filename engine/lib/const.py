@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 SCHEMA_VERSION = "2.0.0"
-# 载荷契约的人为语义版本；构建工具自身的版本由内容算（见 lib.paths.build_fingerprint）
+# 载荷契约的人为语义版本；构建工具自身的版本由内容算（见 lib.buildmeta.build_fingerprint）
 
 NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两"
 CHAPTER_RE = re.compile(rf"^(?:第[{NUMBER_CHARS}]+章|[{NUMBER_CHARS}]+章)(?:$|[：: 　])")

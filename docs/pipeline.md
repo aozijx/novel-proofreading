@@ -108,7 +108,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 三个版本各管一件事，别混：
 
 - `schema_version`（`2.0.0`）：载荷**契约**的人为语义版本，字段增删改、含义变了才动它。
-- `build_version`：**构建工具**的指纹，`engine/build/assemble.py`、`engine/schemas/*.json`、`engine/category_map.json` 三段内容一起哈希取前 8 位。改工具就自动变，不需要手记「提到几了」；`cli.py check products` 拿它跟产物比，脚本改了没重建会直接报「构建工具已变，需要重建」。
+- `build_version`：**构建工具**的指纹，`engine/lib/*.py`、`engine/build/*.py`、`engine/schemas/*.json`、`engine/category_map.json` 的内容一起哈希取前 8 位。改工具就自动变，不需要手记「提到几了」；`cli.py check products` 拿它跟产物比，脚本改了没重建会直接报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下。
 
 `data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位，`book` 是 `book.json` 全文、`sources` 是四份输入的 `path/bytes/sha256`，`build_flags`（目前只有 `only_with_events`）也在里面——同一份源用两种模式构建出来的分片内容不同，版本号必须跟着变，否则浏览器会拿旧分片凑新索引。源不动，重建产物不变、`generated_at` 也不变——构建是幂等的（实测二次构建写入 0 个文件）。
@@ -126,9 +126,9 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 然后在 `events.csv` 里写 `sensitive_compliance,personal_information`。构建与校验自动认得，无需改代码（已实测：加类型后 `cli.py check tables` 与 `cli.py build` 均通过，产物显示「敏感合规·个人信息」）。
 
-**加一列**：往 CSV 加列不打断构建；若要进 JSON，才需要在 `engine/build/assemble.py` 里加映射，并同步 `engine/schemas/event.schema.json`。
+**加一列**：往 CSV 加列不打断构建；若要进 JSON，才需要在 `engine/lib/events.py` 的 `make_event` 里加映射，并同步 `engine/schemas/event.schema.json`。
 
-**加一本书**：新建 `<书名>/`，放正文 + `book.json` + `ledger/` + `review/`（有参照本再加 `reference/`），跑 `engine/build/assemble.py`。`books.json` 自动收录。
+**加一本书**：新建 `<书名>/`，放正文 + `book.json` + `ledger/` + `review/`（有参照本再加 `reference/`），跑 `python3 engine/cli.py build`。`books.json` 自动收录。
 
 **加一个参照来源**：`book.json` 的 `reference_sources` 加 `"qidian_x": {"label": "起点新版", "official": false}`，事件里 `reference_source` 写该键即可；参照本原件放 `reference/qidian_x/`（目录名用同一个键），只读、不入构建。网文正版与实体出版版可以并存，两条都写 `official: true`，靠 `label` 区分。
 

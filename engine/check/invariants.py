@@ -16,7 +16,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 
-from ..lib.paths import DATA, read_json
+from ..lib.io import read_json
+from ..lib.paths import DATA
 
 
 INDEX_BUDGET = 120 * 1024

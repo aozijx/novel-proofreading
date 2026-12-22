@@ -14,35 +14,24 @@ from __future__ import annotations
 
 from pathlib import Path
 import argparse
-import csv
-import json
 import sys
 
+from ..build.inputs import load_book, load_chapters
 from ..config import get
-from ..lib.text import parse_main_text
+from ..lib.io import read_csv
 
 
 def load_chapter(book_dir: Path, chapter_id: str) -> tuple[dict, dict]:
-    book = json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
-    main_text = (book_dir / book["sources"]["main_text"]).read_text(encoding="utf-8-sig")
-    _volumes, parsed = parse_main_text(book, main_text)
-    rows = list(csv.DictReader((book_dir / book["sources"]["chapters_csv"]).open(encoding="utf-8-sig")))
-    for index, (chapter, row) in enumerate(zip(parsed, rows), start=1):
-        if row["chapter_id"] != chapter_id:
-            continue
-        prefix = f"ch{index:03d}-p"
-        for paragraph in chapter["paragraphs"]:
-            if paragraph["pid"].startswith(prefix):
-                paragraph["pid"] = chapter_id + "-p" + paragraph["pid"][len(prefix):]
-        chapter["title"] = row["title"]
-        chapter["chapter_no"] = row["chapter_no"]
-        return chapter, book
-    raise SystemExit(f"章节表里没有 {chapter_id}")
+    """按章 ID 取解析后的章节；章 ID 与正文的对应由构建输入统一维护。"""
+    book = load_book(book_dir)
+    chapter = load_chapters(book_dir, book)[2].get(chapter_id)
+    if chapter is None:
+        raise SystemExit(f"章节表里没有 {chapter_id}")
+    return chapter, book
 
 
 def find_event(book_dir: Path, event_id: str) -> dict:
-    path = book_dir / "ledger" / "events.csv"
-    for row in csv.DictReader(path.open(encoding="utf-8-sig")):
+    for row in read_csv(book_dir / "ledger" / "events.csv"):
         if row["event_id"] == event_id:
             return row
     raise SystemExit(f"events.csv 里没有 {event_id}")

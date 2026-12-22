@@ -93,6 +93,39 @@ def make_compare(
     }
 
 
+def attach_compare(event: dict[str, Any], chapter_by_id: dict[str, dict[str, Any]]) -> None:
+    """给一条事件配长段对照：本地侧取整段正文，参照摘录去掉省略号后对齐窗口。
+
+    只处理段落级事件；本地与参照只差缩进/空白时不写对照，避免空对照灌水。
+    """
+    if event["type"] == "short":
+        return
+    reference_text = event.get("reference_text")
+    if not reference_text or reference_text == event["change"]["before"]:
+        return
+    # 补入类事件改前为空，本地侧取改后，避免对照出现「本地空、起点有全文」
+    local_side = event["change"]["before"] or event["change"]["after"]
+    # 「修改前后」只留改动本身，长段对照要的是整段，否则会拿八个字去对起点一整段
+    place = event.get("location") or {}
+    owner = chapter_by_id.get(place.get("chapter_id") or "")
+    if place.get("pid") and owner:
+        whole = next((item["text"] for item in owner["paragraphs"] if item["pid"] == place["pid"]), "")
+        if len(whole) > len(local_side):
+            local_side = whole
+    # 摘录两端的「…」是省略记号：剥掉后再比对，本地段收到对应的窗口
+    head_elided, reference_core, tail_elided = split_elision(reference_text)
+    span = (event.get("location") or {}).get("span")
+    local_side = align_base_window(local_side, reference_core, head_elided, tail_elided, span[0] if span else None)
+    if reference_core.strip() == local_side.strip():
+        return
+    event["compares"] = make_compare(
+        event,
+        local_side,
+        reference_core or reference_text,
+        {"head": head_elided, "tail": tail_elided},
+    )
+
+
 def mark_conflicts(events: list[dict[str, Any]], add_issue: Any) -> None:
     by_paragraph: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for event in events:
@@ -139,3 +172,13 @@ def mark_conflicts(events: list[dict[str, Any]], add_issue: Any) -> None:
                     "related_event_ids": [eid for eid in eids if eid != event["eid"]],
                 }
                 add_issue(event, "conflict", "与同一段落内其他事件的 span 重叠，需确认修改顺序")
+
+
+def collect_compares(events: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """把事件上的对照摘下来，按 compare_id 去重成产物目录。"""
+    compares: dict[str, dict[str, Any]] = {}
+    for event in events:
+        compare = event.pop("compares", None)
+        if compare:
+            compares[compare["compare_id"]] = compare
+    return compares

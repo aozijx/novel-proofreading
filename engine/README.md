@@ -40,7 +40,10 @@ engine/
 ├── schemas/                # book.schema.json、event.schema.json
 ├── lib/                    # 共享库：无命令行，只被 build / check / ops 调用
 │   ├── const.py            #   字段清单、状态→依据映射、章卷正则、PARA_BREAK
-│   ├── paths.py            #   仓库根、产物目录、书目录解析、封面查找、来源识别、build_version 指纹
+│   ├── paths.py            #   仓库根、产物目录、书目录枚举与 slug/目录名解析
+│   ├── buildmeta.py        #   构建指纹与 build_version（只由构建代码/schema 内容算）
+│   ├── reference.py        #   参照来源：标签、正版标记、按路径猜 source id
+│   ├── cover.py            #   封面查找与首字占位
 │   ├── io.py               #   CSV 读写、JSON 紧凑写盘、内容摘要、封面转 webp、目录原子同步
 │   ├── text.py             #   正文解析：分卷、分章、分段、章内行号偏移
 │   ├── locate.py           #   事件定位：章 → 段 → 区间，区间收窄、纯删字标记
@@ -48,7 +51,9 @@ engine/
 │   ├── events.py           #   事件铸造：词表展开、决策合并、合规标注
 │   └── manifest.py         #   源摘要与 data_version
 ├── build/
-│   ├── assemble.py         # 构建：三表 + 正文 → web/data/<slug>/，再写 books.json
+│   ├── inputs.py           #   构建输入：book.json、正文、三表读取与章节对齐
+│   ├── payload.py          #   产物排版：统计、章分片、对照、索引、清单、封面
+│   ├── assemble.py         #   构建编排：输入 → 定位 → 对照 → 排盘 → 校验 → 同步
 │   └── single_page.py      # 单页导出：web/ → 一个自包含 HTML（数据 gzip + base85 内嵌）
 ├── check/
 │   ├── tables.py           # 三表自身：表头、ID、引用、重复、状态机

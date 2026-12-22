@@ -3,6 +3,9 @@
 词级看不出的问题（「骑兵顺着」比「名兵顺着」通顺）只有放到整句里才现形，
 所以复核单位取「句」：本地正文的一句 + 来源对应的一句 + 这条事件改了什么。
 
+判定以台账的 reference_status 为准：那是人对照来源写下的结论，
+这里只把它翻成一句话，不再用字符串替换拼「改前句」去猜。
+
 用法：
     python3 engine/cli.py review 穷鬼的上下两千年                 # 直接看
     python3 engine/cli.py review 夜明珠 -o /tmp/review.csv          # 要存盘才给 -o
@@ -10,35 +13,28 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 import argparse
-import csv
 import glob
-import json
 import re
 
-from ..lib.text import parse_main_text
+from ..build.inputs import load_book, load_chapters
+from ..lib.io import append_csv, read_csv
+from ..lib.paths import resolve_book
 
 SENT_END = "。！？…"
+
+VERDICT_BY_STATUS = {
+    "matched": "与来源一致",
+    "also_wrong": "来源同误（本条是有意订正）",
+    "unavailable": "来源无对照",
+    "none": "来源无对照",
+}
 
 
 def norm(text: str) -> str:
     return re.sub(r"[\s\u3000]", "", text)
-
-
-def load_chapters(book_dir: Path):
-    book = json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
-    main_text = (book_dir / book["sources"]["main_text"]).read_text(encoding="utf-8-sig")
-    _volumes, chapters = parse_main_text(book, main_text)
-    rows = list(csv.DictReader((book_dir / book["sources"]["chapters_csv"]).open(encoding="utf-8-sig")))
-    for index, (chapter, row) in enumerate(zip(chapters, rows), start=1):
-        prefix = f"ch{index:03d}-p"
-        for paragraph in chapter["paragraphs"]:
-            if paragraph["pid"].startswith(prefix):
-                paragraph["pid"] = row["chapter_id"] + "-p" + paragraph["pid"][len(prefix):]
-        chapter["id"] = row["chapter_id"]
-        chapter["title"] = row["title"]
-    return chapters
 
 
 def sentence_at(text: str, at: int) -> str:
@@ -63,7 +59,7 @@ def load_reference(book_dir: Path) -> str:
     if not parts:
         list_path = book_dir / "reference" / "proofing-list.csv"
         if list_path.exists():
-            for row in csv.DictReader(list_path.open(encoding="utf-8-sig")):
+            for row in read_csv(list_path):
                 parts.append(row.get("上下文", ""))
     if not parts and (book_dir / "reference" / "qidian" / "index.csv").exists():
         raise SystemExit(
@@ -73,16 +69,26 @@ def load_reference(book_dir: Path) -> str:
     return norm("\n".join(parts))
 
 
+def verdict_of(status: str, sentence: str, reference: str) -> str:
+    """台账口径优先；没有口径时才看本地句是否原样出现在参照正文里。"""
+    mapped = VERDICT_BY_STATUS.get(status)
+    if mapped and (reference or mapped == "来源无对照"):
+        return mapped
+    if sentence and sentence in reference:
+        return "与来源一致"
+    return "来源无对照"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="cli.py review")
     parser.add_argument("book")
     parser.add_argument("-o", "--out", help="另存一份复核表 CSV")
     args = parser.parse_args(argv)
 
-    book_dir = Path(args.book)
-    chapters = {chapter["id"]: chapter for chapter in load_chapters(book_dir)}
+    book_dir = resolve_book(args.book)
+    chapters = {chapter["id"]: chapter for chapter in load_chapters(book_dir, load_book(book_dir))[1]}
     reference = load_reference(book_dir)
-    events = list(csv.DictReader((book_dir / "ledger" / "events.csv").open(encoding="utf-8-sig")))
+    events = read_csv(book_dir / "ledger" / "events.csv")
 
     rows = []
     for event in events:
@@ -92,17 +98,7 @@ def main(argv: list[str] | None = None) -> int:
         paragraph = next((item for item in chapter["paragraphs"] if item["pid"] == event["paragraph_id"]), None)
         if paragraph is None:
             continue
-        start = int(event["start_offset"])
-        sentence = sentence_at(paragraph["text"], start)
-        local = norm(sentence)
-        before, after = norm(event["before_text"]), norm(event["after_text"])
-        original = local.replace(after, before, 1) if after and after in local else local
-        if local and local in reference:
-            verdict = "与来源一致"
-        elif original and original in reference:
-            verdict = "来源同误（本条是有意订正）"
-        else:
-            verdict = "来源无对照"
+        sentence = sentence_at(paragraph["text"], int(event["start_offset"]))
         rows.append({
             "book": args.book,
             "event_id": event["event_id"],
@@ -110,19 +106,13 @@ def main(argv: list[str] | None = None) -> int:
             "sentence": sentence.strip(),
             "before": event["before_text"],
             "after": event["after_text"],
-            "verdict": verdict,
+            "verdict": verdict_of(event["reference_status"], norm(sentence), reference),
         })
 
-    from collections import Counter
     print(f"[句级复核] {args.book}：{len(rows)} 条", dict(Counter(row["verdict"] for row in rows)))
     if args.out:
         path = Path(args.out)
-        exists = path.exists()
-        with path.open("a", encoding="utf-8-sig" if not exists else "utf-8", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()), lineterminator="\n")
-            if not exists:
-                writer.writeheader()
-            writer.writerows(rows)
+        append_csv(path, list(rows[0].keys()), rows)
         print("写入", path)
     return 0
 

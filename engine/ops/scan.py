@@ -24,12 +24,13 @@ import argparse
 import csv
 import difflib
 import io
-import json
 import re
 
+from ..build.inputs import load_book, load_chapters
 from ..config import get
-from ..lib.paths import guess_reference_source, resolve_book
-from ..lib.text import parse_main_text
+from ..lib.io import read_csv, write_csv
+from ..lib.paths import resolve_book
+from ..lib.reference import guess_source
 
 HEADER = re.compile(r"HTTIME|BREED|SLICHT|NICHT|^[A-Z]{4,}[·\s]*\d{1,3}$")
 PAGE = re.compile(r"^#page\s+(\d+)\s*$")
@@ -188,27 +189,19 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     book_dir = resolve_book(args.book)
-    book = json.loads((book_dir / "book.json").read_text(encoding="utf-8"))
-    chapters = parse_main_text(book, (book_dir / book["sources"]["main_text"]).read_text(encoding="utf-8-sig"))[1]
-    ledger = list(csv.DictReader((book_dir / book["sources"]["chapters_csv"]).open(encoding="utf-8-sig")))
-    paragraphs = {}
-    for index, (chapter, row) in enumerate(zip(chapters, ledger), start=1):
-        prefix = f"ch{index:03d}-p"
-        for p in chapter["paragraphs"]:
-            pid = p["pid"]
-            if pid.startswith(prefix):
-                pid = row["chapter_id"] + "-p" + pid[len(prefix):]
-            paragraphs[pid] = p["text"]
+    book = load_book(book_dir)
+    chapters = load_chapters(book_dir, book)[1]
+    paragraphs = {p["pid"]: p["text"] for chapter in chapters for p in chapter["paragraphs"]}
 
     scan = Path(args.path)
-    source_id = args.source_id or guess_reference_source(book_dir, scan)
+    source_id = args.source_id or guess_source(book_dir, scan)
     if not source_id:
         raise SystemExit(f"认不出参照来源：{scan}\n用 --source-id 指定，或在 config.reference.source_hints 里加别名")
     paths = sorted(scan.glob("*.txt")) if scan.is_dir() else [scan]
     corpus, where, scan_raw, scan_raw_map = load_scan(paths)
     index = build_index(corpus)
 
-    events = list(csv.DictReader((book_dir / book["sources"]["events_csv"]).open(encoding="utf-8-sig")))
+    events = read_csv(book_dir / book["sources"]["events_csv"])
     out = []
     stat: Counter[str] = Counter()
     for row in events:
@@ -263,10 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         filled = fill_events(book_dir / book['sources']['events_csv'], out, args.min_ratio_fill, args.only_missing)
         print(f"[回填] 写入 {filled} 条（对齐率 ≥ {args.min_ratio_fill}，来源 {source_id}）")
     if args.out:
-        with open(args.out, "w", encoding="utf-8-sig", newline="") as fh:
-            writer = csv.DictWriter(fh, fieldnames=list(out[0].keys()), lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(out)
+        write_csv(Path(args.out), list(out[0].keys()), out)
         print(f"[写出] {args.out}")
     else:
         for row in out[:10]:

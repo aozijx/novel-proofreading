@@ -225,6 +225,10 @@ def place_events(
             event["location"]["status"] = "unresolved"
             add_issue(event, "paragraph_id", f"段落 {pid} 不在章节 {chapter['title']} 内")
         chapter["events"].append(event)
+    for event in events:
+        # 作者改稿：改前文本只存在于旧稿，正文已是改稿后的样子，不该记成「没定位到」
+        if event["change"].get("origin") == "author_revision" and event["location"]["status"] in ("chapter_only", "unassigned"):
+            event["location"]["status"] = "revised"
     return unassigned
 
 
