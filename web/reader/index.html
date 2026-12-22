@@ -156,10 +156,19 @@
         <span>段间距 <output data-output="paragraphGap"></output></span>
         <input type="range" data-setting="paragraphGap" min="0.8" max="2.4" step="0.1">
       </label>
-      <label class="reader-setting">
-        <span>文字颜色</span>
-        <input type="color" data-setting="color">
-      </label>
+      <div class="reader-setting">
+        <span>颜色</span>
+        <div class="reader-color-controls">
+          <label class="reader-color-field">
+            <span>文字</span>
+            <input type="color" data-setting="color" aria-label="文字颜色">
+          </label>
+          <label class="reader-color-field">
+            <span>背景</span>
+            <input type="color" data-setting="backgroundColor" aria-label="背景颜色">
+          </label>
+        </div>
+      </div>
       <button class="button secondary compact" type="button" data-action="reset-settings">恢复默认</button>
     </div>
   </aside>

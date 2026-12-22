@@ -210,14 +210,16 @@
 .reader-fab-button {
   min-width: 3.25rem;
   min-height: 2.25rem;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   color: var(--ink-soft);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-small);
+  border: 1px solid var(--line);
+  border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--shadow-dialog);
   cursor: pointer;
   font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
 }
 
 .reader-fab-button:hover {
@@ -236,12 +238,12 @@
   right: var(--space-4);
   bottom: 5.5rem;
   z-index: 19;
-  width: min(19rem, calc(100vw - 2rem));
+  width: min(20rem, calc(100vw - 2rem));
   max-height: calc(100dvh - var(--header-height) - 6rem);
-  padding: var(--space-4);
+  padding: 0;
   overflow-y: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
   background: var(--surface);
   box-shadow: var(--shadow-dialog);
   opacity: 0;
@@ -259,27 +261,34 @@
 }
 
 .reader-settings-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-block-end: var(--space-4);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper-deep);
 }
 
 .reader-settings-header h2 {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.05rem;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
 }
 
 .reader-settings-body {
   display: grid;
   gap: var(--space-3);
+  padding: var(--space-4);
 }
 
 .reader-setting {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   color: var(--ink-soft);
   font-size: 0.75rem;
 }
@@ -292,17 +301,127 @@
 }
 
 .reader-setting output {
-  color: var(--ink-faint);
+  min-width: 2.25rem;
+  padding: 0.0625rem 0.4375rem;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  background: var(--paper-deep);
+  font-size: 0.6875rem;
+  text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
-.reader-setting input,
 .reader-setting select {
+  appearance: none;
   width: 100%;
+  min-height: 2.125rem;
+  padding: 0 var(--space-8) 0 var(--space-3);
+  color: var(--ink);
+  border: 0;
+  border-radius: 0.5rem;
+  outline: none;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-faint) 50%),
+    linear-gradient(135deg, var(--ink-faint) 50%, transparent 50%);
+  background-position: calc(100% - 1.0625rem) 53%, calc(100% - 0.75rem) 53%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.reader-setting select:focus-visible {
+  outline: none;
+  background-color: var(--surface-hover);
 }
 
 .reader-setting input[type="range"] {
-  accent-color: var(--accent);
+  appearance: none;
+  width: 100%;
+  height: 1.25rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.reader-setting input[type="range"]::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.reader-setting input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: -0.375rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.reader-setting input[type="range"]::-moz-range-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.reader-setting input[type="range"]::-moz-range-progress {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.reader-setting input[type="range"]::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.reader-setting input[type="color"] {
+  width: 2rem;
+  height: 1.5rem;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.reader-color-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.reader-color-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.reader-setting input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.reader-setting input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+
+.reader-setting input[type="color"]::-moz-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+
+.reader-settings-body > .button {
+  width: 100%;
 }
 
 .reader-event-list {

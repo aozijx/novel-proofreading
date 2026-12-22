@@ -15,6 +15,10 @@ function currentInk() {
   return getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#252a27";
 }
 
+function currentBackground() {
+  return getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#fbfaf7";
+}
+
 function clampSettings() {
   const settings = state.settings;
   settings.fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round(Number(settings.fontSize) || DEFAULT_SETTINGS.fontSize)));
@@ -32,6 +36,8 @@ function syncSettingsControls() {
     const key = input.dataset.setting;
     if (key === "color") {
       input.value = settings.color || currentInk();
+    } else if (key === "backgroundColor") {
+      input.value = settings.backgroundColor || currentBackground();
     } else {
       input.value = String(settings[key] ?? DEFAULT_SETTINGS[key]);
     }
@@ -53,6 +59,7 @@ export function applyReaderSettings() {
   root.style.setProperty("--reader-letter-spacing", `${settings.letterSpacing}em`);
   root.style.setProperty("--reader-paragraph-gap", `${settings.paragraphGap}em`);
   root.style.setProperty("--reader-ink", settings.color || "var(--ink)");
+  root.style.setProperty("--reader-bg", settings.backgroundColor || "var(--surface)");
   syncSettingsControls();
 }
 

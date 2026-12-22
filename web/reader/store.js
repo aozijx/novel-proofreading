@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   letterSpacing: 0.015,
   paragraphGap: 1.25,
   color: "",
+  backgroundColor: "",
 });
 
 function readSettings() {
