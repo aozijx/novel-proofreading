@@ -1,8 +1,7 @@
-// 详情 · 修改前后：逐字 diff、换段记号与折叠
+// 修改前后展示组件：只接收 before/after/action，不读取事件业务结构
 import { diffTexts } from "../../shared/diff.js";
-import { element } from "../../shared/dom.js";
-import { formatNumber } from "../../shared/format.js";
-import { applyHangingIndent, sectionHeading } from "../shared.js";
+import { applyHangingIndent, element, sectionHeading } from "../../shared/dom.js";
+import { displayValue, formatNumber } from "../../shared/format.js";
 import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
 
 const PARA_BREAK = "⏎";
@@ -44,8 +43,6 @@ function appendDiffSide(container, operations, side) {
     return null;
   };
   for (const operation of operations) {
-    // 另一侧独有的字不属于这一侧：不画标记也不能当正文塞进来，
-    // 否则「地→的」这种一字替换两侧都会渲染成「地的」
     if (operation.type === "delete" && side !== "left") continue;
     if (operation.type === "insert" && side !== "right") continue;
     const className = markFor(operation);
@@ -75,54 +72,57 @@ function renderChangeBlock(label, value, kind, operations, side) {
   return block;
 }
 
-export function renderChangeSection(event, hidden) {
+export function renderDiffView({
+  before = "",
+  after = "",
+  action = "",
+  hidden = false,
+  compact = false,
+  heading = "修改前后",
+  beforeLabel = "本地 / 修改前",
+  afterLabel = "修改后 / 当前",
+}) {
+  if (compact) {
+    const change = element("div", "inspector-change");
+    change.append(
+      element("p", "inspector-value", hidden ? SENSITIVE_PLACEHOLDER : displayValue(before)),
+      element("span", "inspector-arrow", "→"),
+      element("p", "inspector-value", hidden ? SENSITIVE_PLACEHOLDER : displayValue(after)),
+    );
+    return change;
+  }
+
   const section = element("section", "detail-section");
-  section.append(sectionHeading("修改前后"));
-  const beforeEmpty = !event.change.before;
-  const afterEmpty = !event.change.after;
+  section.append(sectionHeading(heading));
+  const beforeEmpty = !before;
+  const afterEmpty = !after;
   if (beforeEmpty && afterEmpty) {
     section.append(element("div", "notice", "整段或全书级调整，正文没有对应的修改片段。"));
     return section;
   }
   const grid = element("div", beforeEmpty || afterEmpty ? "change-grid single" : "change-grid");
-  // 两侧都有内容才做逐字 diff：改前的删字标删除线，改后的新字标插入线
-  const operations = !hidden && !beforeEmpty && !afterEmpty ? diffTexts(event.change.before, event.change.after) : null;
+  const operations = !hidden && !beforeEmpty && !afterEmpty ? diffTexts(before, after) : null;
   if (beforeEmpty || afterEmpty) {
-    // 单侧文本：另一侧没有字可摆，给一句实话，不要拿正文冒充改前
-    const placeholder = afterEmpty && event.change.action === "replace"
+    const placeholder = afterEmpty && action === "replace"
       ? "（删除）"
-      : afterEmpty && event.change.action === "retain"
+      : afterEmpty && action === "retain"
         ? "（保留原文）"
         : "（无）";
     grid.append(
-      renderChangeBlock(
-        "本地 / 修改前",
-        hidden ? SENSITIVE_PLACEHOLDER : event.change.before || placeholder,
-        "before",
-        null,
-        "left",
-      ),
-      renderChangeBlock(
-        "修改后 / 当前",
-        hidden ? SENSITIVE_PLACEHOLDER : event.change.after || placeholder,
-        "after",
-        null,
-        "right",
-      ),
+      renderChangeBlock(beforeLabel, hidden ? SENSITIVE_PLACEHOLDER : before || placeholder, "before", null, "left"),
+      renderChangeBlock(afterLabel, hidden ? SENSITIVE_PLACEHOLDER : after || placeholder, "after", null, "right"),
     );
     section.append(grid);
-    if (event.change.action === "replace" && afterEmpty && !hidden) {
-      section.append(
-        element("p", "section-note", "被删的字正文里已经不存在，改前文字取自审阅说明或参照原文。"),
-      );
-    } else if (event.change.action === "retain" && afterEmpty && !hidden) {
+    if (action === "replace" && afterEmpty && !hidden) {
+      section.append(element("p", "section-note", "被删的字正文里已经不存在，改前文字取自审阅说明或参照原文。"));
+    } else if (action === "retain" && afterEmpty && !hidden) {
       section.append(element("p", "section-note", "保留事件：这一处有意不改，正文维持原样。"));
     }
     return section;
   }
   grid.append(
-    renderChangeBlock("本地 / 修改前", hidden ? SENSITIVE_PLACEHOLDER : event.change.before, "before", hidden ? null : operations, "left"),
-    renderChangeBlock("修改后 / 当前", hidden ? SENSITIVE_PLACEHOLDER : event.change.after, "after", hidden ? null : operations, "right"),
+    renderChangeBlock(beforeLabel, hidden ? SENSITIVE_PLACEHOLDER : before, "before", hidden ? null : operations, "left"),
+    renderChangeBlock(afterLabel, hidden ? SENSITIVE_PLACEHOLDER : after, "after", hidden ? null : operations, "right"),
   );
   section.append(grid);
   return section;

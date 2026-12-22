@@ -15,7 +15,7 @@ import {
 } from "../state.js";
 import { element } from "../../shared/dom.js";
 import { sectionHeading, chapterTitleById } from "../shared.js";
-import { officialTag } from "./reference.js";
+import { officialTag } from "../../components/reference-view/index.js";
 
 export function renderReviewStrip(event) {
   const strip = element("dl", "review-strip");

@@ -1,8 +1,9 @@
 // 阅读页 · 纠错详情与正文定位
-import { ACTION_LABELS, SENSITIVE_PLACEHOLDER, basisLabel } from "../shared/labels.js";
+import { ACTION_LABELS, basisLabel } from "../shared/labels.js";
 import { clear, element } from "../shared/dom.js";
-import { displayValue } from "../shared/format.js";
 import { categoryLabel } from "../core/event-model.js";
+import { renderDiffView } from "../../components/diff-view/index.js";
+import { renderReferenceView } from "../../components/reference-view/index.js";
 import {
   state,
   dom,
@@ -29,24 +30,26 @@ export function renderInspector() {
   heading.append(titleGroup, reviewBadge(event.review.status));
   dom.inspector.append(heading);
 
-  const change = element("div", "inspector-change");
-  change.append(
-    element("p", "inspector-value", hidden ? SENSITIVE_PLACEHOLDER : displayValue(event.change.before)),
-    element("span", "inspector-arrow", "→"),
-    element("p", "inspector-value", hidden ? SENSITIVE_PLACEHOLDER : displayValue(event.change.after)),
-  );
-  dom.inspector.append(change);
+  dom.inspector.append(renderDiffView({
+    before: event.change.before,
+    after: event.change.after,
+    action: event.change.action,
+    hidden,
+    compact: true,
+  }));
   dom.inspector.append(element("p", "inspector-description", hidden
     ? "此事件包含敏感内容，修改前后与处理说明均已隐藏。"
     : event.problem.description || "未记录修改理由。"));
 
   if (typeof event.reference_text === "string" && event.reference_text && !hidden) {
-    const reference = element("div", "inspector-reference");
-    reference.append(
-      element("strong", "", `${event.reference_label || "参照来源"}原文 · ${basisLabel(event)}`),
-      element("p", "inspector-value", event.reference_text),
-    );
-    dom.inspector.append(reference);
+    dom.inspector.append(renderReferenceView({
+      text: event.reference_text,
+      label: event.reference_label,
+      sourceId: event.reference_source_id,
+      official: event.reference_official,
+      basis: basisLabel(event),
+      compact: true,
+    }));
   }
 
   if (!isLocated(event)) {

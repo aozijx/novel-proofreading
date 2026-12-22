@@ -1,39 +1,15 @@
 // 导航组件：原生自定义元素 book-list / volume-tree，模板在 nav.html 中共享
 import { element } from "../../shared/dom.js";
 import { formatNumber } from "../../shared/format.js";
+import { loadTemplates } from "../../shared/templates.js";
 
 const TEMPLATE_IDS = ["book-item-template", "volume-group-template", "chapter-link-template"];
 
-function embeddedTemplates() {
-  const found = {};
-  for (const id of TEMPLATE_IDS) {
-    const node = document.getElementById(id);
-    if (node) found[id] = node;
-  }
-  return Object.keys(found).length === TEMPLATE_IDS.length ? found : null;
-}
-
-async function loadTemplates() {
-  const embedded = embeddedTemplates();
-  if (embedded) return embedded;
-  const response = await fetch(new URL("./nav.html", import.meta.url));
-  if (!response.ok) throw new Error(`无法读取导航组件模板：HTTP ${response.status}`);
-  const holder = document.createElement("div");
-  holder.innerHTML = await response.text();
-  const loaded = {};
-  for (const id of TEMPLATE_IDS) {
-    const node = holder.querySelector(`#${id}`);
-    if (!node) throw new Error(`导航组件模板缺少 #${id}`);
-    loaded[id] = node;
-  }
-  return loaded;
-}
-
-const templates = await loadTemplates();
+const navTemplates = await loadTemplates(TEMPLATE_IDS, new URL("./nav.html", import.meta.url));
 const fillers = new WeakMap();
 
 function cloneTemplate(id) {
-  return templates[id].content.firstElementChild.cloneNode(true);
+  return navTemplates[id].content.firstElementChild.cloneNode(true);
 }
 
 function markCurrent(container) {

@@ -1,11 +1,11 @@
 // 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
-import { state, dom } from "../state.js";
+import { state, dom, basisLabel } from "../state.js";
 import { element, clear } from "../../shared/dom.js";
 import { isSensitiveHidden, showEmpty } from "../shared.js";
 import { eventTitle } from "../../core/event-model.js";
-import { renderChangeSection } from "./change.js";
-import { renderContextSection } from "./context.js";
-import { renderReferenceSection } from "./reference.js";
+import { renderDiffView } from "../../components/diff-view/index.js";
+import { renderContextView } from "../../components/context-view/index.js";
+import { renderReferenceView } from "../../components/reference-view/index.js";
 import {
   renderReviewStrip,
   renderSensitivePanel,
@@ -45,10 +45,30 @@ export function renderDetail() {
   dom.eventDetail.append(header, renderReviewStrip(event));
 
   if (event.compliance) dom.eventDetail.append(renderSensitivePanel(event, hidden));
-  dom.eventDetail.append(renderChangeSection(event, hidden), renderContextSection(event, hidden));
+  dom.eventDetail.append(
+    renderDiffView({
+      before: event.change.before,
+      after: event.change.after,
+      action: event.change.action,
+      hidden,
+    }),
+    renderContextView({
+      location: event.location,
+      paragraphs: state.chapterData?.paragraphs || [],
+      chapter: state.chapterData?.chapter || null,
+      hidden,
+    }),
+  );
   // 参照原文保持原样：段首全角缩进、开头省略号都是证据，不做 trim
   if (typeof event.reference_text === "string" && event.reference_text !== "") {
-    dom.eventDetail.append(renderReferenceSection(event, hidden));
+    dom.eventDetail.append(renderReferenceView({
+      text: event.reference_text,
+      label: event.reference_label,
+      sourceId: event.reference_source_id,
+      official: event.reference_official,
+      basis: basisLabel(event),
+      hidden,
+    }));
   }
 
   if (event.compliance) dom.eventDetail.append(renderComplianceSection(event, hidden));

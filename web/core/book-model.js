@@ -10,3 +10,14 @@ export function findChapterLocation(volumes, chapterId) {
   }
   return null;
 }
+
+// 段落行号＝章起始行 + 段落序号 + 章内的稀疏偏移；偏移只在段间夹了空行时才有
+export function paragraphLineNumber(chapter, index) {
+  if (!chapter || typeof chapter.source_line !== "number") return null;
+  let shift = 0;
+  for (const [at, delta] of chapter.line_gaps || []) {
+    if (index < at) break;
+    shift = delta;
+  }
+  return chapter.source_line + index + 1 + shift;
+}

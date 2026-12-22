@@ -1,0 +1,13 @@
+<template id="sensitive-gate-template">
+  <dialog class="sensitive-dialog" aria-labelledby="sensitive-title" aria-describedby="sensitive-description">
+    <form method="dialog">
+      <p class="eyebrow">二次确认</p>
+      <h2 id="sensitive-title">查看敏感原文？</h2>
+      <p id="sensitive-description">原文与处理说明将显示在当前内部页面。保留原文不代表允许公开展示，请确认当前环境适合查看。</p>
+      <div class="dialog-actions">
+        <button class="button secondary" value="cancel" autofocus>取消</button>
+        <button class="button danger" value="confirm">确认查看</button>
+      </div>
+    </form>
+  </dialog>
+</template>

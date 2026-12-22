@@ -39,16 +39,19 @@ MODULE_ORDER = [
     "shared/labels.js",
     "shared/theme.js",
     "shared/diff.js",
+    "shared/templates.js",
     "core/event-model.js",
     "core/route.js",
     "core/data-client.js",
+    "core/book-model.js",
     "components/navigation/nav.js",
+    "components/diff-view/index.js",
+    "components/context-view/index.js",
+    "components/reference-view/index.js",
+    "components/sensitive-gate/index.js",
     "review/state.js",
     "review/shared.js",
     "review/api.js",
-    "review/detail/change.js",
-    "review/detail/context.js",
-    "review/detail/reference.js",
     "review/detail/panels.js",
     "review/detail/index.js",
     "review/render.js",
@@ -151,7 +154,10 @@ def main(argv: list[str] | None = None) -> int:
     html = html.replace("</head>", f"<style>\n{css}\n</style>\n</head>", 1)
 
     scripts = "\n\n".join(strip_module_source((WEB / name).read_text(encoding="utf-8")) for name in MODULE_ORDER)
-    nav_templates = (WEB / "components" / "navigation" / "nav.html").read_text(encoding="utf-8")
+    component_templates = "\n".join(path.read_text(encoding="utf-8") for path in (
+        WEB / "components" / "navigation" / "nav.html",
+        WEB / "components" / "sensitive-gate" / "index.html",
+    ))
     data_json = json.dumps(collect_data(), ensure_ascii=False, separators=(",", ":"))
     # mtime=0：同样的数据每次压出同样的字节，产物可比对
     packed = gzip.compress(data_json.encode("utf-8"), compresslevel=9, mtime=0)
@@ -224,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     shim = shim.replace("__ALPHABET__", ALPHABET)
     page = html.replace(
         "</body>",
-        f'{nav_templates}\n{shim}\n<script type="application/json" id="embedded-data" '
+        f'{component_templates}\n{shim}\n<script type="application/json" id="embedded-data" '
         f'data-encoding="gzip-base85" data-length="{len(packed)}">{data_packed}</script>\n'
         f'<script type="module">\n{scripts}\n</script>\n</body>',
         1,

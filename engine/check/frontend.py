@@ -118,9 +118,11 @@ def validate_web(web_dir: Path) -> list[str]:
         "reader/app.js", "reader/controller.js", "styles/tokens.css", "styles/base.css",
         "styles/layout.css", "styles/review.css", "styles/reader.css", "styles/reader-panels.css",
         "shared/dom.js", "shared/labels.js",
-        "shared/diff.js", "shared/theme.js", "shared/format.js",
+        "shared/diff.js", "shared/theme.js", "shared/format.js", "shared/templates.js",
         "core/data-client.js", "core/route.js", "core/event-model.js", "core/catalog.js", "core/book-model.js",
         "components/navigation/nav.js", "components/navigation/nav.html", "components/navigation/nav.css",
+        "components/sensitive-gate/index.js", "components/sensitive-gate/index.html",
+        "components/diff-view/index.js", "components/context-view/index.js", "components/reference-view/index.js",
     ):
         if not (web_dir / required).is_file():
             errors.append(f"缺少脚本：{required}")
