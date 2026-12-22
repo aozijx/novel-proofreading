@@ -2,6 +2,7 @@
 const STORAGE_KEY = "proofread:theme";
 const root = document.documentElement;
 const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
 function savedTheme() {
   try {
@@ -42,7 +43,14 @@ function syncMeta() {
   if (paper) meta.content = paper;
 }
 
-function applyTheme(theme, persist = false) {
+let transitionTimer = null;
+
+function applyTheme(theme, persist = false, animate = false) {
+  if (animate && !reducedMotion?.matches) {
+    root.classList.add("theme-transition");
+    window.clearTimeout(transitionTimer);
+    transitionTimer = window.setTimeout(() => root.classList.remove("theme-transition"), 260);
+  }
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
   if (persist) rememberTheme(theme);
@@ -52,7 +60,7 @@ function applyTheme(theme, persist = false) {
 }
 
 export function setTheme(theme, persist = true) {
-  applyTheme(theme === "dark" ? "dark" : "light", persist);
+  applyTheme(theme === "dark" ? "dark" : "light", persist, true);
 }
 
 export function getTheme() {
@@ -62,9 +70,9 @@ export function getTheme() {
 applyTheme(savedTheme() || (media?.matches ? "dark" : "light"));
 
 media?.addEventListener?.("change", (event) => {
-  if (!savedTheme()) applyTheme(event.matches ? "dark" : "light");
+  if (!savedTheme()) applyTheme(event.matches ? "dark" : "light", false, true);
 });
 
 document.querySelector("#theme-toggle")?.addEventListener("click", () => {
-  applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+  applyTheme(currentTheme() === "dark" ? "light" : "dark", true, true);
 });
