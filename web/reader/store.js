@@ -82,8 +82,8 @@ export const dom = {
   backdrop: document.querySelector("#reader-backdrop"),
   sensitiveDialog: document.querySelector("#sensitive-dialog"),
   status: document.querySelector("#reader-status"),
-  fontSizeValue: document.querySelector("#font-size-value"),
   settingsPanel: document.querySelector("#reader-settings"),
+  chapterPagerEnd: document.querySelector("#chapter-pager-end"),
 };
 
 const client = createDataClient(state.cache);

@@ -15,7 +15,6 @@ import { renderEvents } from "./events.js";
 import { renderInspector, selectEvent, scrollToEvent } from "./inspector.js";
 import {
   applyReaderSettings,
-  changeFontSize,
   closePanels,
   closeSettings,
   togglePanel,
@@ -117,8 +116,6 @@ document.addEventListener("click", (event) => {
   if (action === "toggle-focus") toggleFocus();
   if (action === "reset-settings") resetSettings();
   if (action === "close-panels") closePanels();
-  if (action === "font-decrease") changeFontSize(-1);
-  if (action === "font-increase") changeFontSize(1);
   if (action === "retry") loadRoute();
   if (action === "locate-event") scrollToEvent(actionNode.dataset.eid);
   if (action === "request-sensitive") requestSensitive(actionNode.dataset.eid);

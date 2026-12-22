@@ -65,19 +65,25 @@ export function renderChapter() {
   dom.chapterEventCount.textContent = formatNumber(events.length);
   dom.reviewLink.href = `../index.html${chapterHash(chapter.id, state.event?.eid)}`;
 
-  clear(dom.chapterPager);
   const previous = chapters[currentIndex - 1];
   const next = chapters[currentIndex + 1];
+  renderPager(dom.chapterPager, previous, next);
+  renderPager(dom.chapterPagerEnd, previous, next);
+}
+
+function renderPager(container, previous, next) {
+  if (!container) return;
+  clear(container);
   if (previous) {
-    const link = element("a", "", "← 上一章");
+    const link = element("a", "pager-prev", "← 上一章");
     link.href = chapterHash(previous.id);
     link.title = previous.title;
-    dom.chapterPager.append(link);
+    container.append(link);
   }
   if (next) {
-    const link = element("a", "", "下一章 →");
+    const link = element("a", "pager-next", "下一章 →");
     link.href = chapterHash(next.id);
     link.title = next.title;
-    dom.chapterPager.append(link);
+    container.append(link);
   }
 }

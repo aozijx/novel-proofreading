@@ -320,7 +320,8 @@
   .reader-issues,
   .reader-backdrop,
   .reader-toolbar,
-  .reader-chapter-header .chapter-pager {
+  .reader-chapter-header .chapter-pager,
+  .chapter-pager-end {
     display: none !important;
   }
 

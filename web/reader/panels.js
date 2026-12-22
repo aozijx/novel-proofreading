@@ -1,6 +1,5 @@
 // 阅读页 · 阅读设置、字号、专注模式与侧栏
 import { dom, state, announce, SETTINGS_KEY, DEFAULT_SETTINGS, FONT_MIN, FONT_MAX } from "./store.js";
-import { getTheme, setTheme } from "../shared/theme.js";
 
 const NUMERIC_SETTINGS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing", "paragraphGap"]);
 
@@ -31,9 +30,7 @@ function syncSettingsControls() {
   const settings = state.settings;
   for (const input of panel.querySelectorAll("[data-setting]")) {
     const key = input.dataset.setting;
-    if (key === "theme") {
-      input.value = getTheme();
-    } else if (key === "color") {
+    if (key === "color") {
       input.value = settings.color || currentInk();
     } else {
       input.value = String(settings[key] ?? DEFAULT_SETTINGS[key]);
@@ -56,13 +53,6 @@ export function applyReaderSettings() {
   root.style.setProperty("--reader-letter-spacing", `${settings.letterSpacing}em`);
   root.style.setProperty("--reader-paragraph-gap", `${settings.paragraphGap}em`);
   root.style.setProperty("--reader-ink", settings.color || "var(--ink)");
-  dom.fontSizeValue.textContent = String(settings.fontSize);
-  for (const button of document.querySelectorAll('[data-action="font-decrease"]')) {
-    button.disabled = settings.fontSize <= FONT_MIN;
-  }
-  for (const button of document.querySelectorAll('[data-action="font-increase"]')) {
-    button.disabled = settings.fontSize >= FONT_MAX;
-  }
   syncSettingsControls();
 }
 
@@ -81,13 +71,6 @@ export function resetSettings() {
   announce("已恢复默认阅读设置。");
 }
 
-export function changeFontSize(delta) {
-  state.settings.fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, state.settings.fontSize + delta));
-  persistSettings();
-  applyReaderSettings();
-  announce(`正文字号 ${state.settings.fontSize}。`);
-}
-
 export function toggleSettings(force) {
   const panel = dom.settingsPanel;
   if (!panel) return;
@@ -103,7 +86,6 @@ export function toggleSettings(force) {
 function syncFocusButtons(active) {
   for (const button of document.querySelectorAll('[data-action="toggle-focus"]')) {
     button.setAttribute("aria-pressed", String(active));
-    button.textContent = active ? "退出专注" : "专注";
   }
 }
 
@@ -152,13 +134,8 @@ export function requestSensitive(eid) {
   dom.sensitiveDialog.showModal();
 }
 
-document.addEventListener("themechange", syncSettingsControls);
 document.addEventListener("input", (event) => {
   const input = event.target.closest?.("[data-setting]");
   if (!input) return;
-  if (input.dataset.setting === "theme") {
-    setTheme(input.value);
-  } else {
-    updateSetting(input.dataset.setting, input.value);
-  }
+  updateSetting(input.dataset.setting, input.value);
 });

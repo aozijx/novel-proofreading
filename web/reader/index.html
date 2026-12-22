@@ -78,11 +78,6 @@
         <div id="chapter-meta" class="chapter-meta"></div>
         <div class="reader-toolbar" aria-label="阅读工具">
           <button class="reader-tool mobile-panel-tool" type="button" data-action="toggle-toc" aria-controls="toc-panel" aria-expanded="false">目录</button>
-          <div class="font-tools" role="group" aria-label="正文字号">
-            <button class="reader-tool" type="button" data-action="font-decrease" aria-label="减小正文字号">A−</button>
-            <span id="font-size-value" class="font-size-value" aria-live="polite">18</span>
-            <button class="reader-tool" type="button" data-action="font-increase" aria-label="增大正文字号">A＋</button>
-          </div>
           <button class="reader-tool mobile-panel-tool" type="button" data-action="toggle-issues" aria-controls="issues-panel" aria-expanded="false">本章纠错</button>
         </div>
         <nav id="chapter-pager" class="chapter-pager" aria-label="切换章节"></nav>
@@ -94,6 +89,9 @@
           <p>章节与校对定位载入后，可从这里直接跳到错误位置。</p>
         </div>
       </article>
+      <div class="reader-content reader-content-end">
+        <nav id="chapter-pager-end" class="chapter-pager chapter-pager-end" aria-label="章节结尾翻页"></nav>
+      </div>
     </main>
 
     <aside id="issues-panel" class="reader-issues" aria-label="本章纠错">
@@ -161,13 +159,6 @@
       <label class="reader-setting">
         <span>文字颜色</span>
         <input type="color" data-setting="color">
-      </label>
-      <label class="reader-setting">
-        <span>配色</span>
-        <select data-setting="theme">
-          <option value="light">浅色</option>
-          <option value="dark">深色</option>
-        </select>
       </label>
       <button class="button secondary compact" type="button" data-action="reset-settings">恢复默认</button>
     </div>
