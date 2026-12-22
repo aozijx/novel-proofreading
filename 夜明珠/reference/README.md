@@ -1,6 +1,6 @@
 # reference/：外部引入的参照本
 
-这里放的是从外部引进、**只作参照**的书，不是本书的台账。仓库里只留这一份说明和 `校对清单.csv`，不建空子目录——正文原件与转换件都在项目外，来源标识与 `book.json` 的 `reference_labels`、事件 `reference_source` 同名，靠下表对照。
+这里放的是从外部引进、**只作参照**的书，不是本书的台账。仓库里只留这一份说明和 `proofing-list.csv`，不建空子目录——正文原件与转换件都在项目外，来源标识与 `book.json` 的 `reference_labels`、事件 `reference_source` 同名，靠下表对照。
 
 三份互不替代：印刷本是权威但缺页，网络版正文全但未校，连载转载是唯一带番外的。
 
@@ -20,7 +20,7 @@
 
 ## OCR 覆盖进度
 
-第 1 册 321 页全做完；第 2 册做到 160 页，其中 127–160 是空页；第 3、4 册未开始。卡在 MediaKit OCR 免费额度，2026-12-28 18:47 恢复即可续跑。逐页文本在 `来源/zhuhai/ocr/第N册_ocr.txt`，管线是 `来源/zhuhai/ocr_pipeline.py`：`pdftoppm -r 260 -jpeg` 渲页、`mediakit-cli image image-ocr` 识别、并发 6、40 页一批，支持断点续跑；260dpi 是这套 PDF 的尺寸上限，300dpi 短边超 2160 会被拒。因此「出版本未覆盖」的 167 条集中在第 2 册后半到第 4 册，额度恢复重跑即可补齐，不用重新对一遍。工具是 `tools/cli.py scan`（`--scan` 指 OCR 目录或单个 txt，`--apply` 回填，`--only-missing` 只补空位）。
+第 1 册 321 页全做完；第 2 册做到 160 页，其中 127–160 是空页；第 3、4 册未开始。卡在 MediaKit OCR 免费额度，2026-12-28 18:47 恢复即可续跑。逐页文本在 `来源/zhuhai/ocr/第N册_ocr.txt`，管线是 `来源/zhuhai/ocr_pipeline.py`：`pdftoppm -r 260 -jpeg` 渲页、`mediakit-cli image image-ocr` 识别、并发 6、40 页一批，支持断点续跑；260dpi 是这套 PDF 的尺寸上限，300dpi 短边超 2160 会被拒。因此「出版本未覆盖」的 167 条集中在第 2 册后半到第 4 册，额度恢复重跑即可补齐，不用重新对一遍。工具是 `engine/cli.py scan`（`--path` 指 OCR 目录或单个 txt，`--apply` 回填，`--only-missing` 只补空位）。
 
 ## 卷首「内容简介」
 
@@ -30,4 +30,4 @@
 
 `_工作区/夜明珠/来源/` 与上表一一对应：`zhuhai/`（四册 PDF 75M + `ocr/` 逐页文本 25M）、`zxc/夜明珠_知轩藏书_全本.txt`（UTF-8 转码件，原件 GB18030）、`话本/章原文/*.txt`（170 个短章文件）。共 105M，只读、不入库。
 
-`校对清单.csv` 是建表时的人工改动台账（122 行，列：章节／现状（改后）／原文（改前）／类型依据／上下文），已导入 `ledger/events.csv` 与 `review/review_decisions.csv`，仅作溯源留档，后续增改直接编辑这两张表。
+`proofing-list.csv` 是建表时的人工改动台账（122 行，列：章节／现状（改后）／原文（改前）／类型依据／上下文），已导入 `ledger/events.csv` 与 `review/review_decisions.csv`，仅作溯源留档，后续增改直接编辑这两张表。

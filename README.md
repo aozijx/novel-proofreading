@@ -19,21 +19,24 @@
 
 ```
 小说校对/
-├── README.md              # 本文件：仓库约定
-├── docs/                  # 数据模型、构建管线、前端契约
-├── tools/                 # 工程层：cli.py 入口 + lib/（共享库）+ build/（构建与单页）
-│                          #           + check/（校验）+ ops/（定位、复核、对照）+ schemas/
-├── scripts/               # 外部边界：重抓起点、转码、合并来源全文、导出 CRLF
+├── README.md             # 本文件：仓库约定
+├── docs/                 # data-model.md、pipeline.md、frontend-contract.md
+├── engine/               # 工程层：cli.py 入口 + config.py 默认值
+│                         #   lib/（共享库）、build/（构建与单页）
+│                         #   check/（校验）、ops/（定位、复核、对照）、schemas/
+├── scripts/              # 外部边界：fetch_qidian、gbk_to_utf8、merge_source、export_crlf
 └── <书名>/
-    ├── 《书名》作者.txt     # 正文
-    ├── book.json           # 书目配置：slug、封面、四份输入的位置
-    ├── ledger/             # 校对台账：chapters.csv（章节索引）、events.csv（校对事件）
-    ├── review/             # review_decisions.csv（人工决策）
-    ├── reference/            # 外部引入、只作参照的书：一版本一子目录（qidian、zhuhai、zxc、huaben）
-    └── README.md           # 本书红线与进度
+    ├── 《书名》作者.txt    # 正文
+    ├── book.json         # 书目配置：slug、封面、四份输入的位置
+    ├── ledger/           # 校对台账：chapters.csv（章节索引）、events.csv（校对事件）
+    ├── review/           # review_decisions.csv（人工决策）
+    ├── reference/        # 外部引入、只作参照的书：一版本一子目录（qidian、zhuhai、zxc、huaben）
+    └── README.md         # 本书红线与进度
 ```
 
 每本书一个目录，目录名即书名；这本书校到哪、有哪些红线，看该目录的 README。
+
+**文件名、目录名一律英文**，只有书名与正文文件保留中文：`<书名>/`、`《书名》作者.txt`。新增脚本、表格、说明照此办，不写 `抓起点.py`、`_目录.csv` 这类名字。
 
 **`ledger/` 与 `reference/` 不是一回事**：`ledger/` 是这本书自己的校对台账——chapter 的索引页加逐条事件账，构建输入，会被校验并进 web 数据；`reference/` 是从外面引进来的参照本（别的平台、别的版本的书，只读、不参与构建、不随书分发，随时可删可重建）。叫 `ledger` 而不是 `source`，是因为里面装的不是「原始数据」，而是校对过程中一笔笔记下来的账。
 
@@ -89,23 +92,23 @@
 `.gitattributes` 管换行，`.editorconfig` 管编码与缩进，编辑器保存时自动照做。提交前跑一遍自检：
 
 ```bash
-python3 tools/cli.py check hygiene              # 查全仓库：CRLF、BOM、非 UTF-8
-python3 tools/cli.py check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要 git diff 复核
+python3 engine/cli.py check hygiene              # 查全仓库：CRLF、BOM、非 UTF-8
+python3 engine/cli.py check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要 git diff 复核
 ```
 
-另外四个小工具按需用：`scripts/抓起点免费章.py`（重抓起点免费章，正文不入库）、`scripts/转码GBK.py`（GBK 文本转 UTF-8）、`scripts/合并来源全文.py`（逐章 txt 拼全文）、`scripts/导出CRLF.py`（给阅读器导出副本，副本不入库）。都带 `--help`。
+另外四个小工具按需用：`scripts/fetch_qidian.py`（重抓起点免费章，正文不入库）、`scripts/gbk_to_utf8.py`（GBK 文本转 UTF-8）、`scripts/merge_source.py`（逐章 txt 拼全文）、`scripts/export_crlf.py`（给阅读器导出副本，副本不入库）。都带 `--help`。
 
 ## 数据与产物
 
-一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/数据模型.md`。
+一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/data-model.md`。
 
 ```bash
-python3 tools/cli.py check pre      # 构建前：三表自身 + 编码换行
-python3 tools/cli.py build <书名>    # 构建一本；留空则重建全部
-python3 tools/cli.py check all      # 构建后：三表 + 产物 + 前端 + 不变量
+python3 engine/cli.py check pre      # 构建前：三表自身 + 编码换行
+python3 engine/cli.py build <书名>    # 构建一本；留空则重建全部
+python3 engine/cli.py check all      # 构建后：三表 + 产物 + 前端 + 不变量
 ```
 
-各命令的参数、退出码、以及「什么逻辑进 tools/、什么留在 scripts/」的切分，见 `tools/README.md`。
+各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `engine/README.md`。
 
 产物只写一处：`web/data/<slug>/`，站点与数据同根，没有第二份副本。把 `web/` 当站点根就能打开审阅台：
 
@@ -125,7 +128,7 @@ gzip_types application/json text/css application/javascript text/plain image/svg
 
 改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。网页上点不改任何数据。
 
-三份说明按需查：`docs/数据模型.md`（表结构）、`docs/构建管线.md`（构建步骤、统计口径、加类型／加列／加书、常见报错）、`docs/前端契约.md`（产物字段、缓存与路由）。
+三份说明按需查：`docs/data-model.md`（表结构）、`docs/pipeline.md`（构建步骤、统计口径、加类型／加列／加书、常见报错）、`docs/frontend-contract.md`（产物字段、缓存与路由）。
 
 ## 说明
 

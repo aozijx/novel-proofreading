@@ -1,0 +1,485 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "规范化校对事件",
+  "type": "object",
+  "required": [
+    "eid",
+    "type",
+    "source",
+    "location",
+    "problem",
+    "change",
+    "review",
+    "execution",
+    "compare_id",
+    "reference_source_id",
+    "reference_label",
+    "reference_text"
+  ],
+  "properties": {
+    "eid": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "short",
+        "paragraph",
+        "chapter",
+        "title",
+        "author_note",
+        "volume"
+      ]
+    },
+    "source": {
+      "$ref": "#/$defs/source"
+    },
+    "location": {
+      "$ref": "#/$defs/location"
+    },
+    "problem": {
+      "$ref": "#/$defs/problem"
+    },
+    "change": {
+      "$ref": "#/$defs/change"
+    },
+    "review": {
+      "$ref": "#/$defs/review"
+    },
+    "execution": {
+      "$ref": "#/$defs/execution"
+    },
+    "compliance": {
+      "$ref": "#/$defs/compliance"
+    },
+    "conflict": {
+      "$ref": "#/$defs/conflict"
+    },
+    "compare_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reference_source_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reference_label": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "reference_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "required": [
+        "origin",
+        "row"
+      ],
+      "properties": {
+        "origin": {
+          "type": "string",
+          "enum": [
+            "events.csv",
+            "review_decisions.csv"
+          ],
+          "description": "这条记录出自哪张表；目前全库都是 events.csv，决策表将来也能单独成条"
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "在 origin 那张表里的行号（含表头，从 2 起），回头查原文用"
+        },
+        "chapter": {
+          "type": "string",
+          "description": "记录当时写的章标题（原样留存，章节拆并后可与当前章名不同）"
+        },
+        "raw_type": {
+          "type": "string",
+          "description": "类别原样拼法「一级·二级」，映射表改了也能追回原始标注"
+        }
+      },
+      "additionalProperties": false
+    },
+    "location": {
+      "type": "object",
+      "required": [
+        "chapter_id",
+        "pid",
+        "span",
+        "status",
+        "anchor"
+      ],
+      "properties": {
+        "volume_id": {
+          "type": "string",
+          "description": "标注时所在的卷，原样留存；章节改挂卷后仍能追回记录时的归属"
+        },
+        "chapter_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "标注章；定位链的键"
+        },
+        "parts": {
+          "type": "array",
+          "minItems": 2,
+          "description": "跨段改动：按正文顺序每段一条，change 文本用 ⏎ 分段的第 i 段对 parts[i]",
+          "items": {
+            "type": "object",
+            "required": [
+              "pid",
+              "span"
+            ],
+            "properties": {
+              "pid": {
+                "type": "string"
+              },
+              "span": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "offset_unit": {
+          "type": "string",
+          "description": "span 的单位。现在是码点，将来正文换 UTF-16 或转成字节偏移时，读的人不用猜"
+        },
+        "pid": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "span": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "改前文本里的区间，单位见 offset_unit"
+        },
+        "occurrence": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "located",
+            "unresolved",
+            "not_applicable",
+            "chapter_only",
+            "unassigned"
+          ]
+        },
+        "anchor": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "relocated": {
+          "type": "boolean",
+          "description": "正文改过导致偏移位移：anchor 在标注段里唯一（或 occurrence 可消歧），构建自动挪回原位，标记在此，便于回头核对"
+        },
+        "deletion": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "纯删字：被删的字在正文里已不存在，at 是删除点（码点下标），前端在此落一个空格子",
+          "properties": {
+            "at": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "at"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "category": {
+      "type": "object",
+      "required": [
+        "primary",
+        "secondary"
+      ],
+      "properties": {
+        "primary": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "secondary": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "problem": {
+      "type": "object",
+      "required": [
+        "category",
+        "tags",
+        "description",
+        "basis"
+      ],
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/category"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "description": {
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "also_wrong",
+            "matched_source",
+            "no_source",
+            "source_conflict",
+            "uncertain",
+            "editorial"
+          ]
+        },
+        "rule_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "change": {
+      "type": "object",
+      "required": [
+        "action",
+        "before",
+        "after"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "replace",
+            "retain",
+            "insert",
+            "delete"
+          ]
+        },
+        "before": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "after": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "review": {
+      "type": "object",
+      "required": [
+        "status",
+        "priority"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "needs_review",
+            "needs_author",
+            "false_positive",
+            "retained"
+          ]
+        },
+        "priority": {
+          "enum": [
+            "low",
+            "normal",
+            "high",
+            "urgent"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "execution": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_applied",
+            "applied",
+            "verified",
+            "failed",
+            "rolled_back"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "compliance": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "risk_level",
+        "action",
+        "visibility",
+        "approval_required",
+        "approval_status",
+        "approval_by",
+        "approval_at",
+        "compliance_note",
+        "target_platform"
+      ],
+      "properties": {
+        "risk_level": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "action": {
+          "enum": [
+            "replace",
+            "delete",
+            "mask",
+            "blank",
+            "retain"
+          ]
+        },
+        "visibility": {
+          "enum": [
+            "public",
+            "internal",
+            "restricted"
+          ]
+        },
+        "approval_required": {
+          "type": "boolean"
+        },
+        "approval_status": {
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "approval_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "approval_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compliance_note": {
+          "type": "string"
+        },
+        "target_platform": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "conflict": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "id",
+        "status",
+        "related_event_ids"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "unresolved",
+            "resolved"
+          ]
+        },
+        "related_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

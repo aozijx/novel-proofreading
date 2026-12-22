@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "书籍构建配置",
+  "type": "object",
+  "required": [
+    "slug",
+    "title",
+    "author",
+    "visibility",
+    "volume_mode",
+    "sources"
+  ],
+  "properties": {
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1
+    },
+    "visibility": {
+      "enum": [
+        "private",
+        "public"
+      ]
+    },
+    "volume_mode": {
+      "enum": [
+        "manual",
+        "auto"
+      ]
+    },
+    "cover": {
+      "type": "string",
+      "pattern": "(?i)\\.(png|webp)$"
+    },
+    "sources": {
+      "type": "object",
+      "required": [
+        "main_text",
+        "chapters_csv",
+        "events_csv",
+        "review_csv"
+      ],
+      "properties": {
+        "main_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "chapters_csv": {
+          "type": "string",
+          "minLength": 1
+        },
+        "events_csv": {
+          "type": "string",
+          "minLength": 1
+        },
+        "review_csv": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "virtual_volume": {
+      "type": "object",
+      "properties": {
+        "max_chapters": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_characters": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "extra_chapter_pattern": {
+      "type": "string"
+    },
+    "volume_pattern": {
+      "type": "string"
+    },
+    "reference_labels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {}
+}
