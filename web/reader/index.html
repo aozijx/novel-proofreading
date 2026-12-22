@@ -113,6 +113,66 @@
 
   <button id="reader-backdrop" class="reader-backdrop" type="button" data-action="close-panels" aria-label="关闭侧栏" hidden></button>
 
+  <div class="reader-fab" aria-label="阅读工具">
+    <button class="reader-fab-button" type="button" data-action="toggle-settings" aria-controls="reader-settings" aria-expanded="false">排版</button>
+    <button class="reader-fab-button" type="button" data-action="toggle-focus" aria-pressed="false">专注</button>
+  </div>
+
+  <aside id="reader-settings" class="reader-settings" aria-label="阅读设置" aria-hidden="true">
+    <header class="reader-settings-header">
+      <div>
+        <p class="eyebrow">阅读体验</p>
+        <h2>阅读设置</h2>
+      </div>
+      <button class="reader-tool" type="button" data-action="close-settings" aria-label="关闭阅读设置">关闭</button>
+    </header>
+    <div class="reader-settings-body">
+      <label class="reader-setting">
+        <span>字号 <output data-output="fontSize"></output></span>
+        <input type="range" data-setting="fontSize" min="15" max="28" step="1">
+      </label>
+      <label class="reader-setting">
+        <span>字体</span>
+        <select data-setting="fontFamily">
+          <option value="serif">宋体</option>
+          <option value="sans">黑体</option>
+        </select>
+      </label>
+      <label class="reader-setting">
+        <span>字重</span>
+        <select data-setting="fontWeight">
+          <option value="400">常规</option>
+          <option value="500">中等</option>
+          <option value="600">加粗</option>
+        </select>
+      </label>
+      <label class="reader-setting">
+        <span>行高 <output data-output="lineHeight"></output></span>
+        <input type="range" data-setting="lineHeight" min="1.6" max="2.4" step="0.05">
+      </label>
+      <label class="reader-setting">
+        <span>字间距 <output data-output="letterSpacing"></output></span>
+        <input type="range" data-setting="letterSpacing" min="-0.02" max="0.08" step="0.005">
+      </label>
+      <label class="reader-setting">
+        <span>段间距 <output data-output="paragraphGap"></output></span>
+        <input type="range" data-setting="paragraphGap" min="0.8" max="2.4" step="0.1">
+      </label>
+      <label class="reader-setting">
+        <span>文字颜色</span>
+        <input type="color" data-setting="color">
+      </label>
+      <label class="reader-setting">
+        <span>配色</span>
+        <select data-setting="theme">
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </label>
+      <button class="button secondary compact" type="button" data-action="reset-settings">恢复默认</button>
+    </div>
+  </aside>
+
   <sensitive-gate id="sensitive-dialog"></sensitive-gate>
 
   <p id="reader-status" class="visually-hidden" role="status" aria-live="polite"></p>

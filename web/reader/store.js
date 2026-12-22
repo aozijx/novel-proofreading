@@ -6,18 +6,41 @@ import { parseRoute, makeChapterHash } from "../core/route.js";
 import { allChapters as coreAllChapters } from "../core/book-model.js";
 import { isLocated, isEventSensitiveHidden } from "../core/event-model.js";
 
-export const FONT_KEY = "proofread:reader-font-size";
-export const FONT_MIN = 17;
-export const FONT_MAX = 22;
+export const SETTINGS_KEY = "proofread:reader-settings";
+export const FONT_MIN = 15;
+export const FONT_MAX = 28;
+export const DEFAULT_SETTINGS = Object.freeze({
+  fontSize: 18,
+  fontFamily: "serif",
+  fontWeight: 400,
+  lineHeight: 2,
+  letterSpacing: 0.015,
+  paragraphGap: 1.25,
+  color: "",
+});
 
-function readFontSize() {
+function readSettings() {
+  const settings = { ...DEFAULT_SETTINGS };
   try {
-    const saved = Number.parseInt(localStorage.getItem(FONT_KEY), 10);
-    if (Number.isFinite(saved)) return Math.min(FONT_MAX, Math.max(FONT_MIN, saved));
+    const saved = localStorage.getItem(SETTINGS_KEY);
+    if (saved) {
+      Object.assign(settings, JSON.parse(saved) || {});
+    } else {
+      // 兼容旧版只存字号的键
+      const oldFontSize = Number.parseInt(localStorage.getItem("proofread:reader-font-size"), 10);
+      if (Number.isFinite(oldFontSize)) settings.fontSize = oldFontSize;
+    }
   } catch {
-    // 无法读取存储时使用默认字号。
+    // 无法读取存储时使用默认设置。
   }
-  return 18;
+  settings.fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, Number(settings.fontSize) || DEFAULT_SETTINGS.fontSize));
+  settings.fontWeight = Number(settings.fontWeight) || DEFAULT_SETTINGS.fontWeight;
+  settings.lineHeight = Number(settings.lineHeight) || DEFAULT_SETTINGS.lineHeight;
+  settings.letterSpacing = Number.isFinite(Number(settings.letterSpacing))
+    ? Number(settings.letterSpacing)
+    : DEFAULT_SETTINGS.letterSpacing;
+  settings.paragraphGap = Number(settings.paragraphGap) || DEFAULT_SETTINGS.paragraphGap;
+  return settings;
 }
 
 export const state = {
@@ -32,7 +55,7 @@ export const state = {
   revealed: new Set(),
   pendingSensitive: null,
   requestId: 0,
-  fontSize: readFontSize(),
+  settings: readSettings(),
 };
 
 export const dom = {
@@ -60,6 +83,7 @@ export const dom = {
   sensitiveDialog: document.querySelector("#sensitive-dialog"),
   status: document.querySelector("#reader-status"),
   fontSizeValue: document.querySelector("#font-size-value"),
+  settingsPanel: document.querySelector("#reader-settings"),
 };
 
 const client = createDataClient(state.cache);

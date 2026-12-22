@@ -48,6 +48,15 @@ function applyTheme(theme, persist = false) {
   if (persist) rememberTheme(theme);
   syncButton();
   syncMeta();
+  document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }));
+}
+
+export function setTheme(theme, persist = true) {
+  applyTheme(theme === "dark" ? "dark" : "light", persist);
+}
+
+export function getTheme() {
+  return currentTheme();
 }
 
 applyTheme(savedTheme() || (media?.matches ? "dark" : "light"));

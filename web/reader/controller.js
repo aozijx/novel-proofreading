@@ -14,12 +14,16 @@ import { renderContent } from "./content.js";
 import { renderEvents } from "./events.js";
 import { renderInspector, selectEvent, scrollToEvent } from "./inspector.js";
 import {
-  applyFontSize,
+  applyReaderSettings,
   changeFontSize,
   closePanels,
+  closeSettings,
   togglePanel,
+  toggleSettings,
+  toggleFocus,
   syncPanels,
   requestSensitive,
+  resetSettings,
 } from "./panels.js";
 
 function renderAll() {
@@ -29,7 +33,7 @@ function renderAll() {
   renderContent();
   renderEvents();
   renderInspector();
-  applyFontSize();
+  applyReaderSettings();
 }
 
 function renderError(error) {
@@ -108,6 +112,10 @@ document.addEventListener("click", (event) => {
   const action = actionNode.dataset.action;
   if (action === "toggle-toc") togglePanel("toc-open");
   if (action === "toggle-issues") togglePanel("issues-open");
+  if (action === "toggle-settings") toggleSettings();
+  if (action === "close-settings") closeSettings();
+  if (action === "toggle-focus") toggleFocus();
+  if (action === "reset-settings") resetSettings();
   if (action === "close-panels") closePanels();
   if (action === "font-decrease") changeFontSize(-1);
   if (action === "font-increase") changeFontSize(1);
@@ -165,11 +173,14 @@ window.addEventListener("hashchange", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !dom.sensitiveDialog.open) closePanels();
+  if (event.key === "Escape" && !dom.sensitiveDialog.open) {
+    closePanels();
+    closeSettings();
+  }
 });
 
 export function startReader() {
   syncPanels();
-  applyFontSize();
+  applyReaderSettings();
   loadRoute();
 }

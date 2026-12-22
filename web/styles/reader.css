@@ -1,5 +1,11 @@
 :root {
   --reader-font-size: 1.125rem;
+  --reader-font-family: var(--font-serif);
+  --reader-font-weight: 400;
+  --reader-line-height: 2;
+  --reader-letter-spacing: 0.015em;
+  --reader-paragraph-gap: 1.25em;
+  --reader-ink: var(--ink);
   --reader-issues-width: 21rem;
   --reader-measure: 42em;
 }
@@ -14,6 +20,13 @@
   height: calc(100vh - var(--header-height));
   height: calc(100dvh - var(--header-height));
   min-height: 32rem;
+  overflow: hidden;
+  transition: grid-template-columns 220ms ease;
+}
+
+.reader-toc,
+.reader-issues {
+  transition: transform 220ms ease, visibility 220ms ease;
 }
 
 .reader-toc,
@@ -21,6 +34,14 @@
 .reader-issues {
   min-width: 0;
   min-height: 0;
+}
+
+.reader-toc {
+  width: var(--nav-width);
+}
+
+.reader-issues {
+  width: var(--reader-issues-width);
 }
 
 .reader-book-meta {
@@ -69,14 +90,16 @@
 .reader-content-inner {
   max-width: var(--reader-measure);
   margin: 0 auto;
-  font-family: var(--font-serif);
-  font-size: var(--reader-font-size);
-  line-height: 2;
-  letter-spacing: 0.015em;
+  color: var(--reader-ink, var(--ink));
+  font-family: var(--reader-font-family, var(--font-serif));
+  font-size: var(--reader-font-size, 1.125rem);
+  font-weight: var(--reader-font-weight, 400);
+  line-height: var(--reader-line-height, 2);
+  letter-spacing: var(--reader-letter-spacing, 0.015em);
 }
 
 .reader-paragraph {
-  margin: 0 0 1.25em;
+  margin: 0 0 var(--reader-paragraph-gap, 1.25em);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   text-align: justify;
@@ -246,10 +269,6 @@
     flex-wrap: wrap;
   }
 
-  .reader-content-inner {
-    line-height: 1.9;
-  }
-
   .inspector-change {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -257,6 +276,20 @@
   .inspector-arrow {
     display: none;
   }
+}
+
+.reader-workspace.focus-mode {
+  grid-template-columns: 0 minmax(0, 1fr) 0;
+}
+
+.reader-workspace.focus-mode .reader-toc {
+  transform: translateX(-102%);
+  visibility: hidden;
+}
+
+.reader-workspace.focus-mode .reader-issues {
+  transform: translateX(102%);
+  visibility: hidden;
 }
 
 @media (hover: none) {

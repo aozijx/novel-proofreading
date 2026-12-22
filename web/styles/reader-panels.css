@@ -181,6 +181,115 @@
   font-size: 0.75rem;
 }
 
+/* 阅读设置：悬浮按钮与侧边面板 */
+.reader-fab {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-5);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.reader-fab-button {
+  min-width: 3.25rem;
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  color: var(--ink-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.reader-fab-button:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+
+.reader-fab-button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.reader-settings {
+  position: fixed;
+  right: var(--space-4);
+  bottom: 5.5rem;
+  z-index: 19;
+  width: min(19rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - var(--header-height) - 6rem);
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(12px);
+  transition: transform 180ms ease, opacity 180ms ease, visibility 180ms;
+}
+
+.reader-settings.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+}
+
+.reader-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+
+.reader-settings-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+}
+
+.reader-settings-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.reader-setting {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.reader-setting > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.reader-setting output {
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-setting input,
+.reader-setting select {
+  width: 100%;
+}
+
+.reader-setting input[type="range"] {
+  accent-color: var(--accent);
+}
+
 .reader-event-list {
   min-height: 0;
   flex: 1;
