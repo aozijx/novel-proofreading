@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from difflib import SequenceMatcher
 from typing import Any
 
 from .io import canonical_hash
@@ -89,7 +88,6 @@ def make_compare(
         "reference_label": event["reference_label"],
         "base_text": base_text,
         "reference_text": reference_text,
-        "diff_summary": diff_summary(base_text, reference_text),
         "elided": elided or {"head": False, "tail": False},
     }
 
@@ -140,14 +138,3 @@ def mark_conflicts(events: list[dict[str, Any]], add_issue: Any) -> None:
                     "related_event_ids": [eid for eid in eids if eid != event["eid"]],
                 }
                 add_issue(event, "conflict", "与同一段落内其他事件的 span 重叠，需确认修改顺序")
-
-
-def diff_summary(base_text: str, reference_text: str) -> dict[str, int]:
-    result = {"added": 0, "deleted": 0, "unchanged": 0}
-    for operation, i1, i2, j1, j2 in SequenceMatcher(None, base_text, reference_text, autojunk=False).get_opcodes():
-        if operation == "equal":
-            result["unchanged"] += i2 - i1
-        else:
-            result["deleted"] += i2 - i1
-            result["added"] += j2 - j1
-    return result

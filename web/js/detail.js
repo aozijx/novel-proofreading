@@ -133,7 +133,11 @@ function renderChangeSection(event, hidden) {
   const operations = !hidden && !beforeEmpty && !afterEmpty ? diffTexts(event.change.before, event.change.after) : null;
   if (beforeEmpty || afterEmpty) {
     // 单侧文本：另一侧没有字可摆，给一句实话，不要拿正文冒充改前
-    const placeholder = event.change.action === "replace" && afterEmpty ? "（删除）" : "（无）";
+    const placeholder = afterEmpty && event.change.action === "replace"
+      ? "（删除）"
+      : afterEmpty && event.change.action === "retain"
+        ? "（保留原文）"
+        : "（无）";
     grid.append(
       renderChangeBlock(
         "本地 / 修改前",
@@ -155,6 +159,8 @@ function renderChangeSection(event, hidden) {
       section.append(
         element("p", "section-note", "被删的字正文里已经不存在，改前文字取自审阅说明或起点原文。"),
       );
+    } else if (event.change.action === "retain" && afterEmpty && !hidden) {
+      section.append(element("p", "section-note", "保留事件：这一处有意不改，正文维持原样。"));
     }
     return section;
   }
@@ -223,8 +229,10 @@ function renderContextSection(event, hidden) {
       const first = paragraphLineNumber(state.chapterData?.chapter, Math.min(...indexes));
       const last = paragraphLineNumber(state.chapterData?.chapter, Math.max(...indexes));
       const label = first && last ? (first === last ? `第 ${first} 行` : `第 ${first}–${last} 行`) : "正文行号未记录";
-      const caption = element("p", "location-caption", label);
-      caption.title = `${parts.length} 段连续改动 · ${parts.map((part) => part.pid).join(" → ")}`;
+      // parts 允许跳段（补入分散在章首与中段时），跳了就不能说「第 X–Y 行」是连着的
+      const contiguous = indexes.every((value, position) => position === 0 || value === indexes[position - 1] + 1);
+      const caption = element("p", "location-caption", contiguous ? label : `${label}（跨段）`);
+      caption.title = `${parts.length} 段改动 · ${parts.map((part) => part.pid).join(" → ")}`;
       section.append(caption);
     }
     return section;
@@ -308,8 +316,14 @@ function renderCompareSection(event, hidden) {
     return section;
   }
 
+  const operations = diffTexts(state.compare.base_text || "", state.compare.reference_text || "");
+  const count = (type) => operations
+    .filter((operation) => operation.type === type)
+    .reduce((total, operation) => total + Array.from(operation.text).length, 0);
+  const added = count("insert");
+  const deleted = count("delete");
+  const unchanged = count("equal");
   const summary = element("div", "compare-summary");
-  const { added, deleted, unchanged } = state.compare.diff_summary;
   if (added) summary.append(element("span", "", `新增 ${formatNumber(added)} 字`));
   if (deleted) summary.append(element("span", "", `删除 ${formatNumber(deleted)} 字`));
   summary.append(element("span", "", `相同 ${formatNumber(unchanged)} 字`));
@@ -323,7 +337,6 @@ function renderCompareSection(event, hidden) {
   if (hidden) {
     grid.append(renderCompareColumn("本地文本", null, true), renderCompareColumn(referenceTitle, null, true));
   } else {
-    const operations = diffTexts(state.compare.base_text || "", state.compare.reference_text || "");
     grid.append(
       renderCompareColumn("本地文本", operations, false, "left", state.compare.base_text),
       renderCompareColumn(referenceTitle, operations, false, "right", state.compare.reference_text),

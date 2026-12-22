@@ -73,7 +73,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 ## ④ 组装
 
 - **章分片**：每章一个 `volumes/<vol>/<chapter_id>.json`，段落原样带 `pid` / `source_line`，事件按 `span` 起点排序。
-- **长段对照**：本地侧取 `change.before`，改前为空（补入/追加）时取 `change.after`，避免出现「本地空、来源有全文」；`type=paragraph` 的事件各生成一份 `compares/<compare_id>.json`，`compare_id = cmp-` + 事件、双方文本的 sha256 前 12 位，`diff_summary` 用 difflib 统计增删留。参照去掉省略号、本地侧对齐到摘录窗口之后，若两边只剩段首缩进/空白的差别，就不再生成这份对照——一份「只差两个全角空格」的双栏对照没有信息量，`compares` 计数也会灌水。
+- **长段对照**：本地侧取 `change.before`，改前为空（补入/追加）时取 `change.after`，避免出现「本地空、来源有全文」；`type=paragraph` 的事件各生成一份 `compares/<compare_id>.json`，`compare_id = cmp-` + 事件、双方文本的 sha256 前 12 位，对照里只存两段原文、来源标签与 `elided`，增删字由页面按同一份 diff 现算。参照去掉省略号、本地侧对齐到摘录窗口之后，若两边只剩段首缩进/空白的差别，就不再生成这份对照——一份「只差两个全角空格」的双栏对照没有信息量，`compares` 计数也会灌水。
 - **同段冲突**：同一段落内事件区间重叠即归为一组，生成 `conflict-xxxx`，组内事件互指 `related_event_ids`，并各写一条 `needs_review`。当前 0 处（整段标点事件已收窄到改动点，不再压盖段内字词事件）。
 - **统计**：全部由事件现算，不读历史数字。
 
@@ -144,7 +144,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 ## 自测兜底
 
-`python3 engine/cli.py check invariants [--build]` 只查产物必须成立的关系（另有体积预算：`index.json` > 120 KB、封面缩略图 > 24 KB 就报错），不比对某一版的具体数字：事件不重不漏、`located / unresolved / chapter_only` 三个计数与 `stats` 一致、`span` 与删字点不越界、对照的 `diff_summary` 能用正文重算出来、`compare_id` 都指得到。改定位或收窄逻辑后先跑它，比逐页翻页面快。
+`python3 engine/cli.py check invariants [--build]` 只查产物必须成立的关系（另有体积预算：`index.json` > 120 KB、封面缩略图 > 24 KB 就报错），不比对某一版的具体数字：事件不重不漏、`located / unresolved / chapter_only` 三个计数与 `stats` 一致、`span` 与删字点不越界、`compare_id` 都指得到、事件与对照一一对应。改定位或收窄逻辑后先跑它，比逐页翻页面快。
 
 ## 定位口径：只查标注章，不做全文检索
 

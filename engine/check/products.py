@@ -8,7 +8,6 @@ import csv
 import hashlib
 import json
 
-from ..lib.compare import diff_summary
 from ..lib.paths import (ROOT, SCHEMA_DIR, WEB, build_fingerprint, data_dir_for, discover_books, find_cover,
                          read_json, resolve_book)
 from .frontend import validate_web
@@ -83,14 +82,11 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
         compares[compare_id] = compare
         required = (
             "type", "reference_source_id", "reference_label",
-            "base_text", "reference_text", "diff_summary",
+            "base_text", "reference_text",
         )
         for field in required:
             if field not in compare:
                 errors.append(f"{path}: 缺少 {field}")
-        if all(field in compare for field in ("base_text", "reference_text", "diff_summary")):
-            if compare["diff_summary"] != diff_summary(compare["base_text"], compare["reference_text"]):
-                errors.append(f"{path}: diff_summary 与全文不一致")
         source_id = compare.get("reference_source_id")
         if source_id is not None:
             if source_id not in reference_sources:

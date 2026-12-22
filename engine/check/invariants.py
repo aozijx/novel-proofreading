@@ -16,7 +16,6 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 
-from ..lib.compare import diff_summary
 from ..lib.paths import DATA, read_json
 
 
@@ -66,12 +65,6 @@ def check_book(slug: str, checker: Checker) -> dict[str, int]:
         for path in compare_dir.glob("*.json"):
             compare = read_json(path)
             compares[compare["compare_id"]] = compare
-
-    for compare_id, compare in compares.items():
-        checker.check(
-            compare["diff_summary"] == diff_summary(compare["base_text"], compare["reference_text"]),
-            f"{slug}: 对照 {compare_id} 的 diff 摘要与正文不符",
-        )
 
     events = list(index.get("unassigned_events") or [])
     for volume in index["volumes"]:

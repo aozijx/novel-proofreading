@@ -30,6 +30,21 @@ def relocate_span(event: dict[str, Any], text: str, span: list[int]) -> list[int
 def narrow_span(event: dict[str, Any], text: str, span: list[int], fragment: str) -> None:
     """把 span 从「整段短语」收窄到真正改动的那几个字，只框改动本身。"""
     change = event.get("change", {})
+    if change.get("action") == "retain":
+        # 保留类没有改动可框：拿 CSV 的短语跟改前/改后原文对齐，框住两边共有的那段
+        note = change.get("before") or change.get("after") or ""
+        if not note:
+            return
+        matcher = difflib.SequenceMatcher(None, note, fragment, autojunk=False)
+        blocks = [block for block in matcher.get_matching_blocks() if block.size]
+        if not blocks:
+            return
+        best = max(blocks, key=lambda block: block.size)
+        start = span[0] + best.b
+        end = min(start + best.size, len(text))
+        event["location"]["span"] = [start, end]
+        event["location"]["occurrence"] = text[:start].count(text[start:end]) + 1
+        return
     if not change.get("after") or not change.get("before"):
         # 单侧（纯删 / 纯补）：高亮落在改动发生的那一个字上
         other = change.get("after") or ""
