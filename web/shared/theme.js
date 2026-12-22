@@ -1,4 +1,4 @@
-// 主题切换：只写 html[data-theme]，配色全在 css/colors.css 里
+// 主题切换：只写 html[data-theme]，配色全在 styles/tokens.css 里
 const STORAGE_KEY = "proofread:theme";
 const root = document.documentElement;
 const media = window.matchMedia?.("(prefers-color-scheme: dark)");

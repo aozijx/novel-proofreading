@@ -2,7 +2,7 @@
 
 `web/` 是纯静态站源码，只读 JSON，不写任何文件。构建时源码复制到输出根（默认 `dist/`），数据生成在 `dist/data/`，每次构建先清空整个输出目录，**手改产物会被下次构建覆盖**；`build --out <目录>` 可换输出根。
 
-前端拆成五个模块，各管一段，互不回头引用：`app.js`（路由与轮询）、`render.js`（书头、卷目录、事件列表）、`detail.js`（详情面板）、`shared.js`（建节点、空态、缩进抵消这类小件）、`state.js` + `api.js` + `diff.js` + `theme.js`（状态、取数、逐字 diff、主题）。
+前端按「页面入口 + HTML 自定义元素 + 共享模块」组织：`index.html`（审阅）与 `reader/index.html`（阅读）各有一个入口，页面里的 `<book-list>` / `<volume-tree>` 是原生自定义元素；模板在 `components/navigation/nav.html`，元素实现与样式在 `components/navigation/nav.js` / `components/navigation/nav.css`。基础能力在 `shared/`：`dom.js`（建节点、清空）、`format.js`（计数、截断、空值）、`labels.js`（文案词表）、`diff.js`（逐字 diff）、`theme.js`（主题）。数据与通用业务能力在 `core/`：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询）。审阅侧在 `review/`：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情分块：修改前后、上下文、参照原文、审阅/合规/来源）、`state.js`、`shared.js`、`api.js`。阅读侧在 `reader/`：`app.js`（只启动）、`controller.js`（路由加载与交互）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`。样式在 `styles/`：`tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏与纠错栏）。
 
 ```
 dist/data/

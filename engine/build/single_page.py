@@ -33,7 +33,28 @@ ROOT = Path(__file__).resolve().parents[2]
 # base85 字母表：可打印 ASCII 去掉 < > & " ' ` \ /，85 个字符，够用且塞进 HTML 不用转义
 ALPHABET = "".join(c for c in map(chr, range(33, 127)) if c not in '<>&"\'`\\/')[:85]
 
-MODULE_ORDER = ["theme.js", "state.js", "shared.js", "diff.js", "api.js", "detail.js", "render.js", "app.js"]
+MODULE_ORDER = [
+    "shared/dom.js",
+    "shared/format.js",
+    "shared/labels.js",
+    "shared/theme.js",
+    "shared/diff.js",
+    "core/event-model.js",
+    "core/route.js",
+    "core/data-client.js",
+    "components/navigation/nav.js",
+    "review/state.js",
+    "review/shared.js",
+    "review/api.js",
+    "review/detail/change.js",
+    "review/detail/context.js",
+    "review/detail/reference.js",
+    "review/detail/panels.js",
+    "review/detail/index.js",
+    "review/render.js",
+    "review/controller.js",
+    "review/app.js",
+]
 
 
 def strip_module_source(source: str) -> str:
@@ -52,7 +73,7 @@ def strip_module_source(source: str) -> str:
                 skipping_export_block = False
             continue
         if stripped.startswith("import "):
-            if not re.search(r'from\s+"[^"]+";?\s*$', stripped):
+            if not re.search(r'from\s+"[^"]+";?\s*$', stripped) and not re.search(r'^import\s+"[^"]+";?$', stripped):
                 skipping_import = True
             continue
         if stripped.startswith("export {"):
@@ -114,16 +135,23 @@ def main(argv: list[str] | None = None) -> int:
 
     html = (WEB / "index.html").read_text(encoding="utf-8")
 
-    css = "\n".join((WEB / "css" / name).read_text(encoding="utf-8") for name in ("colors.css", "base.css", "detail.css"))
+    css = "\n".join(
+        (WEB / name).read_text(encoding="utf-8")
+        for name in (
+            "styles/tokens.css", "styles/base.css", "styles/layout.css",
+            "components/navigation/nav.css", "styles/review.css",
+        )
+    )
     html = re.sub(r'\s*<link rel="stylesheet"[^>]*>', "", html)
     html = re.sub(r'\s*<link rel="preload" as="style"[^>]*>', "", html)
     html = re.sub(r"\s*<noscript><link[^>]*></noscript>", "", html)
-    # index.html 里还有一条 <script type="module" src="js/app.js">：单页版把模块内联了，
-    # 这条留着会去请求一个不存在的 js/ 目录，file:// 下直接报 CORS，http 下是 404
-    html = re.sub(r'\s*<script[^>]*\bsrc="js/[^"]*"[^>]*></script>', "", html)
+    # index.html 里还有一条 <script type="module" src="review/app.js">：单页版把模块内联了，
+    # 这条留着会去请求一个不存在的模块目录，file:// 下直接报 CORS，http 下是 404
+    html = re.sub(r'\s*<script[^>]*\bsrc="[^"]*"[^>]*></script>', "", html)
     html = html.replace("</head>", f"<style>\n{css}\n</style>\n</head>", 1)
 
-    scripts = "\n\n".join(strip_module_source((WEB / "js" / name).read_text(encoding="utf-8")) for name in MODULE_ORDER)
+    scripts = "\n\n".join(strip_module_source((WEB / name).read_text(encoding="utf-8")) for name in MODULE_ORDER)
+    nav_templates = (WEB / "components" / "navigation" / "nav.html").read_text(encoding="utf-8")
     data_json = json.dumps(collect_data(), ensure_ascii=False, separators=(",", ":"))
     # mtime=0：同样的数据每次压出同样的字节，产物可比对
     packed = gzip.compress(data_json.encode("utf-8"), compresslevel=9, mtime=0)
@@ -196,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     shim = shim.replace("__ALPHABET__", ALPHABET)
     page = html.replace(
         "</body>",
-        f'{shim}\n<script type="application/json" id="embedded-data" '
+        f'{nav_templates}\n{shim}\n<script type="application/json" id="embedded-data" '
         f'data-encoding="gzip-base85" data-length="{len(packed)}">{data_packed}</script>\n'
         f'<script type="module">\n{scripts}\n</script>\n</body>',
         1,

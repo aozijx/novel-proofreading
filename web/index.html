@@ -15,11 +15,13 @@
       document.documentElement.dataset.theme = d ? "dark" : "light";
     } catch (error) {}
   </script>
-  <link rel="stylesheet" href="css/colors.css">
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="preload" as="style" href="css/detail.css" onload="this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="css/detail.css"></noscript>
-  <script type="module" src="js/app.js"></script>
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/layout.css">
+  <link rel="stylesheet" href="components/navigation/nav.css">
+  <link rel="preload" as="style" href="styles/review.css" onload="this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="styles/review.css"></noscript>
+  <script type="module" src="review/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#event-detail">跳到事件详情</a>
@@ -39,6 +41,8 @@
         <h1 id="book-title">小说校对审阅台</h1>
       </div>
     </div>
+    <div class="header-actions">
+      <a id="reader-link" class="mode-link" href="reader/">阅读</a>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色配色">
         <!-- 图标取自 Primer Octicons（MIT）：moon-16 / sun-16 -->
         <svg class="icon icon-moon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
@@ -48,24 +52,25 @@
           <path fill="currentColor" d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"/>
         </svg>
       </button>
+    </div>
   </header>
 
   <div id="workspace" class="workspace">
     <aside class="navigation-pane" aria-label="书籍、卷和章节导航">
       <div class="book-control">
-        <label for="book-select">当前书目</label>
-        <select id="book-select" disabled>
-          <option>正在载入…</option>
-        </select>
+        <div class="book-control-label">当前书目</div>
+        <book-list id="book-list" class="book-list" role="list" aria-label="当前书目">
+          <p class="loading-copy">正在载入…</p>
+        </book-list>
       </div>
 
       <dl id="book-stats" class="book-stats" aria-label="书籍统计"></dl>
 
       <nav class="volume-navigation" aria-label="卷章列表">
         <div class="navigation-label">卷章目录</div>
-        <div id="volume-list" class="volume-list">
+        <volume-tree id="volume-list" class="volume-list">
           <p class="loading-copy">正在载入目录…</p>
-        </div>
+        </volume-tree>
       </nav>
 
       <a id="unassigned-link" class="unassigned-link" hidden>

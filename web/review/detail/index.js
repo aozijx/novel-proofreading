@@ -1,0 +1,57 @@
+// 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
+import { state, dom } from "../state.js";
+import { element, clear } from "../../shared/dom.js";
+import { isSensitiveHidden, showEmpty } from "../shared.js";
+import { eventTitle } from "../../core/event-model.js";
+import { renderChangeSection } from "./change.js";
+import { renderContextSection } from "./context.js";
+import { renderReferenceSection } from "./reference.js";
+import {
+  renderReviewStrip,
+  renderSensitivePanel,
+  renderComplianceSection,
+  renderConflictSection,
+  renderSourceSection,
+} from "./panels.js";
+
+export function renderDetail() {
+  clear(dom.eventDetail);
+  const event = state.event;
+  if (!event) {
+    showEmpty(dom.eventDetail, "选择一条校对事件", "查看修改前后内容、正文定位与来源对照。", false);
+    return;
+  }
+
+  const hidden = isSensitiveHidden(event);
+  const header = element("header", "detail-header");
+  const headingLine = element("div", "detail-heading-line");
+  const headingGroup = element("div");
+  headingGroup.append(
+    element("p", "eyebrow", event.problem.category.primary || "未分类"),
+    element("h2", "", eventTitle(event)),
+  );
+  header.dataset.eid = event.eid;
+  headingLine.append(headingGroup);
+  header.append(headingLine);
+  header.append(element("p", "detail-description", hidden
+    ? "此事件包含敏感内容，原文、上下文与处理说明已默认隐藏。"
+    : event.problem.description || "未记录修改理由。"));
+  const tagsText = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
+  if (tagsText.length) {
+    const tags = element("div", "detail-tags");
+    for (const tag of tagsText) tags.append(element("span", "tag", tag));
+    header.append(tags);
+  }
+  dom.eventDetail.append(header, renderReviewStrip(event));
+
+  if (event.compliance) dom.eventDetail.append(renderSensitivePanel(event, hidden));
+  dom.eventDetail.append(renderChangeSection(event, hidden), renderContextSection(event, hidden));
+  // 参照原文保持原样：段首全角缩进、开头省略号都是证据，不做 trim
+  if (typeof event.reference_text === "string" && event.reference_text !== "") {
+    dom.eventDetail.append(renderReferenceSection(event, hidden));
+  }
+
+  if (event.compliance) dom.eventDetail.append(renderComplianceSection(event, hidden));
+  if (event.conflict) dom.eventDetail.append(renderConflictSection(event.conflict));
+  dom.eventDetail.append(renderSourceSection(event));
+}

@@ -1,0 +1,54 @@
+// 阅读页 · 本章纠错列表
+import { clear, element } from "../shared/dom.js";
+import { displayValue, truncate } from "../shared/format.js";
+import { categoryLabel } from "../core/event-model.js";
+import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
+import { state, dom, chapterHash, isSensitiveHidden, isLocated, reviewBadge } from "./store.js";
+
+export function renderEvents() {
+  const events = state.chapterData.events || [];
+  clear(dom.chapterEvents);
+  if (events.length === 0) {
+    const empty = element("div", "empty-state compact");
+    empty.append(element("p", "", "本章没有校对事件，可继续阅读。"));
+    dom.chapterEvents.append(empty);
+    return;
+  }
+
+  for (const event of events) {
+    const hidden = isSensitiveHidden(event);
+    const link = element("a", `reader-event-item${state.event?.eid === event.eid ? " active" : ""}`);
+    link.href = chapterHash(state.chapterData.chapter.id, event.eid);
+    link.setAttribute("role", "listitem");
+    link.dataset.eid = event.eid;
+    if (state.event?.eid === event.eid) link.setAttribute("aria-current", "true");
+
+    const topLine = element("div", "reader-event-topline");
+    topLine.append(element("span", "reader-event-category", categoryLabel(event)), reviewBadge(event.review.status));
+    link.append(topLine);
+
+    if (hidden) {
+      link.append(element("p", "reader-event-description", SENSITIVE_PLACEHOLDER));
+    } else if (event.change.before || event.change.after) {
+      const preview = element("div", "reader-event-preview");
+      preview.append(
+        element("span", "", truncate(displayValue(event.change.before), 40)),
+        element("span", "", "→"),
+        element("span", "", truncate(displayValue(event.change.after), 40)),
+      );
+      link.append(preview);
+    } else {
+      link.append(element("p", "reader-event-description", truncate(event.problem.description || "查看审阅详情", 76)));
+    }
+
+    const location = isLocated(event)
+      ? `${event.location.pid} · [${event.location.span.join(", ")})`
+      : event.location.status === "chapter_only"
+        ? "章级记录"
+        : event.location.status === "revised"
+          ? "作者改稿后"
+          : "未定位到正文区间";
+    link.append(element("div", "reader-event-location", location));
+    dom.chapterEvents.append(link);
+  }
+}

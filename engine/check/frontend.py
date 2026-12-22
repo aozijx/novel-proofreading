@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-WEB_CSS_LAYOUT = ("base.css", "detail.css")
+WEB_CSS_LAYOUT = ("base.css", "layout.css", "review.css", "reader.css", "reader-panels.css", "nav.css")
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b")
 RGB_COLOR = re.compile(r"\b(?:rgba?|hsla?)\(")
 PX_FONT = re.compile(r"font-size:\s*[^;]*\d+px")
@@ -33,9 +33,12 @@ def validate_js_imports(web_dir: Path) -> list[str]:
     宁可漏报也不误报。
     """
     errors: list[str] = []
-    modules = {path.name: path.read_text(encoding="utf-8") for path in sorted((web_dir / "js").glob("*.js"))}
+    module_paths = []
+    for folder in ("review", "reader", "shared", "core", "components"):
+        module_paths.extend((web_dir / folder).rglob("*.js"))
+    modules = {path.relative_to(web_dir).as_posix(): path.read_text(encoding="utf-8") for path in sorted(module_paths)}
     if not modules:
-        return ["web/js 下没有脚本"]
+        return ["web 下没有脚本"]
 
     exported: dict[str, set[str]] = {}
     owner: dict[str, str] = {}
@@ -60,7 +63,7 @@ def validate_js_imports(web_dir: Path) -> list[str]:
                 continue
             # 点号后面的是属性名，字符串里的更不是引用
             if re.search(rf"(?<![\w.$]){re.escape(token)}\b", body) and not re.search(rf"\.\s*{re.escape(token)}\b", body):
-                errors.append(f"js/{name}: 用了 {token} 却没有 import（定义在 {owner[token]}）")
+                errors.append(f"{name}: 用了 {token} 却没有 import（定义在 {owner[token]}）")
     return errors
 
 
@@ -68,10 +71,13 @@ def validate_web(web_dir: Path) -> list[str]:
     """前端护栏：变量不悬空、布局文件不写裸色值、字号不用 px、依赖文件齐备。"""
     errors: list[str] = []
     css = {}
-    for path in sorted((web_dir / "css").glob("*.css")):
+    css_paths = []
+    for folder in ("styles", "components", "reader"):
+        css_paths.extend((web_dir / folder).rglob("*.css"))
+    for path in sorted(css_paths):
         css[path.name] = path.read_text(encoding="utf-8")
     if not css:
-        return ["web/css 下没有样式文件"]
+        return ["web 下没有样式文件"]
 
     defined = set()
     used: dict[str, str] = {}
@@ -89,23 +95,33 @@ def validate_web(web_dir: Path) -> list[str]:
             errors.append(f"缺少样式文件：{name}")
             continue
         for match in HEX_COLOR.finditer(text):
-            errors.append(f"{name}: 出现裸色值 {match.group(0)}，请走 colors.css 变量")
+            errors.append(f"{name}: 出现裸色值 {match.group(0)}，请走 tokens.css 变量")
         for match in RGB_COLOR.finditer(text):
-            errors.append(f"{name}: 出现裸色值 {match.group(0)}…，请走 colors.css 变量")
+            errors.append(f"{name}: 出现裸色值 {match.group(0)}…，请走 tokens.css 变量")
         for match in PX_FONT.finditer(text):
             errors.append(f"{name}: 字号用了 px（{match.group(0)}），应走 rem")
 
-    index = web_dir / "index.html"
-    if not index.is_file():
-        errors.append("缺少 web/index.html")
-    else:
-        html = index.read_text(encoding="utf-8")
+    for relative in ("index.html", "reader/index.html"):
+        page = web_dir / relative
+        if not page.is_file():
+            errors.append(f"缺少 web/{relative}")
+            continue
+        html = page.read_text(encoding="utf-8")
         if 'rel="icon"' not in html:
-            errors.append("index.html: 缺少 favicon，控制台会一直 404")
+            errors.append(f"{relative}: 缺少 favicon，控制台会一直 404")
         if 'name="theme-color"' not in html:
-            errors.append("index.html: 缺少 theme-color，移动端浏览器配色会脱节")
+            errors.append(f"{relative}: 缺少 theme-color，移动端浏览器配色会脱节")
 
-    for required in ("js/app.js", "js/render.js", "js/detail.js", "js/shared.js", "js/state.js", "js/api.js", "js/diff.js", "js/theme.js"):
+    for required in (
+        "review/app.js", "review/render.js", "review/shared.js", "review/state.js", "review/api.js",
+        "review/app.js", "review/controller.js", "review/detail/index.js",
+        "reader/app.js", "reader/controller.js", "styles/tokens.css", "styles/base.css",
+        "styles/layout.css", "styles/review.css", "styles/reader.css", "styles/reader-panels.css",
+        "shared/dom.js", "shared/labels.js",
+        "shared/diff.js", "shared/theme.js", "shared/format.js",
+        "core/data-client.js", "core/route.js", "core/event-model.js", "core/catalog.js", "core/book-model.js",
+        "components/navigation/nav.js", "components/navigation/nav.html", "components/navigation/nav.css",
+    ):
         if not (web_dir / required).is_file():
             errors.append(f"缺少脚本：{required}")
     errors.extend(validate_js_imports(web_dir))

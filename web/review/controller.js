@@ -1,8 +1,7 @@
-// 入口：路由驱动加载，把交互事件接到渲染层
+// 审阅页控制器：路由加载、交互绑定、构建版本轮询
 import { state, dom, announce, setLoading } from "./state.js";
 import { parseRoute, fetchJSON, fetchJSONFresh } from "./api.js";
 import { formatNumber } from "./shared.js";
-import "./theme.js";
 import {
   chapterHash,
   unassignedHash,
@@ -102,10 +101,6 @@ async function loadRoute({ silent = false } = {}) {
     if (requestId === state.requestId) setLoading(false);
   }
 }
-
-dom.bookSelect.addEventListener("change", () => {
-  window.location.hash = `#/book/${encodeURIComponent(dom.bookSelect.value)}`;
-});
 
 window.addEventListener("hashchange", loadRoute);
 
@@ -207,4 +202,6 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", () => refreshIfStale());
 dom.bookCoverButton?.addEventListener("click", () => refreshIfStale(true));
 
-loadRoute();
+export function startReview() {
+  loadRoute();
+}

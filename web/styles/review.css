@@ -251,33 +251,6 @@
   font-size: 0.6875rem;
 }
 
-.button {
-  min-height: 2.375rem;
-  padding: var(--space-2) var(--space-4);
-  border: 1px solid transparent;
-  border-radius: var(--radius-small);
-  cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.button.danger {
-  color: var(--on-accent);
-  background: var(--accent-fill);
-}
-
-.button.secondary {
-  color: var(--ink);
-  border-color: var(--line-strong);
-  background: var(--surface);
-}
-
-.button.compact {
-  min-height: 2rem;
-  padding: 0.3125rem 0.625rem;
-}
-
 .context-block mark.deletion-space {
   display: inline-block;
   width: 0.62em;
@@ -381,53 +354,6 @@
   overflow-wrap: anywhere;
 }
 
-.sensitive-dialog {
-  width: min(calc(100% - 2rem), 30rem);
-  padding: 0;
-  color: var(--ink);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-dialog);
-}
-
-.sensitive-dialog::backdrop {
-  background: var(--overlay);
-  backdrop-filter: blur(2px);
-}
-
-.sensitive-dialog form {
-  padding: var(--space-8);
-}
-
-.sensitive-dialog h2 {
-  margin: var(--space-1) 0 var(--space-3);
-  font-family: var(--font-serif);
-  font-size: 1.5rem;
-}
-
-.sensitive-dialog p:not(.eyebrow) {
-  margin: 0;
-  color: var(--ink-soft);
-  line-height: 1.8;
-}
-
-.dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-block-start: var(--space-6);
-}
-
-.noscript-message {
-  position: fixed;
-  inset: auto var(--space-4) var(--space-4);
-  padding: var(--space-4);
-  color: var(--on-accent);
-  background: var(--accent-fill);
-  text-align: center;
-}
-
 /* 中文排版的硬规矩：标点不带到行首、段末不落孤字、书引号可悬出边界 */
 .reference-text,
 .change-text,
@@ -441,14 +367,6 @@
 }
 
 @media (hover: hover) {
-  .button:not(.secondary):hover {
-    background: var(--accent-deep);
-  }
-
-  .button.secondary:hover {
-    background: var(--wash);
-  }
-
   .fold-button:hover {
     color: var(--accent);
     border-color: var(--accent);

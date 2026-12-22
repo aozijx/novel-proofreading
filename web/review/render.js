@@ -1,14 +1,11 @@
 // 渲染层：只负责把 state 变成 DOM，不发起请求
 import { state, dom, announce, ACTION_LABELS, SENSITIVE_PLACEHOLDER } from "./state.js";
 import { element, clear, formatNumber, truncate, displayValue, previewValue, isSensitiveHidden, reviewBadge, showEmpty } from "./shared.js";
+import { categoryLabel } from "../core/event-model.js";
+import "../components/navigation/nav.js";
 
-import { renderDetail } from "./detail.js";
+import { renderDetail } from "./detail/index.js";
 export { renderDetail };
-
-function categoryLabel(event) {
-  const { primary, secondary } = event.problem.category;
-  return [primary || "未分类", secondary].filter(Boolean).join(" / ");
-}
 
 export function chapterHash(chapterId, slug = state.book.slug) {
   return `#/book/${encodeURIComponent(slug)}/chapter/${encodeURIComponent(chapterId)}`;
@@ -32,16 +29,24 @@ export function renderAll() {
   renderChapterHeader();
   renderEventList();
   renderDetail();
+  if (dom.readerLink) {
+    const hash = state.scope === "unassigned"
+      ? `#/book/${encodeURIComponent(state.book.slug)}`
+      : state.event
+        ? eventHash(state.event.eid)
+        : state.chapterData
+          ? chapterHash(state.chapterData.chapter.id)
+          : `#/book/${encodeURIComponent(state.book.slug)}`;
+    dom.readerLink.href = `reader/${hash}`;
+  }
 }
 
 function renderBook() {
-  clear(dom.bookSelect);
-  for (const book of state.books) {
-    const option = element("option", "", book.title);
-    option.value = book.slug;
-    dom.bookSelect.append(option);
-  }
-  dom.bookSelect.value = state.book.slug;
+  dom.bookList.render({
+    books: state.books,
+    currentSlug: state.book.slug,
+    hrefFor: (slug) => `#/book/${encodeURIComponent(slug)}`,
+  });
   dom.bookTitle.textContent = state.book.title;
   dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章`;
   dom.bookAuthor.title = `数据版本 ${state.index.data_version}`;
@@ -87,45 +92,14 @@ function renderStats() {
 }
 
 function renderVolumes() {
-  clear(dom.volumeList);
-  if (state.volumes.length === 0) {
-    dom.volumeList.append(element("p", "loading-copy", "本书没有卷章目录。"));
-  }
-  for (const volume of state.volumes) {
-    const details = element("details", "volume-group");
-    details.open = volume.id === state.currentVolumeId;
-    const summary = element("summary");
-    summary.append(
-      element("span", "volume-title", volume.title),
-      element("span", "volume-count", `${formatNumber(volume.chapters.length)} 章`),
-    );
-    const chapterList = element("div", "chapter-list");
-    // 只在展开时生成章节链接：480 章的目录一次全建会有万余个节点
-    const fillChapters = () => {
-      if (chapterList.childElementCount > 0) return;
-      const fragment = document.createDocumentFragment();
-      for (const chapter of volume.chapters) {
-        const link = element("a", "chapter-link");
-        link.href = chapterHash(chapter.id);
-        link.title = chapter.title;
-        if (state.chapterData?.chapter.id === chapter.id) {
-          link.classList.add("active");
-          link.setAttribute("aria-current", "page");
-        }
-        const count = element("span", `chapter-event-count${chapter.event_count ? " has-events" : ""}`, chapter.event_count ? String(chapter.event_count) : "");
-        count.setAttribute("aria-label", `${chapter.event_count} 条事件`);
-        link.append(element("span", "chapter-link-title", chapter.title), count);
-        fragment.append(link);
-      }
-      chapterList.append(fragment);
-    };
-    details.addEventListener("toggle", () => {
-      if (details.open) fillChapters();
-    });
-    if (details.open) fillChapters();
-    details.append(summary, chapterList);
-    dom.volumeList.append(details);
-  }
+  dom.volumeList.render({
+    volumes: state.volumes,
+    currentChapterId: state.chapterData?.chapter.id || null,
+    currentVolumeId: state.currentVolumeId,
+    hrefFor: (chapterId) => chapterHash(chapterId),
+    eventUnit: "条事件",
+    signature: state.index?.data_version || "",
+  });
 
   const count = state.index.unassigned_events?.length || 0;
   dom.unassignedLink.hidden = count === 0;

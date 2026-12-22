@@ -1,0 +1,83 @@
+// 阅读页 · 书头、卷章树与章节信息
+import { element, clear } from "../shared/dom.js";
+import { formatNumber } from "../shared/format.js";
+import { state, dom, chapterHash, allChapters } from "./store.js";
+
+export function renderBook() {
+  dom.bookList.render({
+    books: state.books,
+    currentSlug: state.book.slug,
+    hrefFor: (slug) => `#/book/${encodeURIComponent(slug)}`,
+  });
+  dom.bookTitle.textContent = state.book.title;
+  dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章 · 数据 ${state.index.data_version.slice(0, 8)}`;
+  dom.bookProgress.textContent = `全书 ${formatNumber(state.index.stats.chapters)} 章`;
+  dom.bookEventTotal.textContent = `${formatNumber(state.index.stats.events)} 条纠错`;
+
+  dom.bookCover.onerror = () => {
+    dom.bookCover.hidden = true;
+    dom.bookCoverFallback.textContent = state.book.cover_text || Array.from(state.book.title)[0] || "书";
+    dom.bookCoverFallback.hidden = false;
+  };
+  if (state.book.cover) {
+    dom.bookCover.src = `../${state.book.cover}`;
+    dom.bookCover.alt = `${state.book.title}封面`;
+    dom.bookCover.hidden = false;
+    dom.bookCoverFallback.hidden = true;
+  } else {
+    dom.bookCover.hidden = true;
+    dom.bookCover.removeAttribute("src");
+    dom.bookCoverFallback.textContent = state.book.cover_text || Array.from(state.book.title)[0] || "书";
+    dom.bookCoverFallback.hidden = false;
+  }
+}
+
+export function renderVolumes() {
+  const currentVolumeId = state.volumes.find((volume) => (
+    volume.chapters || []
+  ).some((chapter) => chapter.id === state.chapterReference?.id))?.id || null;
+  dom.volumeList.render({
+    volumes: state.volumes,
+    currentChapterId: state.chapterReference?.id || null,
+    currentVolumeId,
+    hrefFor: (chapterId) => chapterHash(chapterId),
+    eventUnit: "条纠错",
+    signature: state.index?.data_version || "",
+  });
+}
+
+export function renderChapter() {
+  const chapter = state.chapterData.chapter;
+  const volume = state.volumes.find((candidate) => candidate.chapters?.some((item) => item.id === chapter.id));
+  const chapters = allChapters();
+  const currentIndex = chapters.findIndex((item) => item.id === chapter.id);
+  const events = state.chapterData.events || [];
+  const paragraphs = state.chapterData.paragraphs || [];
+
+  dom.chapterKicker.textContent = volume?.title || chapter.volume_id;
+  dom.chapterTitle.textContent = chapter.title;
+  clear(dom.chapterMeta);
+  dom.chapterMeta.append(
+    element("span", "", `第 ${formatNumber(currentIndex + 1)} / ${formatNumber(chapters.length)} 章`),
+    element("span", "", `${formatNumber(paragraphs.length)} 段正文`),
+    element("span", "", `${formatNumber(events.length)} 条纠错`),
+  );
+  dom.chapterEventCount.textContent = formatNumber(events.length);
+  dom.reviewLink.href = `../index.html${chapterHash(chapter.id, state.event?.eid)}`;
+
+  clear(dom.chapterPager);
+  const previous = chapters[currentIndex - 1];
+  const next = chapters[currentIndex + 1];
+  if (previous) {
+    const link = element("a", "", "← 上一章");
+    link.href = chapterHash(previous.id);
+    link.title = previous.title;
+    dom.chapterPager.append(link);
+  }
+  if (next) {
+    const link = element("a", "", "下一章 →");
+    link.href = chapterHash(next.id);
+    link.title = next.title;
+    dom.chapterPager.append(link);
+  }
+}

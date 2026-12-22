@@ -1,0 +1,175 @@
+// 阅读页控制器：路由加载、交互绑定与移动端面板
+import { clear, element } from "../shared/dom.js";
+import {
+  state,
+  dom,
+  announce,
+  parseRoute,
+  chapterHash,
+  fetchJSON,
+  setLoading,
+} from "./store.js";
+import { renderBook, renderVolumes, renderChapter } from "./chapter.js";
+import { renderContent } from "./content.js";
+import { renderEvents } from "./events.js";
+import { renderInspector, selectEvent, scrollToEvent } from "./inspector.js";
+import {
+  applyFontSize,
+  changeFontSize,
+  closePanels,
+  togglePanel,
+  syncPanels,
+  requestSensitive,
+} from "./panels.js";
+
+function renderAll() {
+  renderBook();
+  renderVolumes();
+  renderChapter();
+  renderContent();
+  renderEvents();
+  renderInspector();
+  applyFontSize();
+}
+
+function renderError(error) {
+  clear(dom.content);
+  const panel = element("section", "reader-error");
+  panel.append(
+    element("h2", "", "章节载入失败"),
+    element("p", "", error.message),
+  );
+  const retry = element("button", "button secondary", "重新载入");
+  retry.type = "button";
+  retry.dataset.action = "retry";
+  panel.append(retry);
+  dom.content.append(panel);
+  clear(dom.chapterEvents);
+  dom.inspector.hidden = true;
+  announce(error.message);
+}
+
+async function loadRoute() {
+  const requestId = ++state.requestId;
+  setLoading(true);
+  try {
+    if (state.books.length === 0) {
+      const catalog = await fetchJSON("../data/books.json", true);
+      state.books = Array.isArray(catalog.books) ? catalog.books : [];
+    }
+    if (state.books.length === 0) throw new Error("books.json 中没有可阅读的书籍。");
+
+    const route = parseRoute();
+    const slug = route.slug || state.book?.slug || state.books[0].slug;
+    const book = state.books.find((candidate) => candidate.slug === slug);
+    if (!book) throw new Error(`找不到书目：${slug}`);
+
+    const indexPath = `../${book.data_path}?v=${encodeURIComponent(book.data_version)}`;
+    const index = await fetchJSON(indexPath);
+    const volumes = Array.isArray(index.volumes) ? index.volumes : [];
+    const chapters = volumes.flatMap((volume) => volume.chapters || []);
+    if (chapters.length === 0) throw new Error("本书没有可阅读的章节。");
+    const chapterReference = route.chapterId
+      ? chapters.find((chapter) => chapter.id === route.chapterId)
+      : chapters[0];
+    if (!chapterReference) throw new Error(`找不到章节：${route.chapterId}`);
+
+    const dataBase = book.data_path.replace(/index\.json$/, "");
+    const chapterPath = `../${dataBase}${chapterReference.file}?v=${encodeURIComponent(index.data_version)}`;
+    const chapterData = await fetchJSON(chapterPath);
+    const events = Array.isArray(chapterData.events) ? chapterData.events : [];
+    const event = route.eventId ? events.find((candidate) => candidate.eid === route.eventId) : null;
+    if (route.eventId && !event) throw new Error(`当前章节中找不到校对事件：${route.eventId}`);
+    if (requestId !== state.requestId) return;
+
+    Object.assign(state, { book, index, volumes, chapterData, chapterReference, event });
+    renderAll();
+    const canonicalHash = chapterHash(chapterReference.id, event?.eid, book.slug);
+    if (window.location.hash !== canonicalHash) history.replaceState(null, "", canonicalHash);
+    dom.reviewLink.href = `../index.html${canonicalHash}`;
+    document.title = `${chapterData.chapter.title} · ${book.title}`;
+    announce(`已载入 ${chapterData.chapter.title}，本章 ${events.length} 条纠错。`);
+
+    if (event) {
+      requestAnimationFrame(() => scrollToEvent(event.eid));
+    } else {
+      dom.main.scrollTop = 0;
+    }
+  } catch (error) {
+    if (requestId === state.requestId) renderError(error);
+  } finally {
+    if (requestId === state.requestId) setLoading(false);
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const actionNode = event.target.closest("[data-action]");
+  if (!actionNode) return;
+  const action = actionNode.dataset.action;
+  if (action === "toggle-toc") togglePanel("toc-open");
+  if (action === "toggle-issues") togglePanel("issues-open");
+  if (action === "close-panels") closePanels();
+  if (action === "font-decrease") changeFontSize(-1);
+  if (action === "font-increase") changeFontSize(1);
+  if (action === "retry") loadRoute();
+  if (action === "locate-event") scrollToEvent(actionNode.dataset.eid);
+  if (action === "request-sensitive") requestSensitive(actionNode.dataset.eid);
+  if (action === "hide-sensitive") {
+    state.revealed.delete(actionNode.dataset.eid);
+    renderAll();
+    announce("已重新隐藏敏感原文。");
+  }
+});
+
+dom.content.addEventListener("click", (event) => {
+  const mark = event.target.closest("[data-eid]");
+  if (mark) selectEvent(mark.dataset.eid);
+});
+
+dom.content.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const mark = event.target.closest("[data-eid]");
+  if (!mark) return;
+  event.preventDefault();
+  selectEvent(mark.dataset.eid);
+});
+
+dom.volumeList.addEventListener("click", (event) => {
+  if (event.target.closest("a")) closePanels();
+});
+
+dom.bookList.addEventListener("click", (event) => {
+  const link = event.target.closest("a[data-slug]");
+  if (!link) return;
+  if (link.dataset.slug === state.book.slug) {
+    event.preventDefault();
+    return;
+  }
+  state.cache.clear();
+  closePanels();
+});
+
+dom.sensitiveDialog.addEventListener("close", () => {
+  const eid = state.pendingSensitive;
+  state.pendingSensitive = null;
+  if (dom.sensitiveDialog.returnValue !== "confirm" || !eid) return;
+  state.revealed.add(eid);
+  renderAll();
+  requestAnimationFrame(() => scrollToEvent(eid));
+  announce("敏感原文仅在当前阅读会话中显示。 ");
+});
+
+window.addEventListener("hashchange", () => {
+  closePanels();
+  loadRoute();
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !dom.sensitiveDialog.open) closePanels();
+});
+
+export function startReader() {
+  syncPanels();
+  applyFontSize();
+  loadRoute();
+}

@@ -1,0 +1,200 @@
+/* 导航组件：书目列表与卷章树。审阅页、阅读页共用，依赖 colors.css 的变量。 */
+book-list,
+volume-tree {
+  display: block;
+}
+
+.book-control {
+  flex: 0 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+}
+
+.book-control-label,
+.navigation-label {
+  display: block;
+  margin-block-end: var(--space-2);
+  color: var(--ink-soft);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+.book-list {
+  display: grid;
+  gap: 2px;
+  max-height: 5.75rem;
+  padding: 2px 0 var(--space-2) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.book-list .loading-copy {
+  padding: 0.3125rem var(--space-2) 0.3125rem 0.625rem;
+}
+
+.book-item {
+  display: flex;
+  align-items: center;
+  min-height: 2.125rem;
+  padding: 0.3125rem var(--space-2) 0.3125rem 0.625rem;
+  overflow: hidden;
+  color: var(--ink-soft);
+  border-inline-start: 1px solid var(--line-strong);
+  font-size: 0.75rem;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.book-item[aria-current="page"] {
+  color: var(--ink);
+  border-inline-start: 2px solid var(--accent);
+}
+
+.volume-navigation {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  padding-inline: var(--space-3);
+}
+
+.volume-navigation .navigation-label {
+  padding-inline: var(--space-2);
+}
+
+.volume-list {
+  min-height: 0;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding-block-end: var(--space-4);
+  overflow-y: auto;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.volume-group {
+  margin-block-end: var(--space-1);
+}
+
+.volume-group summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: var(--space-2);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+  list-style: none;
+}
+
+.volume-group summary::-webkit-details-marker {
+  display: none;
+}
+
+.volume-group summary::before {
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  border-block: 4px solid transparent;
+  border-inline-start: 5px solid var(--ink-faint);
+  content: "";
+  transition: transform 150ms ease;
+}
+
+.volume-group[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.volume-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.volume-count {
+  color: var(--ink-soft);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-list {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0 var(--space-2) var(--space-4);
+}
+
+.chapter-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.125rem;
+  padding: 0.3125rem var(--space-2) 0.3125rem 0.625rem;
+  color: var(--ink-soft);
+  border-inline-start: 1px solid var(--line-strong);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.chapter-link.active {
+  color: var(--ink);
+  border-inline-start: 2px solid var(--accent);
+}
+
+.chapter-link-title {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.chapter-event-count {
+  flex: 0 0 auto;
+  color: var(--ink-soft);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-event-count.has-events {
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .volume-group summary:hover {
+    background: var(--wash);
+  }
+
+  .chapter-link:hover:not(.active) {
+    color: var(--ink);
+    background: var(--wash);
+  }
+
+  .book-item:hover:not([aria-current="page"]) {
+    color: var(--ink);
+    background: var(--wash);
+  }
+}
+
+@media (max-width: 38.75rem) {
+  .book-control {
+    padding: var(--space-4);
+  }
+
+  .volume-list {
+    max-height: 15.625rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .chapter-link.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
