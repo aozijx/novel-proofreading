@@ -17,7 +17,6 @@ def build_stats(
     events: list[dict[str, Any]],
     chapters: list[dict[str, Any]],
     volumes: list[dict[str, Any]],
-    compares: dict[str, dict[str, Any]],
     issues: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """统计只从最终事件对象数出来，不另立口径。"""
@@ -26,7 +25,6 @@ def build_stats(
         "events": len(events),
         "chapters": len(chapters),
         "volumes": len(volumes),
-        "compares": len(compares),
         "located": statuses["located"],
         "unresolved": statuses["unresolved"],
         "chapter_only": statuses["chapter_only"],
@@ -81,11 +79,6 @@ def write_volumes(
             "event_count": sum(ref["event_count"] for ref in chapter_refs),
         })
     return volume_refs
-
-
-def write_compares(temp_dir: Path, compares: dict[str, dict[str, Any]]) -> None:
-    for compare in compares.values():
-        write_json(temp_dir / f"compares/{compare['compare_id']}.json", compare)
 
 
 def write_index(

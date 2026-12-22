@@ -1,11 +1,10 @@
-// 详情面板：修改前后 → 正文上下文 → 长段对照 → 合规/冲突/来源
+// 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
 import {
   state,
   dom,
   REVIEW_LABELS,
   EXECUTION_LABELS,
   ACTION_LABELS,
-  TYPE_LABELS,
   LOCATION_LABELS,
   BASIS_LABELS,
   RISK_LABELS,
@@ -21,7 +20,6 @@ import {
   element,
   clear,
   formatNumber,
-  displayValue,
   applyHangingIndent,
   isSensitiveHidden,
   sectionHeading,
@@ -54,7 +52,7 @@ export function renderDetail() {
     element("h2", "", eventTitle(event)),
   );
   header.dataset.eid = event.eid;
-  headingLine.append(headingGroup, element("span", "type-badge", TYPE_LABELS[event.type] || event.type));
+  headingLine.append(headingGroup);
   header.append(headingLine);
   header.append(element("p", "detail-description", hidden
     ? "此事件包含敏感内容，原文、上下文与处理说明已默认隐藏。"
@@ -68,20 +66,10 @@ export function renderDetail() {
   dom.eventDetail.append(header, renderReviewStrip(event));
 
   if (event.compliance) dom.eventDetail.append(renderSensitivePanel(event, hidden));
-  if (event.type === "short") {
-    dom.eventDetail.append(renderChangeSection(event, hidden), renderContextSection(event, hidden));
-    if (typeof event.reference_text === "string" && event.reference_text.trim() !== "") {
-      dom.eventDetail.append(renderReferenceSection(event, hidden));
-    }
-  } else if (event.compare_id) {
-    // 长段对照是整段证据，「修改前后」才是这一处到底改了什么：先给改动，再给整段
-    dom.eventDetail.append(
-      renderChangeSection(event, hidden),
-      renderContextSection(event, hidden),
-      renderCompareSection(event, hidden),
-    );
-  } else {
-    dom.eventDetail.append(renderNoticeSection("对照内容", "此事件没有关联的长段对照文件。"));
+  dom.eventDetail.append(renderChangeSection(event, hidden), renderContextSection(event, hidden));
+  // 参照原文保持原样：段首全角缩进、开头省略号都是证据，不做 trim
+  if (typeof event.reference_text === "string" && event.reference_text !== "") {
+    dom.eventDetail.append(renderReferenceSection(event, hidden));
   }
 
   if (event.compliance) dom.eventDetail.append(renderComplianceSection(event, hidden));
@@ -308,70 +296,9 @@ function renderReferenceSection(event, hidden) {
   if (event.reference_official) heading.append(officialTag());
   section.append(heading);
   const block = element("div", "change-block");
-  block.append(element("p", "reference-text", hidden ? SENSITIVE_PLACEHOLDER : displayValue(event.reference_text)));
+  block.append(element("p", "reference-text", hidden ? SENSITIVE_PLACEHOLDER : event.reference_text));
   section.append(block);
   return section;
-}
-
-function describeElided(elided) {
-  if (!elided) return "";
-  if (elided.head && elided.tail) return "摘录两端省略，已对齐本地对应处";
-  if (elided.head) return "摘录开头省略，已对齐本地对应处";
-  if (elided.tail) return "摘录结尾省略，已对齐本地对应处";
-  return "";
-}
-
-function renderCompareSection(event, hidden) {
-  const section = element("section", "detail-section");
-  section.append(sectionHeading("长段双栏对照"));
-  if (!state.compare) {
-    section.append(element("div", "notice", "未读取到关联对照文件。"));
-    return section;
-  }
-
-  const operations = diffTexts(state.compare.base_text || "", state.compare.reference_text || "");
-  const count = (type) => operations
-    .filter((operation) => operation.type === type)
-    .reduce((total, operation) => total + Array.from(operation.text).length, 0);
-  const added = count("insert");
-  const deleted = count("delete");
-  const unchanged = count("equal");
-  const summary = element("div", "compare-summary");
-  if (added) summary.append(element("span", "", `新增 ${formatNumber(added)} 字`));
-  if (deleted) summary.append(element("span", "", `删除 ${formatNumber(deleted)} 字`));
-  summary.append(element("span", "", `相同 ${formatNumber(unchanged)} 字`));
-  // 摘录两端的省略号只是「还有、省略了」的记号，构建时已剥掉并把本地段对齐到同一处
-  const elidedNote = describeElided(state.compare.elided);
-  if (elidedNote) summary.append(element("span", "compare-elided", elidedNote));
-  section.append(summary);
-
-  const referenceTitle = `${state.compare.reference_label || "参照来源"}文本${state.compare.reference_official ? "（正版）" : ""}`;
-  const grid = element("div", "compare-grid");
-  if (hidden) {
-    grid.append(renderCompareColumn("本地文本", null, true), renderCompareColumn(referenceTitle, null, true));
-  } else {
-    grid.append(
-      renderCompareColumn("本地文本", operations, false, "left", state.compare.base_text),
-      renderCompareColumn(referenceTitle, operations, false, "right", state.compare.reference_text),
-    );
-  }
-  section.append(grid);
-  return section;
-}
-
-function renderCompareColumn(label, operations, hidden, side, indentSource) {
-  const column = element("section", "compare-column");
-  column.append(element("div", "compare-label", label));
-  const body = element("div", "compare-text");
-  if (hidden) {
-    body.textContent = SENSITIVE_PLACEHOLDER;
-  } else {
-    appendDiffSide(body, operations, side);
-    applyHangingIndent(body, indentSource || "");
-    if (!body.hasChildNodes()) body.append(element("span", "empty-value", "（此侧无文本）"));
-  }
-  column.append(body);
-  return column;
 }
 
 function appendDiffSide(container, operations, side) {
@@ -472,11 +399,5 @@ function renderSourceSection(event) {
     grid.append(field);
   }
   section.append(grid);
-  return section;
-}
-
-function renderNoticeSection(title, message) {
-  const section = element("section", "detail-section");
-  section.append(sectionHeading(title), element("div", "notice", message));
   return section;
 }

@@ -562,8 +562,7 @@ button {
   white-space: nowrap;
 }
 
-.status-badge,
-.type-badge {
+.status-badge {
   display: inline-flex;
   align-items: center;
   min-height: 1.375rem;
@@ -720,8 +719,7 @@ button {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.change-grid,
-.compare-grid {
+.change-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
@@ -761,8 +759,7 @@ button {
     padding-inline-start: 0;
   }
 
-  .change-grid,
-  .compare-grid {
+  .change-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1017,7 +1014,6 @@ button {
     padding: 0;
   }
 
-  .compare-grid,
   .change-grid,
   .source-grid,
   .compliance-grid {
@@ -1026,7 +1022,6 @@ button {
 
   .detail-header,
   .detail-section,
-  .compare-column,
   .context-block,
   .notice,
   .sensitive-panel,

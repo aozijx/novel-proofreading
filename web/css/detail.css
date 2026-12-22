@@ -19,13 +19,6 @@
   line-height: 1.35;
 }
 
-.type-badge {
-  flex: 0 0 auto;
-  color: var(--ink-soft);
-  border-color: var(--line-strong);
-  background: var(--surface);
-}
-
 .detail-description {
   max-width: 72ch;
   margin: var(--space-4) 0 0;
@@ -116,21 +109,18 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.change-grid,
-.compare-grid {
+.change-grid {
   display: grid;
   gap: var(--space-4);
 }
 
-.change-block,
-.compare-column {
+.change-block {
   min-width: 0;
   border: 1px solid var(--line-strong);
   background: var(--surface);
 }
 
-.change-block-label,
-.compare-label {
+.change-block-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -174,10 +164,6 @@
 /* 段首全角缩进只做视觉抵消：文本原样参与 diff，悬挂缩进把缩进推到裁剪框外 */
 .change-text.hanging-indent {
   overflow: hidden;
-}
-
-.compare-text.hanging-indent {
-  overflow: auto;
 }
 
 .empty-value {
@@ -290,27 +276,6 @@
 .button.compact {
   min-height: 2rem;
   padding: 0.3125rem 0.625rem;
-}
-
-.compare-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  color: var(--ink-faint);
-  font-size: 0.625rem;
-}
-
-.compare-text {
-  max-height: 35rem;
-  padding: var(--space-4);
-  overflow: auto;
-  font-family: var(--font-serif);
-  font-size: 0.9375rem;
-  line-height: 2;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  scrollbar-color: var(--line-strong) transparent;
-  scrollbar-width: thin;
 }
 
 .context-block mark.deletion-space {
@@ -466,7 +431,6 @@
 /* 中文排版的硬规矩：标点不带到行首、段末不落孤字、书引号可悬出边界 */
 .reference-text,
 .change-text,
-.compare-text,
 .context-block,
 .detail-description,
 .notice p,
@@ -489,9 +453,4 @@
     color: var(--accent);
     border-color: var(--accent);
   }
-}
-
-.compare-elided {
-  color: var(--ink-faint);
-  font-style: italic;
 }

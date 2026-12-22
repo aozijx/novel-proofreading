@@ -11,7 +11,7 @@
         │
         ├─ ③ 标准化：ID、偏移量、分类标签、证据状态、合规块
         │
-        ├─ ④ 组装：章分片、长段对照、冲突、统计
+        ├─ ④ 组装：章分片、冲突、统计
         │
         └─ ⑤ 落盘：清空 <out> → 复制 web/ → 临时目录校验 → 同步 <out>/data/<slug>/
 ```
@@ -64,7 +64,6 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 |---|---|---|
 | `category` / `subcategory` 码 | 中文显示名 | 查 `engine/category_map.json` 的 `labels`；查不到就用码本身 |
 | `reference_status` | `problem.basis` | `matched→matched_source`、`also_wrong→also_wrong`、`unavailable→no_source`、`none→uncertain`、`editorial→editorial` |
-| `reference_text` 长度 ≥ 30 | `type=paragraph` + 独立 `compares/*.json` | 否则 `type=short`，行内替换 |
 | `risk_level` 非空 | `compliance` 块 | `action=retain`、`approval_status=pending`、`visibility`/`target_platform` 取表值 |
 | `before_text` / `after_text` | `change.before` / `change.after` | 若 `anchor_text` 与两者都不等（原文带「…」或批注），改用 `anchor_text` 保证区间成立 |
 | `start_offset` / `end_offset` | `location.span` + `location.status` | 区间内文字与 `anchor_text` 相同 → `located`；不同 → `unresolved`；有章无区间 → `chapter_only`；无章 → `unassigned`；`change_origin=author_revision` 且无区间 → `revised` |
@@ -75,7 +74,6 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 ## ④ 组装
 
 - **章分片**：每章一个 `volumes/<vol>/<chapter_id>.json`，段落原样带 `pid` / `source_line`，事件按 `span` 起点排序。
-- **长段对照**：本地侧取 `change.before`，改前为空（补入/追加）时取 `change.after`，避免出现「本地空、来源有全文」；`type=paragraph` 的事件各生成一份 `compares/<compare_id>.json`，`compare_id = cmp-` + 事件、双方文本的 sha256 前 12 位，对照里只存两段原文、来源标签与 `elided`，增删字由页面按同一份 diff 现算。参照去掉省略号、本地侧对齐到摘录窗口之后，若两边只剩段首缩进/空白的差别，就不再生成这份对照——一份「只差两个全角空格」的双栏对照没有信息量，`compares` 计数也会灌水。
 - **同段冲突**：同一段落内事件区间重叠即归为一组，生成 `conflict-xxxx`，组内事件互指 `related_event_ids`，并各写一条 `needs_review`。当前 0 处（整段标点事件已收窄到改动点，不再压盖段内字词事件）。
 - **统计**：全部由事件现算，不读历史数字。
 
@@ -88,7 +86,6 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 | `conflicts` | 带 `conflict` 块的事件数 |
 | `needs_review` | `needs_review.csv` 行数（锚点不符 + 段落缺失 + 冲突） |
 | `sensitive` | 带 `compliance` 块的事件数 |
-| `compares` | `compares/` 文件数 |
 | `by_review_status` / `by_execution_status` | 决策状态分布 |
 
 **不变量**：
@@ -102,7 +99,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 1. 清空输出根（默认 `dist/`），把 `web/` 的静态源码复制过去；`dist/` 因此永远只含本次构建结果，可直接作为静态站点根发布。
 2. 在书目录下建临时目录 `.data-build-xxxx/`，先在里头写全。
-3. 跑 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键就报错，所以给事件加字段必须同步 `event.schema.json`）、`compare_id` 引用、`reference_source` 配置、span 与正文一致性、`occurrence` 重算、stats 自洽。有一条不过就抛错；输出目录在构建开始时已清空，中途失败会留下半成品，重跑即可。
+3. 跑 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键就报错，所以给事件加字段必须同步 `event.schema.json`）、`reference_source` 配置、span 与正文一致性、`occurrence` 重算、stats 自洽。有一条不过就抛错；输出目录在构建开始时已清空，中途失败会留下半成品，重跑即可。
 4. 逐文件比对后同步到 `<out>/data/<slug>/`：内容相同不重写，源里没有的删掉。
 5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version`。
 6. `--only-with-events`：没有事件的章节只写章节信息（`paragraph_count`、`line_gaps`），不写正文段落。校对台从不在这些章里展示正文，留着就是白流量——穷鬼一本 8.5 MB → 5.3 MB（JSON 实测）。默认仍出全量。
@@ -110,7 +107,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 三个版本各管一件事，别混：
 
-- `schema_version`（`2.0.0`）：载荷**契约**的人为语义版本，字段增删改、含义变了才动它。
+- `schema_version`（`3.0.0`）：载荷**契约**的人为语义版本，字段增删改、含义变了才动它。
 - `build_version`：**构建工具**的指纹，`engine/lib/*.py`、`engine/build/*.py`、`engine/schemas/*.json`、`engine/category_map.json` 的内容一起哈希取前 8 位。改工具就自动变，不需要手记「提到几了」；`cli.py check products` 拿它跟产物比，脚本改了没重建会直接报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下。
 
@@ -151,7 +148,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 ## 自测兜底
 
-`python3 engine/cli.py check invariants [--build]` 只查产物必须成立的关系（另有体积预算：`index.json` > 120 KB、封面缩略图 > 24 KB 就报错），不比对某一版的具体数字：事件不重不漏、`located / unresolved / chapter_only` 三个计数与 `stats` 一致、`span` 与删字点不越界、`compare_id` 都指得到、事件与对照一一对应。改定位或收窄逻辑后先跑它，比逐页翻页面快。
+`python3 engine/cli.py check invariants [--build]` 只查产物必须成立的关系（另有体积预算：`index.json` > 120 KB、封面缩略图 > 24 KB 就报错），不比对某一版的具体数字：事件不重不漏、`located / unresolved / chapter_only` 三个计数与 `stats` 一致、`span` 与删字点不越界。改定位或收窄逻辑后先跑它，比逐页翻页面快。
 
 ## 定位口径：只查标注章，不做全文检索
 

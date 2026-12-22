@@ -26,15 +26,6 @@ const ACTION_LABELS = {
   blank: "留白",
 };
 
-const TYPE_LABELS = {
-  short: "单句对照",
-  paragraph: "段落对照",
-  chapter: "整章对照",
-  title: "标题对照",
-  author_note: "作者的话",
-  volume: "卷标题",
-};
-
 const LOCATION_LABELS = {
   located: "已定位",
   unresolved: "定位待确认",
@@ -101,7 +92,6 @@ const state = {
   chapterData: null,
   events: [],
   event: null,
-  compare: null,
   scope: "chapter",
   currentVolumeId: null,
   cache: new Map(),
@@ -151,7 +141,6 @@ export {
   REVIEW_LABELS,
   EXECUTION_LABELS,
   ACTION_LABELS,
-  TYPE_LABELS,
   LOCATION_LABELS,
   BASIS_LABELS,
   RULE_SOURCE_LABELS,

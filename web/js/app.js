@@ -69,10 +69,6 @@ async function loadRoute({ silent = false } = {}) {
       : events[0] || null;
     if (route.eventId && !event) throw new Error(`当前章节中找不到事件：${route.eventId}`);
 
-    let compare = null;
-    if (event?.compare_id) {
-      compare = await fetchJSON(`${dataBase}compares/${event.compare_id}.json?${cacheTag}`);
-    }
     if (requestId !== state.requestId) return;
 
     Object.assign(state, {
@@ -82,7 +78,6 @@ async function loadRoute({ silent = false } = {}) {
       chapterData,
       events,
       event,
-      compare,
       scope: route.unassigned ? "unassigned" : "chapter",
       currentVolumeId: currentVolume?.id || null,
     });

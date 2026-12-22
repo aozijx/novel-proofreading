@@ -1,5 +1,5 @@
 // 渲染层：只负责把 state 变成 DOM，不发起请求
-import { state, dom, announce, TYPE_LABELS, SENSITIVE_PLACEHOLDER } from "./state.js";
+import { state, dom, announce, ACTION_LABELS, SENSITIVE_PLACEHOLDER } from "./state.js";
 import { element, clear, formatNumber, truncate, displayValue, previewValue, isSensitiveHidden, reviewBadge, showEmpty } from "./shared.js";
 
 import { renderDetail } from "./detail.js";
@@ -204,7 +204,7 @@ export function renderEventList() {
 
     if (hidden) {
       link.append(element("p", "event-long-preview", SENSITIVE_PLACEHOLDER));
-    } else if (event.type === "short") {
+    } else {
       const before = previewValue(event.change.before);
       const after = previewValue(event.change.after);
       if (!before && !after) {
@@ -220,8 +220,6 @@ export function renderEventList() {
         );
         link.append(preview);
       }
-    } else {
-      link.append(element("p", "event-long-preview", truncate(event.problem.description || "查看长段双栏对照", 76)));
     }
 
     const footer = element("div", "event-item-footer");
@@ -232,7 +230,7 @@ export function renderEventList() {
       ? "敏感内容"
       : event.location.status === "unresolved"
         ? "定位待确认"
-        : TYPE_LABELS[event.type] || event.type;
+        : ACTION_LABELS[event.change.action] || event.change.action;
     footer.append(source, element("span", event.compliance ? "sensitive-mini-label" : "", markerText));
     link.append(footer);
     dom.eventList.append(link);

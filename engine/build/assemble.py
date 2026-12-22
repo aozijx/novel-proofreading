@@ -8,7 +8,7 @@ import tempfile
 
 from ..check.products import validate_book
 from ..config import get
-from ..lib.compare import attach_compare, collect_compares, mark_conflicts
+from ..lib.conflicts import mark_conflicts
 from ..lib.cover import cover_text_of
 from ..lib.events import assemble_events, labels_of
 from ..lib.io import copy_directory, read_json, reset_directory, sync_directory, write_json, write_needs_review
@@ -16,7 +16,7 @@ from ..lib.locate import place_events
 from ..lib.manifest import source_manifest
 from ..lib.paths import OUT, ROOT, WEB, discover_books, display_path, output_dir, resolve_book
 from .inputs import load_book, load_chapters, load_event_rows
-from .payload import build_stats, write_compares, write_cover, write_index, write_manifest, write_volumes
+from .payload import build_stats, write_cover, write_index, write_manifest, write_volumes
 
 
 def build_book(
@@ -45,16 +45,12 @@ def build_book(
 
     events = assemble_events(rows, decisions, labels, book, chapter_by_id, add_issue)
     unassigned = place_events(events, chapter_by_id, add_issue)
-    for event in events:
-        attach_compare(event, chapter_by_id)
     mark_conflicts(events, add_issue)
-    compares = collect_compares(events)
-    stats = build_stats(events, chapters, volumes, compares, issues)
+    stats = build_stats(events, chapters, volumes, issues)
 
     temp_dir = Path(tempfile.mkdtemp(prefix=".data-build-", dir=book_dir))
     try:
         volume_refs = write_volumes(temp_dir, book, volumes, only_with_events)
-        write_compares(temp_dir, compares)
         index = write_index(temp_dir, book, book_dir, data_version, volume_refs, stats, unassigned)
         write_needs_review(temp_dir / "needs_review.csv", issues)
         write_cover(temp_dir, book, book_dir)

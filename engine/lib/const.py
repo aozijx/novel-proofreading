@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-SCHEMA_VERSION = "2.0.0"
+SCHEMA_VERSION = "3.0.0"
 # 载荷契约的人为语义版本；构建工具自身的版本由内容算（见 lib.buildmeta.build_fingerprint）
 
 NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两"
@@ -32,6 +32,5 @@ BASIS_BY_STATUS = {
     "none": "uncertain",
     "editorial": "editorial",
 }
-LONG_TEXT = 30  # 超过这个长度才值得单开一份双栏对照
 # 跨段事件里拼接多段用的分隔符（不会出现在正文里）
 PARA_BREAK = "⏎"

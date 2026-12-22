@@ -47,19 +47,19 @@ engine/
 │   ├── io.py               #   CSV 读写、JSON 紧凑写盘、内容摘要、封面转 webp、目录清空/复制/同步
 │   ├── text.py             #   正文解析：分卷、分章、分段、章内行号偏移
 │   ├── locate.py           #   事件定位：章 → 段 → 区间，区间收窄、纯删字标记
-│   ├── compare.py          #   对照：省略号处理、窗口对齐、双栏差异、冲突标记
+│   ├── conflicts.py        #   修改冲突：同段区间重叠的事件分组互指
 │   ├── events.py           #   事件铸造：词表展开、决策合并、合规标注
 │   └── manifest.py         #   源摘要与 data_version
 ├── build/
 │   ├── inputs.py           #   构建输入：book.json、正文、三表读取与章节对齐
-│   ├── payload.py          #   产物排版：统计、章分片、对照、索引、清单、封面
-│   ├── assemble.py         #   构建编排：清空输出 → 复制静态站点 → 输入 → 定位 → 对照 → 排盘 → 校验 → 同步
+│   ├── payload.py          #   产物排版：统计、章分片、索引、清单、封面
+│   ├── assemble.py         #   构建编排：清空输出 → 复制静态站点 → 输入 → 定位 → 排盘 → 校验 → 同步
 │   └── single_page.py      # 单页导出：web/ → 一个自包含 HTML（数据 gzip + base85 内嵌）
 ├── check/
 │   ├── tables.py           # 三表自身：表头、ID、引用、重复、状态机
 │   ├── products.py         # 产物：manifest/index/章节分片/事件 Schema/定位一致性 + 前端
 │   ├── frontend.py         # 前端护栏：CSS 变量、裸色值、px 字号、模块 import、必要文件
-│   ├── invariants.py       # 产物不变量：计数自洽、span 不越界、对照可重算
+│   ├── invariants.py       # 产物不变量：计数自洽、span 不越界
 │   └── hygiene.py          # 仓库卫生：CRLF、BOM、非 UTF-8
 └── ops/                    # 面向人的操作，默认只读，显式 --apply 才写
     ├── locate.py           # 取正文：章/段/区间+上下文

@@ -50,7 +50,6 @@ review/review_decisions.csv          # 人工决策
 | `paragraph_id` | `chapter_id` + `-p` + 3 位段序（`-p001` 起），按正文行序现算 |
 | `event_id` | `ev_` + `sha256(规范化 JSON{chapter_id, paragraph_id, start_offset, end_offset, before_text, after_text, subcategory, dup_index})` 前 8 位 |
 | `decision_id` | `dec_` + 同一条 `event_id` 的后 8 位（一事件一决策，固定推导） |
-| `compare_id` | 构建期派生，不落 CSV：`cmp-` + `sha256({eid, base, reference, reference_source_id})` 前 12 位 |
 
 `dup_index` 是「同一份 payload 在表里第几次出现」（0 起，按行序现数），只用来分开同章两处「同一段 → 断为两段」这种字段全同的版式事件；不写进 CSV。
 
@@ -148,7 +147,7 @@ review/review_decisions.csv          # 人工决策
 
 **来源登记**：`book.json` 的 `reference_sources` 一条一来源，值固定为 `{"label": 显示名, "official": 布尔}`。
 
-- `official: true` 表示正版平台或正版出版物（穷鬼是起点，夜明珠是珠海版出版扫描）。**允许同时标多个**：一本书可能既有网文正版又有实体出版版，两条都标 `true`，各自按来源名区分，不做唯一性约束。构建把它写进事件与对照的 `reference_official`，页面在来源名旁标「正版」。
+- `official: true` 表示正版平台或正版出版物（穷鬼是起点，夜明珠是珠海版出版扫描）。**允许同时标多个**：一本书可能既有网文正版又有实体出版版，两条都标 `true`，各自按来源名区分，不做唯一性约束。构建把它写进事件的 `reference_official`，页面在来源名旁标「正版」。
 - `local_manuscript` 也是登记在册的来源，`label` 是「本地原稿」、`official` 为 `false`，只给纯删字的删前整句用——它不是第三方版本，不参与「有来源 / 无来源」的统计。
 
 ### 规则与合规
@@ -204,7 +203,6 @@ review/review_decisions.csv          # 人工决策
 | `event_id` | `ev_` + 8 hex | **数据里给定**，迁移时按事件内容取哈希；新增事件自己给一个不重复的 | 决策靠它对齐，改了构建报「事件没有决策」+「决策找不到事件」 |
 | `decision_id` | `dec_` + 8 hex | 与 `event_id` 用同一段哈希（约定，非校验） | 只作表内主键，前端不读 |
 | `paragraph_id` | `<chapter_id>-pNNN` | **构建生成**：按正文段落顺序 `p001` 起编号 | 不写进表也能用，写了必须与章匹配，否则事件降级 `unresolved` |
-| `compare_id` | `cmp-` + 12 hex | 构建生成：`eid`＋本地原文＋参照原文＋来源的 sha256 前 12 位 | 源不变则不变 |
 | `conflict_id` | `conflict-` + 10 hex | 构建生成：同段重叠事件 `eid` 排序后哈希 | 同上 |
 
 `chapter_no` 只用于排序，**不参与**身份计算；插章不会改写已有 `chapter_id`，但要同步更新 `content_hash` 与后续 `chapter_no`。

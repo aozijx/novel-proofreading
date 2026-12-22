@@ -69,44 +69,12 @@ def _validate_cover(book: dict[str, Any], book_dir: Path, data_dir: Path, index:
         errors.append("书目录里没有可用封面图，index.json 却索引了封面")
 
 
-def _validate_compares(
-    data_dir: Path, reference_sources: dict[str, dict[str, Any]], errors: list[str]
-) -> dict[str, dict[str, Any]]:
-    """对照文件：必备字段齐全，来源标签/正版标记与 book.json 一致。"""
-    compares: dict[str, dict[str, Any]] = {}
-    required = ("type", "reference_source_id", "reference_label", "reference_official", "base_text", "reference_text")
-    for path in sorted(data_dir.glob("compares/*.json")):
-        compare = read_json(path)
-        compare_id = compare.get("compare_id")
-        if not compare_id:
-            errors.append(f"{path}: 缺少 compare_id")
-            continue
-        compares[compare_id] = compare
-        for field in required:
-            if field not in compare:
-                errors.append(f"{path}: 缺少 {field}")
-        source_id = compare.get("reference_source_id")
-        if source_id is None:
-            continue
-        if source_id not in reference_sources:
-            errors.append(f"{path}: 未配置的参照来源 {source_id}")
-        elif compare.get("reference_label") != reference_sources[source_id]["label"]:
-            errors.append(f"{path}: reference_label 与来源配置不一致")
-        elif compare.get("reference_official") != reference_sources[source_id]["official"]:
-            errors.append(f"{path}: reference_official 与来源配置不一致")
-    return compares
-
-
 def _check_reference(
     event: dict[str, Any],
     name: str,
     reference_sources: dict[str, dict[str, Any]],
-    compares: dict[str, dict[str, Any]],
     errors: list[str],
 ) -> None:
-    compare_id = event.get("compare_id")
-    if compare_id and compare_id not in compares:
-        errors.append(f"{name}: 无效 compare_id {compare_id}")
     source_id = event.get("reference_source_id")
     if source_id is not None:
         if source_id not in reference_sources:
@@ -115,11 +83,6 @@ def _check_reference(
             errors.append(f"{name}: reference_label 与来源配置不一致")
         elif bool(event.get("reference_official")) != reference_sources[source_id]["official"]:
             errors.append(f"{name}: reference_official 与来源配置不一致")
-    if compare_id in compares:
-        compare = compares[compare_id]
-        for field in ("reference_source_id", "reference_label", "reference_official"):
-            if event.get(field) != compare.get(field):
-                errors.append(f"{name}: {field} 与关联对照不一致")
 
 
 def _check_span(
@@ -221,9 +184,8 @@ def _check_deletion(event: dict[str, Any], name: str, text: str, errors: list[st
 class EventChecker:
     """逐事件校验：schema、参照一致性、定位区间与统计计数。"""
 
-    def __init__(self, reference_sources: dict[str, dict[str, Any]], compares: dict[str, dict[str, Any]], errors: list[str]):
+    def __init__(self, reference_sources: dict[str, dict[str, Any]], errors: list[str]):
         self.reference_sources = reference_sources
-        self.compares = compares
         self.errors = errors
         self.validator = Draft202012Validator(read_json(SCHEMA_DIR / "event.schema.json"))
         self.located = 0
@@ -239,7 +201,7 @@ class EventChecker:
     ) -> None:
         for error in self.validator.iter_errors(event):
             self.errors.append(f"{location_name} {list(error.path)}: {error.message}")
-        _check_reference(event, location_name, self.reference_sources, self.compares, self.errors)
+        _check_reference(event, location_name, self.reference_sources, self.errors)
         status = event.get("location", {}).get("status")
         if status == "located":
             self.located += 1
@@ -325,7 +287,6 @@ def _validate_stats(
     index: dict[str, Any],
     events: list[dict[str, Any]],
     chapter_ids: set[str],
-    compares: dict[str, dict[str, Any]],
     checker: EventChecker,
     errors: list[str],
 ) -> dict[str, int]:
@@ -333,7 +294,6 @@ def _validate_stats(
         "events": len(events),
         "chapters": len(chapter_ids),
         "volumes": len(index.get("volumes", [])),
-        "compares": len(compares),
         "located": checker.located,
         "unresolved": checker.unresolved,
         "revised": checker.revised,
@@ -372,11 +332,10 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
     _validate_manifest(book_dir, data_dir, book, manifest, index, errors)
     _validate_cover(book, book_dir, data_dir, index, errors)
     reference_sources = sources_of(book)
-    compares = _validate_compares(data_dir, reference_sources, errors)
-    checker = EventChecker(reference_sources, compares, errors)
+    checker = EventChecker(reference_sources, errors)
     events, chapter_ids = _load_chapters(index, data_dir, checker, errors)
     _validate_event_graph(events, index, checker, errors)
-    expected = _validate_stats(index, events, chapter_ids, compares, checker, errors)
+    expected = _validate_stats(index, events, chapter_ids, checker, errors)
     _validate_needs_review(data_dir, index, expected, errors)
     return errors, expected
 

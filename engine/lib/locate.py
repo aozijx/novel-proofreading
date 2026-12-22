@@ -252,10 +252,3 @@ def place_one(event: dict[str, Any], text: str, span: list[int], add_issue: Any)
     event["location"]["status"] = "located"
     narrow_span(event, text, span, fragment)
     mark_deletion(event, text, event["location"]["span"] or span)
-
-
-# 起点摘录用「…」标「前后还有、这里省略了」。那是记号，不是正文：
-# 留在对照里会多报一个字，还会把省略掉的前后文整片算成删除。
-ELISION_HEAD_RE = re.compile(r"^(?:…+|\.{2,})+")
-ELISION_TAIL_RE = re.compile(r"(?:…+|\.{2,})+$")
-ALIGN_PROBE = 24  # 对齐探针最多取这么长，够定位又不至于碰到重复的短句

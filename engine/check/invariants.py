@@ -61,12 +61,6 @@ def check_book(slug: str, data_root: Path, checker: Checker) -> dict[str, int]:
 
     seen: set[str] = set()
     located = unresolved = chapter_only = revised = 0
-    compares: dict[str, dict] = {}
-    compare_dir = book_dir / "compares"
-    if compare_dir.is_dir():
-        for path in compare_dir.glob("*.json"):
-            compare = read_json(path)
-            compares[compare["compare_id"]] = compare
 
     events = list(index.get("unassigned_events") or [])
     for volume in index["volumes"]:
@@ -79,7 +73,7 @@ def check_book(slug: str, data_root: Path, checker: Checker) -> dict[str, int]:
                 f"{slug}: 章 {chapter_ref['id']} 事件数与卷目录不符",
             )
             for event in chapter["events"]:
-                check_event(slug, event, paragraphs, compares, checker, seen)
+                check_event(slug, event, paragraphs, checker, seen)
                 status = event["location"]["status"]
                 located += status == "located"
                 unresolved += status == "unresolved"
@@ -87,7 +81,7 @@ def check_book(slug: str, data_root: Path, checker: Checker) -> dict[str, int]:
                 revised += status == "revised"
 
     for event in index.get("unassigned_events") or []:
-        check_event(slug, event, {}, compares, checker, seen, allow_missing_paragraph=True)
+        check_event(slug, event, {}, checker, seen, allow_missing_paragraph=True)
         revised += event["location"]["status"] == "revised"
 
     checker.check(len(seen) == stats["events"], f"{slug}: 事件去重后 {len(seen)} ≠ 统计 {stats['events']}")
@@ -95,7 +89,6 @@ def check_book(slug: str, data_root: Path, checker: Checker) -> dict[str, int]:
     checker.check(unresolved == stats["unresolved"], f"{slug}: unresolved {unresolved} ≠ 统计 {stats['unresolved']}")
     checker.check(chapter_only == stats["chapter_only"], f"{slug}: chapter_only {chapter_only} ≠ 统计 {stats['chapter_only']}")
     checker.check(revised == stats["revised"], f"{slug}: revised {revised} ≠ 统计 {stats['revised']}")
-    checker.check(len(compares) == stats["compares"], f"{slug}: 对照数 {len(compares)} ≠ 统计 {stats['compares']}")
     return {"events": stats["events"], "located": located, "chapter_only": chapter_only}
 
 
@@ -103,7 +96,6 @@ def check_event(
     slug: str,
     event: dict,
     paragraphs: dict[str, str],
-    compares: dict[str, dict],
     checker: Checker,
     seen: set[str],
     allow_missing_paragraph: bool = False,
@@ -146,9 +138,6 @@ def check_event(
                     0 <= start < end <= len(part_text),
                     f"{slug}/{eid}: parts 区间 {part['span']} 越界（段落 {len(part_text)} 字）",
                 )
-    compare_id = event.get("compare_id")
-    if compare_id:
-        checker.check(compare_id in compares, f"{slug}/{eid}: 对照 {compare_id} 缺失")
     if location.get("occurrence") is not None:
         checker.check(location["occurrence"] >= 1, f"{slug}/{eid}: occurrence 必须 ≥ 1")
 

@@ -4,14 +4,12 @@
   "type": "object",
   "required": [
     "eid",
-    "type",
     "source",
     "location",
     "problem",
     "change",
     "review",
     "execution",
-    "compare_id",
     "reference_source_id",
     "reference_label",
     "reference_text"
@@ -20,16 +18,6 @@
     "eid": {
       "type": "string",
       "minLength": 1
-    },
-    "type": {
-      "enum": [
-        "short",
-        "paragraph",
-        "chapter",
-        "title",
-        "author_note",
-        "volume"
-      ]
     },
     "source": {
       "$ref": "#/$defs/source"
@@ -54,12 +42,6 @@
     },
     "conflict": {
       "$ref": "#/$defs/conflict"
-    },
-    "compare_id": {
-      "type": [
-        "string",
-        "null"
-      ]
     },
     "reference_source_id": {
       "type": [

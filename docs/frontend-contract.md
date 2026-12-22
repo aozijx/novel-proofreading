@@ -12,7 +12,6 @@ dist/data/
 │   ├── index.json                        # 卷目录（内联章节引用）、统计、未定位事件
 │   ├── cover.webp                        # 封面缩略图（高度 ≤168px，3 倍屏够用）
 │   ├── needs_review.csv                  # 待人工确认清单
-│   ├── compares/cmp-xxxxxxxxxxxx.json    # 长段双栏对照
 │   └── volumes/vol01/ch_e5d3aa0e.json    # 章分片：段落 + 事件
 ```
 
@@ -41,13 +40,13 @@ dist/data/
 }]}
 ```
 
-`data_path` 与 `data_version` 缺一不可：前端拿 `book.data_path` 请求首页，拿 `data_version` 拼 `?v=` 缓存标签，缺了会请求到 `undefined`。书名旁的封面就是「检查更新」入口：点一次等于手动跑一遍版本检查。示例里不写死具体值——`data_version` 每次构建按源摘要重算（见《构建管线》），`compare_id` 由内容哈希生成。
+`data_path` 与 `data_version` 缺一不可：前端拿 `book.data_path` 请求首页，拿 `data_version` 拼 `?v=` 缓存标签，缺了会请求到 `undefined`。书名旁的封面就是「检查更新」入口：点一次等于手动跑一遍版本检查。示例里不写死具体值——`data_version` 每次构建按源摘要重算（见《构建管线》）。
 
 ## index.json
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `schema_version` | string | 产物结构版本，当前 `2.0.0` |
+| `schema_version` | string | 产物结构版本，当前 `3.0.0` |
 | `data_version` | string | 源摘要前 20 位，前端后续请求的缓存键 |
 | `book` | object | `slug` / `title` / `author` / `visibility` / `cover` / `cover_text` |
 | `volumes` | array | 卷目录，卷内章节全部内联 |
@@ -90,7 +89,6 @@ dist/data/
 | `events` | 事件总数 |
 | `chapters` | 章数 |
 | `volumes` | 卷数 |
-| `compares` | 长段对照文件数 |
 | `located` | 区间成立的事件数 |
 | `unresolved` | 区间取字不符的事件数 |
 | `chapter_only` | 挂章但没有区间的事件数 |
@@ -104,7 +102,7 @@ dist/data/
 
 ```json
 "stats": {
-  "events": 756, "chapters": 480, "volumes": 5, "compares": 75,
+  "events": 756, "chapters": 480, "volumes": 5,
   "located": 659, "unresolved": 0, "chapter_only": 34, "revised": 1, "unassigned": 2, "conflicts": 0,
   "needs_review": 0, "sensitive": 10,
   "by_review_status": {"approved": 706, "retained": 52},
@@ -131,7 +129,6 @@ dist/data/
 | 字段 | 说明 |
 |---|---|
 | `eid` | 事件 ID，深链与决策对齐用 |
-| `type` | `short` 行内替换；`paragraph` 段落对照（配 `compare_id`） |
 | `source` | `origin`（出自哪张表，目前只有 `events.csv`；决策表将来也能单独成条）/ `row`（该表里的行号，含表头从 2 起）/ `chapter`（记录时写的章名，章节拆并后可与当前不同）/ `raw_type`（类别原样拼法「一级·二级」，映射表改了也能追回原始标注） |
 | `location` | 定位块，见下 |
 | `problem` | 问题块，见下 |
@@ -140,7 +137,6 @@ dist/data/
 | `execution` | `status` |
 | `compliance` | 敏感事件才有，见下；其余为 `null` |
 | `conflict` | `id` / `status` / `related_event_ids`；无重叠为 `null` |
-| `compare_id` | 指向 `compares/<id>.json`；无长段为 `null` |
 | `reference_source_id` | 参照来源 ID，如 `qidian` |
 | `reference_label` | 参照来源显示名，如 `起点` |
 | `reference_official` | 布尔，该来源是否为正版平台/正版出版物；为 `true` 时来源名旁标「正版」 |
@@ -199,38 +195,6 @@ dist/data/
 | `approval_at` | 审批时间，可空 |
 | `compliance_note` | 合规处理策略，由该条自己的 `visibility`／`target_platform`／`risk_level` 拼成（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」）；事件本身的说明在 `problem.description`，两处不重复 |
 
-## compares/*.json
-
-| 字段 | 说明 |
-|---|---|
-| `compare_id` | `cmp-` + 12 位哈希 |
-| `type` | 与事件相同，`paragraph` |
-| `reference_source_id` | 参照来源 ID |
-| `reference_label` | 参照来源显示名 |
-| `reference_official` | 布尔，来源是否为正版；为 `true` 时右侧栏标题带「（正版）」 |
-| `base_text` | 本地原文 |
-| `reference_text` | 参照原文 |
-| `elided` | `{head, tail}`：参照摘录两端是否带省略号（见下） |
-
-```json
-{
-  "compare_id": "cmp-<12 位哈希>",
-  "type": "paragraph",
-  "reference_source_id": "qidian",
-  "reference_label": "起点",
-  "reference_official": true,
-  "base_text": "本地原文…",
-  "reference_text": "起点原文…",
-  "elided": {"head": true, "tail": false}
-}
-```
-
-只有 `reference_text` 长度 ≥ 30 的事件才生成对照文件，短句的参照原文直接放在事件里，不额外发请求。
-
-参照摘录用「…」标「前后还有，这里省略了」。那是记号不是正文，构建时剥掉：剥掉后按省略方向把本地整段收到对得上的窗口（头省略对齐到摘录起始那句，尾省略截到结尾那句），再逐字比对，剥下来的方向记在 `elided`。不收窗口的话，一个「…」会多报「新增 1 字」，省略掉的前后半段会被整片算成删除。没有省略号的对照仍是整段，双栏要的是完整证据。
-
-对照只存两段原文，不预存增删数字：页面按渲染用的同一份逐字 diff 现算「新增／删除／相同」，数字和彩色标记必然一致，不会出现摘要说 26 字、画出来 22 字的情况。段首全角缩进只在显示层抵消——块级元素按缩进字符数设负 `text-indent`、溢出裁剪，复制出去的仍是原文。
-
 正文高亮只画 `location.span`，而 `span` 在构建时已收窄到改动的字，所以高亮不会跨过未改动的标点；整句范围要靠「正文上下文」的上下文读，不靠高亮长度。
 「修改前后」只摆一个最小可读单位（字词优先，收不到词就留字），整段正文由下方的「正文上下文」负责，两处不要重复；该口径由 `engine/cli.py trim` 报告、人工定稿后写进 events.csv，前端不再二次截断。
 
@@ -262,7 +226,7 @@ dist/data/
 
 页面只留读者要判断的信息，内部标识不进版面：
 
-- 不显示 `ev_…` / `cmp-…` 编号、`ch_…-pNNN` 段落号、`span [start, end)`、`occurrence`、CSV 行号、`data_version`；偏移与行号放在对应元素的 `title` 提示里，需要核对时悬停可查
+- 不显示 `ev_…` 编号、`ch_…-pNNN` 段落号、`span [start, end)`、`occurrence`、CSV 行号、`data_version`；偏移与行号放在对应元素的 `title` 提示里，需要核对时悬停可查
 - 零值统计不占位（`校对事件` 除外）；列表每条事件都挂审阅状态徽章（含「已通过」）
 - `before`/`after` 都为空的整段或全书级事件，列表与「修改前后」改用说明文字，不摆两个「（空）」
 - 只有一侧为空时（保留、补入）只摆有内容的一侧，不补「（空）」占位

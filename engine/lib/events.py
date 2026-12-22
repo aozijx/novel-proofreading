@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .const import BASIS_BY_STATUS, LONG_TEXT
+from .const import BASIS_BY_STATUS
 from .reference import label_of, official_of
 
 def labels_of(category_map: dict[str, Any]) -> dict[str, dict[str, str]]:
@@ -34,15 +34,6 @@ def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, 
         before = row["anchor_text"]
     reference_text = row["reference_text"]
     reference_note = row["reference_note"]
-    reference_source = row["reference_source"]
-    # 版式只看改动形态，不看类别：长了就是双栏对照，短了就是行内替换
-    # 参照文本与改前完全相同时（没有第三方来源、拿原稿当参照），不生成对照，免得两份一样
-    same_as_before = bool(reference_text) and reference_text == before
-    event_type = (
-        "paragraph"
-        if reference_text and not same_as_before and len(reference_text) >= LONG_TEXT and reference_source != "local_manuscript"
-        else "short"
-    )
     basis = BASIS_BY_STATUS.get(row["reference_status"], "uncertain")
     location = {
         "chapter_id": row["chapter_id"],
@@ -68,7 +59,6 @@ def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, 
         }
     return {
         "eid": row["event_id"],
-        "type": event_type,
         "source": {"origin": "events.csv", "row": 0, "chapter": "", "raw_type": ""},
         "location": location,
         "problem": {
@@ -91,7 +81,6 @@ def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, 
         "execution": {"status": decision["execution_status"]},
         "compliance": compliance,
         "conflict": None,
-        "compare_id": None,
         "reference_source_id": row["reference_source"] or None,
         "reference_label": "",
         "reference_official": False,
