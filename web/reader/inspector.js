@@ -2,8 +2,8 @@
 import { ACTION_LABELS, basisLabel } from "../shared/labels.js";
 import { clear, element } from "../shared/dom.js";
 import { categoryLabel } from "../core/event-model.js";
-import { renderDiffView } from "../../components/diff-view/index.js";
-import { renderReferenceView } from "../../components/reference-view/index.js";
+import { renderDiffView } from "../components/diff-view/index.js";
+import { renderReferenceView } from "../components/reference-view/index.js";
 import {
   state,
   dom,
