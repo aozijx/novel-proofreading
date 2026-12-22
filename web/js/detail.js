@@ -254,9 +254,12 @@ function renderContextSection(event, hidden) {
     section.append(caption);
   } else {
     const notice = element("div", "notice");
-    notice.append(element("p", "", event.location.chapter_id
-      ? "本条没有落到具体段落，按章级记录，可在来源清单里核对。"
-      : "全书级记录，不绑定具体段落，改前文字见上方「修改前」。"));
+    const message = event.location.status === "revised"
+      ? "作者改稿：正文已按改稿定稿，改前旧句不在正文，没有区间可定位；旧句见上方「修改前」。"
+      : event.location.chapter_id
+        ? "本条没有落到具体段落，按章级记录，可在来源清单里核对。"
+        : "全书级记录，不绑定具体段落，改前文字见上方「修改前」。";
+    notice.append(element("p", "", message));
     section.append(notice);
   }
   return section;
@@ -290,10 +293,20 @@ function appendHighlightedText(container, text, span) {
   container.append(document.createTextNode(characters.slice(end).join("")));
 }
 
+function officialTag() {
+  const tag = element("span", "tag official-tag", "正版");
+  tag.title = "正版平台或正版出版物，对照时优先采信";
+  return tag;
+}
+
 function renderReferenceSection(event, hidden) {
   const section = element("section", "detail-section");
-  const title = `${event.reference_label || "参照来源"}原文`;
-  section.append(sectionHeading(title, basisLabel(event)));
+  const title = event.reference_source_id === "local_manuscript"
+    ? "删前整句（本地还原）"
+    : `${event.reference_label || "参照来源"}原文`;
+  const heading = sectionHeading(title, basisLabel(event));
+  if (event.reference_official) heading.append(officialTag());
+  section.append(heading);
   const block = element("div", "change-block");
   block.append(element("p", "reference-text", hidden ? SENSITIVE_PLACEHOLDER : displayValue(event.reference_text)));
   section.append(block);
@@ -332,7 +345,7 @@ function renderCompareSection(event, hidden) {
   if (elidedNote) summary.append(element("span", "compare-elided", elidedNote));
   section.append(summary);
 
-  const referenceTitle = `${state.compare.reference_label || "参照来源"}文本`;
+  const referenceTitle = `${state.compare.reference_label || "参照来源"}文本${state.compare.reference_official ? "（正版）" : ""}`;
   const grid = element("div", "compare-grid");
   if (hidden) {
     grid.append(renderCompareColumn("本地文本", null, true), renderCompareColumn(referenceTitle, null, true));
@@ -449,10 +462,13 @@ function renderSourceSection(event) {
     fields.push(["原始章节", originChapter, true]);
   }
   fields.push(["规则来源", ruleSourceLabel, false], ["判断依据", basisLabel(event), false]);
+  if (event.change?.origin === "author_revision") fields.push(["改动来源", "作者改稿", false]);
   if (event.problem.reference) fields.push(["来源引用", event.problem.reference, true]);
   for (const [label, value, full] of fields) {
     const field = element("div", `source-field${full ? " full" : ""}`);
-    field.append(element("dt", "", label), element("dd", label === "来源引用" ? "source-reference" : "", value));
+    const detail = element("dd", label === "来源引用" ? "source-reference" : "", value);
+    if (label === "规则来源" && event.reference_official) detail.append(officialTag());
+    field.append(element("dt", "", label), detail);
     grid.append(field);
   }
   section.append(grid);

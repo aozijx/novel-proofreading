@@ -86,6 +86,7 @@ def make_compare(
         "type": event["type"],
         "reference_source_id": event["reference_source_id"],
         "reference_label": event["reference_label"],
+        "reference_official": bool(event.get("reference_official")),
         "base_text": base_text,
         "reference_text": reference_text,
         "elided": elided or {"head": False, "tail": False},

@@ -70,7 +70,7 @@ def data_dir_for(book_dir: Path) -> Path:
     return ROOT / "web/data" / read_json(book_dir / "book.json")["slug"]
 
 def guess_reference_source(book_dir: Path, path: Path | str) -> str:
-    """从路径猜参照来源：先按 book.json 的 reference_labels 键匹配，再看配置里的提示。
+    """从路径猜参照来源：先按 book.json 的 reference_sources 键匹配，再看配置里的提示。
 
     扫描件的目录名里通常就带来源（`zhuhai/ocr/...`），所以先看键名；键名对不上时
     才用 `config.reference.source_hints` 里登记的别名，都认不出就返回空串，由调用方报错。
@@ -78,7 +78,7 @@ def guess_reference_source(book_dir: Path, path: Path | str) -> str:
     from ..config import get
 
     haystack = str(path)
-    keys = list((read_json(book_dir / "book.json").get("reference_labels") or {}))
+    keys = list((read_json(book_dir / "book.json").get("reference_sources") or {}))
     hits = [key for key in keys if key in haystack]
     if hits:
         return max(hits, key=len)

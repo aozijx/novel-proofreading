@@ -89,7 +89,9 @@ def build_book(book_dir: Path, only_with_events: bool = False) -> dict[str, Any]
         reference_source = row["reference_source"]
         if reference_source:
             event["reference_source_id"] = reference_source
-            event["reference_label"] = book.get("reference_labels", {}).get(reference_source, reference_source)
+            reference = (book.get("reference_sources") or {}).get(reference_source) or {}
+            event["reference_label"] = reference.get("label", reference_source)
+            event["reference_official"] = bool(reference.get("official"))
         if not decision.get("status"):
             add_issue(event, "status", "决策状态为空")
         events.append(event)
@@ -99,6 +101,10 @@ def build_book(book_dir: Path, only_with_events: bool = False) -> dict[str, Any]
         raise ValueError(f"review_decisions.csv 有 {len(orphans)} 条决策找不到事件：{sorted(orphans)[:5]}")
 
     unassigned = place_events(events, chapter_by_id, add_issue)
+    for event in events:
+        # 作者改稿：改前文本只存在于旧稿，正文已是改稿后的样子，不该记成「没定位到」
+        if event["change"].get("origin") == "author_revision" and event["location"]["status"] in ("chapter_only", "unassigned"):
+            event["location"]["status"] = "revised"
     for event in events:
         if event["type"] != "short" and event["reference_text"] and event["reference_text"] != event["change"]["before"]:
             # 补入类事件改前为空，本地侧取改后，避免对照出现「本地空、起点有全文」
@@ -189,7 +195,8 @@ def build_book(book_dir: Path, only_with_events: bool = False) -> dict[str, Any]
             "located": sum(event["location"]["status"] == "located" for event in events),
             "unresolved": sum(event["location"]["status"] == "unresolved" for event in events),
             "chapter_only": sum(event["location"]["status"] == "chapter_only" for event in events),
-            "unassigned": len(unassigned),
+            "revised": sum(event["location"]["status"] == "revised" for event in events),
+            "unassigned": sum(event["location"]["status"] == "unassigned" for event in events),
             "conflicts": sum(event["conflict"] is not None for event in events),
             "needs_review": len(issues),
             "sensitive": sum(event["compliance"] is not None for event in events),

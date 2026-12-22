@@ -86,10 +86,24 @@
     "volume_pattern": {
       "type": "string"
     },
-    "reference_labels": {
+    "reference_sources": {
       "type": "object",
       "additionalProperties": {
-        "type": "string"
+        "type": "object",
+        "required": [
+          "label",
+          "official"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "official": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       }
     }
   },

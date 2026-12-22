@@ -31,7 +31,7 @@ DEFAULTS: dict[str, Any] = {
     "hygiene": {
         "skip_dirs": [".git", "__pycache__", ".tmp-tool-results"],
     },
-    # 参照来源识别：路径里出现这些词就认成对应标识；空则按 book.json 的 reference_labels 键匹配
+    # 参照来源识别：路径里出现这些词就认成对应标识；空则按 book.json 的 reference_sources 键匹配
     "reference": {
         "source_hints": {},
     },

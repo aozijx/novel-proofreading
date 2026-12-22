@@ -65,10 +65,10 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 | `reference_text` 长度 ≥ 30 | `type=paragraph` + 独立 `compares/*.json` | 否则 `type=short`，行内替换 |
 | `risk_level` 非空 | `compliance` 块 | `action=retain`、`approval_status=pending`、`visibility`/`target_platform` 取表值 |
 | `before_text` / `after_text` | `change.before` / `change.after` | 若 `anchor_text` 与两者都不等（原文带「…」或批注），改用 `anchor_text` 保证区间成立 |
-| `start_offset` / `end_offset` | `location.span` + `location.status` | 区间内文字与 `anchor_text` 相同 → `located`；不同 → `unresolved`；无偏移或无 `chapter_id` → `unassigned` |
+| `start_offset` / `end_offset` | `location.span` + `location.status` | 区间内文字与 `anchor_text` 相同 → `located`；不同 → `unresolved`；有章无区间 → `chapter_only`；无章 → `unassigned`；`change_origin=author_revision` 且无区间 → `revised` |
 | `occurrence` | `location.occurrence` | 直接取表值；`cli.py check products` 拿正文数一遍，不符就报「occurrence 应为 N」，构建不替你改 |
 
-`reference_label` 取自 `book.json` 的 `reference_labels`（如 `qidian → 起点`、`zhuhai → 珠海版出版扫描（四册）`），不写在表里。
+`reference_label` 与 `reference_official` 取自 `book.json` 的 `reference_sources`（如 `qidian → 起点、official: true`），不写在表里。
 
 ## ④ 组装
 
@@ -80,7 +80,9 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 | 指标 | 定义 |
 |---|---|
 | `located` / `unresolved` | `location.status` 计数 |
-| `unassigned` | **只数没有章节归属的事件**（全书级规则），不是 `location.status=unassigned` 的总数 |
+| `chapter_only` | 挂在章上、没有区间的版式类与章题类事件 |
+| `revised` | 作者改稿：改前旧句不在正文，无区间可定位 |
+| `unassigned` | **只数没有章节归属的事件**（全书级规则），按 `location.status=unassigned` 计数 |
 | `conflicts` | 带 `conflict` 块的事件数 |
 | `needs_review` | `needs_review.csv` 行数（锚点不符 + 段落缺失 + 冲突） |
 | `sensitive` | 带 `compliance` 块的事件数 |
@@ -90,9 +92,9 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 **不变量**：
 
 - `chapters.csv 行数 = 正文章数 = 章分片数`
-- `events.csv 行数 = 决策行数 = located + unresolved + 章内无区间的 unassigned + 无章节的 unassigned`
+- `events.csv 行数 = 决策行数 = located + unresolved + chapter_only + revised + unassigned`
 
-当前实测：`location.status` 共 756 = 658 located + 0 unresolved + **98 unassigned**（97 章内无区间 + 2 无章节）；`stats.unassigned` 报的是其中的 2。`location.status=unassigned` 同时涵盖后两种：这类事件挂在章上、但没有 `span`（整段、整章、全书级判断），前端照样渲染，只是不画定位高亮。
+当前实测（两本合计）：`location.status` 共 1079 = 1025 located + 0 unresolved + 49 chapter_only + 1 revised + 4 unassigned。`unassigned` 只算没有章节归属的 4 条，都进 `index.unassigned_events`，前端照样渲染，只是不画定位高亮。
 
 ## ⑤ 落盘
 
@@ -128,7 +130,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 **加一本书**：新建 `<书名>/`，放正文 + `book.json` + `ledger/` + `review/`（有参照本再加 `reference/`），跑 `engine/build/assemble.py`。`books.json` 自动收录。
 
-**加一个参照来源**：`book.json` 的 `reference_labels` 加 `{"qidian_x": "起点新版"}`，事件里 `reference_source` 写该键即可；参照本原件放 `reference/qidian_x/`（目录名用同一个键），只读、不入构建。
+**加一个参照来源**：`book.json` 的 `reference_sources` 加 `"qidian_x": {"label": "起点新版", "official": false}`，事件里 `reference_source` 写该键即可；参照本原件放 `reference/qidian_x/`（目录名用同一个键），只读、不入构建。网文正版与实体出版版可以并存，两条都写 `official: true`，靠 `label` 区分。
 
 ## 常见报错
 
@@ -140,7 +142,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 | `有 N 条决策找不到事件` | 事件删了决策没删 | 删对应决策行 |
 | `某事件没有对应决策` | 新增事件没建决策 | 补 `pending` 决策 |
 | `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期、或这一段里同一片段出现多次 | 用 `engine/cli.py locate` 看一眼，补 `occurrence` 或把偏移留空；唯一匹配的会由构建自己挪回 |
-| `未配置的参照来源` | `reference_source` 没登记 | 在 `reference_labels` 里加 |
+| `未配置的参照来源` | `reference_source` 没登记 | 在 `reference_sources` 里加 |
 
 ## 自测兜底
 

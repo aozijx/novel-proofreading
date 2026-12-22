@@ -38,6 +38,8 @@ const TYPE_LABELS = {
 const LOCATION_LABELS = {
   located: "已定位",
   unresolved: "定位待确认",
+  chapter_only: "按章级记录",
+  revised: "作者改稿后",
   not_applicable: "不适用",
   unassigned: "未定位",
 };

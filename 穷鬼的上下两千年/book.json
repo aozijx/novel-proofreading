@@ -15,14 +15,20 @@
     "max_characters": 100000
   },
   "extra_chapter_pattern": "^实体书要开售啦",
-  "reference_labels": {
-    "qidian": "起点",
-    "local_manuscript": "本地原稿"
-  },
   "qidian": {
     "book_id": 1010696881,
     "source_dir": "reference/qidian",
     "free_only": true,
     "delay": 1.2
+  },
+  "reference_sources": {
+    "qidian": {
+      "label": "起点",
+      "official": true
+    },
+    "local_manuscript": {
+      "label": "本地原稿（编辑还原）",
+      "official": false
+    }
   }
 }

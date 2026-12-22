@@ -68,8 +68,8 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
         errors.append("书目录里没有可用封面图，index.json 却索引了封面")
 
     reference_sources = {
-        source_id: {"source_id": source_id, "label": label}
-        for source_id, label in (book.get("reference_labels") or {}).items()
+        source_id: {"source_id": source_id, "label": config["label"], "official": config["official"]}
+        for source_id, config in (book.get("reference_sources") or {}).items()
     }
 
     compares: dict[str, dict[str, Any]] = {}
@@ -81,7 +81,7 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
             continue
         compares[compare_id] = compare
         required = (
-            "type", "reference_source_id", "reference_label",
+            "type", "reference_source_id", "reference_label", "reference_official",
             "base_text", "reference_text",
         )
         for field in required:
@@ -93,12 +93,14 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
                 errors.append(f"{path}: 未配置的参照来源 {source_id}")
             elif compare.get("reference_label") != reference_sources[source_id]["label"]:
                 errors.append(f"{path}: reference_label 与来源配置不一致")
+            elif compare.get("reference_official") != reference_sources[source_id]["official"]:
+                errors.append(f"{path}: reference_official 与来源配置不一致")
 
     validator = Draft202012Validator(read_json(SCHEMA_DIR / "event.schema.json"))
     events: list[dict[str, Any]] = []
     chapter_ids: set[str] = set()
     expected_chapter_files: set[Path] = set()
-    located = unresolved = 0
+    located = unresolved = revised = 0
 
     def check_event(
         event: dict[str, Any],
@@ -106,7 +108,7 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
         location_name: str,
         order: dict[str, int] | None = None,
     ) -> None:
-        nonlocal located, unresolved
+        nonlocal located, unresolved, revised
         for error in validator.iter_errors(event):
             errors.append(f"{location_name} {list(error.path)}: {error.message}")
         compare_id = event.get("compare_id")
@@ -118,9 +120,11 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
                 errors.append(f"{location_name}: 未配置的参照来源 {source_id}")
             elif event.get("reference_label") != reference_sources[source_id]["label"]:
                 errors.append(f"{location_name}: reference_label 与来源配置不一致")
+            elif bool(event.get("reference_official")) != reference_sources[source_id]["official"]:
+                errors.append(f"{location_name}: reference_official 与来源配置不一致")
         if compare_id in compares:
             compare = compares[compare_id]
-            for field in ("reference_source_id", "reference_label"):
+            for field in ("reference_source_id", "reference_label", "reference_official"):
                 if event.get(field) != compare.get(field):
                     errors.append(f"{location_name}: {field} 与关联对照不一致")
         location = event.get("location", {})
@@ -128,6 +132,8 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
             located += 1
         elif location.get("status") == "unresolved":
             unresolved += 1
+        elif location.get("status") == "revised":
+            revised += 1
         pid = location.get("pid")
         span = location.get("span")
         if pid is None and span is None:
@@ -257,7 +263,8 @@ def validate_book(book_dir: Path, data_dir: Path | None = None) -> tuple[list[st
         "compares": len(compares),
         "located": located,
         "unresolved": unresolved,
-        "unassigned": len(index.get("unassigned_events", [])),
+        "revised": revised,
+        "unassigned": sum(event["location"]["status"] == "unassigned" for event in index.get("unassigned_events", [])),
         "conflicts": sum(bool(event.get("conflict")) for event in events),
     }
     for key, value in expected_stats.items():

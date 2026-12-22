@@ -92,17 +92,8 @@ def mark_deletion(event: dict[str, Any], text: str, span: list[int]) -> None:
     if point < len(text):
         event["location"]["span"] = [point, min(point + 1, len(text))]
         event["location"]["occurrence"] = text[:point].count(text[point:point + 1]) + 1
-    # 没有第三方来源的删字，把「删之前那句本地原文」还原进 reference，标成本地原稿，
-    # 免得冒充足本；只在正文里真的找不到这几个字时才还原，
-    # 否则（重复字、只删一半）会把同一段拼成两遍
-    if not event.get("reference_text") and deleted and deleted not in text:
-        restored = text[:point] + deleted + text[point:]
-        if len(restored) <= 60:
-            event["reference_text"] = restored
-            event["reference_source_id"] = "local_manuscript"
-            event["reference_label"] = "本地原稿"
-            event["problem"]["basis"] = "editorial"
-            event["problem"]["reference"] = "无第三方来源：按本地原稿还原被删字"
+    # 改前文本不在这里凭空还原：它是编辑判断，写在 events.csv 的 reference_text 里
+    # （配 reference_source=local_manuscript），构建只负责摆放
 
 
 def locate_parts(event: dict[str, Any], paragraphs: list[dict[str, Any]]) -> list[dict[str, Any]] | None:

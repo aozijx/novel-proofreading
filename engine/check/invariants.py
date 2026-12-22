@@ -58,7 +58,7 @@ def check_book(slug: str, checker: Checker) -> dict[str, int]:
             checker.check("paragraph_count" not in chapter_ref, f"{slug}: {chapter_ref['id']} 又带上了没人读的 paragraph_count")
 
     seen: set[str] = set()
-    located = unresolved = chapter_only = 0
+    located = unresolved = chapter_only = revised = 0
     compares: dict[str, dict] = {}
     compare_dir = book_dir / "compares"
     if compare_dir.is_dir():
@@ -82,14 +82,17 @@ def check_book(slug: str, checker: Checker) -> dict[str, int]:
                 located += status == "located"
                 unresolved += status == "unresolved"
                 chapter_only += status == "chapter_only"
+                revised += status == "revised"
 
     for event in index.get("unassigned_events") or []:
         check_event(slug, event, {}, compares, checker, seen, allow_missing_paragraph=True)
+        revised += event["location"]["status"] == "revised"
 
     checker.check(len(seen) == stats["events"], f"{slug}: 事件去重后 {len(seen)} ≠ 统计 {stats['events']}")
     checker.check(located == stats["located"], f"{slug}: located {located} ≠ 统计 {stats['located']}")
     checker.check(unresolved == stats["unresolved"], f"{slug}: unresolved {unresolved} ≠ 统计 {stats['unresolved']}")
     checker.check(chapter_only == stats["chapter_only"], f"{slug}: chapter_only {chapter_only} ≠ 统计 {stats['chapter_only']}")
+    checker.check(revised == stats["revised"], f"{slug}: revised {revised} ≠ 统计 {stats['revised']}")
     checker.check(len(compares) == stats["compares"], f"{slug}: 对照数 {len(compares)} ≠ 统计 {stats['compares']}")
     return {"events": stats["events"], "located": located, "chapter_only": chapter_only}
 

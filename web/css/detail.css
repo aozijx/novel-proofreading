@@ -48,6 +48,13 @@
   font-size: 0.625rem;
 }
 
+.official-tag {
+  margin-inline-start: var(--space-2);
+  color: var(--accent-deep);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
 .review-strip {
   display: grid;
   margin-block: var(--space-6);

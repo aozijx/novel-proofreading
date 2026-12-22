@@ -40,7 +40,7 @@
 
 **`ledger/` 与 `reference/` 不是一回事**：`ledger/` 是这本书自己的校对台账——chapter 的索引页加逐条事件账，构建输入，会被校验并进 web 数据；`reference/` 是从外面引进来的参照本（别的平台、别的版本的书，只读、不参与构建、不随书分发，随时可删可重建）。叫 `ledger` 而不是 `source`，是因为里面装的不是「原始数据」，而是校对过程中一笔笔记下来的账。
 
-`reference/` 下一版本一子目录，目录名用该版本的标识（`qidian`、`zhuhai`、`zxc`、`huaben`），与 `book.json` 的 `reference_labels` 键、事件里的 `reference_source` 同名——看目录名就知道比对的是哪个版本。不写「原文」「底本」这类修饰，也不把多个版本塞进同一目录；参照本正文全在项目外时，只在本书 `reference/README.md` 表里登记，不建空目录。
+`reference/` 下一版本一子目录，目录名用该版本的标识（`qidian`、`zhuhai`、`zxc`、`huaben`），与 `book.json` 的 `reference_sources` 键、事件里的 `reference_source` 同名——看目录名就知道比对的是哪个版本。不写「原文」「底本」这类修饰，也不把多个版本塞进同一目录；参照本正文全在项目外时，只在本书 `reference/README.md` 表里登记，不建空目录。
 
 ## 通用注意事项
 

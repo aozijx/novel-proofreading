@@ -12,7 +12,7 @@ review/review_decisions.csv          # 人工决策
 
 `web/data/` 是构建产物，不入库、不手改。**CSV 是唯一权威**，任何修改都改表、然后重跑构建。
 
-上面五份以外都不进构建。`ledger/` 放的是校对台账——章节索引加逐条事件账，不是「原始数据」，所以不叫 `source`。`reference/` 是外部引入的参照本（别的平台/版本的书，一版本一子目录，只读、可删可重建），名字与 `reference_labels` 的键、事件的 `reference_source_id` 对得上；它和 `ledger/` 不是同类，别混。
+上面五份以外都不进构建。`ledger/` 放的是校对台账——章节索引加逐条事件账，不是「原始数据」，所以不叫 `source`。`reference/` 是外部引入的参照本（别的平台/版本的书，一版本一子目录，只读、可删可重建），名字与 `reference_sources` 的键、事件的 `reference_source_id` 对得上；它和 `ledger/` 不是同类，别混。
 
 ---
 
@@ -32,7 +32,7 @@ review/review_decisions.csv          # 人工决策
 
 ## 二、events.csv
 
-一行一条校对事件：一个位置、一种问题、一个建议动作。23 列。
+一行一条校对事件：一个位置、一种问题、一个建议动作。24 列。
 
 ### 身份与位置
 
@@ -72,7 +72,7 @@ review/review_decisions.csv          # 人工决策
 
 `span` 只框住改动本身，不附带句末标点：标点不是改动时，片段止于句末标点之前即可，两侧对齐的标点不参与比对；只有标点本身是改动（增删、半角改全角、断句）时，才把那个标点纳入 `span` 与 `anchor_text`。
 
-两种事件没有偏移：**整段/整章判断**（挂在章上，`location.status=unassigned`，前端不画高亮）和**全书级规则**（连 `chapter_id` 都空，进 `index.unassigned_events`）。当前是 99 条：97 条挂在章上但没有区间，2 条连章都没有。
+没有区间的事件分三种状态：**按章级记录**（挂在章上、`chapter_only`，版式类改动与章题更正都走这里）、**作者改稿**（`revised`，改前旧句已被作者改稿覆盖，如第 84 章重写后那一篇，前端写明「无区间可定位」）、**全书级规则**（无 `chapter_id`，`unassigned`，进 `index.unassigned_events`，前端不画高亮）。
 
 ### 分类
 
@@ -136,10 +136,11 @@ review/review_decisions.csv          # 人工决策
 | `after_text` | string | 建议改后的文本，口径同 `before_text`；`retain` 时可空 |
 | `description` | string | 审阅说明（人写的话） |
 | `reason` | string | 判断依据（为什么这么改） |
+| `change_origin` | 枚举，可空 | 改动来源：空＝本次校对（`proofread`）；`author_revision`＝作者后来的改稿，改前文本只存在于旧稿，构建把这类无区间事件记成 `location.status=revised` |
 
 纯删字（`action=replace` 且 `after` 为空）另记 `location.deletion = {at, text}`：被删的字在正文里已经不存在，`at` 是删除点，前端在那里落一个空格子，让 diff 有背景可染；保留类（`action=retain`）不记，因为它没删任何东西。
 
-没有第三方来源的删字，`reference_text` 存**删之前那句本地原文**（用删除点把字插回去还原），`reference_source=local_manuscript`、`reference_label=本地原稿`、`reference_status=editorial`，页面标题就是「本地原稿原文」，不会冒充足本；若这几个字在正文里还能找到（重复字、只删一半），就不还原，免得把同一段拼两遍。
+没有第三方来源的删字，**删之前那句本地原文写在 `events.csv` 的 `reference_text` 里**，配 `reference_source=local_manuscript`、`reference_status=editorial`，页面标题显示「删前整句（本地还原）」，不会冒充足本。这句是编辑判断，构建不还原、不补字：CSV 里空着，页面就只显示被删的字和空格子。
 
 纯漏字 / 纯删字这种只有一侧有字的改动，前后各留三个字做锚（`给顾楠过一个` / `给顾楠立过一个`），否则另一侧为空、页面上就没有 diff 可看；区间与 `anchor_text` 跟着窗口一起改。
 
@@ -164,11 +165,16 @@ review/review_decisions.csv          # 人工决策
 | 列 | 类型 | 说明 |
 |---|---|---|
 | `reference_text` | string | 参照本（起点）在改动点附近的原文摘录，仅当可直接比对时填写；只取够定位的一小段，不整段照抄，首尾有省略时用「…」标出 |
-| `reference_source` | string | 参照来源 ID，取值见 `book.json` 的 `reference_labels`（穷鬼 `qidian`；夜明珠 `zhuhai`（四册出版扫描）/ `zxc`（知轩藏书全本）/ `huaben`（话本转载，唯一含番外）；无第三方原文时留空、配 `editorial`） |
+| `reference_source` | string | 参照来源 ID，取值见 `book.json` 的 `reference_sources`（穷鬼 `qidian`；夜明珠 `zhuhai`（四册出版扫描）/ `zxc`（知轩藏书全本）/ `huaben`（话本转载，唯一含番外）；删字用 `local_manuscript`；无参照时留空、配 `editorial`） |
 | `reference_note` | string | 不可直接比对时的说明原话，如「起点无此句」「起点此段整段不同」；能贴原文的改写 `reference_text`，这一列当前全空 |
 | `reference_status` | 枚举 | **证据状态**，构建据此出标签：`matched`（有可比原文）/ `also_wrong`（参照本同错）/ `unavailable`（参照本无此文）/ `none`（没做参照） |
 
 `reference_text` 与 `reference_note` 互斥：有原文就不写说明，有说明就不贴原文。
+
+**来源登记**：`book.json` 的 `reference_sources` 一条一来源，值固定为 `{"label": 显示名, "official": 布尔}`。
+
+- `official: true` 表示正版平台或正版出版物（穷鬼是起点，夜明珠是珠海版出版扫描）。**允许同时标多个**：一本书可能既有网文正版又有实体出版版，两条都标 `true`，各自按来源名区分，不做唯一性约束。构建把它写进事件与对照的 `reference_official`，页面在来源名旁标「正版」。
+- `local_manuscript` 也是登记在册的来源，`label` 是「本地原稿」、`official` 为 `false`，只给纯删字的删前整句用——它不是第三方版本，不参与「有来源 / 无来源」的统计。
 
 ### 规则与合规
 

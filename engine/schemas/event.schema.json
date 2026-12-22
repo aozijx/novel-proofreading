@@ -73,6 +73,9 @@
         "null"
       ]
     },
+    "reference_official": {
+      "type": "boolean"
+    },
     "reference_text": {
       "type": [
         "string",
@@ -196,7 +199,8 @@
             "unresolved",
             "not_applicable",
             "chapter_only",
-            "unassigned"
+            "unassigned",
+            "revised"
           ]
         },
         "anchor": {
@@ -328,6 +332,13 @@
             "string",
             "null"
           ]
+        },
+        "origin": {
+          "enum": [
+            "proofread",
+            "author_revision"
+          ],
+          "description": "改动来源：proofread 为本次校对；author_revision 为作者后来的改稿（改前文本只存在于旧稿）"
         }
       },
       "additionalProperties": false

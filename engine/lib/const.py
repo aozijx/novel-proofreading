@@ -18,7 +18,7 @@ REQUIRED_FIELDS = {
         "before_text", "after_text", "description", "reason", "anchor_text",
         "start_offset", "end_offset", "occurrence", "reference_text", "reference_source",
         "reference_note", "reference_status", "rule_source", "risk_level",
-        "visibility", "target_platform",
+        "visibility", "target_platform", "change_origin",
     ],
     "decisions": [
         "decision_id", "event_id", "status", "action_override", "final_text", "reviewer",

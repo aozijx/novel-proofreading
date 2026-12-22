@@ -155,7 +155,7 @@ python3 engine/cli.py check hygiene --path 夜明珠 --fix-eol
 | `--path PATH` | 必填 | OCR 目录或单个 `.txt`（项目外素材） |
 | `-o, --out PATH` | 空 | 另存逐条判定明细 |
 | `--min-ratio F` | `config.scan.min_ratio`（0.85） | 判定「可比」的最低对齐率 |
-| `--source-id ID` | 按路径识别 | 写进 `reference_source`；识别顺序＝`book.json` 的 `reference_labels` 键 → `config.reference.source_hints` |
+| `--source-id ID` | 按路径识别 | 写进 `reference_source`；识别顺序＝`book.json` 的 `reference_sources` 键 → `config.reference.source_hints` |
 | `--apply` | 关 | 写回 `events.csv`；不加只打印 |
 | `--min-ratio-fill F` | `config.scan.min_ratio_fill`（0.95） | 回填所需的最低对齐率（比判定更严） |
 | `--only-missing` | 关 | 只补还没有参照的事件，已有结论不动 |

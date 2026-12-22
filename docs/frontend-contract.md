@@ -93,6 +93,8 @@ web/data/
 | `compares` | 长段对照文件数 |
 | `located` | 区间成立的事件数 |
 | `unresolved` | 区间取字不符的事件数 |
+| `chapter_only` | 挂章但没有区间的事件数 |
+| `revised` | 作者改稿、旧句不在正文的事件数 |
 | `unassigned` | **没有章节归属**的事件数（全书级规则） |
 | `conflicts` | 同段区间重叠的事件数 |
 | `needs_review` | `needs_review.csv` 行数 |
@@ -103,7 +105,7 @@ web/data/
 ```json
 "stats": {
   "events": 756, "chapters": 480, "volumes": 5, "compares": 75,
-  "located": 659, "unresolved": 0, "unassigned": 2, "conflicts": 0,
+  "located": 659, "unresolved": 0, "chapter_only": 34, "revised": 1, "unassigned": 2, "conflicts": 0,
   "needs_review": 0, "sensitive": 10,
   "by_review_status": {"approved": 706, "retained": 52},
   "by_execution_status": {"applied": 706, "not_applied": 52}
@@ -133,7 +135,7 @@ web/data/
 | `source` | `origin`（出自哪张表，目前只有 `events.csv`；决策表将来也能单独成条）/ `row`（该表里的行号，含表头从 2 起）/ `chapter`（记录时写的章名，章节拆并后可与当前不同）/ `raw_type`（类别原样拼法「一级·二级」，映射表改了也能追回原始标注） |
 | `location` | 定位块，见下 |
 | `problem` | 问题块，见下 |
-| `change` | `action` / `before` / `after` |
+| `change` | `action` / `before` / `after` / `origin`（`proofread` 本次校对；`author_revision` 作者改稿，前端在「来源与判断依据」显示「改动来源：作者改稿」） |
 | `review` | `status` / `priority` |
 | `execution` | `status` |
 | `compliance` | 敏感事件才有，见下；其余为 `null` |
@@ -141,6 +143,7 @@ web/data/
 | `compare_id` | 指向 `compares/<id>.json`；无长段为 `null` |
 | `reference_source_id` | 参照来源 ID，如 `qidian` |
 | `reference_label` | 参照来源显示名，如 `起点` |
+| `reference_official` | 布尔，该来源是否为正版平台/正版出版物；为 `true` 时来源名旁标「正版」 |
 | `reference_text` | 可直接比对的参照原文，可空 |
 
 ### location
@@ -152,7 +155,7 @@ web/data/
 | `offset_unit` | `span` 的单位，现为 `unicode_codepoint`；将来换 UTF-16 或字节偏移时，读的人不用猜 |
 | `pid` | 段落 ID；无区间时为 `null` |
 | `span` | `[start, end)`，单位 Unicode 码点；无区间为 `null` |
-| `status` | `located` 区间成立 / `unresolved` 区间取字不符 / `unassigned` 无区间或无章节 / `not_applicable` |
+| `status` | `located` 区间成立 / `unresolved` 区间取字不符 / `chapter_only` 挂章但无区间 / `revised` 作者改稿后旧句不在正文 / `unassigned` 无章节 / `not_applicable` |
 | `occurrence` | 该片段在段落里第几次出现，1 起；无区间为 `null` |
 | `parts` | 跨段改动才有：`[{pid, span}]`，按正文顺序每段一条、段落编号递增，`change` 文本按 `⏎` 切出的第 i 段对应 `parts[i]`。`pid`/`span` 仍是 `parts[0]`，老代码不用改 |
 | `anchor` | 定位片段原文；跨段事件是各段之间用 `\n` 连起来的整段 |
@@ -204,6 +207,7 @@ web/data/
 | `type` | 与事件相同，`paragraph` |
 | `reference_source_id` | 参照来源 ID |
 | `reference_label` | 参照来源显示名 |
+| `reference_official` | 布尔，来源是否为正版；为 `true` 时右侧栏标题带「（正版）」 |
 | `base_text` | 本地原文 |
 | `reference_text` | 参照原文 |
 | `elided` | `{head, tail}`：参照摘录两端是否带省略号（见下） |
@@ -214,6 +218,7 @@ web/data/
   "type": "paragraph",
   "reference_source_id": "qidian",
   "reference_label": "起点",
+  "reference_official": true,
   "base_text": "本地原文…",
   "reference_text": "起点原文…",
   "elided": {"head": true, "tail": false}
