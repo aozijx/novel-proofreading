@@ -78,55 +78,30 @@ review/review_decisions.csv          # 人工决策
 
 | 列 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `category` | 枚举 | ✓ | 一级分类码，见 `engine/category_map.json` 的 `labels.primary`（当前 10 个） |
-| `subcategory` | 枚举 | 可空 | 二级分类码，见 `labels.secondary`（当前 34 个） |
+| `category` | 枚举 | ✓ | 一级分类码，见 `engine/category_map.json` 的 `labels.primary`（9 个） |
+| `subcategory` | 枚举 | 可空 | 二级分类码，见 `labels.secondary`（85 个）；其一级归属由 `secondary_parent` 唯一指定 |
 | `tags` | string | 可空 | 细粒度标签，多个用 `;` 分隔，自由扩展，不需要改词表 |
 | `action` | 枚举 | ✓ | 建议动作：`replace` / `delete` / `insert` / `retain` |
 
-分类码是**数据**，不是代码分支：新增 `sensitive_compliance / personal_information` 这种类型，只往 `category_map.json` 的 `labels` 里加两行，转换程序不动。
+分类码是**数据**，不是代码分支：新增二级类型时，在 `category_map.json` 的 `labels.secondary` 登记中文名、在 `secondary_parent` 写明它归属哪个一级分类，转换程序不动。
 
-当前词表（`engine/category_map.json`，`version: 2`）：
+当前词表（`engine/category_map.json`，`version: 3`）：9 个一级分类定稿，每个二级分类只归属一个一级分类；`category` 与 `secondary_parent` 不一致时，`check tables` 会报错。
 
-一级 ——
-
-| 码 | 中文 |
+| 一级（9 类） | 二级（85 个，归属唯一） |
 |---|---|
-| `word_correction` | 字词纠错 |
-| `grammar` | 语法病句 |
-| `punctuation` | 标点规范 |
-| `formatting` | 格式排版 |
-| `structure` | 结构问题 |
-| `version_diff` | 版本差异 |
-| `style` | 润色风格 |
-| `consistency` | 内容一致性 |
-| `sensitive` | 敏感与合规 |
-| `uncertain` | 存疑待定 |
-
-二级（当前 34 个，平铺，不绑定一级）——
-
-| 码 | 中文 | 码 | 中文 |
-|---|---|---|---|
-| `wrong_character` | 错别字 | `char_width` | 全半角 |
-| `homophone` | 同音字 | `paragraph_split` | 段落拆分 |
-| `lookalike` | 形近字 | `separator` | 分隔线 |
-| `extra_character` | 多字 | `heading` | 章节标题 |
-| `missing_character` | 漏字 | `numbering` | 序号 |
-| `duplicate_character` | 重复字 | `missing_chapter` | 章节缺失 |
-| `measure_word` | 量词错误 | `duplicate_chapter` | 章节重复 |
-| `word_order` | 语序 | `paragraph_structure` | 段落结构 |
-| `idiom_misspelling` | 成语误写 | `platform_adaptation` | 平台适配 |
-| `collocation` | 搭配不当 | `title_change` | 标题变化 |
-| `redundancy` | 重复冗余 | `addition` | 增补 |
-| `synonym` | 同义替换 | `author_note` | 广告与作者话差异 |
-| `punctuation_misuse` | 误用 | `character_name` | 人名 |
-| `missing` | 缺失 | `sensitive_word` | 敏感词 |
-| `redundant` | 多余 | `violence` | 暴力 |
-| `ellipsis` | 省略号 | `sexual` | 色情 |
-| `dash` | 破折号 | `redacted` | 敏感段落留白 |
+| `word_correction` 字词纠错 | `wrong_character` 错别字、`homophone` 同音字、`lookalike` 形近字、`extra_character` 多字、`missing_character` 漏字、`duplicate_character` 重复字、`idiom_misspelling` 成语误写、`proper_noun_misspelling` 专名误写、`number_error` 数字错误、`measure_word` 量词错误 |
+| `punctuation` 标点规范 | `missing` 缺失、`redundant` 多余、`punctuation_misuse` 误用、`punctuation_pairing` 配对错误、`dialogue_punctuation` 对话标点、`ellipsis` 省略号、`dash` 破折号、`book_title_marks` 书名号、`cjk_latin_punctuation` 中英文标点 |
+| `formatting` 格式排版 | `char_width` 全半角、`whitespace` 空格、`indentation` 缩进、`blank_line` 空行、`line_break` 换行、`paragraph_split` 段落拆分、`heading` 章节标题、`numbering` 序号、`separator` 分隔符、`number_format` 数字格式、`script_conversion` 繁简转换 |
+| `grammar` 语法病句 | `word_order` 语序、`incomplete_component` 成分残缺、`collocation` 搭配不当、`unclear_reference` 指代不明、`logical_connection` 逻辑连接、`sentence_length` 长短句调整、`redundancy` 重复冗余、`ambiguity` 歧义 |
+| `style` 润色风格 | `colloquial_tone` 口语调整、`formal_tone` 书面语调整、`rhythm` 节奏、`emotional_intensity` 情绪强度、`description_tuning` 描写调整、`filler_removal` 删水、`synonym` 同义替换、`dialogue_flow` 对话自然度、`scene_transition` 场景过渡、`cliche_phrase` 模板句 |
+| `consistency` 内容一致性 | `character_name` 人名、`place_name` 地名、`faction` 势力、`technique` 招式、`item` 物品、`rank` 等级、`title_form` 称谓、`age` 年龄、`timeline` 时间线、`relationship` 人物关系、`setting_conflict` 设定矛盾、`foreshadowing` 伏笔 |
+| `version_diff` 版本差异 | `platform_adaptation` 平台适配、`deletion` 删减、`addition` 增补、`title_change` 标题变化、`chapter_merge` 章节合并、`censored_word_replacement` 屏蔽词替换、`redacted` 敏感段落留白、`author_note` 广告与作者话差异、`text_variant` 异文 |
+| `sensitive` 敏感与合规 | `sensitive_word` 敏感词、`violence` 暴力、`sexual` 色情、`minor` 未成年、`profanity` 脏话、`discrimination` 歧视、`personal_information` 个人信息、`contact_info` 联系方式、`external_link` 外链、`copyright_platform_rules` 版权与平台规则 |
+| `structure` 结构问题 | `chapter_order` 章节顺序、`missing_chapter` 章节缺失、`duplicate_chapter` 章节重复、`paragraph_structure` 段落结构、`pov_switch` 视角切换、`plot_transition` 剧情衔接 |
 
 `tags` 不进词表，任意字符串都能存，用来做临时细分；现有取值只七种（`无起点原文`、`起点同错`、`起点差异`、`作者改写`、`保留`、`敏感保留`、`作者的话`），新增不必改词表。
 
-二级码与一级码是两套独立词表：转换层只查两次表得到中文标签，不做「这个二级属于哪个一级」的校验，所以 `sensitive / person_name` 这种新组合只要两码都在表里就能跑。
+二级归属只有一条：在 `events.csv` 里写二级码时，`category` 必须与它的归属一致；`check tables` 会先自检词表（二级都有归属、归属都在一级词表、归属表没有多余码），再逐行核对事件。
 
 ### 文本
 

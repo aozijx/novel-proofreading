@@ -16,10 +16,30 @@ REGISTRY = ENGINE / "category_map.json"
 REFERENCE_STATUSES = {"matched", "also_wrong", "unavailable", "none", "editorial"}
 
 
-def load_vocabulary() -> tuple[set[str], set[str]]:
+def load_vocabulary() -> tuple[set[str], set[str], dict[str, str]]:
     """类型词表来自 category_map.json：新增类型只改数据文件。"""
-    labels = read_json(REGISTRY).get("labels", {})
-    return set(labels.get("primary", {})), set(labels.get("secondary", {}))
+    registry = read_json(REGISTRY)
+    labels = registry.get("labels", {})
+    return (
+        set(labels.get("primary", {})),
+        set(labels.get("secondary", {})),
+        registry.get("secondary_parent", {}),
+    )
+
+
+def check_registry() -> list[str]:
+    """词表自身先自洽：每个二级分类有且只有一个在册的一级归属。"""
+    primaries, secondaries, parents = load_vocabulary()
+    errors: list[str] = []
+    for code in sorted(secondaries):
+        parent = parents.get(code)
+        if not parent:
+            errors.append(f"category_map.json: 二级分类 {code} 没有一级归属")
+        elif parent not in primaries:
+            errors.append(f"category_map.json: 二级分类 {code} 归属 {parent!r} 不在一级词表")
+    for code in sorted(set(parents) - secondaries):
+        errors.append(f"category_map.json: 归属表里的 {code} 不在二级词表")
+    return errors
 
 
 ACTIONS = {"replace", "delete", "insert", "retain"}
@@ -48,7 +68,7 @@ def load_tables(book_dir: Path) -> tuple[list[dict[str, str]], list[dict[str, st
 
 def check_book(book_dir: Path) -> list[str]:
     errors: list[str] = []
-    CATEGORY_CODES, SUBCATEGORY_CODES = load_vocabulary()
+    CATEGORY_CODES, SUBCATEGORY_CODES, PARENTS = load_vocabulary()
     chapters, events, decisions = load_tables(book_dir)
 
     chapter_ids: list[str] = []
@@ -81,6 +101,11 @@ def check_book(book_dir: Path) -> list[str]:
             errors.append(f"events.csv {event_id}: category {row['category']!r} 未登记，请先加到 engine/category_map.json")
         if row["subcategory"] and row["subcategory"] not in SUBCATEGORY_CODES:
             errors.append(f"events.csv {event_id}: subcategory {row['subcategory']!r} 未登记，请先加到 engine/category_map.json")
+        elif row["subcategory"] and row["category"] != PARENTS.get(row["subcategory"]):
+            errors.append(
+                f"events.csv {event_id}: subcategory {row['subcategory']!r} 归属 "
+                f"{PARENTS.get(row['subcategory'])!r}，不能挂在 category {row['category']!r} 下"
+            )
         if row["reference_status"] not in REFERENCE_STATUSES:
             errors.append(f"events.csv {event_id}: reference_status 不在词表 {row['reference_status']!r}")
         if row["action"] not in ACTIONS:
@@ -120,6 +145,12 @@ def check_book(book_dir: Path) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    registry_errors = check_registry()
+    if registry_errors:
+        print(f"[失败] category_map.json：{len(registry_errors)} 项")
+        for error in registry_errors[:30]:
+            print("  -", error)
+        return 1
     total = 0
     for book_dir in discover_books():
         errors = check_book(book_dir)
@@ -136,4 +167,3 @@ def main(argv: list[str] | None = None) -> int:
             f"by_execution={dict(sorted(Counter(row['execution_status'] for row in decisions).items()))}"
         )
     return 1 if total else 0
-

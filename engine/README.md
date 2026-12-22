@@ -36,7 +36,7 @@ engine/
 ├── cli.py                  # 唯一入口：分派到下面各层，不放业务逻辑
 ├── config.py               # 集中默认值：阈值、显示条数、产物路径、来源别名
 ├── README.md               # 本文件
-├── category_map.json       # 校对类型词表（primary 10 类 / secondary 34 类）
+├── category_map.json       # 校对类型词表（primary 9 类 / secondary 85 类，二级归属唯一）
 ├── schemas/                # book.schema.json、event.schema.json
 ├── lib/                    # 共享库：无命令行，只被 build / check / ops 调用
 │   ├── const.py            #   字段清单、状态→依据映射、章卷正则、PARA_BREAK

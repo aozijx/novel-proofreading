@@ -118,16 +118,18 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 ## 扩展指南
 
-**加一种校对类型**：只改 `engine/category_map.json`：
+**加一种校对类型**：一级分类已定稿为 9 类，新增通常是在已有的一级下加二级。只改 `engine/category_map.json`：
 
 ```json
 "labels": {
-  "primary":   { "sensitive_compliance": "敏感合规" },
-  "secondary": { "personal_information": "个人信息" }
+  "secondary": { "platform_ban": "平台禁词" }
+},
+"secondary_parent": {
+  "platform_ban": "sensitive"
 }
 ```
 
-然后在 `events.csv` 里写 `sensitive_compliance,personal_information`。构建与校验自动认得，无需改代码（已实测：加类型后 `cli.py check tables` 与 `cli.py build` 均通过，产物显示「敏感合规·个人信息」）。
+然后在 `events.csv` 里写 `sensitive,platform_ban`。构建与校验自动认得，无需改代码；`cli.py check tables` 会自检词表并核对二级码的一级归属，写错归属直接报错。
 
 **加一列**：往 CSV 加列不打断构建；若要进 JSON，才需要在 `engine/lib/events.py` 的 `make_event` 里加映射，并同步 `engine/schemas/event.schema.json`。
 
