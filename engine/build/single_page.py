@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""把 web/ 打成单个自包含 HTML：CSS/JS 内联，data/ 下的 JSON 压缩后塞进页面。
+"""把 web/ 打成单个自包含 HTML：CSS/JS 内联，构建产物 data/ 下的 JSON 压缩后塞进页面。
 
 用途：本地没有 HTTP 服务、或者要发一个可以点的链接时，一个文件就能跑。
 模块按依赖顺序拼成一段 module 脚本；fetch 被改写成先查内嵌数据表。
@@ -26,10 +26,9 @@ import json
 import re
 
 from ..config import get
+from ..lib.paths import DATA, OUT as BUILD_OUT, WEB
 
 ROOT = Path(__file__).resolve().parents[2]
-WEB = ROOT / get("paths.web")
-OUT = ROOT / get("paths.page")
 
 # base85 字母表：可打印 ASCII 去掉 < > & " ' ` \ /，85 个字符，够用且塞进 HTML 不用转义
 ALPHABET = "".join(c for c in map(chr, range(33, 127)) if c not in '<>&"\'`\\/')[:85]
@@ -81,7 +80,7 @@ def base85_encode(data: bytes) -> str:
 
 def data_uri_for(relative: str) -> str | None:
     """封面图也内嵌：单页发出去没有服务端，图片路径会 404，换成 data URI 才不破。"""
-    path = WEB / relative
+    path = BUILD_OUT / relative
     if not path.is_file():
         return None
     mime = {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}.get(
@@ -92,8 +91,8 @@ def data_uri_for(relative: str) -> str | None:
 
 def collect_data() -> dict[str, object]:
     payload: dict[str, object] = {}
-    for path in sorted((WEB / "data").rglob("*.json")):
-        payload[str(path.relative_to(WEB)).replace("\\", "/")] = json.loads(path.read_text(encoding="utf-8"))
+    for path in sorted(DATA.rglob("*.json")):
+        payload[str(path.relative_to(BUILD_OUT)).replace("\\", "/")] = json.loads(path.read_text(encoding="utf-8"))
     catalog = payload.get("data/books.json")
     if isinstance(catalog, dict):
         for entry in catalog.get("books", []):

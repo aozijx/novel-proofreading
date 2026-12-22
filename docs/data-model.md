@@ -10,7 +10,7 @@ ledger/events.csv                    # 校对事件（核心表）
 review/review_decisions.csv          # 人工决策
 ```
 
-`web/data/` 是构建产物，不入库、不手改。**CSV 是唯一权威**，任何修改都改表、然后重跑构建。
+`dist/` 是构建产物（默认输出，`web/` 只是站点源码），不入库、不手改。**CSV 是唯一权威**，任何修改都改表、然后重跑构建。
 
 上面五份以外都不进构建。`ledger/` 放的是校对台账——章节索引加逐条事件账，不是「原始数据」，所以不叫 `source`。`reference/` 是外部引入的参照本（别的平台/版本的书，一版本一子目录，只读、可删可重建），名字与 `reference_sources` 的键、事件的 `reference_source_id` 对得上；它和 `ledger/` 不是同类，别混。
 

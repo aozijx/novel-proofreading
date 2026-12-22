@@ -44,7 +44,7 @@ engine/
 │   ├── buildmeta.py        #   构建指纹与 build_version（只由构建代码/schema 内容算）
 │   ├── reference.py        #   参照来源：标签、正版标记、按路径猜 source id
 │   ├── cover.py            #   封面查找与首字占位
-│   ├── io.py               #   CSV 读写、JSON 紧凑写盘、内容摘要、封面转 webp、目录原子同步
+│   ├── io.py               #   CSV 读写、JSON 紧凑写盘、内容摘要、封面转 webp、目录清空/复制/同步
 │   ├── text.py             #   正文解析：分卷、分章、分段、章内行号偏移
 │   ├── locate.py           #   事件定位：章 → 段 → 区间，区间收窄、纯删字标记
 │   ├── compare.py          #   对照：省略号处理、窗口对齐、双栏差异、冲突标记
@@ -53,7 +53,7 @@ engine/
 ├── build/
 │   ├── inputs.py           #   构建输入：book.json、正文、三表读取与章节对齐
 │   ├── payload.py          #   产物排版：统计、章分片、对照、索引、清单、封面
-│   ├── assemble.py         #   构建编排：输入 → 定位 → 对照 → 排盘 → 校验 → 同步
+│   ├── assemble.py         #   构建编排：清空输出 → 复制静态站点 → 输入 → 定位 → 对照 → 排盘 → 校验 → 同步
 │   └── single_page.py      # 单页导出：web/ → 一个自包含 HTML（数据 gzip + base85 内嵌）
 ├── check/
 │   ├── tables.py           # 三表自身：表头、ID、引用、重复、状态机
@@ -75,14 +75,14 @@ engine/
 
 | 命令 | 干什么 | 读 | 写 |
 |---|---|---|---|
-| `build [书]` | 构建分片与索引 | 正文 + 三表 + `book.json` | `web/data/<slug>/`、`web/data/books.json` |
+| `build [书]` | 构建完整站点 | 正文 + 三表 + `book.json` + `web/` | 默认 `dist/`（静态文件 + `data/`），每次先清空 |
 | `check pre` | 构建前检查＝三表 + 编码换行 | `ledger/`、`review/`、全仓库文本 | 无 |
-| `check all` | 构建后检查＝三表 + 编码换行 + 产物 + 前端 + 不变量 | 上述 + `web/data/` | 无 |
+| `check all` | 构建后检查＝三表 + 编码换行 + 产物 + 前端 + 不变量 | 上述 + `dist/data/` | 无 |
 | `check tables` | 只查三表 | `ledger/`、`review/` | 无 |
-| `check products [书]` | 只查产物与前端 | `web/data/`、`book.json` | 无 |
-| `check invariants` | 只查产物不变量 | `web/data/` | 无 |
+| `check products [书]` | 只查产物与前端 | `dist/data/`、`book.json` | 无 |
+| `check invariants` | 只查产物不变量 | `dist/data/` | 无 |
 | `check hygiene` | 只查编码与换行 | 全仓库文本 | `--fix-eol` 时改换行 |
-| `page` | 导出单页 HTML | `web/` | `dist/reviewer.html` |
+| `page` | 导出单页 HTML | `web/`、`dist/data/` | `dist/reviewer.html` |
 | `locate 书 事件` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
 | `review 书` | 句级复核 | 三表 + 正文 | `-o` 时写 CSV |
 | `scan 书 --path 路径` | 与 OCR 对照 | `events.csv` + OCR 文本 | `--apply` 时写 `events.csv` |
@@ -99,14 +99,18 @@ engine/
 python3 engine/cli.py build                # 构建全部（扫 */book.json）
 python3 engine/cli.py build 夜明珠          # 只构建一本，目录名或 slug 都行
 python3 engine/cli.py build --only-with-events
+python3 engine/cli.py build --out public   # 输出完整站点到 public/，可直接发布 Pages
 ```
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `book` | 空＝全部 | 书目目录名（`夜明珠`）或 slug（`ye-ming-zhu`） |
+| `-o, --out <目录>` | `config.paths.out`（`dist`） | 输出根目录（相对仓库根）。构建开始时整个清空，再把 `web/` 静态文件和 `data/` 放进去 |
 | `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台本来不展示这些章，穷鬼一本省约 3.8 MB |
 
-构建先在书目录里建临时目录写全量 → 自校验 → 原子同步到 `web/data/<slug>/`，中途失败不会留下半套产物。
+构建先清空输出根 → 把 `web/` 的静态源码复制过去 → 每本书在书目录里建临时目录写全量 → 自校验 → 同步到 `<out>/data/<slug>/`，最后生成 `<out>/data/books.json`。输出根只放构建产物，所以不需要清单：每次清空即纯净；中途失败会留下半成品，重跑即可。只构建一本时，其余在册书目的旧产物会原样保留。
+
+用 `--out` 换输出目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`、`check invariants --out public`（`invariants --build` 会把 `--out` 传给构建）。
 
 ### `check`
 
@@ -122,6 +126,7 @@ python3 engine/cli.py check hygiene --path 夜明珠 --fix-eol
 | 参数 | 命令 | 默认 | 说明 |
 |---|---|---|---|
 | `book` | `products` | 空＝全部 | 只查一本 |
+| `-o, --out <目录>` | `products` / `invariants` | `config.paths.out`（`dist`） | 校验哪个输出根下的产物 |
 | `--build` | `invariants` | 关 | 先重建再查 |
 | `--path <目录>` | `hygiene` | 仓库根 | 只查某个目录 |
 | `--fix-eol` | `hygiene` | 关 | 把 CRLF 直接改成 LF，改完仍要 `git diff` 复核 |

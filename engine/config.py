@@ -15,6 +15,7 @@ DEFAULTS: dict[str, Any] = {
     # 产物位置，相对仓库根
     "paths": {
         "web": "web",
+        "out": "dist",
         "page": "dist/reviewer.html",
     },
     # 扫描对照：判「可比」与回填的阈值分开，回填更严

@@ -52,7 +52,7 @@
 6. **分场符是作者的手艺，照录不统一。** 一串破折号、`······`、`＊＊＊` 都是分场标记，长度与形态照原文，章末那根也保留。
 7. **拿不准就不改。** 事件照记一行，决策置 `pending`，等有旁证再定；不要为了清空待办而猜。
 8. **一处一行，事件与决策分开。** 事件记「这里有什么问题」，决策记「最后怎么处理」；有意不改的写法同样要记，否则下一轮又会被当成新问题。
-9. **表是唯一权威。** 改数据只改 `ledger/` 与 `review/` 里的表，然后重建；不要手改 `web/data/`，那是产物。
+9. **表是唯一权威。** 改数据只改 `ledger/` 与 `review/` 里的表，然后重建；不要手改 `dist/`，那是产物。
 
 ## 校改体例
 
@@ -105,18 +105,23 @@ python3 engine/cli.py check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，�
 ```bash
 python3 engine/cli.py check pre      # 构建前：三表自身 + 编码换行
 python3 engine/cli.py build <书名>    # 构建一本；留空则重建全部
+python3 engine/cli.py build --out public  # 可选：换个输出目录
 python3 engine/cli.py check all      # 构建后：三表 + 产物 + 前端 + 不变量
+python3 engine/cli.py check all --out public  # 检查指定输出目录
 ```
 
 各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `engine/README.md`。
 
-产物只写一处：`web/data/<slug>/`，站点与数据同根，没有第二份副本。把 `web/` 当站点根就能打开审阅台：
+`web/` 是站点源码（HTML/CSS/JS），不再放构建数据。构建产物默认写 `dist/`：每次构建**先整个清空输出目录**，再把 `web/` 复制过去、生成 `dist/data/`，所以 `dist/` 永远只含本次构建结果，可直接作为静态站点根发布（如 GitHub Pages）。`--out <目录>` 可改输出根（相对仓库根，默认 `config.paths.out=dist`），检查命令带同一个 `--out`。
+
+构建后把 `dist/` 当站点根就能打开审阅台：
 
 ```bash
-python3 -m http.server --directory web 8000   # http://localhost:8000/
+python3 engine/cli.py build
+python3 -m http.server --directory dist 8000   # http://localhost:8000/
 ```
 
-正式部署同样把 `web/` 当站点根（nginx、对象存储、任意静态托管都行），只要**开 gzip**，构建侧不再做预压缩。nginx 最少这几行：
+正式部署同样把 `dist/` 当站点根（nginx、对象存储、任意静态托管都行），只要**开 gzip**，构建侧不再做预压缩。nginx 最少这几行：
 
 ```nginx
 gzip on;

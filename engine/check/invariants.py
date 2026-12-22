@@ -4,7 +4,7 @@
 跑完 cli.py build 之后用它兜底——不比对某一版的具体数字（那会天天要改），
 只检查产物必须成立的关系。定位、收窄、删字这些逻辑一改，这里立刻能报警。
 
-    python3 engine/cli.py check invariants            # 检查 web/data 现状
+    python3 engine/cli.py check invariants            # 检查 dist/data 现状
     python3 engine/cli.py check invariants --build    # 先重建再检查
 """
 from __future__ import annotations
@@ -16,8 +16,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 
+from ..config import get
 from ..lib.io import read_json
-from ..lib.paths import DATA
+from ..lib.paths import output_dir
 
 
 INDEX_BUDGET = 120 * 1024
@@ -33,8 +34,8 @@ class Checker:
             self.errors.append(message)
 
 
-def check_book(slug: str, checker: Checker) -> dict[str, int]:
-    book_dir = DATA / slug
+def check_book(slug: str, data_root: Path, checker: Checker) -> dict[str, int]:
+    book_dir = data_root / slug
     index = read_json(book_dir / "index.json")
     manifest = read_json(book_dir / "manifest.json")
     stats = index["stats"]
@@ -155,19 +156,22 @@ def check_event(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="检查构建产物不变量")
     parser.add_argument("--build", action="store_true", help="先跑一遍构建再检查")
+    parser.add_argument("-o", "--out", default=get("paths.out"), help="产物根目录（默认 config.paths.out=dist）")
     args = parser.parse_args(argv)
+    data_root = output_dir(args.out) / "data"
 
     if args.build:
-        result = subprocess.run([sys.executable, str(ROOT / "engine/cli.py"), "build"], cwd=ROOT)
+        command = [sys.executable, str(ROOT / "engine/cli.py"), "build", "--out", str(args.out)]
+        result = subprocess.run(command, cwd=ROOT)
         if result.returncode != 0:
             print("[失败] 构建未通过，先修构建")
             return 1
 
-    catalog = read_json(DATA / "books.json")
+    catalog = read_json(data_root / "books.json")
     checker = Checker()
     summary = []
     for entry in catalog["books"]:
-        summary.append((entry["slug"], check_book(entry["slug"], checker)))
+        summary.append((entry["slug"], check_book(entry["slug"], data_root, checker)))
 
     for slug, counts in summary:
         print(f"[自测] {slug}：events={counts['events']} located={counts['located']} chapter_only={counts['chapter_only']}")

@@ -1,4 +1,4 @@
-"""仓库路径与书目解析：根目录、schema 目录、书目录枚举、slug 解析。"""
+"""仓库路径与书目解析：根目录、站点源码与输出、书目录枚举、slug 解析。"""
 from __future__ import annotations
 
 from pathlib import Path
@@ -10,13 +10,36 @@ ROOT = Path(__file__).resolve().parents[2]
 ENGINE = ROOT / "engine"
 SCHEMA_DIR = ENGINE / "schemas"
 WEB = ROOT / get("paths.web")
-DATA = WEB / "data"
-BOOKS_INDEX = DATA / "books.json"
+OUT = ROOT / get("paths.out")
+DATA = OUT / "data"
 
 
-def data_dir_for(book_dir: Path) -> Path:
-    """构建产物统一落在 web/data/<slug>/，与站点同根，不再依赖仓库根。"""
-    return ROOT / "web/data" / read_json(book_dir / "book.json")["slug"]
+def display_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path.as_posix()
+
+
+def output_dir(value: str | Path | None = None) -> Path:
+    """构建输出根：空值用 config.paths.out；相对路径按仓库根解析。
+
+    输出目录每次构建会被整个清空，所以不能是仓库根、它的父目录，也不能与站点源码目录互相包含。
+    """
+    path = Path(value) if value not in (None, "") else OUT
+    if not path.is_absolute():
+        path = ROOT / path
+    resolved, root, web = path.resolve(), ROOT.resolve(), WEB.resolve()
+    if resolved == root or resolved in root.parents:
+        raise SystemExit(f"输出目录不能是仓库根或它的父目录：{path}")
+    if resolved == web or web in resolved.parents or resolved in web.parents:
+        raise SystemExit(f"输出目录不能是站点源目录 {display_path(WEB)} 的子目录或父目录：{path}")
+    return path
+
+
+def data_dir_for(book_dir: Path, out_dir: Path | None = None) -> Path:
+    """构建产物落在 <out>/data/<slug>/；默认输出根见 config.paths.out。"""
+    return (out_dir or OUT) / "data" / read_json(book_dir / "book.json")["slug"]
 
 def discover_books() -> list[Path]:
     return sorted((path.parent for path in ROOT.glob("*/book.json")), key=lambda path: path.name)

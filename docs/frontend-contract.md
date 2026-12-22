@@ -1,11 +1,11 @@
 # 前端数据契约
 
-`web/` 是纯静态站，只读 JSON，不写任何文件。产物全部在 `web/data/`，**手改会被下次构建覆盖**。
+`web/` 是纯静态站源码，只读 JSON，不写任何文件。构建时源码复制到输出根（默认 `dist/`），数据生成在 `dist/data/`，每次构建先清空整个输出目录，**手改产物会被下次构建覆盖**；`build --out <目录>` 可换输出根。
 
 前端拆成五个模块，各管一段，互不回头引用：`app.js`（路由与轮询）、`render.js`（书头、卷目录、事件列表）、`detail.js`（详情面板）、`shared.js`（建节点、空态、缩进抵消这类小件）、`state.js` + `api.js` + `diff.js` + `theme.js`（状态、取数、逐字 diff、主题）。
 
 ```
-web/data/
+dist/data/
 ├── books.json                            # 书目列表（前端入口）
 ├── qiong-gui/
 │   ├── manifest.json                     # 版本、源摘要、统计
@@ -112,7 +112,7 @@ web/data/
 }
 ```
 
-上面是某一版构建的实际值，只作字段示例；数字以 `web/data/qiong-gui/index.json` 为准，文档不追着每次构建改。
+上面是某一版构建的实际值，只作字段示例；数字以 `dist/data/qiong-gui/index.json` 为准，文档不追着每次构建改。
 
 ## 章分片
 

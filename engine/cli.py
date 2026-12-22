@@ -44,6 +44,25 @@ def _load(name: str):
     raise KeyError(name)
 
 
+def _split_out(rest: list[str]) -> str | None:
+    """把 check all/post 里的 --out 提出来，其余参数忽略。"""
+    out = None
+    index = 0
+    while index < len(rest):
+        item = rest[index]
+        if item == "--out":
+            if index + 1 >= len(rest):
+                raise SystemExit("--out 缺少目录")
+            out = rest[index + 1]
+            index += 2
+        elif item.startswith("--out="):
+            out = item.split("=", 1)[1]
+            index += 1
+        else:
+            index += 1
+    return out
+
+
 def _check(stage: str, rest: list[str]) -> int:
     modules = _load("check")
     if stage == "tables":
@@ -56,15 +75,17 @@ def _check(stage: str, rest: list[str]) -> int:
         return modules["hygiene"].main(rest)
     if stage in ("pre", "post", "all"):
         steps: list[tuple[str, int]] = []
+        out = _split_out(rest)
+        out_args = ["--out", out] if out is not None else []
         print("== 构建前：三表自身 ==")
         steps.append(("tables", modules["tables"].main([])))
         print("== 构建前：编码与换行 ==")
         steps.append(("hygiene", modules["hygiene"].main([])))
         if stage in ("post", "all"):
             print("== 构建后：产物与前端 ==")
-            steps.append(("products", modules["products"].main([])))
+            steps.append(("products", modules["products"].main(out_args)))
             print("== 构建后：产物不变量 ==")
-            steps.append(("invariants", modules["invariants"].main([])))
+            steps.append(("invariants", modules["invariants"].main(out_args)))
         failed = [name for name, code in steps if code]
         if failed:
             print(f"[失败] {'、'.join(failed)}")

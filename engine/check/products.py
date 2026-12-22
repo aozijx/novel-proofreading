@@ -8,10 +8,11 @@ import csv
 import hashlib
 import json
 
+from ..config import get
 from ..lib.buildmeta import build_fingerprint
 from ..lib.cover import find_cover
 from ..lib.io import read_json
-from ..lib.paths import SCHEMA_DIR, WEB, data_dir_for, discover_books, resolve_book
+from ..lib.paths import SCHEMA_DIR, WEB, data_dir_for, discover_books, output_dir, resolve_book
 from ..lib.reference import sources_of
 from .frontend import validate_web
 
@@ -385,8 +386,10 @@ def main(argv: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="cli.py check products", description="校验产物、源摘要与前端护栏")
     parser.add_argument("book", nargs="?", help="书目目录名或 slug，留空校验全部")
+    parser.add_argument("-o", "--out", default=get("paths.out"), help="产物根目录（默认 config.paths.out=dist）")
     args = parser.parse_args(argv)
     books = [resolve_book(args.book)] if args.book else discover_books()
+    data_root = output_dir(args.out) / "data"
     failed = False
     web_errors = validate_web(WEB)
     if web_errors:
@@ -397,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("[通过] 前端：变量完整，布局文件无裸色值，字号无 px，依赖齐备")
     for book_dir in books:
-        errors, stats = validate_book(book_dir)
+        errors, stats = validate_book(book_dir, data_root / read_json(book_dir / "book.json")["slug"])
         if errors:
             failed = True
             print(f"[失败] {book_dir.name}：{len(errors)} 项")

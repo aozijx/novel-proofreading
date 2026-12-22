@@ -13,7 +13,7 @@
         │
         ├─ ④ 组装：章分片、长段对照、冲突、统计
         │
-        └─ ⑤ 落盘：临时目录 → 校验 → 原子同步到 web/data/<slug>/
+        └─ ⑤ 落盘：清空 <out> → 复制 web/ → 临时目录校验 → 同步 <out>/data/<slug>/
 ```
 
 命令：
@@ -22,7 +22,9 @@
 python3 engine/cli.py check pre            # 构建前：三表自身 + 仓库编码/换行
 python3 engine/cli.py build                # 构建全部书（扫 */book.json）
 python3 engine/cli.py build qiong-gui      # 只构建一本
+python3 engine/cli.py build --out public   # 换输出目录（默认 dist/）
 python3 engine/cli.py check all            # 构建后：三表 + 产物 + 前端 + 不变量
+python3 engine/cli.py check all --out public # 检查指定输出目录
 python3 engine/cli.py page                 # 导出 dist/reviewer.html
 ```
 
@@ -98,12 +100,13 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 ## ⑤ 落盘
 
-1. 在书目录下建临时目录 `.data-build-xxxx/`，先在里头写全。
-2. 跑 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键就报错，所以给事件加字段必须同步 `event.schema.json`）、`compare_id` 引用、`reference_source` 配置、span 与正文一致性、`occurrence` 重算、stats 自洽。有一条不过就抛错，**旧产物保持不动**。
-3. 逐文件比对后同步到 `web/data/<slug>/`：内容相同不重写，源里没有的删掉。
-4. 生成 `web/data/books.json`：`slug / title / author / visibility / data_path / data_version`。
-5. `--only-with-events`：没有事件的章节只写章节信息（`paragraph_count`、`line_gaps`），不写正文段落。校对台从不在这些章里展示正文，留着就是白流量——穷鬼一本 8.5 MB → 5.3 MB（JSON 实测）。默认仍出全量。
-6. 落盘的 JSON 一律紧凑（`separators=(",", ":")`，不缩进）：产物只给浏览器读、不进 git，缩进纯属浪费带宽和 dumps 时间。封面同理——`data/<slug>/cover.webp` 是缩到 168px 高的缩略图（页面按 56px 显示，3 倍屏够用），书目录里的原图不动。
+1. 清空输出根（默认 `dist/`），把 `web/` 的静态源码复制过去；`dist/` 因此永远只含本次构建结果，可直接作为静态站点根发布。
+2. 在书目录下建临时目录 `.data-build-xxxx/`，先在里头写全。
+3. 跑 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键就报错，所以给事件加字段必须同步 `event.schema.json`）、`compare_id` 引用、`reference_source` 配置、span 与正文一致性、`occurrence` 重算、stats 自洽。有一条不过就抛错；输出目录在构建开始时已清空，中途失败会留下半成品，重跑即可。
+4. 逐文件比对后同步到 `<out>/data/<slug>/`：内容相同不重写，源里没有的删掉。
+5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version`。
+6. `--only-with-events`：没有事件的章节只写章节信息（`paragraph_count`、`line_gaps`），不写正文段落。校对台从不在这些章里展示正文，留着就是白流量——穷鬼一本 8.5 MB → 5.3 MB（JSON 实测）。默认仍出全量。
+7. 落盘的 JSON 一律紧凑（`separators=(",", ":")`，不缩进）：产物只给浏览器读、不进 git，缩进纯属浪费带宽和 dumps 时间。封面同理——`data/<slug>/cover.webp` 是缩到 168px 高的缩略图（页面按 56px 显示，3 倍屏够用），书目录里的原图不动。
 
 三个版本各管一件事，别混：
 
@@ -111,7 +114,7 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 - `build_version`：**构建工具**的指纹，`engine/lib/*.py`、`engine/build/*.py`、`engine/schemas/*.json`、`engine/category_map.json` 的内容一起哈希取前 8 位。改工具就自动变，不需要手记「提到几了」；`cli.py check products` 拿它跟产物比，脚本改了没重建会直接报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下。
 
-`data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位，`book` 是 `book.json` 全文、`sources` 是四份输入的 `path/bytes/sha256`，`build_flags`（目前只有 `only_with_events`）也在里面——同一份源用两种模式构建出来的分片内容不同，版本号必须跟着变，否则浏览器会拿旧分片凑新索引。源不动，重建产物不变、`generated_at` 也不变——构建是幂等的（实测二次构建写入 0 个文件）。
+`data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位，`book` 是 `book.json` 全文、`sources` 是四份输入的 `path/bytes/sha256`，`build_flags`（目前只有 `only_with_events`）也在里面——同一份源用两种模式构建出来的分片内容不同，版本号必须跟着变，否则浏览器会拿旧分片凑新索引。源不动，重建产物逐字节不变、`generated_at` 也不变——构建结果幂等（`dist/` 每次整目录重建，但内容一致）。
 
 ## 扩展指南
 

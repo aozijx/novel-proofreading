@@ -48,7 +48,7 @@ def read_header(path: Path) -> list[str]:
 
 
 def write_json(path: Path, value: Any) -> None:
-    # 产物只给浏览器读，不进 git（web/data/ 已忽略），没必要缩进：
+    # 产物只给浏览器读，不进 git（dist/ 已忽略），没必要缩进：
     # 紧凑写法让 data 少两成体积、少两成 dumps 时间，gzip 之后也略小
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -126,3 +126,30 @@ def sync_directory(source: Path, target: Path) -> tuple[int, int]:
         elif path.is_dir() and not any(path.iterdir()):
             path.rmdir()
     return written, removed
+
+
+def reset_directory(path: Path) -> None:
+    """整个清空并重建目录：输出目录只放构建产物，每次构建从空目录开始。"""
+    if path.is_dir():
+        shutil.rmtree(path)
+    elif path.exists():
+        path.unlink()
+    path.mkdir(parents=True, exist_ok=True)
+
+
+def copy_directory(source: Path, target: Path, skip: tuple[str, ...] = ()) -> int:
+    """把 source 下的文件逐字节复制到 target；不删除 target 里多出的文件。skip 是 source 顶层排除项。"""
+    written = 0
+    for path in sorted(source.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(source)
+        if relative.parts and relative.parts[0] in skip:
+            continue
+        destination = target / relative
+        if destination.is_file() and destination.read_bytes() == path.read_bytes():
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+        written += 1
+    return written

@@ -9,8 +9,7 @@ from typing import Any
 from ..lib.buildmeta import BUILD_VERSION
 from ..lib.const import SCHEMA_VERSION
 from ..lib.cover import cover_text_of, find_cover
-from ..lib.io import read_json, write_cover_webp, write_json
-from ..lib.paths import DATA
+from ..lib.io import write_cover_webp, write_json
 from ..lib.text import line_gaps
 
 
@@ -122,10 +121,9 @@ def write_manifest(
     data_version: str,
     stats: dict[str, Any],
     only_with_events: bool,
+    old_manifest: dict[str, Any] | None,
 ) -> None:
     """manifest.json：数据没变就沿用上次的生成时间，避免无意义抖动。"""
-    old_path = DATA / book["slug"] / "manifest.json"
-    old_manifest = read_json(old_path) if old_path.is_file() else None
     generated_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
     if old_manifest and old_manifest.get("data_version") == data_version:
         generated_at = old_manifest["generated_at"]
