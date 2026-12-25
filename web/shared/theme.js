@@ -25,8 +25,7 @@ function currentTheme() {
   return root.dataset.theme === "dark" ? "dark" : "light";
 }
 
-function syncButton() {
-  const button = document.querySelector("#theme-toggle");
+function syncButton(button = document.querySelector("#theme-toggle")) {
   if (!button) return;
   const dark = currentTheme() === "dark";
   // 按钮显示的是「点下去会变成什么」：浅色时挂月亮，深色时挂太阳
@@ -73,6 +72,12 @@ media?.addEventListener?.("change", (event) => {
   if (!savedTheme()) applyTheme(event.matches ? "dark" : "light", false, true);
 });
 
-document.querySelector("#theme-toggle")?.addEventListener("click", () => {
-  applyTheme(currentTheme() === "dark" ? "light" : "dark", true, true);
-});
+export function bindThemeToggle(button) {
+  if (!button || button.dataset.themeBound === "true") return;
+  button.dataset.themeBound = "true";
+  button.addEventListener("click", () => {
+    applyTheme(currentTheme() === "dark" ? "light" : "dark", true, true);
+  });
+  syncButton(button);
+  syncMeta();
+}

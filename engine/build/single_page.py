@@ -40,6 +40,7 @@ MODULE_ORDER = [
     "shared/theme.js",
     "shared/diff.js",
     "shared/templates.js",
+    "components/app-header/index.js",
     "core/event-model.js",
     "core/route.js",
     "core/data-client.js",
@@ -151,10 +152,12 @@ def main(argv: list[str] | None = None) -> int:
     # index.html 里还有一条 <script type="module" src="review/app.js">：单页版把模块内联了，
     # 这条留着会去请求一个不存在的模块目录，file:// 下直接报 CORS，http 下是 404
     html = re.sub(r'\s*<script[^>]*\bsrc="[^"]*"[^>]*></script>', "", html)
-    html = html.replace("</head>", f"<style>\n{css}\n</style>\n</head>", 1)
+    bootstrap = (WEB / "shared/theme-bootstrap.js").read_text(encoding="utf-8")
+    html = html.replace("</head>", f"<script>\n{bootstrap}\n</script>\n<style>\n{css}\n</style>\n</head>", 1)
 
     scripts = "\n\n".join(strip_module_source((WEB / name).read_text(encoding="utf-8")) for name in MODULE_ORDER)
     component_templates = "\n".join(path.read_text(encoding="utf-8") for path in (
+        WEB / "components" / "app-header" / "index.html",
         WEB / "components" / "navigation" / "nav.html",
         WEB / "components" / "sensitive-gate" / "index.html",
     ))

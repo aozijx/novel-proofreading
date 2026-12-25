@@ -30,6 +30,8 @@ const state = {
   pendingSensitive: null,
 };
 
+await customElements.whenDefined("app-header");
+
 const dom = {
   workspace: document.querySelector("#workspace"),
   bookList: document.querySelector("#book-list"),
@@ -41,6 +43,7 @@ const dom = {
   readerLink: document.querySelector("#reader-link"),
   bookStats: document.querySelector("#book-stats"),
   volumeList: document.querySelector("#volume-list"),
+  chapterTotal: document.querySelector("#chapter-total"),
   unassignedLink: document.querySelector("#unassigned-link"),
   unassignedCount: document.querySelector("#unassigned-count"),
   chapterKicker: document.querySelector("#chapter-kicker"),

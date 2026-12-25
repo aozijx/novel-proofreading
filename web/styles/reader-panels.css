@@ -32,43 +32,6 @@
   display: none;
 }
 
-.reader-chapter-header .chapter-pager {
-  margin-block-start: var(--space-3);
-}
-
-.reader-chapter-header .chapter-pager,
-.chapter-pager-end {
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.reader-chapter-header .chapter-pager a,
-.chapter-pager-end a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.25rem;
-  padding: var(--space-1) var(--space-3);
-  color: var(--ink);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-small);
-  background: var(--surface);
-  font-size: 0.75rem;
-  text-decoration: none;
-}
-
-.reader-chapter-header .chapter-pager a:hover,
-.chapter-pager-end a:hover {
-  color: var(--ink);
-  background: var(--wash);
-}
-
-.reader-chapter-header .chapter-pager .pager-next,
-.chapter-pager-end .pager-next {
-  margin-inline-start: auto;
-}
-
 .reader-content.reader-content-end {
   padding-block-start: 0;
 }

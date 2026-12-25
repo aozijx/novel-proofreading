@@ -48,8 +48,9 @@ function renderBook() {
     hrefFor: (slug) => `#/book/${encodeURIComponent(slug)}`,
   });
   dom.bookTitle.textContent = state.book.title;
-  dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章`;
+  dom.bookAuthor.textContent = state.book.author;
   dom.bookAuthor.title = `数据版本 ${state.index.data_version}`;
+  dom.chapterTotal.textContent = `${formatNumber(state.index.stats.chapters)} 章`;
   dom.bookCoverButton.hidden = false;
   renderCover(state.book);
 }
@@ -139,13 +140,13 @@ function renderChapterHeader() {
   const previous = chapters[currentIndex - 1];
   const next = chapters[currentIndex + 1];
   if (previous) {
-    const link = element("a", "", "← 上一章");
+    const link = element("a", "pager-prev", "← 上一章");
     link.href = chapterHash(previous.id);
     link.title = previous.title;
     dom.chapterPager.append(link);
   }
   if (next) {
-    const link = element("a", "", "下一章 →");
+    const link = element("a", "pager-next", "下一章 →");
     link.href = chapterHash(next.id);
     link.title = next.title;
     dom.chapterPager.append(link);

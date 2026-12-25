@@ -125,6 +125,10 @@ button {
   border: 0;
 }
 
+app-header {
+  display: block;
+}
+
 .app-header {
   display: grid;
   grid-template-columns: var(--nav-width) minmax(0, 1fr) auto;
@@ -275,8 +279,9 @@ button {
   background: var(--surface-hover);
 }
 
-.book-cover-button {
-  display: block;
+.book-cover-button,
+.reader-cover {
+  display: flex;
   flex: 0 0 auto;
   padding: 0;
   border: 0;

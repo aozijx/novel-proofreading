@@ -10,9 +10,10 @@ export function renderBook() {
     hrefFor: (slug) => `#/book/${encodeURIComponent(slug)}`,
   });
   dom.bookTitle.textContent = state.book.title;
-  dom.bookAuthor.textContent = `${state.book.author} · ${formatNumber(state.index.stats.chapters)} 章 · 数据 ${state.index.data_version.slice(0, 8)}`;
-  dom.bookProgress.textContent = `全书 ${formatNumber(state.index.stats.chapters)} 章`;
+  dom.bookAuthor.textContent = `${state.book.author} · 数据 ${state.index.data_version.slice(0, 8)}`;
+  dom.bookProgress.textContent = `共 ${formatNumber(state.volumes.length)} 卷`;
   dom.bookEventTotal.textContent = `${formatNumber(state.index.stats.events)} 条纠错`;
+  dom.chapterTotal.textContent = `${formatNumber(state.index.stats.chapters)} 章`;
 
   dom.bookCover.onerror = () => {
     dom.bookCover.hidden = true;

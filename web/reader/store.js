@@ -59,6 +59,8 @@ export const state = {
   settings: readSettings(),
 };
 
+await customElements.whenDefined("app-header");
+
 export const dom = {
   workspace: document.querySelector("#reader-workspace"),
   main: document.querySelector("#reader-main"),
@@ -70,6 +72,7 @@ export const dom = {
   bookProgress: document.querySelector("#book-progress"),
   bookEventTotal: document.querySelector("#book-event-total"),
   volumeList: document.querySelector("#volume-list"),
+  chapterTotal: document.querySelector("#chapter-total"),
   chapterKicker: document.querySelector("#chapter-kicker"),
   chapterTitle: document.querySelector("#chapter-title"),
   chapterMeta: document.querySelector("#chapter-meta"),
