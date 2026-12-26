@@ -1,6 +1,6 @@
 # 产物契约（`dist/data/`）
 
-`web/` 是前端源码，由 Vite 构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；数据由 Python 生成在 `dist/data/`，只写数据、不清空前端文件。完整构建用 `npm run build`（先前端后数据）。**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 只换数据输出根。
+`web/` 是前端源码，由 Vite 构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；数据由 TS 引擎生成在 `dist/data/`，只写数据、不清空前端文件。完整构建用 `npm run build`（先前端后数据）。**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 只换数据输出根。
 
 ```
 dist/data/
@@ -211,7 +211,7 @@ dist/data/
 `compliance_note` 已不再随事件输出：前端按该条自身的 `visibility`／`target_platform`／`risk_level` 拼接生成（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」），口径与旧字段一致；事件本身的说明在 `problem.description`，两处不重复。
 
 正文高亮仅绘制 `location.span`，`span` 在构建时已收窄至改动的字，因此高亮不会跨过未改动的标点；整句范围需通过「正文上下文」阅读，不能依赖高亮长度。
-「修改前后」只展示一个最小可读单位（优先取词，无法取词时保留单字），整段正文由下方「正文上下文」展示，两处不重复；该口径由 `engine/cli.py trim` 报告，人工定稿后写入 `events.csv`，前端不做二次截断。
+「修改前后」只展示一个最小可读单位（优先取词，无法取词时保留单字），整段正文由下方「正文上下文」展示，两处不重复；该口径由 `npm run trim -- <书>` 报告，人工定稿后写入 `events.csv`，前端不做二次截断。
 
 ### 缺省字段（读方必须自己补）
 
@@ -233,7 +233,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | 字段 | 说明 |
 |---|---|
 | `schema_version` | 产物结构版本 |
-| `build_version` | 构建工具的指纹（`src/engine/**/*.ts` + `engine/schemas/*.json` + `engine/category_map.json` + `scripts/cover_webp.py` 按相对路径排序后的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
+| `build_version` | 构建工具的指纹（`src/engine/**/*.ts` + `engine/schemas/*.json` + `engine/category_map.json` 按相对路径排序后的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |

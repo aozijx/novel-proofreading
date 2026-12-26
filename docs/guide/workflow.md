@@ -1,6 +1,6 @@
 # 校对与入账流程
 
-按修改对象分为以下固定流程。每条流程均以 `npm run check`（等价 `check all`）全部通过收尾，随后按需提交。
+按修改对象分为以下固定流程。每条流程均以 `npm run check`（类型检查 + 测试 + 台账与产物业务检查）全部通过收尾，随后按需提交。
 
 ## 1. 仅修改表内文字或决策
 
@@ -19,8 +19,8 @@ npm run check
 `subcategory` 参与 `event_id` 的哈希计算，修改后必须整表重铸：
 
 ```bash
-python3 engine/cli.py event regen 夜明珠           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
-python3 engine/cli.py event regen 夜明珠 --apply   # N 与 M 相等且无碰撞时落盘
+npm run event -- regen 夜明珠           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
+npm run event -- regen 夜明珠 --apply   # N 与 M 相等且无碰撞时落盘
 node src/engine/cli/main.ts build 夜明珠
 npm run check
 ```
@@ -41,26 +41,29 @@ npm run check
 1. **修改正文 txt**（`《书名》作者.txt`）。只修改目标位置，保持 LF、UTF-8 无 BOM。
 2. **重算受影响章节的 `content_hash`** 并写回 `ledger/chapters.csv`。正文修改后若表未更新，构建会报 `content_hash 与正文不一致`：
 
-   ```python
-   import sys; sys.path.insert(0, '.')
-   from pathlib import Path
-   from engine.lib.io import read_json, chapter_hash, read_csv_fields, write_csv
-   from engine.lib.text import parse_main_text
+   ```bash
+   node --input-type=module <<'EOF'
+   import { readJson, chapterHash } from './src/engine/io/json.ts';
+   import { readCsvFields, writeCsv } from './src/engine/io/csv.ts';
+   import { readTextStripBom } from './src/engine/io/fs.ts';
+   import { parseMainText } from './src/engine/text/parse.ts';
 
-   book_dir = Path('夜明珠')
-   book = read_json(book_dir / 'book.json')
-   text = (book_dir / book['sources']['main_text']).read_bytes().decode('utf-8-sig')
-   path = book_dir / book['sources']['chapters_csv']
-   fields, rows = read_csv_fields(path)
-   _, chapters = parse_main_text(book, text)
-   assert len(rows) == len(chapters)
-   for row, ch in zip(rows, chapters):
-       row['content_hash'] = chapter_hash(ch)
-   write_csv(path, fields, rows)
+   const bookDir = '夜明珠';
+   const book = readJson(`${bookDir}/book.json`);
+   const text = readTextStripBom(`${bookDir}/${book.sources.main_text}`);
+   const path = `${bookDir}/${book.sources.chapters_csv}`;
+   const table = readCsvFields(path);
+   const { chapters } = parseMainText(book, text);
+   if (table.rows.length !== chapters.length) throw new Error('章节数与表不一致');
+   for (let index = 0; index < chapters.length; index += 1) {
+     table.rows[index].values.content_hash = chapterHash(chapters[index]);
+   }
+   writeCsv(path, table.fields, table.rows.map((row) => row.values));
+   EOF
    ```
 
 3. **添加事件与决策**。新事件的 `start_offset`、`end_offset`、`anchor_text` 按**修改后**正文计算，`anchor_text` 须与正文 `text[start:end]` 逐字相同；`occurrence` 为该片段在段落中第几次出现（从 1 起）。以下两种方式任选其一：
-   - `python3 engine/cli.py event add 夜明珠 --json '{...}' --apply`（自动铸造 ID 并追加决策行）；
+   - `npm run event -- add 夜明珠 --json '{...}' --apply`（自动铸造 ID 并追加决策行）；
    - 直接向两张表各追加一行，再执行 `event regen 夜明珠 --apply` 铸造 ID；干跑时须确认已有事件的 ID 没有漂移。
 4. **核对表记录**：若该条来自 `review/夜明珠_错字核对.csv` 等核对表，入账后从核对表中删除对应行（核对表不纳入版本控制）。
 5. 重建与校验：
@@ -93,7 +96,7 @@ npm run check
 
 ```bash
 npm run build      # tsc 类型检查 → Vite 构建前端 → TS 引擎生成数据到 dist/data/
-npm run check      # 三表 + 编码换行 + 产物 + 前端 + 不变量
+npm run check      # 类型检查 + 测试 + 三表 + 正文编码 + 产物校验
 npm run preview    # 本地预览完整产物
 ```
 

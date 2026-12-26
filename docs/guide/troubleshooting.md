@@ -9,22 +9,22 @@
 | `缺列：[...]` | 表头被修改 | 补回该列（`src/engine/shared/constants/index.ts` 的 `REQUIRED_FIELDS`） |
 | `有 N 条决策找不到事件` | 删除事件时未删除对应决策 | 删除对应决策行 |
 | `某事件没有对应决策` | 新增事件时未创建决策 | 补充 `pending` 决策 |
-| `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `engine/cli.py locate` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
+| `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `npm run locate -- <书> <事件>` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
 | `未配置的参照来源` | `reference_source` 未登记 | 在 `book.json` 的 `reference_sources` 中添加 |
-| `构建工具已变，需要重建` | `src/engine/` 源码、schema、类别映射或封面脚本已修改，产物仍是旧版 | 重新执行 `build` |
+| `构建工具已变，需要重建` | `src/engine/` 源码、schema 或类别映射已修改，产物仍是旧版 | 重新执行 `build` |
 | `[告警] index.json ... 超过告警线` | 索引随章节数或事件字段增长 | 查看 `check products` 的 `[统计]`（原始/gzip 大小、章均字节），按需精简字段或评估加载性能；告警不阻止构建 |
-| `cover.webp ... 超出 24 KB 预算` | 封面未缩放或转码未生效 | 检查 Pillow 与 `scripts/cover_webp.py`；正常构建应生成 168px 高的 WebP |
+| `cover.webp ... 超出 24 KB 预算` | 封面未缩放或转码未生效 | 检查 Sharp 是否安装成功（`npm install`）；正常构建应生成 168px 高的 WebP |
 | 构建中途失败，目标书籍旧数据仍在 | 数据先写入临时目录并校验，通过后才同步 | 按报错修复后重新执行构建；`dist/` 不入库，不会丢失历史数据 |
 | `dist/` 只有页面没有 `data/` | `npm run build:web` 会清空 `dist/`，之后未重建数据 | 执行 `npm run build`（前端 + 数据）或单独补 `npm run build:data` |
 | `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据，或 `dist/data/` 被清空 | 先执行 `npm run build:data`，再刷新页面 |
-| 封面转码失败并退回直接复制封面 | 未安装 Pillow，或 `PYTHON` 环境变量指向的解释器没有 Pillow | 执行 `python -m pip install Pillow`，或设 `PYTHON=python3` 指向正确解释器；不装也能构建，只是封面不做缩放转码 |
+| 封面转码失败（`封面转码失败：…`） | 源图损坏、格式不支持，或 Sharp 未正确安装 | 先执行 `npm install` 确认 Sharp 可用；仍失败时检查书目录里的封面源文件，必要时换成标准 PNG/WebP/JPG |
 | `npm run build` 在 `tsc --noEmit` 阶段报类型错误 | 前端模块与共享契约（`src/engine/shared/contracts/`）、`web/types/` 或 DOM 类型不符 | 按报错文件修正；可单独执行 `npm run typecheck` 复现 |
 | `npm test` 失败，报产物字段缺失或定位形态不符 | 真实产物与 JSON Schema、TS 类型或运行时解析不同步 | 先跑 `npm run build:data` 确保 `dist/data` 为最新产物；若仍失败，按报错检查对应校验模块（`web/core/validate/`、`src/engine/validate/`）与 schema |
 | `npm test` 报找不到 `dist/data` | 尚未构建数据 | 先执行 `npm run build:data` 再跑 `npm test` |
 | `npm run baseline:verify` 报差异 | 当前 `dist/data` 与 `baseline/artifacts.json` 不一致：数据/产物有意变更，或引擎实现出现回归 | 确认差异属于本次有意改动后执行 `npm run baseline:capture` 更新基线；否则按差异路径（`digests.events` / `digests.locations` / `digests.texts` / `tree_sha256` 等）排查实现 |
 | 运行 `src/engine/` 下 TS 命令报未知扩展名 `.ts` 或类型语法错误 | Node.js 版本低于 24，不支持原生类型剥离 | 升级到 Node.js 24+（`engines.node >= 24`），并确认 `node` 指向该版本 |
 | 编辑器提示 `tsconfig.json` 无法从 `schemastore.org` 加载架构（json 65541） | 离线或网络受限，VS Code 尝试下载在线 JSON Schema | 仓库 `.vscode/settings.json` 已关闭 schema 下载并为 `tsconfig.json` 指定本地内联 schema；若仍显示旧提示，重开窗口或执行「Developer: Reload Window」 |
-| `engine/cli.py page` 报找不到 `node` 或打包失败 | 单页导出经 Vite 打包审阅页脚本 | 确认 Node.js 24+ 已安装且在 PATH 上，并先执行 `npm install` |
+| `npm run page` 报打包失败 | 单页导出经 Vite 打包审阅页脚本 | 确认已执行 `npm install` 且 Node.js 24+ 可用；若提示缺少 `dist/data`，先执行 `npm run build:data` 或 `npm run build` |
 
 ## 事件 ID 与重铸
 

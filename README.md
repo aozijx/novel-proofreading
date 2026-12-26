@@ -21,14 +21,12 @@
 小说校对/
 ├── README.md             # 本文件：仓库约定
 ├── docs/                 # 文档：guide/（操作）、reference/（参考）、internals/（实现），地图见 docs/README.md
-├── engine/               # Python 侧：cli.py 入口 + config.py 默认值
-│                         #   lib/（共享库）、build/（单页导出与输入读取）
-│                         #   ops/（定位、复核、对照）、schemas/（JSON Schema）
-├── scripts/              # 外部边界：fetch_qidian、gbk_to_utf8、merge_source、export_crlf
+├── engine/               # 引擎共享数据：category_map.json 与 schemas/（JSON Schema）
+├── scripts/              # 外部边界（Python）：fetch_qidian、gbk_to_utf8、merge_source、export_crlf；另含单页打包脚本
 ├── web/                  # 前端源码（Vite 根，TypeScript）：审阅页 index.html、阅读页 reader/index.html、组件与样式
-├── src/                  # TS 引擎（src/engine/）：构建、校验、基线、共享契约；Node 24+ 直接运行
+├── src/                  # TS 引擎（src/engine/）：构建、校验、基线、单页导出、交互命令、共享契约；Node 24+ 直接运行
 ├── baseline/             # 产物回归基线 artifacts.json：事件、定位偏移、正文、索引与清单摘要
-├── package.json          # npm 命令：dev / typecheck / test / baseline:* / build:web / build:data / build / check / preview
+├── package.json          # npm 命令：dev / typecheck / test / check:data / check / baseline:* / build:web / build:data / build / page / locate / review / scan / trim / event / preview
 ├── tsconfig.json         # TypeScript 严格模式配置（只做类型检查，不产出文件）
 ├── vite.config.js        # 前端构建配置：多页入口、输出 dist/、开发期映射 dist/data
 ├── dist/                 # 构建产物（不入库）：Vite 前端 + TS 引擎数据
@@ -108,42 +106,41 @@ node src/engine/cli/main.ts check hygiene              # 查正文 .txt：BOM、
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/reference/data-model.md`。
 
-**环境要求**：Node.js 24+（`>=24`）与 npm（TS 引擎与 Vite 前端都直接运行在 Node 上；`npm install` 安装 TypeScript 与 Vite）；Python 3.12+ 仅用于单页导出、交互命令与封面转码（需要 `Pillow`）。首次安装：
+**环境要求**：构建、校验、单页导出与全部交互命令只需要 Node.js 24+（`>=24`）与 npm；`npm install` 会安装 TypeScript、Vite 以及运行期依赖 Sharp（封面转码）、Ajv（Schema 校验）、`@node-rs/jieba`（收敛核对分词）。`scripts/` 下的外部采集/转码脚本仍为 Python 3.12+，按需单独运行，不参与构建与检查。首次安装：
 
 ```bash
-python -m pip install Pillow   # 封面转码与交互命令；Windows 用 python，macOS/Linux 可用 python3
 npm install
 ```
-
-封面转码脚本默认调用 `python`；系统只有 `python3` 时，设环境变量 `PYTHON=python3` 或建同名别名即可（未安装 Pillow 时构建退回直接复制封面）。
 
 **职责与命令**：Vite 管前端（`web/` → `dist/`），TS 引擎管数据（三表 + 正文 → `dist/data/`），npm 只管执行顺序。数据构建只写 `<out>/data/`，不清空前端产物；Vite 构建会先清空 `dist/`，所以完整构建必须先前端、后数据。
 
 ```bash
-npm run build:data   # TS 引擎生成书籍数据到 dist/data/（前端文件保持不动）
+npm run build:data   # 引擎生成书籍数据到 dist/data/（前端文件保持不动）
 npm run build:web    # Vite 构建前端到 dist/（会清空 dist/）
 npm run typecheck    # tsc --noEmit，按 web/ 与 src/engine/ 校验类型
 npm test             # 契约测试 + 引擎测试：真实产物、定位形态、设置、请求竞态、共享契约、Unicode 偏移、构建与校验
+npm run check:data   # 台账 + 正文编码 + 产物业务检查（等价 node src/engine/cli/main.ts check all）
+npm run check        # 统一检查：typecheck → test → check:data
 npm run baseline:capture  # 从当前 dist/data 生成产物回归基线 baseline/artifacts.json
 npm run baseline:verify   # 当前产物与基线逐项对照
 npm run build        # 依次执行 typecheck、build:web、build:data，得到完整站点
 npm run dev          # Vite 开发服务器（自动打开浏览器）；/data 由中间件映射到 dist/data
 npm run preview      # 预览 dist/ 完整产物（自动打开浏览器）
-npm run check        # 等价于 node src/engine/cli/main.ts check all
+npm run page -- -o dist/reviewer.html   # 导出单文件审阅页（locate / review / scan / trim / event 同理）
 ```
 
 数据构建支持单书与自定义输出根，检查命令带同一个 `--out`：
 
 ```bash
-node src/engine/cli/main.ts check pre            # 构建前：三表自身 + 编码换行
+node src/engine/cli/main.ts check pre            # 构建前：三表自身 + 正文编码
 node src/engine/cli/main.ts build 夜明珠          # 只重建一本；其他书籍数据目录保留
 node src/engine/cli/main.ts build --out public   # 可选：换个数据输出根（前端仍需 Vite 输出到 dist/）
 node src/engine/cli/main.ts check all --out public
 ```
 
-各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
+各命令的参数、退出码、以及「什么逻辑进 src/engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
 
-`web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS（阅读设置脚本前置同一份 `web/shared/reader-config.json`）。前端在载入 JSON 的边界用 `web/core/validate/`（入口 `validate.ts`）校验并归一化数据，字段契约来自 `src/engine/shared/contracts/`（`web/types/` 只做转发）。`npm test` 用 `scripts/test-contracts.mjs` 对照真实产物、JSON Schema、TS 类型与运行时解析，覆盖定位边界、设置恢复、请求竞态、审阅正文按需请求与缓存淘汰；`scripts/test-engine.mjs` 覆盖 TS 引擎各层（JSON/CSV 与 Python 逐字节对照、共享契约校验、SequenceMatcher、Unicode 码点偏移、定位、构建与产物校验）。TS 引擎结构、共享契约与基线用法见 [docs/internals/ts-migration.md](docs/internals/ts-migration.md)。TS 引擎只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
+`web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS（阅读设置脚本前置同一份 `web/shared/reader-config.json`）。前端在载入 JSON 的边界用 `web/core/validate/`（入口 `validate.ts`）校验并归一化数据，字段契约来自 `src/engine/shared/contracts/`（`web/types/` 只做转发）。`npm test` 用 `scripts/test-contracts.mjs` 对照真实产物、JSON Schema、TS 类型与运行时解析，覆盖定位边界、设置恢复、请求竞态、审阅正文按需请求与缓存淘汰；`scripts/test-engine.mjs` 覆盖引擎各层（JSON/CSV 与既有口径逐字节对照、共享契约与 Ajv Schema 校验、SequenceMatcher、Unicode 码点偏移、定位、交互命令、单页编码、构建与产物校验）。TS 引擎结构、共享契约与基线用法见 [docs/internals/ts-migration.md](docs/internals/ts-migration.md)。TS 引擎只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
 
 完整构建后把 `dist/` 当站点根就能打开审阅台：
 

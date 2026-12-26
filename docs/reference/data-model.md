@@ -10,7 +10,7 @@ ledger/events.csv                    # 校对事件（核心表）
 review/review_decisions.csv          # 人工决策
 ```
 
-`dist/` 是构建产物（Vite 构建的前端 + Python 生成的数据，`web/` 仅为前端源码），不入库，不手工修改。**CSV 是唯一权威**，任何修改均通过改表完成，随后重跑构建。
+`dist/` 是构建产物（Vite 构建的前端 + 引擎生成的数据，`web/` 仅为前端源码），不入库，不手工修改。**CSV 是唯一权威**，任何修改均通过改表完成，随后重跑构建。
 
 以上五份之外的输入均不参与构建。`ledger/` 存放校对台账（章节索引与逐条事件记录），不是「原始数据」，因此不命名为 `source`。`reference/` 是外部引入的参照本（其他平台或版本的书，一版本一子目录，只读、可删除后重建），目录名与 `reference_sources` 的键、事件的 `reference_source_id` 一致；它与 `ledger/` 性质不同，不得混用。
 
@@ -40,7 +40,7 @@ review/review_decisions.csv          # 人工决策
 
 | 列 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `event_id` | string | ✓ | 事件 ID，如 `ev_b1e83b1d`。**决策表靠它对齐**；由 `engine/cli.py event` 按内容确定性铸出，规则见下节 |
+| `event_id` | string | ✓ | 事件 ID，如 `ev_b1e83b1d`。**决策表靠它对齐**；由 `event` 命令按内容确定性铸出，规则见下节 |
 | `chapter_id` | string | 可空 | 所属章节；空表示全书级规则（跨章、不挂具体段落），构建时进 `unassigned_events` |
 | `paragraph_id` | string | 可空 | 段落 ID，形如 `ch_e5d3aa0e-p001`，必须以前面的 `chapter_id` 开头 |
 | `parts` | 数组 | 可空 | 跨段改动：`[{pid, span}]`，按正文顺序**每段一条、段落编号递增**（`⏎` 表示相邻段落，能连号时优先连号；补入内容偶尔分散在章首与中段两三处，此时允许跳段，但每段都必须在章内唯一命中）。`change` 文本按 `⏎` 切段的第 i 段对 `parts[i]`；单段事件不写这一项，`start_offset`/`end_offset` 与 `parts[0]` 保持一致 |
@@ -53,7 +53,7 @@ review/review_decisions.csv          # 人工决策
 
 ### ID 铸造规则
 
-ID 由统一函数计算，`python3 engine/cli.py event id|add|regen` 是唯一入口，手写 ID 一律视为错误。
+ID 由统一函数计算，`npm run event -- id|add|regen`（即 `node src/engine/cli/main.ts event`）是唯一入口，手写 ID 一律视为错误。
 
 | ID | 规则 |
 |---|---|
@@ -125,7 +125,7 @@ ID 由统一函数计算，`python3 engine/cli.py event id|add|regen` 是唯一�
 
 `before_text` 与 `anchor_text` 含义不同：前者是供人阅读的改前原文（可能带「…」截断），后者是机器定位用的精确片段。构建时若 `anchor_text` 与 `before/after` 均不一致，且该事件尚无 `span`/`parts`（说明级），才回退使用 `anchor_text` 作为改动文本；已定位到具体片段的补入事件不采用此回退，否则「（无）→ 新增整段」会被填成「整段 → 整段」，页面无法体现补入。比较前先去除段首缩进，否则带全角空格的 anchor 会被误判为不一致。收窄时首尾标点一并修正（集合见 `src/engine/text/textunits.ts` 的 `PUNCT`），`……` 改 `···` 这类纯标点改动不会使整句被高亮。
 
-改动文本的窗口由 `python3 engine/cli.py trim <书目录>` **仅报告、不自动改写**：它按最小差异计算改动核心，列出区间切断正文词语的条目（如 `撤夜不` 断在「不」），并连同整句打印；具体取哪几个字由人工根据句子确定，确认后加 `--apply` 落盘。结构助词（的／地／得）只标一个字，不在此列。构建不参与截断。
+改动文本的窗口由 `npm run trim -- <书目录>` **仅报告、不自动改写**：它按最小差异计算改动核心，列出区间切断正文词语的条目（如 `撤夜不` 断在「不」），并连同整句打印；具体取哪几个字由人工根据句子确定，确认后加 `--apply` 落盘。结构助词（的／地／得）只标一个字，不在此列。构建不参与截断。
 
 ### 起点证据
 

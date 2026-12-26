@@ -1,10 +1,10 @@
 # 外部脚本：`scripts/`
 
-`scripts/` 只放**碰仓库外世界**的小工具：抓网络、转外部文件编码、合并外部逐章文本、给阅读器导出副本。只碰仓库内台账与产物的命令在 `engine/cli.py`，见 [cli.md](cli.md)。
+`scripts/` 只放**碰仓库外世界**的小工具：抓网络、转外部文件编码、合并外部逐章文本、给阅读器导出副本。只碰仓库内台账与产物的命令在 `src/engine/cli/main.ts`，见 [cli.md](cli.md)。
 
-四个 Python 脚本都支持 `--help`。脚本文件内的 docstring 仅说明用途与口径，不记录用法，也不引用文档路径；用法以本文档为准。
+四个外部 Python 脚本都支持 `--help`，是仓库里仅剩的 Python 文件；构建、校验、单页导出与交互命令都不依赖 Python。脚本文件内的 docstring 仅说明用途与口径，不记录用法，也不引用文档路径；用法以本文档为准。
 
-`bundle_single_page.mjs` 是 `engine/cli.py page` 内部调用的 Node 打包脚本（用 Vite 把审阅页 TypeScript 入口打成单文件），不单独运行，也不属于外部抓取工具。
+`bundle_single_page.mjs` 是 `node src/engine/cli/main.ts page` 内部调用的 Node 打包脚本（用 Vite 把审阅页 TypeScript 入口打成单文件），不单独运行，也不属于外部抓取工具。
 
 | 脚本 | 干什么 | 产物 |
 |---|---|---|
@@ -63,7 +63,7 @@ manifest.json          书号 / 书名 / 目录章数 / 标免费 / 成功 / 失
 
 - 默认只取 `sS=1`（免费、正文完整）；VIP 章正文被截断，一律跳过，不留不完整文本。`--all` 仅用于查看截断后的内容，不得用于校勘。
 - 落盘的 `*.txt` 被 `.gitignore` 忽略（`*/reference/qidian/[0-9][0-9][0-9]_*.txt`），`index.csv` 入库。
-- 抓完可用 `merge_source.py` 拼成 `merged.txt` 供对照；`engine/cli.py review` 优先读逐章 txt，其次 `merged.txt`。
+- 抓完可用 `merge_source.py` 拼成 `merged.txt` 供对照；`review` 命令优先读逐章 txt，其次 `merged.txt`。
 
 ---
 
