@@ -37,7 +37,7 @@
     },
     "cover": {
       "type": "string",
-      "pattern": "(?i)\\.(png|webp)$"
+      "pattern": "\\.[Pp][Nn][Gg]$|\\.[Ww][Ee][Bb]$"
     },
     "sources": {
       "type": "object",

@@ -55,7 +55,7 @@ def main():
     if not ok:
         print("字数对不上，转换有问题，勿入库", file=sys.stderr)
         return 1
-    print("三项一致，可入库（入库前记得跑 python3 engine/cli.py check all --out dist）")
+    print("三项一致，可入库（入库前记得跑 npm run check）")
     return 0
 
 

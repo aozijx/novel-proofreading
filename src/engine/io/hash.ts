@@ -1,4 +1,4 @@
-// 哈希：与 engine/lib/io.py 的 sha256 口径一致
+// 哈希：sha256 十六进制摘要
 import { createHash } from "node:crypto";
 
 export function sha256Hex(data: string | Uint8Array): string {

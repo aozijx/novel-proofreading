@@ -3,7 +3,7 @@
 import { basename, join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
 import { discoverBooks } from "../shared/paths.ts";
-import { pyDictRepr, pyRepr } from "../shared/pyformat.ts";
+import { dictText, quoteText } from "../shared/display.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import {
@@ -38,7 +38,7 @@ export function checkRegistry(): string[] {
     if (!parent) {
       errors.push(`category_map.json: 二级分类 ${code} 没有一级归属`);
     } else if (!primaries.has(parent)) {
-      errors.push(`category_map.json: 二级分类 ${code} 归属 ${pyRepr(parent)} 不在一级词表`);
+      errors.push(`category_map.json: 二级分类 ${code} 归属 ${quoteText(parent)} 不在一级词表`);
     }
   }
   for (const code of Object.keys(parents).filter((key) => !secondaries.has(key)).sort(compareCodePoints)) {
@@ -94,7 +94,7 @@ export function checkBook(bookDir: string): string[] {
       errors.push(`chapters.csv ${chapterId}: chapter_id 应形如 ch_xxxxxxxx`);
     }
     if (row.chapter_no !== order) {
-      errors.push(`chapters.csv ${chapterId}: chapter_no 应为 ${order}，实际 ${pyRepr(row.chapter_no)}`);
+      errors.push(`chapters.csv ${chapterId}: chapter_no 应为 ${order}，实际 ${quoteText(row.chapter_no)}`);
     }
     if (!row.volume_id.startsWith("vol")) {
       errors.push(`chapters.csv ${chapterId}: volume_id 非法 ${row.volume_id}`);
@@ -121,21 +121,21 @@ export function checkBook(bookDir: string): string[] {
       errors.push(`events.csv ${eventId}: paragraph_id 与 chapter_id 不匹配`);
     }
     if (!CATEGORY_CODES.has(row.category)) {
-      errors.push(`events.csv ${eventId}: category ${pyRepr(row.category)} 未登记，请先加到 engine/category_map.json`);
+      errors.push(`events.csv ${eventId}: category ${quoteText(row.category)} 未登记，请先加到 engine/category_map.json`);
     }
     if (row.subcategory && !SUBCATEGORY_CODES.has(row.subcategory)) {
-      errors.push(`events.csv ${eventId}: subcategory ${pyRepr(row.subcategory)} 未登记，请先加到 engine/category_map.json`);
+      errors.push(`events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 未登记，请先加到 engine/category_map.json`);
     } else if (row.subcategory && row.category !== PARENTS[row.subcategory]) {
       errors.push(
-        `events.csv ${eventId}: subcategory ${pyRepr(row.subcategory)} 归属 ` +
-          `${pyRepr(PARENTS[row.subcategory])}，不能挂在 category ${pyRepr(row.category)} 下`,
+        `events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 归属 ` +
+          `${quoteText(PARENTS[row.subcategory])}，不能挂在 category ${quoteText(row.category)} 下`,
       );
     }
     if (!REFERENCE_STATUSES.has(row.reference_status)) {
-      errors.push(`events.csv ${eventId}: reference_status 不在词表 ${pyRepr(row.reference_status)}`);
+      errors.push(`events.csv ${eventId}: reference_status 不在词表 ${quoteText(row.reference_status)}`);
     }
     if (!ACTIONS.has(row.action)) {
-      errors.push(`events.csv ${eventId}: action 不在词表 ${pyRepr(row.action)}`);
+      errors.push(`events.csv ${eventId}: action 不在词表 ${quoteText(row.action)}`);
     }
     const hasSpan = row.start_offset !== null || row.end_offset !== null;
     if (hasSpan) {
@@ -165,10 +165,10 @@ export function checkBook(bookDir: string): string[] {
       errors.push(`review_decisions.csv ${eventId}: 找不到对应事件`);
     }
     if (!STATUSES.has(row.status)) {
-      errors.push(`review_decisions.csv ${eventId}: status 不在词表 ${pyRepr(row.status)}`);
+      errors.push(`review_decisions.csv ${eventId}: status 不在词表 ${quoteText(row.status)}`);
     }
     if (!EXEC_STATUSES.has(row.execution_status)) {
-      errors.push(`review_decisions.csv ${eventId}: execution_status 不在词表 ${pyRepr(row.execution_status)}`);
+      errors.push(`review_decisions.csv ${eventId}: execution_status 不在词表 ${quoteText(row.execution_status)}`);
     }
     if (!(EXEC_RULES.get(row.status) ?? EXEC_STATUSES).has(row.execution_status)) {
       errors.push(`review_decisions.csv ${eventId}: ${row.status} 不应出现 ${row.execution_status}`);
@@ -180,7 +180,7 @@ export function checkBook(bookDir: string): string[] {
 
   const missing = [...eventIdSet].filter((eventId) => !seen.has(eventId));
   if (missing.length > 0) {
-    const sample = missing.sort(compareCodePoints).slice(0, 3).map((eventId) => pyRepr(eventId)).join(", ");
+    const sample = missing.sort(compareCodePoints).slice(0, 3).map((eventId) => quoteText(eventId)).join(", ");
     errors.push(`有 ${missing.length} 条事件没有决策，例如 [${sample}]`);
   }
   return errors;
@@ -215,8 +215,8 @@ export function main(argv: string[] = []): number {
     };
     console.log(
       `[通过] ${name}：chapters=${chapters.length}，events=${events.length}，decisions=${decisions.length}，` +
-        `by_status=${pyDictRepr(countBy(decisions.map((row) => row.status)))}，` +
-        `by_execution=${pyDictRepr(countBy(decisions.map((row) => row.execution_status)))}`,
+        `by_status=${dictText(countBy(decisions.map((row) => row.status)))}，` +
+        `by_execution=${dictText(countBy(decisions.map((row) => row.execution_status)))}`,
     );
   }
   return total > 0 ? 1 : 0;

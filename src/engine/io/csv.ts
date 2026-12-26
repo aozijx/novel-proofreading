@@ -1,4 +1,4 @@
-// CSV 读写：UTF-8（可带 BOM）、LF、最小引号策略，行为与 Python csv 模块对齐
+// CSV 读写：UTF-8（可带 BOM）、LF、最小引号策略，与既有台账格式一致
 import { appendFileSync, readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ export interface CsvTable {
   rows: CsvRowData[];
 }
 
-// 按 RFC 4180 / Python csv.reader 默认方言解析，返回原始记录（含表头）
+// 按 RFC 4180 解析，返回原始记录（含表头）
 export function parseCsv(text: string): string[][] {
   const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const records: string[][] = [];
@@ -107,7 +107,7 @@ export function readCsv(path: string): CsvRowData[] {
   return readCsvFields(path).rows;
 }
 
-// 与 Python read_csv 返回的 list[dict] 对齐：每行只保留字段名到值的映射
+// 每行只保留字段名到值的映射
 export function readCsvValues(path: string): Array<Record<string, string | null>> {
   return readCsvFields(path).rows.map((row) => row.values);
 }

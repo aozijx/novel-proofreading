@@ -31,6 +31,11 @@ import { labelsOf, loadCategoryMap, loadVocabulary } from "../src/engine/ledger/
 import { validateBookConfig, validateEventObject } from "../src/engine/validate/schemas.ts";
 import { checkBook as checkTablesBook, checkRegistry } from "../src/engine/ledger/tables.ts";
 import { validateBook } from "../src/engine/validate/products.ts";
+import { idsFor, parseSpan } from "../src/engine/ops/event.ts";
+import { sentenceAt } from "../src/engine/ops/review.ts";
+import { coreDiff, snapToWord, tokens } from "../src/engine/ops/trim.ts";
+import { han, rawMapOf, scanSentence } from "../src/engine/ops/scan.ts";
+import { base85Encode } from "../src/engine/build/singlePage.ts";
 
 const DATA_ROOT = join(OUT, "data");
 const HAS_DIST = existsSync(join(DATA_ROOT, "books.json"));
@@ -40,6 +45,15 @@ function withTempDir(run) {
   const dir = mkdtempSync(join(tmpdir(), "engine-test-"));
   try {
     run(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function withTempDirAsync(run) {
+  const dir = mkdtempSync(join(tmpdir(), "engine-test-"));
+  try {
+    await run(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -306,9 +320,9 @@ test("数据契约：book/event schema 校验真实数据并拒绝非法字段",
   badBook.cover = "a.gif";
   const issues = validateBookConfig(badBook);
   const messages = issues.map((issue) => `${issue.path.join(".")}|${issue.message}`);
-  assert.ok(messages.includes("|'slug' is a required property"), messages.join("\n"));
-  assert.ok(messages.includes("visibility|'hidden' is not one of ['private', 'public']"), messages.join("\n"));
-  assert.ok(messages.some((item) => item.startsWith("cover|") && item.includes("does not match")), messages.join("\n"));
+  assert.ok(messages.includes("|must have required property 'slug'"), messages.join("\n"));
+  assert.ok(messages.includes("visibility|must be equal to one of the allowed values"), messages.join("\n"));
+  assert.ok(messages.some((item) => item.startsWith("cover|") && item.includes("must match pattern")), messages.join("\n"));
 
   const vocabulary = loadVocabulary();
   assert.equal(vocabulary.primaries.size, 9);
@@ -342,15 +356,15 @@ test("数据契约：book/event schema 校验真实数据并拒绝非法字段",
     badEvent.location.span = [1];
     const eventIssues = validateEventObject(badEvent).map((issue) => `${issue.path.join(".")}|${issue.message}`);
     assert.ok(
-      eventIssues.some((item) => item === "|Additional properties are not allowed ('oops' was unexpected)"),
+      eventIssues.some((item) => item === "|must NOT have additional properties"),
       eventIssues.join("\n"),
     );
     assert.ok(
-      eventIssues.some((item) => item.startsWith("location.status|") && item.includes("is not one of")),
+      eventIssues.some((item) => item.startsWith("location.status|") && item.includes("must be equal to one of the allowed values")),
       eventIssues.join("\n"),
     );
     assert.ok(
-      eventIssues.some((item) => item.startsWith("location.span|") && item.includes("is too short")),
+      eventIssues.some((item) => item.startsWith("location.span|") && item.includes("must NOT have fewer than 2 items")),
       eventIssues.join("\n"),
     );
     void dir;
@@ -490,6 +504,34 @@ test("正文解析与定位：增补平面字符按码点计偏移与长度", ()
   assert.deepEqual(overlapB.conflict.related_event_ids, ["evA"]);
 });
 
+test("交互命令：事件 ID、句级取句、收敛分词与扫描映射", () => {
+  assert.deepEqual(
+    idsFor([{
+      chapter_id: "ch012", paragraph_id: "ch012-p003", start_offset: 10, end_offset: 12,
+      before_text: "良久", after_text: "好久", subcategory: "",
+    }])[0],
+    ["ev_c6febb5f", "dec_c6febb5f"],
+  );
+  assert.deepEqual(parseSpan("10:12"), [10, 12]);
+  assert.throws(() => parseSpan("10-12"), /区间写成 开始:结束/);
+  assert.throws(() => parseSpan("12:10"), /0 <= start < end/);
+
+  assert.equal(sentenceAt("甲。乙丙！丁", 3), "乙丙！");
+  assert.deepEqual(coreDiff("拖掉鞋", "脱掉鞋"), ["拖", "脱"]);
+  assert.deepEqual(
+    tokens("脱掉鞋靠").map((item) => [item.start, item.end, item.word, item.wordLike]),
+    [[0, 2, "脱掉", true], [2, 4, "鞋靠", false]],
+  );
+  assert.deepEqual(snapToWord("脱掉鞋靠", [0, 3], [0, 1]), [0, 2]);
+
+  assert.equal(han("甲，乙𠀀丙"), "甲乙丙");
+  assert.deepEqual(rawMapOf(["甲，乙", "丙"]), [0, 2, 3]);
+  assert.equal(scanSentence("甲，乙。丙丁！", rawMapOf(["甲，乙。丙丁！"]), 2, 2), "丙丁！");
+
+  assert.equal(base85Encode(Buffer.from([0, 0, 0, 0])).length, 5);
+  assert.equal(base85Encode(Buffer.from([1, 2, 3])).length, 5);
+});
+
 test("校验层：三表与统一产物校验在真实仓库通过", { skip: !HAS_DIST && "缺少 dist/data" }, () => {
   assert.deepEqual(checkRegistry(), []);
   assert.deepEqual(checkTablesBook(join(ROOT, "夜明珠")), []);
@@ -507,11 +549,11 @@ test("校验层：三表与统一产物校验在真实仓库通过", { skip: !HA
   assert.equal(manifest.build_version, buildFingerprint());
 });
 
-test("TS 引擎：单书构建产物与回归基线逐项一致（无封面，不依赖 Python）", () => {
+test("TS 引擎：单书构建产物与回归基线逐项一致（无封面，不依赖外部工具）", async () => {
   assert.ok(existsSync(BASELINE_PATH), "缺少 baseline/artifacts.json");
   const baseline = readJson(BASELINE_PATH);
-  withTempDir((dir) => {
-    assert.equal(assembleMain(["夜明珠", "--out", dir]), 0);
+  await withTempDirAsync(async (dir) => {
+    assert.equal(await assembleMain(["夜明珠", "--out", dir]), 0);
     const snapshot = captureSnapshot(dir);
     assert.deepEqual(snapshot.books["ye-ming-zhu"], baseline.books["ye-ming-zhu"]);
   });

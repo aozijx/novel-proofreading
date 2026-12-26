@@ -1,4 +1,4 @@
-// 构建与校验共用的常量：与 engine/lib/const.py、lib/cover.py 对齐
+// 构建与校验共用的常量
 export const SCHEMA_VERSION = "3.1.0";
 
 export const NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两";

@@ -1,7 +1,7 @@
-// 事件定位：章 → 段 → 区间三级落位，以及区间收窄、纯删字标记；与 engine/lib/locate.py 对齐
-// 所有偏移都按 Unicode 码点计算（与 Python str 下标一致），文本统一转成码点数组再操作
+// 事件定位：章 → 段 → 区间三级落位，以及区间收窄、纯删字标记
+// 所有偏移都按 Unicode 码点计算（与历史偏移口径一致），文本统一转成码点数组再操作
 import { splitSegments } from "../text/parse.ts";
-import { pyListRepr, pyRepr, pyStr } from "../shared/pyformat.ts";
+import { listText, quoteText, displayText } from "../shared/display.ts";
 import { isOpener, trimPunct, trimSpace } from "../text/textunits.ts";
 import {
   codePointArray,
@@ -231,7 +231,7 @@ export function placeOne(event: WireProofEvent, text: string, initialSpan: Span,
       addIssue(
         event,
         "anchor",
-        `span ${pyListRepr(span)} 取到 ${pyRepr(fragmentChars.slice(0, 12).join(""))}，与 anchor 不一致且无法唯一定位`,
+        `span ${listText(span)} 取到 ${quoteText(fragmentChars.slice(0, 12).join(""))}，与 anchor 不一致且无法唯一定位`,
       );
       return;
     }
@@ -305,7 +305,7 @@ export function placeEvents(
       placeOne(event, paragraphs.get(pid) as string, span, addIssue);
     } else if (span !== null && span !== undefined) {
       event.location.status = "unresolved";
-      addIssue(event, "paragraph_id", `段落 ${pyStr(pid)} 不在章节 ${chapter.title} 内`);
+      addIssue(event, "paragraph_id", `段落 ${displayText(pid)} 不在章节 ${chapter.title} 内`);
     }
     chapter.events.push(event);
   }

@@ -1,8 +1,8 @@
-// 事件铸造：category_map 词表展开、决策合并、合规标注；与 engine/lib/events.py 对齐
-// 字段写入顺序与 Python 字典字面量保持一致（产物按紧凑 JSON 落盘，键序影响字节）
+// 事件铸造：category_map 词表展开、决策合并、合规标注
+// 字段写入顺序固定（产物按紧凑 JSON 落盘，键序影响字节）
 import { BASIS_BY_STATUS } from "../shared/constants/index.ts";
-import { pyRepr } from "../shared/pyformat.ts";
-import { compareCodePoints, pyStrip } from "../text/unicode.ts";
+import { quoteText } from "../shared/display.ts";
+import { compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import type { RawCsvRow } from "../ledger/rows.ts";
 import type { CategoryLabels } from "../ledger/vocabulary.ts";
 import type { ParsedChapter } from "../text/parse.ts";
@@ -43,7 +43,7 @@ export function makeEvent(row: RawCsvRow, decision: RawCsvRow, labels: CategoryL
     ...new Set(
       (rowValue(row, "tags") || "")
         .split(/[;；、]/)
-        .map((tag) => pyStrip(tag))
+        .map((tag) => stripUnicodeSpace(tag))
         .filter((tag) => tag !== ""),
     ),
   ];
@@ -154,7 +154,7 @@ export function assembleEvents(
   const orphans = [...decisions.keys()].filter((eid) => !known.has(eid));
   if (orphans.length > 0) {
     const sorted = orphans.sort(compareCodePoints);
-    const listed = sorted.slice(0, 5).map((eid) => pyRepr(eid)).join(", ");
+    const listed = sorted.slice(0, 5).map((eid) => quoteText(eid)).join(", ");
     throw new Error(`review_decisions.csv 有 ${orphans.length} 条决策找不到事件：[${listed}]`);
   }
   return events;

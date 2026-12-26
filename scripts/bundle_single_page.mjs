@@ -1,5 +1,5 @@
-// 用 Vite 把审阅页入口打成单文件脚本，供 engine/build/single_page.py 内联。
-// 直接复用 Vite 的 TS 编译、?raw 模板导入与模块打包，避免 Python 侧再维护一套模块顺序。
+// 用 Vite 把审阅页入口打成单文件脚本，供 src/engine/build/singlePage.ts 内联。
+// 直接复用 Vite 的 TS 编译、?raw 模板导入与模块打包，避免引擎侧再维护一套模块顺序。
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { build } from "vite";

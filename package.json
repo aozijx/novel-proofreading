@@ -14,7 +14,14 @@
     "baseline:capture": "node src/engine/cli/baseline.ts capture",
     "baseline:verify": "node src/engine/cli/baseline.ts verify",
     "baseline:snapshot": "node src/engine/cli/baseline.ts snapshot",
-    "check": "node src/engine/cli/main.ts check all",
+    "check:data": "node src/engine/cli/main.ts check all",
+    "check": "npm run typecheck && npm test && npm run check:data",
+    "page": "node src/engine/cli/main.ts page",
+    "locate": "node src/engine/cli/main.ts locate",
+    "review": "node src/engine/cli/main.ts review",
+    "scan": "node src/engine/cli/main.ts scan",
+    "trim": "node src/engine/cli/main.ts trim",
+    "event": "node src/engine/cli/main.ts event",
     "preview": "vite preview"
   },
   "devDependencies": {
@@ -24,5 +31,10 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "dependencies": {
+    "@node-rs/jieba": "^2.0.4",
+    "ajv": "^8.21.0",
+    "sharp": "^0.35.6"
   }
 }

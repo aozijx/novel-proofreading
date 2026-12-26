@@ -1,4 +1,4 @@
-// 集中配置：与 engine/config.py 对齐，默认值只写在这里
+// 集中配置：默认值只写在这里，命令行的默认参数一律引用本文件
 import { readFileSync } from "node:fs";
 export interface ProofConfig {
   paths: {
@@ -59,7 +59,7 @@ export function mergeConfig(base: ConfigObject, over: ConfigObject): ConfigObjec
   return result;
 }
 
-// 读一份覆盖配置；不给路径或文件不存在就用默认值（与 Python load 一致）
+// 读一份覆盖配置；不给路径就用默认值
 export function loadConfig(path?: string | null): ProofConfig {
   if (!path) return DEFAULTS;
   let text: string;

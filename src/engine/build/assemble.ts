@@ -37,7 +37,7 @@ export interface BuildBookOptions {
   oldManifest?: BookManifest | null;
 }
 
-export function buildBook(bookDir: string, options: BuildBookOptions = {}): BookIndex {
+export async function buildBook(bookDir: string, options: BuildBookOptions = {}): Promise<BookIndex> {
   const onlyWithEvents = options.onlyWithEvents ?? false;
   const outDir = options.outDir ?? OUT;
   const oldManifest = options.oldManifest ?? null;
@@ -71,7 +71,7 @@ export function buildBook(bookDir: string, options: BuildBookOptions = {}): Book
     const volumeRefs = writeVolumes(tempDir, book, volumes, onlyWithEvents);
     index = writeIndex(tempDir, book, bookDir, dataVersion, volumeRefs, stats, unassigned);
     writeNeedsReview(join(tempDir, "needs_review.csv"), issues);
-    writeCover(tempDir, book, bookDir);
+    await writeCover(tempDir, book, bookDir);
     writeManifest(tempDir, book, sources, dataVersion, stats, onlyWithEvents, oldManifest);
 
     const { errors } = validateBook(bookDir, tempDir);
@@ -168,7 +168,7 @@ function parseOptions(argv: string[]): BuildOptions {
   return options;
 }
 
-export function main(argv: string[] = []): number {
+export async function main(argv: string[] = []): Promise<number> {
   const options = parseOptions(argv);
   if (options.help) {
     console.log("用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events]");
@@ -196,7 +196,7 @@ export function main(argv: string[] = []): number {
   }
   for (const bookDir of targets) {
     const slug = readJsonFile<BookConfig>(join(bookDir, "book.json")).slug;
-    buildBook(bookDir, {
+    await buildBook(bookDir, {
       onlyWithEvents: options.onlyWithEvents,
       outDir,
       oldManifest: oldManifests.get(slug) ?? null,

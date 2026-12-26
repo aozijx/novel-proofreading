@@ -1,4 +1,4 @@
-// 源摘要：三表 + 正文的 sha256 清单，决定 data_version；与 engine/lib/manifest.py 对齐
+// 源摘要：三表 + 正文的 sha256 清单，决定 data_version
 import { join } from "node:path";
 import { SCHEMA_VERSION } from "../shared/constants/index.ts";
 import { isFile, readBytes } from "../io/fs.ts";

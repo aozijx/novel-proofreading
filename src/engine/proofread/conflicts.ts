@@ -1,4 +1,4 @@
-// 修改冲突：同一段落内事件区间重叠时分组互指；与 engine/lib/conflicts.py 对齐
+// 修改冲突：同一段落内事件区间重叠时分组互指
 import { canonicalHash } from "../io/json.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import type { AddIssue } from "./locate.ts";

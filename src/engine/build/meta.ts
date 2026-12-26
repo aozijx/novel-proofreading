@@ -1,5 +1,5 @@
 // 构建版本：工具指纹，构建代码或 schema 一改，产物版本就变
-// 输入为 TS 引擎源码、schema、类别映射与封面转码脚本，按仓库相对路径排序后逐文件计入内容哈希
+// 输入为 TS 引擎源码、schema 与类别映射，按仓库相对路径排序后逐文件计入内容哈希
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { sha256Hex } from "../io/hash.ts";
@@ -22,7 +22,6 @@ export function buildFingerprint(): string {
     join(ENGINE, "category_map.json"),
     ...listFiles(SCHEMA_DIR, ".json"),
     ...listFiles(join(ROOT, "src", "engine"), ".ts"),
-    join(ROOT, "scripts", "cover_webp.py"),
   ].sort((left, right) =>
     compareCodePoints(toPosixPath(relative(ROOT, left)), toPosixPath(relative(ROOT, right))),
   );

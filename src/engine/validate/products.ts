@@ -11,7 +11,7 @@ import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { getConfig } from "../shared/config.ts";
 import { dataDirFor, discoverBooks, outputDir, resolveBook } from "../shared/paths.ts";
-import { pyListRepr, pyRepr, pyStr } from "../shared/pyformat.ts";
+import { listText, quoteText, displayText } from "../shared/display.ts";
 import { trimSpace } from "../text/textunits.ts";
 import {
   codePointArray,
@@ -19,7 +19,7 @@ import {
   codePointSlice,
   compareCodePoints,
   indexOfCodePoints,
-  pyStrip,
+  stripUnicodeSpace,
 } from "../text/unicode.ts";
 import { formatSchemaPath } from "./json-schema.ts";
 import { formatSchemaIssues, validateBookConfig, validateEventObject } from "./schemas.ts";
@@ -54,7 +54,7 @@ function validateManifest(
   const currentFingerprint = buildFingerprint();
   if (manifest.build_version !== currentFingerprint) {
     errors.push(
-      `构建工具已变：产物记的是 ${pyStr(manifest.build_version)}，当前指纹是 ${currentFingerprint}，需要重建`,
+      `构建工具已变：产物记的是 ${displayText(manifest.build_version)}，当前指纹是 ${currentFingerprint}，需要重建`,
     );
   }
   const expectedDataVersion = canonicalHash({
@@ -146,7 +146,7 @@ function checkSpan(
   const end = span[1] as number;
   const text = paragraphs.get(pid) as string;
   if (!(0 <= start && start < end && end <= codePointLength(text))) {
-    errors.push(`${name}: span 越界 ${pyListRepr(span)}`);
+    errors.push(`${name}: span 越界 ${listText(span)}`);
     return -1;
   }
   const fragment = codePointSlice(text, start, end);
@@ -163,7 +163,7 @@ function checkSpan(
     stripped.length === 2 &&
     !stripped.some((value) => fragmentC === value || value.includes(fragmentC) || fragmentC.includes(value))
   ) {
-    errors.push(`${name}: span 文本 ${pyRepr(fragment)} 与 before/after 均不一致`);
+    errors.push(`${name}: span 文本 ${quoteText(fragment)} 与 before/after 均不一致`);
   }
   return start;
 }
@@ -186,7 +186,7 @@ function checkParts(
   const change = event.change ?? { before: null, after: null, action: "replace" };
   const segments = (change.after || change.before || "")
     .split("⏎")
-    .map((segment) => pyStrip(segment))
+    .map((segment) => stripUnicodeSpace(segment))
     .filter((segment) => segment !== "");
   if (parts.length !== segments.length) {
     errors.push(`${name}: parts ${parts.length} 段与 ⏎ 切出的 ${segments.length} 段对不上`);
@@ -208,7 +208,7 @@ function checkParts(
         partSpan[1] <= codePointLength(paragraphs.get(partPid) as string)
       )
     ) {
-      errors.push(`${name}: parts 区间越界 ${pyListRepr(partSpan)}`);
+      errors.push(`${name}: parts 区间越界 ${listText(partSpan)}`);
       continue;
     }
     const index = order.get(partPid) ?? -1;
@@ -275,7 +275,7 @@ function checkDeletion(event: WireProofEvent, name: string, text: string, errors
   const at = deletion.at;
   const deleted = deletion.text || "";
   if (typeof at !== "number" || !Number.isInteger(at) || at < 0 || at > codePointLength(text)) {
-    errors.push(`${name}: deletion.at 越界：${pyStr(at)}（段落 ${codePointLength(text)} 字）`);
+    errors.push(`${name}: deletion.at 越界：${displayText(at)}（段落 ${codePointLength(text)} 字）`);
   } else if (deleted && text.includes(deleted)) {
     errors.push(`${name}: deletion.text「${deleted}」仍出现在正文里，删字没落实`);
   } else if (!deleted) {
@@ -324,7 +324,7 @@ export class EventChecker {
     const span = location?.span;
     if ((pid === null || pid === undefined) && (span === null || span === undefined)) return;
     if (paragraphs === null || pid === null || pid === undefined || !paragraphs.has(pid)) {
-      this.errors.push(`${locationName}: pid 无法解析：${pyStr(pid)}`);
+      this.errors.push(`${locationName}: pid 无法解析：${displayText(pid)}`);
       return;
     }
     const start = checkSpan(event, locationName, paragraphs, pid, span, this.errors);
@@ -487,7 +487,7 @@ function validateStats(
       ? (index.stats as unknown as Record<string, unknown>)[key]
       : undefined;
     if (actual !== value) {
-      errors.push(`index.json stats.${key} 应为 ${value}，实际为 ${pyStr(actual)}`);
+      errors.push(`index.json stats.${key} 应为 ${value}，实际为 ${displayText(actual)}`);
     }
   }
   const sortedCounts = (keys: string[]): Record<string, number> => {

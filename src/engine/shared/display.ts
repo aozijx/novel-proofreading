@@ -1,7 +1,7 @@
-// Python 风格的格式化：错误信息里的 repr / str 与 Python 输出对齐
-// （needs_review.csv 与校验报错直接写入产物或终端，措辞需要稳定）
+// 终端与报错文案的展示格式：只用于错误信息、日志与对照表，不参与数据计算。
+// 字符串沿用历史单引号 repr 写法，避免已有报错与表格文案发生无意义变化。
 
-function pyStringRepr(text: string): string {
+function quoteString(text: string): string {
   const hasSingle = text.includes("'");
   const hasDouble = text.includes('"');
   const quote = hasSingle && !hasDouble ? '"' : "'";
@@ -26,34 +26,34 @@ function pyStringRepr(text: string): string {
   return out + quote;
 }
 
-// 等价于 Python repr()（覆盖错误信息里出现的标量、列表、字典）
-export function pyRepr(value: unknown): string {
+// 标量、列表、字典的展示文本：字符串带引号，None/True/False 沿用历史写法
+export function quoteText(value: unknown): string {
   if (value === null || value === undefined) return "None";
-  if (typeof value === "string") return pyStringRepr(value);
+  if (typeof value === "string") return quoteString(value);
   if (typeof value === "boolean") return value ? "True" : "False";
   if (typeof value === "number") return String(value);
-  if (Array.isArray(value)) return `[${value.map(pyRepr).join(", ")}]`;
+  if (Array.isArray(value)) return `[${value.map(quoteText).join(", ")}]`;
   if (typeof value === "object") {
     const entries = Object.entries(value as Record<string, unknown>);
-    return `{${entries.map(([key, item]) => `${pyStringRepr(key)}: ${pyRepr(item)}`).join(", ")}}`;
+    return `{${entries.map(([key, item]) => `${quoteString(key)}: ${quoteText(item)}`).join(", ")}}`;
   }
   return String(value);
 }
 
-// 等价于 Python str()
-export function pyStr(value: unknown): string {
+// 不带引号的展示文本
+export function displayText(value: unknown): string {
   if (value === null || value === undefined) return "None";
   if (typeof value === "boolean") return value ? "True" : "False";
   if (typeof value === "string") return value;
   if (typeof value === "number") return String(value);
-  return pyRepr(value);
+  return quoteText(value);
 }
 
-export function pyListRepr(values: readonly unknown[]): string {
-  return `[${values.map(pyRepr).join(", ")}]`;
+export function listText(values: readonly unknown[]): string {
+  return `[${values.map(quoteText).join(", ")}]`;
 }
 
-// Python dict 的打印形式：{'key': 1, 'other': 2}
-export function pyDictRepr(entries: ReadonlyArray<readonly [string, unknown]>): string {
-  return `{${entries.map(([key, value]) => `${pyStringRepr(key)}: ${pyRepr(value)}`).join(", ")}}`;
+// 字典展示文本：{'key': 1, 'other': 2}
+export function dictText(entries: ReadonlyArray<readonly [string, unknown]>): string {
+  return `{${entries.map(([key, value]) => `${quoteString(key)}: ${quoteText(value)}`).join(", ")}}`;
 }

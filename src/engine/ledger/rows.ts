@@ -1,5 +1,6 @@
-// ledger/review CSV 的轻量行模型：与 engine/schemas/rows.py 对齐
+// ledger/review CSV 的轻量行模型：字段与表头、台账规则保持一致
 import { readCsvFields } from "../io/csv.ts";
+import { quoteText } from "../shared/display.ts";
 import type { CsvRowData } from "../io/csv.ts";
 // 台账与决策 CSV 的行模型类型：字段名与表头、台账规则保持一致
 export type RawCsvRow = Record<string, string | null | undefined>;
@@ -67,10 +68,6 @@ export function formatRowIssue(issue: RowIssue): string {
   return `${location}：${issue.message}`;
 }
 
-function pythonRepr(value: string): string {
-  return `'${value.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
-}
-
 interface RowReader {
   table: string;
   rowNumber: number;
@@ -93,7 +90,7 @@ function readOptionalInt(raw: CsvRowData, field: string, reader: RowReader): num
       table: reader.table,
       row: reader.rowNumber,
       field,
-      message: `必须是整数，实际为 ${pythonRepr(value)}`,
+      message: `必须是整数，实际为 ${quoteText(value)}`,
     });
     return null;
   }

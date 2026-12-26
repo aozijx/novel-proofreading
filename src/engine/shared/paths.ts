@@ -1,4 +1,4 @@
-// 仓库路径与书目解析：与 engine/lib/paths.py 对齐
+// 仓库路径与书目解析
 import { readdirSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,7 +9,7 @@ import { compareCodePoints } from "../text/unicode.ts";
 
 // src/engine/shared/paths.ts → 仓库根
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-// 迁移期 Python 引擎仍负责 schema 与类别映射，路径先保持指向 engine/
+// schema 与类别映射作为共享数据放在 engine/ 下
 export const ENGINE = join(ROOT, "engine");
 export const SCHEMA_DIR = join(ENGINE, "schemas");
 export const WEB = resolve(ROOT, CONFIG.paths.web);

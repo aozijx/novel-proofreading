@@ -1,4 +1,4 @@
-// Python 正则口径：把 Python 的 pattern / 内联标志翻译成 JS RegExp
+// 配置正则兼容：把历史配置里的 Python 内联标志（如 (?i)）翻译成 JS RegExp
 // 只覆盖本仓库用到的语法（行首内联标志 (?i) / (?m) / (?s)）；其它语法按 JS 兼容写法直接编译
 
 export function compilePythonPattern(pattern: string, flags = ""): RegExp {
@@ -15,7 +15,7 @@ export function compilePythonPattern(pattern: string, flags = ""): RegExp {
   return new RegExp(source, resolvedFlags);
 }
 
-// 对应 Python re.match(pattern, text)：只在字符串开头匹配
+// 只在字符串开头匹配（等价于 match 语义）
 export function compilePythonMatch(pattern: string): RegExp {
   return compilePythonPattern(`^(?:${pattern})`);
 }

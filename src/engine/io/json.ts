@@ -1,4 +1,4 @@
-// JSON 读写与规范化哈希：与 engine/lib/io.py 的紧凑写盘、canonical_hash、chapter_hash 对齐
+// JSON 读写与规范化哈希：紧凑写盘、canonical_hash、chapter_hash 沿用既有产物口径
 import { readFileSync } from "node:fs";
 import { compareCodePoints } from "../text/unicode.ts";
 import { writeText } from "./fs.ts";
@@ -12,7 +12,7 @@ export function readJsonFile<T>(path: string): T {
   return readJson(path) as T;
 }
 
-// 与 Python json.dumps(..., ensure_ascii=False, separators=(",", ":")) 输出一致
+// 紧凑输出：无空格分隔，非 ASCII 原样保留
 export function stringifyJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
@@ -46,7 +46,7 @@ function canonicalValue(value: unknown): string | undefined {
   return undefined;
 }
 
-// 对应 Python json.dumps(..., ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+// 规范化输出：递归按键的 Unicode 码点排序，紧凑无空格
 export function canonicalJson(value: unknown): string {
   return canonicalValue(value) ?? "null";
 }

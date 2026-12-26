@@ -25,7 +25,7 @@ export function readText(path: string): string {
   return readFileSync(path, "utf8");
 }
 
-// 对应 Python 的 encoding="utf-8-sig"：开头的 BOM 去掉，其余原样
+// 按 UTF-8 读取并去掉开头的 BOM，其余原样
 export function readTextStripBom(path: string): string {
   const text = readFileSync(path, "utf8");
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
@@ -56,7 +56,7 @@ export function isDirectory(path: string): boolean {
   }
 }
 
-// 递归列出文件，返回相对 root 的 posix 路径，按码点排序（与 Python sorted 一致）
+// 递归列出文件，返回相对 root 的 posix 路径，按 Unicode 码点排序
 export function listFilesRecursive(root: string): string[] {
   const files: string[] = [];
   const walk = (current: string, prefix: string): void => {

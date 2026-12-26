@@ -1,6 +1,6 @@
-// difflib.SequenceMatcher（isjunk=None, autojunk=False）的等价实现：
-// 收窄区间与跨段收窄依赖 get_matching_blocks / get_opcodes 的结果与 Python 完全一致
-// 输入为码点数组（与 Python str 的序列语义一致）
+// difflib.SequenceMatcher（isjunk=None, autojunk=False）口径的实现：
+// 收窄区间与跨段收窄依赖 get_matching_blocks / get_opcodes 的结果保持稳定
+// 输入为码点数组，序列下标即码点位置
 
 export interface MatchBlock {
   a: number;
@@ -113,6 +113,14 @@ export class SequenceMatcher {
     blocks.push({ a: la, b: lb, size: 0 });
     this.matchingBlocks = blocks;
     return blocks;
+  }
+
+  // 与 difflib.SequenceMatcher.ratio() 一致：2 * 匹配字数 / 两串总长
+  ratio(): number {
+    let matches = 0;
+    for (const block of this.getMatchingBlocks()) matches += block.size;
+    const length = this.a.length + this.b.length;
+    return length === 0 ? 1 : (2 * matches) / length;
   }
 
   getOpcodes(): Opcode[] {

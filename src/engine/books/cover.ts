@@ -1,13 +1,9 @@
-// 封面：书目录里找图，给单页/索引提供占位字，转码交给保留的 scripts/cover_webp.py
-import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync } from "node:fs";
+// 封面：书目录里找图，给单页/索引提供占位字，构建时用 Sharp 转成 WebP 副本
+import sharp from "sharp";
 import { join } from "node:path";
-import { COVER_NAMES } from "../shared/constants/index.ts";
+import { COVER_MAX_HEIGHT, COVER_NAMES } from "../shared/constants/index.ts";
 import { isFile } from "../io/fs.ts";
-import { ROOT } from "../shared/paths.ts";
 import type { BookConfig } from "../shared/contracts/index.ts";
-
-const COVER_SCRIPT = join(ROOT, "scripts", "cover_webp.py");
 
 // 封面占位用的首字：从书名自动取，书名带书名号或空格也照取第一个字
 export function coverTextOf(title: string): string {
@@ -29,25 +25,34 @@ export function findCover(book: BookConfig, bookDir: string): string | null {
   return null;
 }
 
-function fallbackCopy(source: string, target: string): void {
-  const lower = source.toLowerCase();
-  if (lower.endsWith(".webp")) {
-    copyFileSync(source, target);
-    return;
-  }
-  const dot = source.lastIndexOf(".");
-  const extension = dot >= 0 ? source.slice(dot) : "";
-  const destination = target.replace(/\.webp$/i, extension);
-  copyFileSync(source, destination);
+// round 对 .5 取偶（与历史宽度换算一致）
+function roundHalfEven(value: number): number {
+  const floor = Math.floor(value);
+  const diff = value - floor;
+  if (diff > 0.5) return floor + 1;
+  if (diff < 0.5) return floor;
+  return floor % 2 === 0 ? floor : floor + 1;
 }
 
-// 把封面转成 data 目录里的 webp 副本，顺手缩到显示尺寸。
-// 转码依赖 Pillow，保留为独立 Python 脚本（外部转码工具）；缺 Python 时退回直接复制
-export function writeCoverWebp(source: string, target: string): void {
-  const python = process.env.PYTHON ?? "python";
-  if (existsSync(COVER_SCRIPT)) {
-    const result = spawnSync(python, [COVER_SCRIPT, source, target], { stdio: "pipe", encoding: "utf8" });
-    if (!result.error && result.status === 0) return;
+// 把封面转成 data 目录里的 webp 副本，顺手缩到显示尺寸（高不超过 168px）。
+// 原图留在书目录里不动：源素材可能有别的用途，这里只管浏览器要下载的那一份。
+export async function writeCoverWebp(source: string, target: string): Promise<void> {
+  try {
+    const image = sharp(source);
+    const meta = await image.metadata();
+    const width = meta.width ?? 0;
+    const height = meta.height ?? 0;
+    if (height > COVER_MAX_HEIGHT) {
+      const scaledWidth = Math.max(1, roundHalfEven((width * COVER_MAX_HEIGHT) / height));
+      image.resize(scaledWidth, COVER_MAX_HEIGHT, { fit: "fill", kernel: "lanczos3" });
+    }
+    await image
+      .removeAlpha()
+      .toColourspace("srgb")
+      .webp({ quality: 82, effort: 6 })
+      .toFile(target);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`封面转码失败：${source}：${detail}`);
   }
-  fallbackCopy(source, target);
 }

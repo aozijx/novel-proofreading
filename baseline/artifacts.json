@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "books_json": "fc45d5309e1902b330c0f7fa5efc97b85d260afaf7b1a334e0498eaecff94753",
+  "books_json": "55aae317d3f6f1cc7deff52d825d59ddb7831216076340ca3d168f831f3dc4a4",
   "books": {
     "qiong-gui": {
-      "data_version": "d799b794853b8c03bb11",
-      "build_version": "b7ab3d63",
+      "data_version": "7b8fdd6473944e34235a",
+      "build_version": "6bf189d9",
       "stats": {
         "events": 691,
         "chapters": 480,
@@ -33,19 +33,19 @@
         "unassigned": 2
       },
       "file_count": 964,
-      "tree_sha256": "8b4e4c9877dd596d0924fe4a1a5ddfa108d4e632be37a7a201736deb1ffaf589",
+      "tree_sha256": "1766558cb7cb30b9594f55df3c541647c7b15ea1ca799468b7c24eb4058049f7",
       "digests": {
         "events": "1f93f4e440acef38670b226e7191596becdc9e81875841c53a13fa8853261ad4",
         "locations": "6e20c2efbea1e54a8cdb02f8f977ea44fd21fc206d1fdee8db68343dbec7233e",
         "texts": "9d21b742d33ef2f8fdb7b3630c3f6b66b703d1f175ac10bea8c458350a331d90",
         "chapters": "8d14d613cac53b1c0e2265e97a80a564013f9d37307ccd69fda116f84a9d6d6a",
-        "index": "cc1ac4e1b904a3c0c84906dc2a8a101aae30270e3c3a9e503221b1a813543d92",
-        "manifest": "166fe7fce6896137e7450d3f60fe51c53bb24f6e3f43c50178e5f44d4857ca4f"
+        "index": "7e94cdcf862d6aba4e25ee4455c7805d4bee20aca1a331bef536d13d09647125",
+        "manifest": "d1d66638b282b605762c693e78aed3c048cc108655e3ea85322bf90d91e5e122"
       }
     },
     "ye-ming-zhu": {
-      "data_version": "f150b7804ee8649bca7f",
-      "build_version": "b7ab3d63",
+      "data_version": "79391ee9832d41de2726",
+      "build_version": "6bf189d9",
       "stats": {
         "events": 530,
         "chapters": 160,
@@ -74,16 +74,16 @@
         "unassigned": 3
       },
       "file_count": 323,
-      "tree_sha256": "0c34609125a61763d558f7a9f134efb1f8dd30d6ccdf715e786750aa9cb38c07",
+      "tree_sha256": "633b8947511ad24b2541b66bf52b78d0447eb90f45eff0659d4156207783a9cf",
       "digests": {
         "events": "9977ad4633f1e9c61a86be68cc3babe2f1db225e6ea4ee2f57410c13c13c75fa",
         "locations": "e0850bd64964d73281717d9c6accf114a0a497745a9156e5ad1175b038afb169",
         "texts": "080e7cbb4d896d3512d55e86ec02c177ce31960b578a986ccd4f71da394af303",
         "chapters": "921f538b756a2b5c98dd30828fbca28c55bee91a96266aafff406a82326a5add",
-        "index": "837262b0f19e7ebac4006465ad09f644aed9015b2a799420cf80053ebb2b26c9",
-        "manifest": "d98e70a1d255f0a5b40890ed4d757c39c5c8e6027cf270833d5957ea26d8db14"
+        "index": "5c104172f06033fec669e31487d77effdd228414d60d4426d1cc9d54db0d9b2f",
+        "manifest": "5b53eb5e3b58cfabdeace35f919fcff20602fa755c33b71ec887757e4491cf8f"
       }
     }
   },
-  "overall": "81097104af91827977b5ad5a9d1980f161ff6b8d84ed583a2ae0918f98ae3da7"
+  "overall": "7745fd81035f1ec996c128c3670625154f767640cc7a2d65a354834835d7ece2"
 }

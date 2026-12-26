@@ -16,7 +16,7 @@ function field(row: RawCsvRow, name: string): string {
 
 function intField(value: string): number {
   if (!/^[+-]?\d+$/.test(value.trim())) {
-    throw new Error(`invalid literal for int() with base 10: '${value}'`);
+    throw new Error(`不是整数：'${value}'`);
   }
   return Number.parseInt(value.trim(), 10);
 }

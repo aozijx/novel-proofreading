@@ -177,9 +177,9 @@ export function writeManifest(
   });
 }
 
-export function writeCover(tempDir: string, book: BookConfig, bookDir: string): void {
+export async function writeCover(tempDir: string, book: BookConfig, bookDir: string): Promise<void> {
   const coverFile = findCover(book, bookDir);
-  if (coverFile) writeCoverWebp(coverFile, join(tempDir, "cover.webp"));
+  if (coverFile) await writeCoverWebp(coverFile, join(tempDir, "cover.webp"));
 }
 
 export function writeNeedsReview(path: string, rows: NeedsReviewRow[]): void {

@@ -1,4 +1,4 @@
-// 产物回归基线：对 <out>/data 生成结构化快照，用于 Python 引擎与 TS 引擎产物对照
+// 产物回归基线：对 <out>/data 生成结构化快照，用于构建产物回归对照
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";

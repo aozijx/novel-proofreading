@@ -1,7 +1,7 @@
-// 正文解析：分卷分章分段、章内行号偏移；与 engine/lib/text.py 对齐
+// 正文解析：分卷分章分段、章内行号偏移
 import { CHAPTER_RE, PARA_BREAK, VOLUME_RE } from "../shared/constants/index.ts";
 import { compilePythonMatch, compilePythonPattern } from "../shared/regex.ts";
-import { codePointLength, pyStrip, splitLines } from "../text/unicode.ts";
+import { codePointLength, stripUnicodeSpace, splitLines } from "../text/unicode.ts";
 import type { BookConfig, WireProofEvent } from "../shared/contracts/index.ts";
 
 // 解析结果只在引擎内部流转：章节带正文段落与待挂事件，卷带章节引用
@@ -109,7 +109,7 @@ export function parseMainText(book: BookConfig, text: string): ParseMainTextResu
       currentVolume.chapters.push(chapter);
       continue;
     }
-    if (currentChapter !== null && pyStrip(line) !== "") {
+    if (currentChapter !== null && stripUnicodeSpace(line) !== "") {
       const paragraph: ParsedParagraph = {
         pid: `${currentChapter.id}-p${String(currentChapter.paragraphs.length + 1).padStart(3, "0")}`,
         text: line,
@@ -131,6 +131,6 @@ export function parseMainText(book: BookConfig, text: string): ParseMainTextResu
 export function splitSegments(text: string | null | undefined): string[] {
   return (text || "")
     .split(PARA_BREAK)
-    .map((segment) => pyStrip(segment))
+    .map((segment) => stripUnicodeSpace(segment))
     .filter((segment) => segment !== "");
 }
