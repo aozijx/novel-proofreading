@@ -1,4 +1,5 @@
 // 在样式和业务组件之前确定主题，避免首次渲染闪烁
+// 保持纯 JS：Vite 的 inlineBootstraps 插件按原文内联进 HTML，不经过 TypeScript 编译
 (function () {
   try {
     var saved = localStorage.getItem("proofread:theme");

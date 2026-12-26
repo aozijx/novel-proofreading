@@ -94,9 +94,9 @@ export default defineConfig({
     // 启动时预热两个页面入口，首次打开少等模块转换
     warmup: {
       clientFiles: [
-        resolve(webRoot, "review/app.js"),
-        resolve(webRoot, "reader/app.js"),
-        resolve(webRoot, "shared/templates.js"),
+        resolve(webRoot, "review/app.ts"),
+        resolve(webRoot, "reader/app.ts"),
+        resolve(webRoot, "shared/templates.ts"),
       ],
     },
   },

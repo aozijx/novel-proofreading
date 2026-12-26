@@ -8,19 +8,22 @@
 
 | 目录 | 内容 |
 |---|---|
-| 入口 | `index.html`（审阅）与 `reader/index.html`（阅读）各一个 Vite 多页入口 |
-| `components/navigation/` | 导航模板 `nav.html`、元素实现与样式 `nav.js` / `nav.css`；页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素 |
+| 入口 | `index.html`（审阅）与 `reader/index.html`（阅读）各一个 Vite 多页入口，模块脚本指向 `review/app.ts` / `reader/app.ts` |
+| `types.ts` | 共享数据类型：与 `dist/data` 的 JSON 契约对应（书目、索引、事件、章节分片、阅读设置、自定义元素接口），只列前端实际读取的字段 |
+| `components/navigation/` | 导航模板 `nav.html`、元素实现与样式 `nav.ts` / `nav.css`；页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素 |
 | `components/sensitive-gate/` | 敏感确认弹窗 |
 | `components/` | 共享展示组件：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）；`app-header`（两页页头，阅读模式下把阅读工具条渲染到书头右侧） |
-| `shared/` | 基础能力：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.js`（逐字 diff）、`theme.js`（主题）、`theme-bootstrap.js`（首屏主题预置）、`reader-bootstrap.js`（首屏阅读设置预置）、`templates.js`（组件模板加载：模板 HTML 用 Vite `?raw` 导入后解析，页面已内嵌时直接复用 DOM） |
-| `core/` | 数据与通用业务能力：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询） |
-| `review/` | 审阅侧：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.js`、`shared.js`、`api.js` |
-| `reader/` | 阅读侧：`app.js`（只启动）、`controller.js`（路由加载、交互与页头标题随滚动切换）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`（阅读侧栏、排版设置与专注模式） |
+| `shared/` | 基础能力：`dom.ts`（建节点、查询、清空、公共小件）、`format.ts`（计数、截断、空值）、`labels.ts`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.ts`（逐字 diff）、`theme.ts`（主题）、`theme-bootstrap.js`（首屏主题预置）、`reader-bootstrap.js`（首屏阅读设置预置）、`templates.ts`（组件模板加载：模板 HTML 用 Vite `?raw` 导入后解析，页面已内嵌时直接复用 DOM） |
+| `core/` | 数据与通用业务能力：`data-client.ts`（取数与缓存）、`route.ts`（hash 路由解析）、`catalog.ts`（书目入口）、`event-model.ts`（事件的只读字段语义）、`book-model.ts`（卷章查询） |
+| `review/` | 审阅侧：`app.ts`（只启动）、`controller.ts`（路由加载、交互绑定、构建版本轮询）、`render.ts`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.ts`、`shared.ts`、`api.ts` |
+| `reader/` | 阅读侧：`app.ts`（只启动）、`controller.ts`（路由加载、交互与页头标题随滚动切换）、`store.ts`（状态与公共小件）、`chapter.ts`、`content.ts`、`events.ts`、`inspector.ts`、`panels.ts`（阅读侧栏、排版设置与专注模式） |
 | `styles/` | `tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`toolbar.css`（共享工具栏：页头阅读工具条、排版设置下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏、纠错栏与排版设置视图） |
 
 ## 构建与开发
 
+- **TypeScript**：`web/` 下模块统一用 `.ts`，`tsconfig.json` 开启 `strict`、`noEmit`、`moduleResolution: "Bundler"`，只做类型检查、不产出文件。源码里的 import 仍写 `.js` 后缀，由 Vite 解析到同名 `.ts`；类型导入用 `import type`。`web/types.ts` 是跨模块共享的数据契约，`npm run typecheck`（`tsc --noEmit`）已包含在 `npm run build` 里。首屏 bootstrap 两个文件保持纯 JS：Vite 插件按原文内联进 HTML，不经过 TS 编译。
 - **Vite 管前端**：`vite.config.js` 以 `web/` 为根，两个 HTML 入口构建到 `dist/`，资源用相对 `base: "./"`，部署在任意子路径下都能加载。组件模板通过 `import ... from "./index.html?raw"` 内联进脚本，不依赖额外的静态 HTML 请求；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏。构建产物只含 `dist/index.html`、`dist/reader/index.html` 与 `dist/assets/`。
+- **单页导出**：`python engine/cli.py page` 通过 `scripts/bundle_single_page.mjs` 调用 Vite，把审阅页入口打成单文件脚本再内联进 HTML；数据仍由 Python 以 gzip + base85 内嵌。
 - **Python 管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
 - **数据路径**：前端用相对路径请求 `data/books.json` 与分片（阅读页在 `reader/` 下用 `../data/...`），与子路径部署兼容；`books.json` 里的 `data_path` 为 `data/<slug>/index.json`。
 - **开发服务器**：`npm run dev` 启动 Vite（默认端口 5173，自动打开浏览器，并预热两个页面入口），`/data/*` 由配置里的中间件映射到 `dist/data/*`（先执行一次 `npm run build:data`）；`npm run preview` 在 4173 端口预览完整 `dist/`，同样自动打开浏览器。

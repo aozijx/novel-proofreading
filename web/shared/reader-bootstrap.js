@@ -1,4 +1,5 @@
 // 阅读设置预置：在样式与业务模块加载前读取本地设置，避免正文先按默认字号/配色渲染再跳变
+// 保持纯 JS：Vite 的 inlineBootstraps 插件按原文内联进 HTML，不经过 TypeScript 编译
 (function () {
   try {
     var raw = localStorage.getItem("proofread:reader-settings");

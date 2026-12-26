@@ -2,7 +2,7 @@
 """把 web/ 打成单个自包含 HTML：CSS/JS 内联，构建产物 data/ 下的 JSON 压缩后塞进页面。
 
 用途：本地没有 HTTP 服务、或者要发一个可以点的链接时，一个文件就能跑。
-模块按依赖顺序拼成一段 module 脚本；fetch 被改写成先查内嵌数据表。
+审阅页模块由 Vite 打成单文件脚本（scripts/bundle_single_page.mjs），fetch 被改写成先查内嵌数据表。
 
 数据表用 gzip 压缩后内嵌，页面自己用 DecompressionStream 解开：
 正文是两百多万字，不压的话单文件二十多 MB，压完只有几 MB。
@@ -20,6 +20,7 @@ import base64
 import gzip
 import json
 import re
+import subprocess
 
 from ..config import get
 from ..lib.paths import DATA, OUT as BUILD_OUT, WEB
@@ -29,72 +30,21 @@ ROOT = Path(__file__).resolve().parents[2]
 # base85 字母表：可打印 ASCII 去掉 < > & " ' ` \ /，85 个字符，够用且塞进 HTML 不用转义
 ALPHABET = "".join(c for c in map(chr, range(33, 127)) if c not in '<>&"\'`\\/')[:85]
 
-MODULE_ORDER = [
-    "shared/dom.js",
-    "shared/format.js",
-    "shared/labels.js",
-    "shared/theme.js",
-    "shared/diff.js",
-    "shared/templates.js",
-    "components/app-header/index.js",
-    "core/event-model.js",
-    "core/route.js",
-    "core/data-client.js",
-    "core/book-model.js",
-    "components/navigation/nav.js",
-    "components/diff-view/index.js",
-    "components/context-view/index.js",
-    "components/reference-view/index.js",
-    "components/sensitive-gate/index.js",
-    "review/state.js",
-    "review/shared.js",
-    "review/api.js",
-    "review/detail/panels.js",
-    "review/detail/index.js",
-    "review/render.js",
-    "review/controller.js",
-    "review/app.js",
-]
 
-
-RAW_HTML_IMPORT = re.compile(r'^import\s+(\w+)\s+from\s+"([^"]+\.html)\?raw";?\s*$', re.M)
-
-
-def inline_raw_html_imports(source: str, base: Path) -> str:
-    """单页版把 `import x from "./x.html?raw"` 还原成字符串常量，模板已内嵌在页面里。"""
-    def replace(match: re.Match[str]) -> str:
-        name, relative = match.groups()
-        html = (base / relative).read_text(encoding="utf-8")
-        return f"const {name} = {json.dumps(html, ensure_ascii=False)};"
-    return RAW_HTML_IMPORT.sub(replace, source)
-
-
-def strip_module_source(source: str) -> str:
-    lines = source.splitlines()
-    kept: list[str] = []
-    skipping_import = False
-    skipping_export_block = False
-    for line in lines:
-        stripped = line.strip()
-        if skipping_import:
-            if re.search(r'from\s+"[^"]+";?\s*$', stripped):
-                skipping_import = False
-            continue
-        if skipping_export_block:
-            if stripped.startswith("};"):
-                skipping_export_block = False
-            continue
-        if stripped.startswith("import "):
-            if not re.search(r'from\s+"[^"]+";?\s*$', stripped) and not re.search(r'^import\s+"[^"]+";?$', stripped):
-                skipping_import = True
-            continue
-        if stripped.startswith("export {"):
-            if not stripped.endswith("};"):
-                skipping_export_block = True
-            continue
-        stripped = re.sub(r"^export (async function|function|const|let|class) ", r"\1 ", stripped)
-        kept.append(stripped)
-    return "\n".join(kept)
+def bundle_review_script() -> str:
+    """用 Node + Vite 把审阅页入口打成单文件脚本：TS、?raw 模板与模块合并都交给 Vite。"""
+    bundler = ROOT / "scripts" / "bundle_single_page.mjs"
+    completed = subprocess.run(
+        ["node", str(bundler)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if completed.returncode != 0:
+        detail = (completed.stderr or completed.stdout).strip()
+        raise SystemExit(f"单页导出失败：{detail}")
+    return completed.stdout.replace("</script", "<\\/script")
 
 
 def base85_encode(data: bytes) -> str:
@@ -157,16 +107,13 @@ def main(argv: list[str] | None = None) -> int:
     html = re.sub(r'\s*<link rel="stylesheet"[^>]*>', "", html)
     html = re.sub(r'\s*<link rel="preload" as="style"[^>]*>', "", html)
     html = re.sub(r"\s*<noscript><link[^>]*></noscript>", "", html)
-    # index.html 里还有一条 <script type="module" src="review/app.js">：单页版把模块内联了，
+    # index.html 里还有一条 <script type="module" src="review/app.ts">：单页版把模块内联了，
     # 这条留着会去请求一个不存在的模块目录，file:// 下直接报 CORS，http 下是 404
     html = re.sub(r'\s*<script[^>]*\bsrc="[^"]*"[^>]*></script>', "", html)
     bootstrap = (WEB / "shared/theme-bootstrap.js").read_text(encoding="utf-8")
     html = html.replace("</head>", f"<script>\n{bootstrap}\n</script>\n<style>\n{css}\n</style>\n</head>", 1)
 
-    scripts = "\n\n".join(
-        strip_module_source(inline_raw_html_imports((WEB / name).read_text(encoding="utf-8"), (WEB / name).parent))
-        for name in MODULE_ORDER
-    )
+    scripts = bundle_review_script()
     component_templates = "\n".join(path.read_text(encoding="utf-8") for path in (
         WEB / "components" / "app-header" / "index.html",
         WEB / "components" / "navigation" / "nav.html",

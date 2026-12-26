@@ -25,8 +25,9 @@
 │                         #   lib/（共享库）、build/（构建与单页）
 │                         #   check/（校验）、ops/（定位、复核、对照）、schemas/
 ├── scripts/              # 外部边界：fetch_qidian、gbk_to_utf8、merge_source、export_crlf
-├── web/                  # 前端源码（Vite 根）：审阅页 index.html、阅读页 reader/index.html、组件与样式
-├── package.json          # npm 命令：dev / build:web / build:data / build / check / preview
+├── web/                  # 前端源码（Vite 根，TypeScript）：审阅页 index.html、阅读页 reader/index.html、组件与样式
+├── package.json          # npm 命令：dev / typecheck / build:web / build:data / build / check / preview
+├── tsconfig.json         # TypeScript 严格模式配置（只做类型检查，不产出文件）
 ├── vite.config.js        # 前端构建配置：多页入口、输出 dist/、开发期映射 dist/data
 ├── dist/                 # 构建产物（不入库）：Vite 前端 + Python 数据
 └── <书名>/
@@ -106,7 +107,7 @@ python3 engine/cli.py check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，�
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/reference/data-model.md`。
 
-**环境要求**：Python 3.12+（构建与校验需要 `jsonschema`，封面缩放可选 `Pillow`）；Node.js 24+（`>=24`）与 npm（Vite 前端构建）。首次安装：
+**环境要求**：Python 3.12+（构建与校验需要 `jsonschema`，封面缩放可选 `Pillow`）；Node.js 24+（`>=24`）与 npm（TypeScript 类型检查与 Vite 前端构建）。首次安装：
 
 ```bash
 python -m pip install jsonschema Pillow   # Windows 用 python，macOS/Linux 可用 python3
@@ -120,7 +121,8 @@ npm 脚本里调用的命令名是 `python`，需指向已安装上述依赖的�
 ```bash
 npm run build:data   # Python 生成书籍数据到 dist/data/（前端文件保持不动）
 npm run build:web    # Vite 构建前端到 dist/（会清空 dist/）
-npm run build        # 依次执行 build:web、build:data，得到完整站点
+npm run typecheck    # tsc --noEmit，按 web/types.ts 校验前端类型
+npm run build        # 依次执行 typecheck、build:web、build:data，得到完整站点
 npm run dev          # Vite 开发服务器（自动打开浏览器）；/data 由中间件映射到 dist/data
 npm run preview      # 预览 dist/ 完整产物（自动打开浏览器）
 npm run check        # 等价于 python engine/cli.py check all
@@ -137,7 +139,7 @@ python engine/cli.py check all --out public
 
 各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
 
-`web/` 是前端源码（HTML/CSS/JS），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。Python 只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
+`web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS。Python 只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
 
 完整构建后把 `dist/` 当站点根就能打开审阅台：
 

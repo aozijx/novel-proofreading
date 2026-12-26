@@ -7,11 +7,13 @@
     "dev": "vite",
     "build:web": "vite build",
     "build:data": "python engine/cli.py build",
-    "build": "npm run build:web && npm run build:data",
+    "build": "npm run typecheck && npm run build:web && npm run build:data",
+    "typecheck": "tsc --noEmit",
     "check": "python engine/cli.py check all",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },
   "engines": {

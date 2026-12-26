@@ -17,6 +17,8 @@
 | `dist/` 只有页面没有 `data/` | `npm run build:web` 会清空 `dist/`，之后未重建数据 | 执行 `npm run build`（前端 + 数据）或单独补 `npm run build:data` |
 | `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据，或 `dist/data/` 被清空 | 先执行 `npm run build:data`，再刷新页面 |
 | `npm run build:data` 报 `No module named jsonschema` | 当前 `python` 未安装构建依赖 | 执行 `python -m pip install jsonschema Pillow`，或确认 npm 脚本使用的 Python 环境 |
+| `npm run build` 在 `tsc --noEmit` 阶段报类型错误 | 前端模块与 `web/types.ts` 或 DOM 类型不符 | 按报错文件修正；可单独执行 `npm run typecheck` 复现 |
+| `engine/cli.py page` 报找不到 `node` 或打包失败 | 单页导出经 Vite 打包审阅页脚本 | 确认 Node.js 24+ 已安装且在 PATH 上，并先执行 `npm install` |
 
 ## 事件 ID 与重铸
 

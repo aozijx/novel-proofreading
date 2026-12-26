@@ -92,7 +92,7 @@ npm run check
 ## 6. 发布
 
 ```bash
-npm run build      # Vite 构建前端 → Python 生成数据到 dist/data/
+npm run build      # tsc 类型检查 → Vite 构建前端 → Python 生成数据到 dist/data/
 npm run check      # 三表 + 编码换行 + 产物 + 前端 + 不变量
 npm run preview    # 本地预览完整产物
 ```

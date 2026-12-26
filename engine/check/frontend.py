@@ -35,7 +35,7 @@ def validate_js_imports(web_dir: Path) -> list[str]:
     errors: list[str] = []
     module_paths = []
     for folder in ("review", "reader", "shared", "core", "components"):
-        module_paths.extend((web_dir / folder).rglob("*.js"))
+        module_paths.extend((web_dir / folder).rglob("*.ts"))
     modules = {path.relative_to(web_dir).as_posix(): path.read_text(encoding="utf-8") for path in sorted(module_paths)}
     if not modules:
         return ["web 下没有脚本"]
@@ -113,18 +113,19 @@ def validate_web(web_dir: Path) -> list[str]:
             errors.append(f"{relative}: 缺少 theme-color，移动端浏览器配色会脱节")
 
     for required in (
-        "review/app.js", "review/render.js", "review/shared.js", "review/state.js", "review/api.js",
-        "review/app.js", "review/controller.js", "review/detail/index.js",
-        "reader/app.js", "reader/controller.js", "styles/tokens.css", "styles/base.css",
+        "types.ts",
+        "review/app.ts", "review/render.ts", "review/shared.ts", "review/state.ts", "review/api.ts",
+        "review/controller.ts", "review/detail/index.ts", "review/detail/panels.ts",
+        "reader/app.ts", "reader/controller.ts", "styles/tokens.css", "styles/base.css",
         "styles/layout.css", "styles/review.css", "styles/reader.css", "styles/reader-panels.css",
         "styles/toolbar.css",
-        "shared/dom.js", "shared/labels.js",
-        "shared/diff.js", "shared/theme.js", "shared/theme-bootstrap.js", "shared/reader-bootstrap.js", "shared/format.js", "shared/templates.js",
-        "components/app-header/index.js", "components/app-header/index.html",
-        "core/data-client.js", "core/route.js", "core/event-model.js", "core/catalog.js", "core/book-model.js",
-        "components/navigation/nav.js", "components/navigation/nav.html", "components/navigation/nav.css",
-        "components/sensitive-gate/index.js", "components/sensitive-gate/index.html",
-        "components/diff-view/index.js", "components/context-view/index.js", "components/reference-view/index.js",
+        "shared/dom.ts", "shared/labels.ts",
+        "shared/diff.ts", "shared/theme.ts", "shared/theme-bootstrap.js", "shared/reader-bootstrap.js", "shared/format.ts", "shared/templates.ts",
+        "components/app-header/index.ts", "components/app-header/index.html",
+        "core/data-client.ts", "core/route.ts", "core/event-model.ts", "core/catalog.ts", "core/book-model.ts",
+        "components/navigation/nav.ts", "components/navigation/nav.html", "components/navigation/nav.css",
+        "components/sensitive-gate/index.ts", "components/sensitive-gate/index.html",
+        "components/diff-view/index.ts", "components/context-view/index.ts", "components/reference-view/index.ts",
     ):
         if not (web_dir / required).is_file():
             errors.append(f"缺少脚本：{required}")

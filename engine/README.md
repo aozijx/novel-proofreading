@@ -56,7 +56,7 @@ engine/
 │   ├── inputs.py           #   构建输入：book.json、正文、三表读取与章节对齐
 │   ├── payload.py          #   产物排版：统计、章分片、索引、清单、封面
 │   ├── assemble.py         #   构建编排：输入 → 定位 → 排盘 → 临时目录校验 → 同步 data/ → 书目入口
-│   └── single_page.py      # 单页导出：web/ → 一个自包含 HTML（数据 gzip + base85 内嵌）
+│   └── single_page.py      # 单页导出：web/ → 一个自包含 HTML（Vite 打包脚本 + 数据 gzip/base85 内嵌）
 ├── check/
 │   ├── tables.py           # 三表自身：表头、ID、引用、重复、状态机
 │   ├── products.py         # 产物：manifest/index/章节分片/事件 Schema/定位一致性 + 前端
@@ -71,7 +71,7 @@ engine/
     └── event.py            # 铸事件 ID / 加事件 / 整表重铸
 ```
 
-依赖：Python 3.12+、`jsonschema`（构建与校验必需）、`jieba`（仅 `trim` 使用）、`Pillow`（可选，未安装时跳过封面缩放，直接复制）。前端构建另需 Node.js 24+（`>=24`）与 npm（`npm install` 安装 Vite）；环境要求与命令见根 [README.md](../README.md) 与 [docs/guide/cli.md](../docs/guide/cli.md)。
+依赖：Python 3.12+、`jsonschema`（构建与校验必需）、`jieba`（仅 `trim` 使用）、`Pillow`（可选，未安装时跳过封面缩放，直接复制）。前端构建另需 Node.js 24+（`>=24`）与 npm（`npm install` 安装 TypeScript 与 Vite）；单页导出也会调用 `scripts/bundle_single_page.mjs` 经 Vite 打包脚本。环境要求与命令见根 [README.md](../README.md) 与 [docs/guide/cli.md](../docs/guide/cli.md)。
 
 ## 代码文档约定
 

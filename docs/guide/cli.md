@@ -2,7 +2,7 @@
 
 所有动仓库内数据的命令都从 `engine/cli.py` 进。`scripts/` 下的外部脚本另见 [scripts.md](scripts.md)。
 
-整站流程由根目录 npm scripts 编排：`npm run build`（Vite 前端 + Python 数据）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）、`npm run check`（等价 `check all`）。本文件记录 `engine/cli.py` 各子命令与参数。
+整站流程由根目录 npm scripts 编排：`npm run build`（TypeScript 类型检查 + Vite 前端 + Python 数据）、`npm run typecheck`（只做类型检查）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）、`npm run check`（等价 `check all`）。本文件记录 `engine/cli.py` 各子命令与参数。
 
 ```bash
 python3 engine/cli.py <命令> [...参数]
@@ -43,7 +43,7 @@ PROOF_CONFIG=/tmp/proof.json python3 engine/cli.py scan 夜明珠 --path <ocr目
 | `check products [书]` | 只查产物与前端 | `dist/data/`、`book.json` | 无 |
 | `check invariants` | 只查产物不变量 | `dist/data/` | 无 |
 | `check hygiene` | 只查编码与换行 | 全仓库文本 | `--fix-eol` 时改换行 |
-| `page` | 导出单页 HTML | `web/`、`dist/data/` | `dist/reviewer.html` |
+| `page` | 导出单页 HTML（需 Node.js，经 Vite 打包审阅页脚本） | `web/`、`dist/data/` | `dist/reviewer.html` |
 | `locate 书 事件` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
 | `review 书` | 句级复核 | 三表 + 正文 | `-o` 时写 CSV |
 | `scan 书 --path 路径` | 与 OCR 对照 | `events.csv` + OCR 文本 | `--apply` 时写 `events.csv` |
@@ -65,7 +65,7 @@ python3 engine/cli.py build --out public   # 数据输出到 public/data/（前�
 | `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录（相对仓库根）。只写 `<out>/data/`，不清空前端产物 |
 | `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台不展示这些章节，穷鬼一书可节省约 3.8 MB |
 
-Python 只管数据：前端源码 `web/` 由 Vite 构建到 `dist/`（`npm run build:web`，会先清空 `dist/`）；`npm run build` 依次执行前端与数据构建。数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
+Python 只管数据：前端源码 `web/` 由 Vite 构建到 `dist/`（`npm run build:web`，会先清空 `dist/`）；`npm run build` 依次执行 TypeScript 类型检查、前端与数据构建。数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
 
 用 `--out` 换数据目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`、`check invariants --out public`（`invariants --build` 会把 `--out` 传给构建）。
 
@@ -97,7 +97,7 @@ python3 engine/cli.py check hygiene --path 夜明珠 --fix-eol
 |---|---|---|
 | `-o, --out` | `config.paths.page`（`dist/reviewer.html`） | 输出路径（相对仓库根） |
 
-数据用 gzip + base85 内嵌，可直接用浏览器打开，不依赖本地服务器。
+数据用 gzip + base85 内嵌，可直接用浏览器打开，不依赖本地服务器。审阅页的 TypeScript 模块由 `scripts/bundle_single_page.mjs` 调用 Vite 打成单文件脚本后内联，因此该命令需要 `node` 在 PATH 上（Node.js 24+）。
 
 ## `locate`
 
