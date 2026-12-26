@@ -44,9 +44,8 @@ def sentence_at(text: str, at: int) -> str:
 
 
 def load_reference(book_dir: Path) -> str:
-    """来源原句：穷鬼用起点原文，夜明珠用校对清单里的上下文。
+    """来源原句：起点正文不入库（见 reference/qidian/README.md），按三级取。
 
-    起点正文不入库（见 reference/qidian/README.md），所以按三级取：
     ① 逐章 txt（现场抓过就有）→ ② 合成出来的 `merged.txt` → ③ 两者都没有就提示先抓，
     不静默当成「来源无对照」——那会把「没抓」误判成「起点没这句」。
     """
@@ -56,11 +55,6 @@ def load_reference(book_dir: Path) -> str:
     merged = book_dir / "reference" / "qidian" / "merged.txt"
     if not parts and merged.exists():
         parts.append(merged.read_text(encoding="utf-8", errors="ignore"))
-    if not parts:
-        list_path = book_dir / "reference" / "proofing-list.csv"
-        if list_path.exists():
-            for row in read_csv(list_path):
-                parts.append(row.get("上下文", ""))
     if not parts and (book_dir / "reference" / "qidian" / "index.csv").exists():
         raise SystemExit(
             f"{book_dir.name}：起点原文不在仓库里。先跑\n"
@@ -70,9 +64,9 @@ def load_reference(book_dir: Path) -> str:
 
 
 def verdict_of(status: str, sentence: str, reference: str) -> str:
-    """台账口径优先；没有口径时才看本地句是否原样出现在参照正文里。"""
+    """台账口径优先：reference_status 是人对照来源写下的结论，有口径就照它判。"""
     mapped = VERDICT_BY_STATUS.get(status)
-    if mapped and (reference or mapped == "来源无对照"):
+    if mapped:
         return mapped
     if sentence and sentence in reference:
         return "与来源一致"
