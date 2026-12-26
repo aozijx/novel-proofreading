@@ -37,7 +37,8 @@ export function renderDetail() {
   header.append(element("p", "detail-description", hidden
     ? "此事件包含敏感内容，原文、上下文与处理说明已默认隐藏。"
     : event.problem.description || "未记录修改理由。"));
-  const tagsText = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
+  // 缺省语义：新产物不再输出空 tags 数组，读方按空补
+  const tagsText = (event.problem.tags || []).filter((tag) => tag !== "保留" && tag !== "敏感保留");
   if (tagsText.length) {
     const tags = element("div", "detail-tags");
     for (const tag of tagsText) tags.append(element("span", "tag", tag));
