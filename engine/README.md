@@ -37,7 +37,7 @@ engine/
 ├── config.py               # 集中默认值：阈值、显示条数、产物路径、来源别名
 ├── README.md               # 本文件
 ├── category_map.json       # 校对类型词表（primary 9 类 / secondary 85 类，二级归属唯一）
-├── schemas/                # book.schema.json、event.schema.json
+├── schemas/                # JSON 产物 schema + CSV 行模型/结构校验
 ├── lib/                    # 共享库：无命令行，只被 build / check / ops 调用
 │   ├── const.py            #   字段清单、状态→依据映射、章卷正则、PARA_BREAK
 │   ├── paths.py            #   仓库根、产物目录、书目录枚举与 slug/目录名解析
