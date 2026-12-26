@@ -10,6 +10,7 @@ from ..lib.buildmeta import BUILD_VERSION
 from ..lib.const import SCHEMA_VERSION
 from ..lib.cover import cover_text_of, find_cover
 from ..lib.io import write_cover_webp, write_json
+from ..lib.reference import sources_of
 from ..lib.text import line_gaps
 
 
@@ -41,34 +42,41 @@ def build_stats(
 def write_volumes(
     temp_dir: Path, book: dict[str, Any], volumes: list[dict[str, Any]], only_with_events: bool
 ) -> list[dict[str, Any]]:
-    """每章一个分片，再按卷汇总章节引用；返回 index 用的卷目录。"""
+    """每章拆两份：volumes/ 放章元数据 + 事件，texts/ 放正文段落。
+
+    审阅页只需要事件，阅读页才要正文；两边各自按需取，不再把整章正文塞进事件列表。
+    返回 index 用的卷目录（章节引用带 events_file 与 text_file）。
+    """
     volume_refs = []
     for volume in volumes:
         chapter_refs = []
         for chapter in volume["chapters"]:
-            relative_file = f"volumes/{volume['id']}/{chapter['id']}.json"
+            events_file = f"volumes/{volume['id']}/{chapter['id']}.json"
+            text_file = f"texts/{volume['id']}/{chapter['id']}.json"
             payload = {
-                "schema_version": SCHEMA_VERSION,
-                "book_slug": book["slug"],
                 "chapter": {
                     **{key: chapter[key] for key in ("id", "title", "volume_id", "source_line")},
                     "paragraph_count": len(chapter["paragraphs"]),
                     "line_gaps": line_gaps(chapter),
                 },
-                "paragraphs": [] if only_with_events and not chapter["events"] else [
-                    {"pid": paragraph["pid"], "text": paragraph["text"]}
-                    for paragraph in chapter["paragraphs"]
-                ],
                 "events": sorted(
                     chapter["events"],
                     key=lambda event: ((event["location"].get("span") or [10**9, 0])[0], event["eid"]),
                 ),
             }
-            write_json(temp_dir / relative_file, payload)
+            write_json(temp_dir / events_file, payload)
+            write_json(temp_dir / text_file, {
+                "chapter_id": chapter["id"],
+                "paragraphs": [] if only_with_events and not chapter["events"] else [
+                    {"pid": paragraph["pid"], "text": paragraph["text"]}
+                    for paragraph in chapter["paragraphs"]
+                ],
+            })
             chapter_refs.append({
                 "id": chapter["id"],
                 "title": chapter["title"],
-                "file": relative_file,
+                "file": events_file,
+                "text_file": text_file,
                 "event_count": len(chapter["events"]),
             })
         volume_refs.append({
@@ -99,6 +107,8 @@ def write_index(
         "schema_version": SCHEMA_VERSION,
         "data_version": data_version,
         "book": book_metadata,
+        # 参照来源字典放书级：事件只留 reference_source_id，label/official 由前端查这张表
+        "reference_sources": sources_of(book),
         "volumes": volume_refs,
         "stats": stats,
         "unassigned_events": sorted(unassigned, key=lambda event: event["eid"]),

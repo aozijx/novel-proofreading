@@ -59,8 +59,21 @@ async function loadRoute({ silent = false } = {}) {
     if (route.unassigned) {
       events = index.unassigned_events || [];
     } else if (chapterReference) {
+      // 审阅页只取事件分片（volumes/），正文分片（texts/）不再随章下载
       chapterData = await fetchJSON(`${dataBase}${chapterReference.file}?${cacheTag}`);
       events = chapterData.events || [];
+      // 正文上下文按需取：选中的事件有定位（located）才去拿本段正文，没事件或全未定位就不取
+      const candidate = route.eventId
+        ? events.find((item) => item.eid === route.eventId)
+        : events[0];
+      if (candidate?.location?.status === "located" && chapterReference.text_file) {
+        try {
+          chapterData.text = await fetchJSON(`${dataBase}${chapterReference.text_file}?${cacheTag}`);
+        } catch {
+          // 正文只是上下文展示：拿不到就按无段落渲染，不影响事件列表与审阅
+          chapterData.text = null;
+        }
+      }
     }
 
     const event = route.eventId

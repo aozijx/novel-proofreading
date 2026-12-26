@@ -1,5 +1,5 @@
 // 阅读页 · 纠错详情与正文定位
-import { ACTION_LABELS, basisLabel } from "../shared/labels.js";
+import { ACTION_LABELS, basisLabel, referenceSourceOf } from "../shared/labels.js";
 import { clear, element } from "../shared/dom.js";
 import { categoryLabel } from "../core/event-model.js";
 import { renderDiffView } from "../components/diff-view/index.js";
@@ -42,12 +42,13 @@ export function renderInspector() {
     : event.problem.description || "未记录修改理由。"));
 
   if (typeof event.reference_text === "string" && event.reference_text && !hidden) {
+    const source = referenceSourceOf(event, state.index?.reference_sources);
     dom.inspector.append(renderReferenceView({
       text: event.reference_text,
-      label: event.reference_label,
+      label: source?.label || "",
       sourceId: event.reference_source_id,
-      official: event.reference_official,
-      basis: basisLabel(event),
+      official: source?.official || false,
+      basis: basisLabel(event, state.index?.reference_sources),
       compact: true,
     }));
   }

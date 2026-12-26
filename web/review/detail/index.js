@@ -1,6 +1,7 @@
 // 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
 import { state, dom, basisLabel } from "../state.js";
 import { element, clear } from "../../shared/dom.js";
+import { referenceSourceOf } from "../../shared/labels.js";
 import { isSensitiveHidden, showEmpty } from "../shared.js";
 import { eventTitle } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view/index.js";
@@ -54,19 +55,20 @@ export function renderDetail() {
     }),
     renderContextView({
       location: event.location,
-      paragraphs: state.chapterData?.paragraphs || [],
+      paragraphs: state.chapterData?.text?.paragraphs || state.chapterData?.paragraphs || [],
       chapter: state.chapterData?.chapter || null,
       hidden,
     }),
   );
   // 参照原文保持原样：段首全角缩进、开头省略号都是证据，不做 trim
   if (typeof event.reference_text === "string" && event.reference_text !== "") {
+    const source = referenceSourceOf(event, state.index?.reference_sources);
     dom.eventDetail.append(renderReferenceView({
       text: event.reference_text,
-      label: event.reference_label,
+      label: source?.label || "",
       sourceId: event.reference_source_id,
-      official: event.reference_official,
-      basis: basisLabel(event),
+      official: source?.official || false,
+      basis: basisLabel(event, state.index?.reference_sources),
       hidden,
     }));
   }

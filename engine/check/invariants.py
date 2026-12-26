@@ -53,9 +53,19 @@ def check_book(slug: str, data_root: Path, checker: Checker) -> dict[str, int]:
     for volume in index["volumes"]:
         for chapter_ref in volume["chapters"]:
             chapter_payload = read_json(book_dir / chapter_ref["file"])
+            text_payload = read_json(book_dir / chapter_ref["text_file"])
             # 有事件的章必须带正文（详情里的「正文上下文」全靠它）；空事件章可以只留章节信息
-            if chapter_payload["events"] and not chapter_payload["paragraphs"]:
+            if chapter_payload["events"] and not text_payload["paragraphs"]:
                 checker.check(False, f"{slug}: {chapter_ref['id']} 有事件却没有正文段落")
+            # 正文单独成片后章节引用必须同时给出两个文件；事件分片里不许再藏 paragraphs
+            checker.check(
+                "text_file" in chapter_ref and "file" in chapter_ref,
+                f"{slug}: {chapter_ref['id']} 的章节引用缺少 file 或 text_file",
+            )
+            checker.check(
+                "paragraphs" not in chapter_payload,
+                f"{slug}: {chapter_ref['id']} 的事件分片里混进了 paragraphs（正文应只在 texts/ 分片）",
+            )
 
             checker.check("paragraph_count" not in chapter_ref, f"{slug}: {chapter_ref['id']} 又带上了没人读的 paragraph_count")
 
@@ -66,7 +76,8 @@ def check_book(slug: str, data_root: Path, checker: Checker) -> dict[str, int]:
     for volume in index["volumes"]:
         for chapter_ref in volume["chapters"]:
             chapter = read_json(book_dir / chapter_ref["file"])
-            paragraphs = {paragraph["pid"]: paragraph["text"] for paragraph in chapter["paragraphs"]}
+            text = read_json(book_dir / chapter_ref["text_file"])
+            paragraphs = {paragraph["pid"]: paragraph["text"] for paragraph in text["paragraphs"]}
             events.extend(chapter["events"])
             checker.check(
                 len(chapter["events"]) == chapter_ref["event_count"],

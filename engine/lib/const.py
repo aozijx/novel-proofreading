@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import re
 
-SCHEMA_VERSION = "3.0.0"
+SCHEMA_VERSION = "3.1.0"
 # 载荷契约的人为语义版本；构建工具自身的版本由内容算（见 lib.buildmeta.build_fingerprint）
+# 3.1.0：章分片拆为 volumes/（元数据+事件）与 texts/（正文），并启用缺省语义（字段省略）
 
 NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两"
 CHAPTER_RE = re.compile(rf"^(?:第[{NUMBER_CHARS}]+章|[{NUMBER_CHARS}]+章)(?:$|[：: 　])")

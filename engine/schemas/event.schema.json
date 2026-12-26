@@ -11,7 +11,6 @@
     "review",
     "execution",
     "reference_source_id",
-    "reference_label",
     "reference_text"
   ],
   "properties": {
@@ -69,7 +68,6 @@
     "source": {
       "type": "object",
       "required": [
-        "origin",
         "row"
       ],
       "properties": {
@@ -79,7 +77,8 @@
             "events.csv",
             "review_decisions.csv"
           ],
-          "description": "这条记录出自哪张表；目前全库都是 events.csv，决策表将来也能单独成条"
+          "default": "events.csv",
+          "description": "这条记录出自哪张表；缺省即 events.csv，决策表将来也能单独成条。JSON Schema 的 default 仅作文档，读方要自己补默认值"
         },
         "row": {
           "type": "integer",
@@ -92,7 +91,7 @@
         },
         "raw_type": {
           "type": "string",
-          "description": "类别原样拼法「一级·二级」，映射表改了也能追回原始标注"
+          "description": "历史字段：类别原样拼法「一级·二级」，与 problem.category 同构，构建不再输出；保留定义仅为读旧产物"
         }
       },
       "additionalProperties": false
@@ -147,7 +146,8 @@
         },
         "offset_unit": {
           "type": "string",
-          "description": "span 的单位。现在是码点，将来正文换 UTF-16 或转成字节偏移时，读的人不用猜"
+          "default": "unicode_codepoint",
+          "description": "span 的单位；缺省即 unicode_codepoint（码点），只有换单位时才写。default 仅作文档，读方按缺省处理"
         },
         "pid": {
           "type": [
@@ -244,7 +244,6 @@
       "type": "object",
       "required": [
         "category",
-        "tags",
         "description",
         "basis"
       ],
@@ -257,7 +256,8 @@
           "items": {
             "type": "string"
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "历史字段：新产物不再输出空数组；非空时仍保留"
         },
         "description": {
           "type": "string"
@@ -320,7 +320,8 @@
             "proofread",
             "author_revision"
           ],
-          "description": "改动来源：proofread 为本次校对；author_revision 为作者后来的改稿（改前文本只存在于旧稿）"
+          "default": "proofread",
+          "description": "改动来源；缺省即 proofread（本次校对），author_revision 为作者改稿"
         }
       },
       "additionalProperties": false
@@ -385,7 +386,6 @@
         "approval_status",
         "approval_by",
         "approval_at",
-        "compliance_note",
         "target_platform"
       ],
       "properties": {
@@ -436,7 +436,8 @@
           ]
         },
         "compliance_note": {
-          "type": "string"
+          "type": "string",
+          "description": "历史字段：旧产物里由 risk_level/visibility/target_platform 拼好的说明；新产物不再输出，前端按三字段生成"
         },
         "target_platform": {
           "type": "string",

@@ -79,10 +79,7 @@ def _check_reference(
     if source_id is not None:
         if source_id not in reference_sources:
             errors.append(f"{name}: 未配置的参照来源 {source_id}")
-        elif event.get("reference_label") != reference_sources[source_id]["label"]:
-            errors.append(f"{name}: reference_label 与来源配置不一致")
-        elif bool(event.get("reference_official")) != reference_sources[source_id]["official"]:
-            errors.append(f"{name}: reference_official 与来源配置不一致")
+        # 来源字典由 index.json 的 reference_sources 提供，事件只留 id；label/official 不再随事件输出
 
 
 def _check_span(
@@ -232,10 +229,14 @@ def _load_chapters(
     checker: EventChecker,
     errors: list[str],
 ) -> tuple[list[dict[str, Any]], set[str]]:
-    """按索引遍历章节分片，收集事件、校验章卷归属与失效分片。"""
+    """按索引遍历章节：volumes/ 取事件与章元数据，texts/ 取正文段落。
+
+    正文单独成片，按 text_file 读；事件校验仍需要本章段落，所以两份一起读进来对账。
+    """
     events: list[dict[str, Any]] = []
     chapter_ids: set[str] = set()
     expected_files: set[Path] = set()
+    expected_text_files: set[Path] = set()
     for volume_ref in index.get("volumes", []):
         volume_chapter_ids: set[str] = set()
         for chapter_ref in volume_ref.get("chapters", []):
@@ -245,14 +246,20 @@ def _load_chapters(
             chapter_ids.add(chapter_id)
             volume_chapter_ids.add(chapter_id)
             chapter_path = data_dir / chapter_ref["file"]
+            text_path = data_dir / chapter_ref["text_file"]
             expected_files.add(chapter_path.resolve())
+            expected_text_files.add(text_path.resolve())
             chapter = read_json(chapter_path)
+            text = read_json(text_path)
             if chapter["chapter"]["id"] != chapter_id or chapter["chapter"]["volume_id"] != volume_ref["id"]:
                 errors.append(f"{chapter_path}: 章节或卷 ID 不一致")
-            paragraphs = {paragraph["pid"]: paragraph["text"] for paragraph in chapter.get("paragraphs", [])}
-            if len(paragraphs) != len(chapter.get("paragraphs", [])):
-                errors.append(f"{chapter_path}: pid 重复")
-            order = {paragraph["pid"]: index for index, paragraph in enumerate(chapter.get("paragraphs", []))}
+            if text.get("chapter_id") != chapter_id:
+                errors.append(f"{text_path}: chapter_id 与章目录不一致")
+            paragraphs_list = text.get("paragraphs", [])
+            paragraphs = {paragraph["pid"]: paragraph["text"] for paragraph in paragraphs_list}
+            if len(paragraphs) != len(paragraphs_list):
+                errors.append(f"{text_path}: pid 重复")
+            order = {paragraph["pid"]: index for index, paragraph in enumerate(paragraphs_list)}
             for event in chapter.get("events", []):
                 events.append(event)
                 checker.check(event, paragraphs, f"{chapter_path} {event.get('eid')}", order)
@@ -260,7 +267,10 @@ def _load_chapters(
             errors.append(f"index.json 卷 {volume_ref['id']}: chapter_count 与章节数不一致")
     actual_files = {path.resolve() for path in data_dir.glob("volumes/*/ch*.json")}
     for path in sorted(actual_files - expected_files):
-        errors.append(f"失效或未被索引的章节分片：{path}")
+        errors.append(f"失效或未被索引的章节产物：{path}")
+    actual_texts = {path.resolve() for path in data_dir.glob("texts/*/ch*.json")}
+    for path in sorted(actual_texts - expected_text_files):
+        errors.append(f"失效或未被索引的正文分片：{path}")
     return events, chapter_ids
 
 

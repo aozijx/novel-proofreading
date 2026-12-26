@@ -132,7 +132,7 @@ function renderChapterHeader() {
   dom.chapterTitle.textContent = chapter.title;
   dom.chapterMeta.append(
     element("span", "", `${formatNumber(state.events.length)} 条事件`),
-    element("span", "", `${formatNumber(chapter.paragraph_count ?? paragraphs.length)} 段正文`),
+    element("span", "", `${formatNumber(chapter.paragraph_count ?? paragraphs?.length ?? 0)} 段正文`),
   );
 
   const chapters = state.volumes.flatMap((item) => item.chapters);
@@ -198,9 +198,10 @@ export function renderEventList() {
     }
 
     const footer = element("div", "event-item-footer");
-    const listTags = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
+    // 缺省语义：problem.tags 新产物不再输出空数组，读方按空补
+    const listTags = (event.problem.tags || []).filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
     const source = element("span", "event-source", listTags.join(" · "));
-    source.title = `来源：${event.source.origin} 第 ${event.source.row} 行`;
+    source.title = `来源：${event.source.origin || "events.csv"} 第 ${event.source.row} 行`;
     const markerText = event.compliance
       ? "敏感内容"
       : event.location.status === "unresolved"

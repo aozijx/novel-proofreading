@@ -2,23 +2,13 @@
 from __future__ import annotations
 
 from typing import Any
+import re
 
 from .const import BASIS_BY_STATUS
-from .reference import label_of, official_of
 
 def labels_of(category_map: dict[str, Any]) -> dict[str, dict[str, str]]:
     labels = category_map.get("labels") or {}
     return {"primary": labels.get("primary", {}), "secondary": labels.get("secondary", {})}
-
-
-def compliance_note(row: dict[str, str]) -> str:
-    """合规说明由可见范围、发布口径、风险等级拼出：不复制 description，也不写死一句话。"""
-    visibility = {"public": "可公开发布", "internal": "仅内部可见", "restricted": "限授权范围"}.get(
-        row["visibility"], "仅内部可见"
-    )
-    platform = {"original": "原始版本"}.get(row["target_platform"], row["target_platform"] or "原始版本")
-    risk = {"low": "低", "medium": "中", "high": "高", "critical": "极高"}.get(row["risk_level"], row["risk_level"])
-    return f"保留原文，{visibility}，发布口径为{platform}；风险{risk}。"
 
 
 def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, dict[str, str]]) -> dict[str, Any]:
@@ -34,16 +24,22 @@ def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, 
         before = row["anchor_text"]
     reference_text = row["reference_text"]
     reference_note = row["reference_note"]
+    # 标签只在非空时输出（缺省语义：空数组省略）；表里分隔符不统一（; / 、），统一拆开去重
+    tags = list(dict.fromkeys(
+        tag.strip() for tag in re.split(r"[;；、]", row.get("tags") or "") if tag.strip()
+    ))
     basis = BASIS_BY_STATUS.get(row["reference_status"], "uncertain")
+    # 缺省语义：pid/span/occurrence 缺省即 null；offset_unit 缺省即 unicode_codepoint，
+    # 具体字段只写非默认值，这里不再输出空值。
     location = {
         "chapter_id": row["chapter_id"],
-        "offset_unit": "unicode_codepoint",
         "pid": row["paragraph_id"] or None,
         "span": [int(row["start_offset"]), int(row["end_offset"])] if has_span else None,
         "status": "unassigned",
-        "occurrence": int(row["occurrence"]) if row["occurrence"] else None,
         "anchor": row["anchor_text"],
     }
+    if row["occurrence"]:
+        location["occurrence"] = int(row["occurrence"])
     compliance = None
     if row["risk_level"]:
         compliance = {
@@ -55,25 +51,26 @@ def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, 
             "approval_status": "pending",
             "approval_by": None,
             "approval_at": None,
-            "compliance_note": compliance_note(row),
         }
+    # 缺省语义：source.origin 缺省即 events.csv；raw_type 由 category 拼出不再输出；
+    # reference_label / reference_official 改由书级来源字典按 reference_source_id 查。
     return {
         "eid": row["event_id"],
-        "source": {"origin": "events.csv", "row": 0, "chapter": "", "raw_type": ""},
+        "source": {"row": 0, "chapter": ""},
         "location": location,
         "problem": {
             "category": {
                 "primary": labels["primary"].get(row["category"], row["category"]),
                 "secondary": labels["secondary"].get(row["subcategory"], row["subcategory"]),
             },
-            "tags": [tag for tag in row["tags"].split(";") if tag],
             "description": row["description"] or row["reason"],
             "basis": basis,
             "rule_source": row["rule_source"],
             "reference": reference_note or None,
+            **({"tags": tags} if tags else {}),
         },
         "change": {"action": row["action"], "before": before, "after": after,
-                   "origin": row.get("change_origin") or "proofread"},
+                   **({"origin": row["change_origin"]} if row.get("change_origin") and row["change_origin"] != "proofread" else {})},
         "review": {
             "status": decision["status"],
             "priority": decision["priority"] or "normal",
@@ -82,8 +79,6 @@ def make_event(row: dict[str, str], decision: dict[str, str], labels: dict[str, 
         "compliance": compliance,
         "conflict": None,
         "reference_source_id": row["reference_source"] or None,
-        "reference_label": "",
-        "reference_official": False,
         "reference_text": reference_text or None,
     }
 
@@ -107,15 +102,9 @@ def assemble_events(
         # 记录时的卷与章名原样留存：章节改了归属或拆并，事件仍能追回当时的写法
         event["location"]["volume_id"] = source_chapter.get("volume_id", "")
         event["source"] = {
-            "origin": "events.csv",
             "row": row_number,
             "chapter": source_chapter.get("title", ""),
-            "raw_type": event["problem"]["category"]["primary"] + "·" + event["problem"]["category"]["secondary"],
         }
-        if row["reference_source"]:
-            event["reference_source_id"] = row["reference_source"]
-            event["reference_label"] = label_of(book, row["reference_source"])
-            event["reference_official"] = official_of(book, row["reference_source"])
         if not decision.get("status"):
             add_issue(event, "status", "决策状态为空")
         events.append(event)

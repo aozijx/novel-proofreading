@@ -79,8 +79,21 @@ async function loadRoute() {
     if (!chapterReference) throw new Error(`找不到章节：${route.chapterId}`);
 
     const dataBase = book.data_path.replace(/index\.json$/, "");
-    const chapterPath = `../${dataBase}${chapterReference.file}?v=${encodeURIComponent(index.data_version)}`;
-    const chapterData = await fetchJSON(chapterPath);
+    const version = encodeURIComponent(index.data_version);
+    // 方案 B：事件分片（volumes/）与正文分片（texts/）各自按需取；阅读页两样都要，并行发两个请求。
+    // text_file 由章节引用给出；缺省时退回 events 分片自带的 paragraphs（兼容旧产物）
+    const eventsPath = `../${dataBase}${chapterReference.file}?v=${version}`;
+    const textPath = chapterReference.text_file
+      ? `../${dataBase}${chapterReference.text_file}?v=${version}`
+      : null;
+    const [eventsPayload, textPayload] = await Promise.all([
+      fetchJSON(eventsPath),
+      textPath ? fetchJSON(textPath) : Promise.resolve(null),
+    ]);
+    const paragraphs = Array.isArray(textPayload?.paragraphs)
+      ? textPayload.paragraphs
+      : (eventsPayload.paragraphs || []);
+    const chapterData = { chapter: eventsPayload.chapter, paragraphs, events: eventsPayload.events || [] };
     const events = Array.isArray(chapterData.events) ? chapterData.events : [];
     const event = route.eventId ? events.find((candidate) => candidate.eid === route.eventId) : null;
     if (route.eventId && !event) throw new Error(`当前章节中找不到校对事件：${route.eventId}`);

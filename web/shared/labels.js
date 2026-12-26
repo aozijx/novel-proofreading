@@ -41,12 +41,23 @@ export const BASIS_LABELS = {
   editorial: "编辑规范",
 };
 
-export function basisLabel(event) {
+// 参照来源标签：事件只留 reference_source_id，label/official 查 index.json 的 reference_sources。
+// JSON Schema 的 default 不会自动填值，缺省语义在这里显式兜底。
+export function referenceSourceOf(event, referenceSources) {
+  if (!referenceSources || typeof referenceSources !== "object") return null;
+  const id = event.reference_source_id;
+  if (!id) return null;
+  const source = referenceSources[id];
+  if (!source) return null;
+  return { id, label: source.label || id, official: Boolean(source.official) };
+}
+
+export function basisLabel(event, referenceSources = null) {
   const basis = event.problem.basis;
-  const label = event.reference_label || "来源";
-  if (basis === "also_wrong") return `${label}同错`;
-  if (basis === "matched_source") return `${label}对照`;
-  if (basis === "no_source") return event.reference_label ? `无${label}原文` : "无参照原文";
+  const source = referenceSourceOf(event, referenceSources);
+  if (basis === "also_wrong") return `${source?.label || "来源"}同错`;
+  if (basis === "matched_source") return `${source?.label || "来源"}对照`;
+  if (basis === "no_source") return source ? `无${source.label}原文` : "无参照原文";
   return BASIS_LABELS[basis] || basis;
 }
 
