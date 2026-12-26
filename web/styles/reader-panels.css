@@ -278,6 +278,49 @@
   gap: var(--space-5);
 }
 
+/* 阅读配色预设：与工具按钮同一套边框/圆角/选中态 */
+.reader-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.reader-preset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  color: var(--ink-soft);
+  border: 1px solid var(--tool-border);
+  border-radius: var(--tool-radius);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.reader-preset:hover {
+  color: var(--ink);
+  border-color: var(--accent-line);
+  background: var(--surface-hover);
+}
+
+.reader-preset[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.reader-preset:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .reader-color-field {
   display: inline-flex;
   align-items: center;

@@ -5,6 +5,7 @@
   --reader-line-height: 2;
   --reader-letter-spacing: 0.015em;
   --reader-paragraph-gap: 1.25em;
+  --reader-text-align: justify;
   --reader-ink: var(--ink);
   --reader-bg: var(--surface);
   --reader-issues-width: 21rem;
@@ -103,7 +104,7 @@
   margin: 0 0 var(--reader-paragraph-gap, 1.25em);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  text-align: justify;
+  text-align: var(--reader-text-align, justify);
   text-justify: inter-ideograph;
 }
 
@@ -316,6 +317,27 @@
 .reader-workspace.focus-mode .reader-issues {
   transform: translateX(102%);
   visibility: hidden;
+}
+
+/* 专注模式下呼出侧栏只展开当前一栏：不退出专注，也不把另一栏一起带出来 */
+@media (min-width: 48.001rem) {
+  .reader-workspace.focus-mode.toc-open {
+    grid-template-columns: var(--nav-width) minmax(0, 1fr) 0;
+  }
+}
+
+@media (min-width: 70.001rem) {
+  .reader-workspace.focus-mode.issues-open,
+  .reader-workspace.focus-mode.settings-open {
+    grid-template-columns: 0 minmax(0, 1fr) var(--reader-issues-width);
+  }
+}
+
+.reader-workspace.focus-mode.toc-open .reader-toc,
+.reader-workspace.focus-mode.issues-open .reader-issues,
+.reader-workspace.focus-mode.settings-open .reader-issues {
+  transform: none;
+  visibility: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {

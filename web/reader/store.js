@@ -9,6 +9,8 @@ import { isLocated, isEventSensitiveHidden } from "../core/event-model.js";
 export const SETTINGS_KEY = "proofread:reader-settings";
 export const FONT_MIN = 15;
 export const FONT_MAX = 28;
+export const WIDTH_MIN = 28;
+export const WIDTH_MAX = 56;
 export const DEFAULT_SETTINGS = Object.freeze({
   fontSize: 18,
   fontFamily: "serif",
@@ -16,6 +18,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   lineHeight: 2,
   letterSpacing: 0.015,
   paragraphGap: 1.25,
+  readingWidth: 42,
+  textAlign: "justify",
   color: "",
   backgroundColor: "",
 });
@@ -41,6 +45,8 @@ function readSettings() {
     ? Number(settings.letterSpacing)
     : DEFAULT_SETTINGS.letterSpacing;
   settings.paragraphGap = Number(settings.paragraphGap) || DEFAULT_SETTINGS.paragraphGap;
+  settings.readingWidth = Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.round(Number(settings.readingWidth) || DEFAULT_SETTINGS.readingWidth)));
+  if (settings.textAlign !== "left") settings.textAlign = DEFAULT_SETTINGS.textAlign;
   return settings;
 }
 

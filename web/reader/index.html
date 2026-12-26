@@ -95,6 +95,7 @@
             <span>字体</span>
             <select data-setting="fontFamily">
               <option value="serif">宋体</option>
+              <option value="kai">楷体</option>
               <option value="sans">黑体</option>
             </select>
           </label>
@@ -118,8 +119,29 @@
             <span>段间距 <output data-output="paragraphGap"></output></span>
             <input type="range" data-setting="paragraphGap" min="0.8" max="2.4" step="0.1">
           </label>
+          <label class="reader-setting">
+            <span>每行字数 <output data-output="readingWidth"></output></span>
+            <input type="range" data-setting="readingWidth" min="28" max="56" step="2">
+          </label>
+          <label class="reader-setting">
+            <span>对齐方式</span>
+            <select data-setting="textAlign">
+              <option value="justify">两端对齐</option>
+              <option value="left">左对齐</option>
+            </select>
+          </label>
           <div class="reader-setting">
-            <span>颜色</span>
+            <span>阅读配色</span>
+            <div class="reader-presets" role="group" aria-label="阅读配色">
+              <button class="reader-preset" type="button" data-preset="theme" aria-pressed="false">跟随主题</button>
+              <button class="reader-preset" type="button" data-preset="paper" aria-pressed="false">纸白</button>
+              <button class="reader-preset" type="button" data-preset="sepia" aria-pressed="false">羊皮</button>
+              <button class="reader-preset" type="button" data-preset="green" aria-pressed="false">护眼</button>
+              <button class="reader-preset" type="button" data-preset="night" aria-pressed="false">夜间</button>
+            </div>
+          </div>
+          <div class="reader-setting">
+            <span>自定义颜色</span>
             <div class="reader-color-controls">
               <label class="reader-color-field">
                 <span>文字</span>

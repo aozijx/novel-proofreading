@@ -1,8 +1,17 @@
 // 阅读页 · 阅读设置、字号、专注模式与侧栏
-import { dom, state, announce, SETTINGS_KEY, DEFAULT_SETTINGS, FONT_MIN, FONT_MAX } from "./store.js";
+import { dom, state, announce, SETTINGS_KEY, DEFAULT_SETTINGS, FONT_MIN, FONT_MAX, WIDTH_MIN, WIDTH_MAX } from "./store.js";
 
-const NUMERIC_SETTINGS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing", "paragraphGap"]);
+const NUMERIC_SETTINGS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing", "paragraphGap", "readingWidth"]);
 const FOCUS_KEY = "proofread:reader-focus";
+
+// 阅读配色预设：色值对齐 tokens.css 的纸面/墨色；theme 表示跟随站点主题（深浅色自动切换）
+const READING_PRESETS = {
+  theme: { color: "", backgroundColor: "" },
+  paper: { color: "#252a27", backgroundColor: "#fbfaf7" },
+  sepia: { color: "#3b3226", backgroundColor: "#f4ecd8" },
+  green: { color: "#233024", backgroundColor: "#e6f0e0" },
+  night: { color: "#d8d6cf", backgroundColor: "#1c1f1e" },
+};
 
 function persistSettings() {
   try {
@@ -43,6 +52,20 @@ function clampSettings() {
   settings.lineHeight = Number(settings.lineHeight) || DEFAULT_SETTINGS.lineHeight;
   settings.letterSpacing = Number.isFinite(Number(settings.letterSpacing)) ? Number(settings.letterSpacing) : DEFAULT_SETTINGS.letterSpacing;
   settings.paragraphGap = Number(settings.paragraphGap) || DEFAULT_SETTINGS.paragraphGap;
+  settings.readingWidth = Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.round(Number(settings.readingWidth) || DEFAULT_SETTINGS.readingWidth)));
+  if (settings.textAlign !== "left") settings.textAlign = DEFAULT_SETTINGS.textAlign;
+}
+
+function syncPresets() {
+  const panel = dom.settingsPanel;
+  if (!panel) return;
+  const settings = state.settings;
+  for (const button of panel.querySelectorAll("[data-preset]")) {
+    const preset = READING_PRESETS[button.dataset.preset];
+    if (!preset) continue;
+    const active = (settings.color || "") === preset.color && (settings.backgroundColor || "") === preset.backgroundColor;
+    button.setAttribute("aria-pressed", String(active));
+  }
 }
 
 function syncSettingsControls() {
@@ -61,8 +84,11 @@ function syncSettingsControls() {
   }
   for (const output of panel.querySelectorAll("[data-output]")) {
     const key = output.dataset.output;
-    output.textContent = key === "letterSpacing" ? `${settings[key]}em` : String(settings[key]);
+    if (key === "letterSpacing") output.textContent = `${settings[key]}em`;
+    else if (key === "readingWidth") output.textContent = `${settings[key]} 字`;
+    else output.textContent = String(settings[key]);
   }
+  syncPresets();
 }
 
 export function applyReaderSettings() {
@@ -70,14 +96,26 @@ export function applyReaderSettings() {
   const settings = state.settings;
   const root = document.documentElement;
   root.style.setProperty("--reader-font-size", `${settings.fontSize / 16}rem`);
-  root.style.setProperty("--reader-font-family", settings.fontFamily === "sans" ? "var(--font-sans)" : "var(--font-serif)");
+  root.style.setProperty("--reader-font-family", settings.fontFamily === "sans" ? "var(--font-sans)" : settings.fontFamily === "kai" ? "var(--font-kai)" : "var(--font-serif)");
   root.style.setProperty("--reader-font-weight", String(settings.fontWeight));
   root.style.setProperty("--reader-line-height", String(settings.lineHeight));
   root.style.setProperty("--reader-letter-spacing", `${settings.letterSpacing}em`);
   root.style.setProperty("--reader-paragraph-gap", `${settings.paragraphGap}em`);
+  root.style.setProperty("--reader-measure", `${settings.readingWidth}em`);
+  root.style.setProperty("--reader-text-align", settings.textAlign === "left" ? "left" : "justify");
   root.style.setProperty("--reader-ink", settings.color || "var(--ink)");
   root.style.setProperty("--reader-bg", settings.backgroundColor || "var(--surface)");
   syncSettingsControls();
+}
+
+export function applyPreset(name) {
+  const preset = READING_PRESETS[name];
+  if (!preset) return;
+  state.settings.color = preset.color;
+  state.settings.backgroundColor = preset.backgroundColor;
+  persistSettings();
+  applyReaderSettings();
+  announce(`阅读配色已切换为${name === "theme" ? "跟随主题" : name === "paper" ? "纸白" : name === "sepia" ? "羊皮" : name === "green" ? "护眼" : "夜间"}。`);
 }
 
 export function updateSetting(key, value) {
@@ -113,7 +151,7 @@ function setSettingsOpen(open, { restoreFocus = true } = {}) {
   if (open) {
     if (!wasOpen) {
       dom.workspace.classList.remove("toc-open", "issues-open");
-      setFocus(false, true);
+      // 专注模式下不退出专注：只让右栏滑出（CSS 的 focus-mode.settings-open 只展开这一栏）
       syncPanels();
       syncSettingsControls();
       // 打开后焦点进面板（下一帧等显示生效）；关闭后回到触发按钮（无障碍：键盘不丢位置）
@@ -190,7 +228,6 @@ export function togglePanel(name, trigger = null) {
   dom.workspace.classList.toggle(name);
   if (opening) {
     panelTrigger = trigger || document.activeElement;
-    setFocus(false, true);
   } else {
     panelTrigger = null;
   }
@@ -216,4 +253,10 @@ document.addEventListener("input", (event) => {
   const input = event.target.closest?.("[data-setting]");
   if (!input) return;
   updateSetting(input.dataset.setting, input.value);
+});
+
+document.addEventListener("click", (event) => {
+  const preset = event.target.closest?.("[data-preset]");
+  if (!preset) return;
+  applyPreset(preset.dataset.preset);
 });
