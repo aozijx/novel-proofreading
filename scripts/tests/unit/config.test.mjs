@@ -38,6 +38,57 @@ test("配置：默认值、深合并、点号取值与错误提示", () => {
   });
 });
 
+test("配置：字段类型、范围与未知键校验", () => {
+  withTempDir((dir) => {
+    const write = (name, value) => {
+      const path = join(dir, name);
+      writeFileSync(path, typeof value === "string" ? value : JSON.stringify(value), "utf8");
+      return path;
+    };
+    assert.throws(() => loadConfig(write("bad.json", "{oops")), /配置文件不是合法 JSON/);
+    assert.throws(() => loadConfig(write("top.json", { extra: 1 })), /extra：未知配置项/);
+    assert.throws(() => loadConfig(write("unknown.json", { scan: { min_ratios: 0.9 } })), /scan\.min_ratios：未知配置项/);
+    assert.throws(() => loadConfig(write("section.json", { scan: 5 })), /scan：应为对象/);
+
+    const invalid = write("invalid.json", {
+      paths: { web: "", out: 1 },
+      scan: { min_ratio: 1.5, min_ratio_fill: "0.9" },
+      display: { context: -1, limit: 1.5 },
+      hygiene: { skip_dirs: ["ok", 2] },
+      reference: { source_hints: { ok: "x", bad: "" } },
+    });
+    assert.throws(
+      () => loadConfig(invalid),
+      (error) => {
+        assert.match(error.message, /配置无效/);
+        assert.match(error.message, /paths\.web：应为非空字符串/);
+        assert.match(error.message, /paths\.out：应为非空字符串/);
+        assert.match(error.message, /scan\.min_ratio：应为 0 到 1 之间的数字/);
+        assert.match(error.message, /scan\.min_ratio_fill：应为 0 到 1 之间的数字/);
+        assert.match(error.message, /display\.context：应为非负整数/);
+        assert.match(error.message, /display\.limit：应为非负整数/);
+        assert.match(error.message, /hygiene\.skip_dirs：应为非空字符串数组/);
+        assert.match(error.message, /reference\.source_hints\.bad：应为非空字符串/);
+        return true;
+      },
+    );
+
+    const boundary = loadConfig(write("boundary.json", {
+      scan: { min_ratio: 0, min_ratio_fill: 1 },
+      display: { context: 0, limit: 0 },
+      hygiene: { skip_dirs: [] },
+      reference: { source_hints: {} },
+    }));
+    assert.equal(boundary.scan.min_ratio, 0);
+    assert.equal(boundary.scan.min_ratio_fill, 1);
+    assert.equal(boundary.display.context, 0);
+    assert.equal(boundary.display.limit, 0);
+    assert.deepEqual(boundary.hygiene.skip_dirs, []);
+    assert.deepEqual(boundary.reference.source_hints, {});
+    assert.equal(DEFAULTS.paths.out, "dist");
+  });
+});
+
 test("配置正则：行首内联标志翻译、match 语义与错误提示", () => {
   assert.equal(compileConfigPattern("^第[一二三四五六七八九十]+部(?:$|[　 ])").test("第一部　风起"), true);
 

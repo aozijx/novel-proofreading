@@ -71,18 +71,18 @@ export function bookPaths(book: string): { eventsPath: string; reviewPath: strin
 // `[start, end)` 的表达也不一致。
 export function parseSpan(text: string): [number, number] {
   if (!text.includes(":")) {
-    throw new Error(`区间写成 开始:结束（如 12:14，半开不含 end），收到 ${quoteText(text)}`);
+    throw new UsageError(`区间写成 开始:结束（如 12:14，半开不含 end），收到 ${quoteText(text)}`);
   }
   const colon = text.indexOf(":");
   const startText = text.slice(0, colon);
   const endText = text.slice(colon + 1);
   if (!/^[+-]?\d+$/.test(startText.trim()) || !/^[+-]?\d+$/.test(endText.trim())) {
-    throw new Error(`区间两端都应是整数，收到 ${quoteText(text)}`);
+    throw new UsageError(`区间两端都应是整数，收到 ${quoteText(text)}`);
   }
   const start = Number.parseInt(startText.trim(), 10);
   const end = Number.parseInt(endText.trim(), 10);
   if (start < 0 || end <= start) {
-    throw new Error(`区间需满足 0 <= start < end，收到 ${quoteText(text)}`);
+    throw new UsageError(`区间需满足 0 <= start < end，收到 ${quoteText(text)}`);
   }
   return [start, end];
 }
@@ -148,15 +148,20 @@ function cmdAdd(argv: string[]): number {
   const json = optionString(parsed, "json");
   if (!json) throw new UsageError(`${usage}\n缺少必填参数：--json`);
   const status = optionString(parsed, "status") || "approved";
+  let payload: unknown;
+  try {
+    payload = JSON.parse(json);
+  } catch (error) {
+    throw new UsageError(`--json 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    throw new UsageError("--json 需要 JSON 对象");
+  }
 
   const { eventsPath, reviewPath } = bookPaths(book);
   const eventsTable = readCsvFields(eventsPath);
   const events = tableRows(eventsTable);
   const newRow: CsvRow = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
-  const payload: unknown = JSON.parse(json);
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
-    throw new Error("--json 需要 JSON 对象");
-  }
   Object.assign(newRow, payload as Record<string, string>);
   newRow.event_id = "";
   events.push(newRow);

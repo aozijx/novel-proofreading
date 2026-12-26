@@ -1,13 +1,21 @@
 // 事件校验：解析事件字段并归一化定位形态（单段 / 跨段 / 删除点 / 章级 / 未定位 / 未分章 / 改稿后）
+import {
+  APPROVAL_STATUSES,
+  CHANGE_ORIGINS,
+  COMPLIANCE_ACTIONS,
+  COMPLIANCE_VISIBILITIES,
+  CONFLICT_STATUSES,
+  EVENT_ACTIONS,
+  EXECUTION_STATUSES,
+  LOCATION_STATUSES,
+  PROBLEM_BASES,
+  REVIEW_PRIORITIES,
+  REVIEW_STATUSES,
+  RISK_LEVELS,
+} from "../../types.js";
 import type {
-  ApprovalStatus,
-  ChangeOrigin,
   Compliance,
-  ComplianceAction,
-  ComplianceVisibility,
   Conflict,
-  ConflictStatus,
-  EventAction,
   EventChange,
   EventDeletion,
   EventExecution,
@@ -15,14 +23,8 @@ import type {
   EventProblem,
   EventReview,
   EventSource,
-  ExecutionStatus,
   LocationPart,
-  LocationStatus,
-  ProblemBasis,
   ProofEvent,
-  ReviewPriority,
-  ReviewStatus,
-  RiskLevel,
 } from "../../types.js";
 import {
   asArray,
@@ -37,41 +39,6 @@ import {
   parseSpan,
   type JsonObject,
 } from "./shared.js";
-
-const EVENT_ACTIONS: readonly EventAction[] = ["replace", "retain", "insert", "delete"];
-const REVIEW_STATUSES: readonly ReviewStatus[] = [
-  "pending",
-  "approved",
-  "rejected",
-  "needs_review",
-  "needs_author",
-  "false_positive",
-  "retained",
-];
-const REVIEW_PRIORITIES: readonly ReviewPriority[] = ["low", "normal", "high", "urgent"];
-const EXECUTION_STATUSES: readonly ExecutionStatus[] = ["not_applied", "applied", "verified", "failed", "rolled_back"];
-const LOCATION_STATUSES: readonly LocationStatus[] = [
-  "located",
-  "unresolved",
-  "not_applicable",
-  "chapter_only",
-  "unassigned",
-  "revised",
-];
-const PROBLEM_BASES: readonly ProblemBasis[] = [
-  "also_wrong",
-  "matched_source",
-  "no_source",
-  "source_conflict",
-  "uncertain",
-  "editorial",
-];
-const RISK_LEVELS: readonly RiskLevel[] = ["low", "medium", "high", "critical"];
-const COMPLIANCE_ACTIONS: readonly ComplianceAction[] = ["replace", "delete", "mask", "blank", "retain"];
-const COMPLIANCE_VISIBILITIES: readonly ComplianceVisibility[] = ["public", "internal", "restricted"];
-const APPROVAL_STATUSES: readonly ApprovalStatus[] = ["pending", "approved", "rejected"];
-const CONFLICT_STATUSES: readonly ConflictStatus[] = ["unresolved", "resolved"];
-const CHANGE_ORIGINS: readonly ChangeOrigin[] = ["proofread", "author_revision"];
 
 function parseLocationPart(value: unknown, path: string): LocationPart {
   const obj = asObject(value, path);

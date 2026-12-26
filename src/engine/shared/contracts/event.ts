@@ -1,17 +1,52 @@
 // 事件与定位契约（前后端共享）：同一套类型供 web/ 与 Node 引擎引用
 // 归一化模型（ProofEvent / EventLocation）供渲染与校验后消费；Wire* 是产物 JSON 的原始形态（缺省字段可省略）
-export type EventAction = "replace" | "retain" | "insert" | "delete";
-export type ReviewStatus = "pending" | "approved" | "rejected" | "needs_review" | "needs_author" | "false_positive" | "retained";
-export type ReviewPriority = "low" | "normal" | "high" | "urgent";
-export type ExecutionStatus = "not_applied" | "applied" | "verified" | "failed" | "rolled_back";
-export type LocationStatus = "located" | "unresolved" | "not_applicable" | "chapter_only" | "unassigned" | "revised";
-export type ProblemBasis = "also_wrong" | "matched_source" | "no_source" | "source_conflict" | "uncertain" | "editorial";
-export type RiskLevel = "low" | "medium" | "high" | "critical";
-export type ComplianceVisibility = "public" | "internal" | "restricted";
-export type ComplianceAction = "replace" | "delete" | "mask" | "blank" | "retain";
-export type ApprovalStatus = "pending" | "approved" | "rejected";
-export type ConflictStatus = "unresolved" | "resolved";
-export type ChangeOrigin = "proofread" | "author_revision";
+// 枚举值同时导出为常量数组：前端校验、JSON Schema 与类型检查共用同一份词表
+export const EVENT_ACTIONS = ["replace", "retain", "insert", "delete"] as const;
+export type EventAction = (typeof EVENT_ACTIONS)[number];
+export const REVIEW_STATUSES = [
+  "pending",
+  "approved",
+  "rejected",
+  "needs_review",
+  "needs_author",
+  "false_positive",
+  "retained",
+] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+export const REVIEW_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
+export type ReviewPriority = (typeof REVIEW_PRIORITIES)[number];
+export const EXECUTION_STATUSES = ["not_applied", "applied", "verified", "failed", "rolled_back"] as const;
+export type ExecutionStatus = (typeof EXECUTION_STATUSES)[number];
+export const LOCATION_STATUSES = [
+  "located",
+  "unresolved",
+  "not_applicable",
+  "chapter_only",
+  "unassigned",
+  "revised",
+] as const;
+export type LocationStatus = (typeof LOCATION_STATUSES)[number];
+export const PROBLEM_BASES = [
+  "also_wrong",
+  "matched_source",
+  "no_source",
+  "source_conflict",
+  "uncertain",
+  "editorial",
+] as const;
+export type ProblemBasis = (typeof PROBLEM_BASES)[number];
+export const RISK_LEVELS = ["low", "medium", "high", "critical"] as const;
+export type RiskLevel = (typeof RISK_LEVELS)[number];
+export const COMPLIANCE_VISIBILITIES = ["public", "internal", "restricted"] as const;
+export type ComplianceVisibility = (typeof COMPLIANCE_VISIBILITIES)[number];
+export const COMPLIANCE_ACTIONS = ["replace", "delete", "mask", "blank", "retain"] as const;
+export type ComplianceAction = (typeof COMPLIANCE_ACTIONS)[number];
+export const APPROVAL_STATUSES = ["pending", "approved", "rejected"] as const;
+export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
+export const CONFLICT_STATUSES = ["unresolved", "resolved"] as const;
+export type ConflictStatus = (typeof CONFLICT_STATUSES)[number];
+export const CHANGE_ORIGINS = ["proofread", "author_revision"] as const;
+export type ChangeOrigin = (typeof CHANGE_ORIGINS)[number];
 
 export interface LocationPart {
   pid: string;

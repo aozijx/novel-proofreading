@@ -1,7 +1,9 @@
 // 数据契约：book/event schema 校验真实配置与事件对象，拒绝退役字段与非法字段
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as contracts from "../../../src/engine/shared/contracts/event.ts";
 import { readJson } from "../../../src/engine/io/json.ts";
 import { labelsOf, loadCategoryMap, loadVocabulary } from "../../../src/engine/ledger/vocabulary.ts";
 import { checkRegistry } from "../../../src/engine/ledger/tables.ts";
@@ -82,4 +84,44 @@ test("数据契约：book/event schema 校验真实数据并拒绝非法字段",
   retired.location.offset_unit = "unicode_codepoint";
   const retiredIssues = validateEventObject(retired).map((issue) => `${issue.path.join(".")}|${issue.message}`);
   assert.equal(retiredIssues.filter((item) => item.endsWith("|must NOT have additional properties")).length, 2, retiredIssues.join("\n"));
+});
+
+test("数据契约：共享枚举常量与事件 Schema 同步", () => {
+  const schema = readJson(join(ROOT, "src/engine/validate/schemas/event.schema.json"));
+  const defs = schema.$defs;
+  const pairs = [
+    ["LOCATION_STATUSES", defs.location.properties.status.enum],
+    ["PROBLEM_BASES", defs.problem.properties.basis.enum],
+    ["EVENT_ACTIONS", defs.change.properties.action.enum],
+    ["CHANGE_ORIGINS", defs.change.properties.origin.enum],
+    ["REVIEW_STATUSES", defs.review.properties.status.enum],
+    ["REVIEW_PRIORITIES", defs.review.properties.priority.enum],
+    ["EXECUTION_STATUSES", defs.execution.properties.status.enum],
+    ["RISK_LEVELS", defs.compliance.properties.risk_level.enum],
+    ["COMPLIANCE_ACTIONS", defs.compliance.properties.action.enum],
+    ["COMPLIANCE_VISIBILITIES", defs.compliance.properties.visibility.enum],
+    ["APPROVAL_STATUSES", defs.compliance.properties.approval_status.enum],
+    ["CONFLICT_STATUSES", defs.conflict.properties.status.enum],
+  ];
+  for (const [name, values] of pairs) {
+    assert.deepEqual([...contracts[name]], values, `${name} 与 event.schema.json 不一致`);
+  }
+});
+
+test("共享契约：无 Node 依赖，前端类型仅转发契约", () => {
+  const contractDir = join(ROOT, "src/engine/shared/contracts");
+  const files = readdirSync(contractDir).filter((name) => name.endsWith(".ts"));
+  assert.ok(files.length >= 5, files.join(","));
+  for (const name of files) {
+    const source = readFileSync(join(contractDir, name), "utf8");
+    assert.ok(!/from\s+["']node:/.test(source), `${name} 不应导入 Node 内置模块`);
+    assert.ok(!/from\s+["']\.\.\//.test(source), `${name} 不应依赖 contracts 之外的引擎模块`);
+  }
+  for (const name of ["catalog", "chapter", "event"]) {
+    const source = readFileSync(join(ROOT, "web/types", `${name}.ts`), "utf8");
+    assert.ok(
+      source.includes(`export * from "../../src/engine/shared/contracts/${name}.ts";`),
+      `web/types/${name}.ts 应仅转发共享契约`,
+    );
+  }
 });

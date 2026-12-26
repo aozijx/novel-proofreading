@@ -2,22 +2,22 @@
 
 `scripts/` 只放**碰仓库外世界**的小工具：抓网络、转外部文件编码、合并外部逐章文本、给阅读器导出副本。只碰仓库内台账与产物的命令在 `src/engine/cli/main.ts`，见 [cli.md](cli.md)。
 
-外部工具现为 1 个 Python 脚本与 3 个 Node 脚本：
+外部工具现为 4 个 Node 脚本：
 
 | 脚本 | 运行环境 | 干什么 | 产物 |
 |---|---|---|---|
-| `fetch_qidian.py` | Python 3.12+ | 抓起点手机版免费章，按目录序号逐章落盘 | `reference/qidian/*.txt`（不入库）、`index.csv`（入库）、`manifest.json` |
+| `fetch_qidian.mjs` | Node 24+ | 抓起点手机版免费章，按目录序号逐章落盘 | `reference/qidian/*.txt`（不入库）、`index.csv`（入库）、`manifest.json` |
 | `gbk_to_utf8.mjs` | Node 24+ | GBK/GB18030/Big5 的 txt 转 UTF-8 副本并核对字数 | `<原名>_utf8.txt`（不入库） |
 | `merge_source.mjs` | Node 24+ | 按目录顺序把逐章 txt 合并成全文 | `<来源目录>/merged.txt`（不入库） |
 | `export_crlf.mjs` | Node 24+ | 给阅读器导出 CRLF 副本 | `<原名>_CRLF.txt`（不入库） |
 
-三个 Node 脚本都支持 `-h/--help`，不需要安装依赖；构建、校验、单页导出与交互命令都不依赖 Python 或这些脚本。脚本文件内的注释仅说明用途与口径，不记录用法，也不引用文档路径；用法以本文档为准。
+四个脚本都支持 `-h/--help`，不需要安装依赖；构建、校验、单页导出与交互命令都不依赖这些脚本。脚本文件内的注释仅说明用途与口径，不记录用法，也不引用文档路径；用法以本文档为准。
 
 `bundle_single_page.mjs` 是 `node src/engine/cli/main.ts page` 内部调用的 Node 打包脚本（用 Vite 把审阅页 TypeScript 入口打成单文件），不单独运行，也不属于外部抓取工具。
 
 ---
 
-## `fetch_qidian.py` — 抓起点免费章
+## `fetch_qidian.mjs` — 抓起点免费章
 
 起点原文不入库，只留目录索引 `index.csv` 与抓取说明；需要原文时现场重抓。书的信息写在 `book.json` 的 `qidian` 块里，不散落在命令行：
 
@@ -34,15 +34,15 @@
 **用法（按书抓，读 `book.json`）：**
 
 ```bash
-python3 scripts/fetch_qidian.py 穷鬼的上下两千年
-python3 scripts/fetch_qidian.py qiong-gui --limit 3        # 也可用 slug 或书名
-python3 scripts/fetch_qidian.py --all-books                # 所有配了 qidian 的书
+node scripts/fetch_qidian.mjs 穷鬼的上下两千年
+node scripts/fetch_qidian.mjs qiong-gui --limit 3        # 也可用 slug 或书名
+node scripts/fetch_qidian.mjs --all-books                # 所有配了 qidian 的书
 ```
 
 **临时抓取未配置的书目**（书号或链接均可，必须指定落盘目录）：
 
 ```bash
-python3 scripts/fetch_qidian.py 1010696881 /tmp/qd --limit 3
+node scripts/fetch_qidian.mjs 1010696881 /tmp/qd --limit 3
 ```
 
 | 参数 | 默认 | 说明 |

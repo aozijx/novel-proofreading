@@ -70,7 +70,7 @@ export function loadReference(bookDir: string): string {
     const name = basename(bookDir);
     throw new Error(
       `${name}：起点原文不在仓库里。先跑\n` +
-        `  python3 scripts/fetch_qidian.py ${name}\n` +
+        `  node scripts/fetch_qidian.mjs ${name}\n` +
         "再复核（或把 -o 指到已有对照表）。",
     );
   }

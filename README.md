@@ -21,7 +21,7 @@
 小说校对/
 ├── README.md             # 本文件：仓库约定
 ├── docs/                 # 文档：guide/（操作）、reference/（参考）、internals/（实现），地图见 docs/README.md
-├── scripts/              # 外部边界：fetch_qidian（Python）；merge_source、gbk_to_utf8、export_crlf（Node）；单页打包脚本；tests/ 按业务拆分的引擎测试（unit/ 纯逻辑与固定样本，integration/ 真实数据与构建）
+├── scripts/              # 外部边界：fetch_qidian、merge_source、gbk_to_utf8、export_crlf（均 Node）；单页打包脚本；tests/ 按业务拆分的引擎测试（unit/ 纯逻辑与固定样本，integration/ 真实数据与构建）
 ├── web/                  # 前端源码（Vite 根，TypeScript）：审阅页 index.html、阅读页 reader/index.html、组件与样式
 ├── src/                  # TS 引擎（src/engine/）：构建、校验、基线、单页导出、交互命令、共享契约与共享数据（词表、Schema）；Node 24+ 直接运行
 ├── baseline/             # 产物回归基线 artifacts.json：事件、定位偏移、正文、索引与清单摘要
@@ -99,13 +99,13 @@
 node src/engine/cli/main.ts check hygiene              # 查正文 .txt：BOM、非 UTF-8
 ```
 
-外部小工具按需用：`python3 scripts/fetch_qidian.py`（重抓起点免费章，正文不入库）、`node scripts/gbk_to_utf8.mjs`（GBK 文本转 UTF-8）、`node scripts/merge_source.mjs`（逐章 txt 拼全文）、`node scripts/export_crlf.mjs`（给阅读器导出副本，副本不入库）。参数与示例见 `docs/guide/scripts.md`。
+外部小工具按需用：`node scripts/fetch_qidian.mjs`（重抓起点免费章，正文不入库）、`node scripts/gbk_to_utf8.mjs`（GBK 文本转 UTF-8）、`node scripts/merge_source.mjs`（逐章 txt 拼全文）、`node scripts/export_crlf.mjs`（给阅读器导出副本，副本不入库）。参数与示例见 `docs/guide/scripts.md`。
 
 ## 数据与产物
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/reference/data-model.md`。
 
-**环境要求**：构建、校验、单页导出与全部交互命令只需要 Node.js 24+（`>=24`）与 npm；`npm install` 会安装 TypeScript、Vite 以及运行期依赖 Sharp（封面转码）、Ajv（Schema 校验）、`@node-rs/jieba`（收敛核对分词）。`scripts/` 下的外部工具按需单独运行，不参与构建与检查：抓取起点的 `fetch_qidian.py` 仍为 Python 3.12+，转码、合并与 CRLF 导出脚本已迁为 Node（`gbk_to_utf8.mjs`、`merge_source.mjs`、`export_crlf.mjs`）。首次安装：
+**环境要求**：构建、校验、单页导出与全部交互命令只需要 Node.js 24+（`>=24`）与 npm；`npm install` 会安装 TypeScript、Vite 以及运行期依赖 Sharp（封面转码）、Ajv（Schema 校验）、`@node-rs/jieba`（收敛核对分词）。`scripts/` 下的外部工具（`fetch_qidian.mjs`、`gbk_to_utf8.mjs`、`merge_source.mjs`、`export_crlf.mjs`）同样只需 Node 24+，按需单独运行，不参与构建与检查。首次安装：
 
 ```bash
 npm install

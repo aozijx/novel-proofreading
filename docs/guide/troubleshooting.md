@@ -39,7 +39,7 @@
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `review` 报「起点原文不在仓库里。先跑…」 | 起点逐章 txt 未抓取（被 `.gitignore` 忽略） | 先执行 `python3 scripts/fetch_qidian.py <书>`，或将 `-o` 指向已有对照表 |
+| `review` 报「起点原文不在仓库里。先跑…」 | 起点逐章 txt 未抓取（被 `.gitignore` 忽略） | 先执行 `node scripts/fetch_qidian.mjs <书>`，或将 `-o` 指向已有对照表 |
 | `review` 中大量「来源无对照」 | 来源未覆盖这些章节（起点仅收免费章；夜明珠无起点来源） | 此类条目供人工判断，不属于错误；结论写入 `review_decisions.note` |
 | `locate` 报「章节表里没有 ch_…」/「段落不在标注章」 | 事件标注的章节或段落与当前正文不一致 | 用 `locate` 核对章号，修改事件表的 `chapter_id` / `paragraph_id` |
 

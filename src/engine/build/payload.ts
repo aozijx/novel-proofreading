@@ -1,8 +1,9 @@
 // 产物排版：统计、章分片、对照、索引、清单与封面，都只负责把已有数据写成文件
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SCHEMA_VERSION } from "../shared/constants/index.ts";
 import { writeNeedsReview as writeNeedsReviewCsv } from "../io/csv.ts";
-import { writeJson } from "../io/json.ts";
+import { stringifyJson, writeJson } from "../io/json.ts";
 import { lineGaps } from "../text/parse.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { findCover, coverTextOf, writeCoverWebp } from "../books/cover.ts";
@@ -60,14 +61,18 @@ export function buildStats(
 }
 
 // 每章拆两份：volumes/ 放章元数据 + 事件，texts/ 放正文段落
-export function writeVolumes(
+// 卷目录先建好，逐章写文件用异步并发（内容与顺序无关，结果逐字节不变）
+export async function writeVolumes(
   tempDir: string,
   _book: BookConfig,
   volumes: ParsedVolume[],
   onlyWithEvents: boolean,
-): WireVolumeRef[] {
+): Promise<WireVolumeRef[]> {
   const volumeRefs: WireVolumeRef[] = [];
+  const writes: Array<Promise<void>> = [];
   for (const volume of volumes) {
+    await mkdir(join(tempDir, "volumes", volume.id), { recursive: true });
+    await mkdir(join(tempDir, "texts", volume.id), { recursive: true });
     const chapterRefs: WireChapterRef[] = [];
     for (const chapter of volume.chapters) {
       const eventsFile = `volumes/${volume.id}/${chapter.id}.json`;
@@ -80,23 +85,31 @@ export function writeVolumes(
         if (leftStart !== rightStart) return leftStart - rightStart;
         return compareCodePoints(left.eid, right.eid);
       });
-      writeJson(join(tempDir, eventsFile), {
-        chapter: {
-          id: chapter.id,
-          title: chapter.title,
-          volume_id: chapter.volume_id,
-          source_line: chapter.source_line,
-          paragraph_count: chapter.paragraphs.length,
-          line_gaps: lineGaps(chapter),
-        },
-        events: sortedEvents,
-      });
-      writeJson(join(tempDir, textFile), {
-        chapter_id: chapter.id,
-        paragraphs: onlyWithEvents && chapter.events.length === 0
-          ? []
-          : chapter.paragraphs.map((paragraph) => ({ pid: paragraph.pid, text: paragraph.text })),
-      });
+      writes.push(writeFile(
+        join(tempDir, eventsFile),
+        `${stringifyJson({
+          chapter: {
+            id: chapter.id,
+            title: chapter.title,
+            volume_id: chapter.volume_id,
+            source_line: chapter.source_line,
+            paragraph_count: chapter.paragraphs.length,
+            line_gaps: lineGaps(chapter),
+          },
+          events: sortedEvents,
+        })}\n`,
+        "utf8",
+      ));
+      writes.push(writeFile(
+        join(tempDir, textFile),
+        `${stringifyJson({
+          chapter_id: chapter.id,
+          paragraphs: onlyWithEvents && chapter.events.length === 0
+            ? []
+            : chapter.paragraphs.map((paragraph) => ({ pid: paragraph.pid, text: paragraph.text })),
+        })}\n`,
+        "utf8",
+      ));
       chapterRefs.push({
         id: chapter.id,
         title: chapter.title,
@@ -113,6 +126,7 @@ export function writeVolumes(
       event_count: chapterRefs.reduce((sum, ref) => sum + ref.event_count, 0),
     });
   }
+  await Promise.all(writes);
   return volumeRefs;
 }
 

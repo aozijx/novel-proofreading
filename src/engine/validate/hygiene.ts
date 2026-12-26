@@ -2,15 +2,16 @@
 // 换行交给 .gitattributes / .editorconfig，CSV 的 BOM 由 CSV 读写层保证，其他文件格式交给编辑器/Prettier
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { getConfig } from "../shared/config.ts";
+import { CONFIG } from "../shared/config.ts";
 import { ROOT } from "../shared/paths.ts";
+import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 
 const TEXT_EXT = ".txt";
+const USAGE = "用法：node src/engine/cli/main.ts check hygiene [--path <目录>] [--quiet]";
 
 function skipDirs(): Set<string> {
-  const configured = getConfig("hygiene.skip_dirs") as string[] | null;
-  return new Set(configured ?? []);
+  return new Set(CONFIG.hygiene.skip_dirs);
 }
 
 function walk(root: string, skip: Set<string>): string[] {
@@ -38,29 +39,6 @@ function walk(root: string, skip: Set<string>): string[] {
 interface CliArgs {
   path: string;
   quiet: boolean;
-  help: boolean;
-}
-
-function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { path: ROOT, quiet: false, help: false };
-  for (let index = 0; index < argv.length; index += 1) {
-    const item = argv[index] as string;
-    if (item === "--path") {
-      const value = argv[index + 1];
-      if (value === undefined) throw new Error("--path 缺少参数");
-      args.path = value;
-      index += 1;
-    } else if (item.startsWith("--path=")) {
-      args.path = item.slice("--path=".length);
-    } else if (item === "--quiet") {
-      args.quiet = true;
-    } else if (item === "-h" || item === "--help") {
-      args.help = true;
-    } else {
-      throw new Error(`未知参数：${item}`);
-    }
-  }
-  return args;
 }
 
 // 返回第一个非法 UTF-8 字节的下标；全部合法返回 null
@@ -115,11 +93,16 @@ function show<T>(title: string, rows: T[], format: (row: T) => string): number {
 }
 
 export function main(argv: string[] = []): number {
-  const args = parseArgs(argv);
-  if (args.help) {
-    console.log("用法：node src/engine/cli/main.ts check hygiene [--path <目录>] [--quiet]");
+  const parsed = parseArgs(argv, [
+    { name: "path", flags: ["--path"], takesValue: true, defaultValue: ROOT },
+    { name: "quiet", flags: ["--quiet"] },
+  ]);
+  if (parsed.help) {
+    console.log(USAGE);
     return 0;
   }
+  expectPositionals(parsed, 0, 0, USAGE);
+  const args: CliArgs = { path: optionString(parsed, "path", ROOT), quiet: optionFlag(parsed, "quiet") };
   const skip = skipDirs();
   const bomBad: string[] = [];
   const notUtf8: Array<[string, string]> = [];

@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvFields, writeCsv } from "../io/csv.ts";
-import { getConfig } from "../shared/config.ts";
+import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
 import {
   codePointArray,
@@ -148,7 +148,7 @@ export function main(argv: string[] = []): number {
       name: "limit",
       flags: ["--limit"],
       takesValue: true,
-      defaultValue: String(getConfig("display.limit")),
+      defaultValue: String(CONFIG.display.limit),
     },
   ]);
   if (parsed.help) {

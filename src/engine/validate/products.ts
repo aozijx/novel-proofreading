@@ -9,7 +9,8 @@ import { readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readBytes } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
-import { getConfig } from "../shared/config.ts";
+import { CONFIG } from "../shared/config.ts";
+import { expectPositionals, optionString, parseArgs } from "../ops/args.ts";
 import { dataDirFor, discoverBooks, outputDir, resolveBook } from "../shared/paths.ts";
 import { listText, quoteText, displayText } from "../shared/display.ts";
 import { trimSpace } from "../text/textunits.ts";
@@ -598,44 +599,19 @@ export function validateBook(bookDir: string, dataDir?: string): BookValidationR
   };
 }
 
-interface ProductsOptions {
-  book?: string;
-  out: string;
-  help: boolean;
-}
-
-function parseOptions(argv: string[]): ProductsOptions {
-  const options: ProductsOptions = { out: getConfig("paths.out") as string, help: false };
-  for (let index = 0; index < argv.length; index += 1) {
-    const item = argv[index] as string;
-    if (item === "-h" || item === "--help") {
-      options.help = true;
-    } else if (item === "-o" || item === "--out") {
-      const value = argv[index + 1];
-      if (value === undefined) throw new Error(`${item} 缺少参数`);
-      options.out = value;
-      index += 1;
-    } else if (item.startsWith("--out=")) {
-      options.out = item.slice("--out=".length);
-    } else if (item.startsWith("-")) {
-      throw new Error(`未知选项：${item}`);
-    } else if (options.book === undefined) {
-      options.book = item;
-    } else {
-      throw new Error(`多余的参数：${item}`);
-    }
-  }
-  return options;
-}
+const USAGE = "用法：node src/engine/cli/main.ts check products [书目目录名或 slug] [-o/--out <目录>]";
 
 export function main(argv: string[] = []): number {
-  const options = parseOptions(argv);
-  if (options.help) {
-    console.log("用法：node src/engine/cli/main.ts check products [书目目录名或 slug] [-o/--out <目录>]");
+  const parsed = parseArgs(argv, [
+    { name: "out", flags: ["-o", "--out"], takesValue: true, defaultValue: CONFIG.paths.out },
+  ]);
+  if (parsed.help) {
+    console.log(USAGE);
     return 0;
   }
-  const books = options.book ? [resolveBook(options.book)] : discoverBooks();
-  const dataRoot = join(outputDir(options.out), "data");
+  const [book] = expectPositionals(parsed, 0, 1, USAGE);
+  const books = book ? [resolveBook(book)] : discoverBooks();
+  const dataRoot = join(outputDir(optionString(parsed, "out")), "data");
   let failed = false;
   for (const bookDir of books) {
     const slug = readJsonFile<{ slug: string }>(join(bookDir, "book.json")).slug;

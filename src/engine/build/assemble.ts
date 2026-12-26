@@ -6,7 +6,8 @@ import { readJsonFile, writeJson } from "../io/json.ts";
 import { isDirectory, isFile, syncDirectory } from "../io/fs.ts";
 import { markConflicts } from "../proofread/conflicts.ts";
 import { placeEvents } from "../proofread/locate.ts";
-import { getConfig } from "../shared/config.ts";
+import { CONFIG } from "../shared/config.ts";
+import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
 import { OUT, discoverBooks, displayPath, outputDir, resolveBook } from "../shared/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
@@ -68,7 +69,7 @@ export async function buildBook(bookDir: string, options: BuildBookOptions = {})
   const tempDir = mkdtempSync(join(bookDir, ".data-build-"));
   let index: BookIndex | undefined;
   try {
-    const volumeRefs = writeVolumes(tempDir, book, volumes, onlyWithEvents);
+    const volumeRefs = await writeVolumes(tempDir, book, volumes, onlyWithEvents);
     index = writeIndex(tempDir, book, bookDir, dataVersion, volumeRefs, stats, unassigned);
     writeNeedsReview(join(tempDir, "needs_review.csv"), issues);
     await writeCover(tempDir, book, bookDir);
@@ -135,47 +136,21 @@ export function pruneStaleBooks(dataRoot: string, validSlugs: Set<string>): stri
   return removed;
 }
 
-interface BuildOptions {
-  book?: string;
-  out: string;
-  onlyWithEvents: boolean;
-  help: boolean;
-}
-
-function parseOptions(argv: string[]): BuildOptions {
-  const options: BuildOptions = { out: getConfig("paths.out") as string, onlyWithEvents: false, help: false };
-  for (let index = 0; index < argv.length; index += 1) {
-    const item = argv[index] as string;
-    if (item === "--only-with-events") {
-      options.onlyWithEvents = true;
-    } else if (item === "-o" || item === "--out") {
-      const value = argv[index + 1];
-      if (value === undefined) throw new Error(`${item} 缺少参数`);
-      options.out = value;
-      index += 1;
-    } else if (item.startsWith("--out=")) {
-      options.out = item.slice("--out=".length);
-    } else if (item === "-h" || item === "--help") {
-      options.help = true;
-    } else if (item.startsWith("-")) {
-      throw new Error(`未知选项：${item}`);
-    } else if (options.book === undefined) {
-      options.book = item;
-    } else {
-      throw new Error(`多余的参数：${item}`);
-    }
-  }
-  return options;
-}
+const USAGE = "用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events]";
 
 export async function main(argv: string[] = []): Promise<number> {
-  const options = parseOptions(argv);
-  if (options.help) {
-    console.log("用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events]");
+  const parsed = parseArgs(argv, [
+    { name: "out", flags: ["-o", "--out"], takesValue: true, defaultValue: CONFIG.paths.out },
+    { name: "only-with-events", flags: ["--only-with-events"] },
+  ]);
+  if (parsed.help) {
+    console.log(USAGE);
     return 0;
   }
-  const targets = options.book ? [resolveBook(options.book)] : discoverBooks();
-  const outDir = outputDir(options.out);
+  const [book] = expectPositionals(parsed, 0, 1, USAGE);
+  const onlyWithEvents = optionFlag(parsed, "only-with-events");
+  const targets = book ? [resolveBook(book)] : discoverBooks();
+  const outDir = outputDir(optionString(parsed, "out"));
   const dataRoot = join(outDir, "data");
   const targetSlugs = new Set(
     targets.map((bookDir) => readJsonFile<BookConfig>(join(bookDir, "book.json")).slug),
@@ -187,7 +162,7 @@ export async function main(argv: string[] = []): Promise<number> {
     if (isFile(oldPath)) oldManifests.set(slug, readJsonFile<BookManifest>(oldPath));
   }
   let removedSlugs: string[] = [];
-  if (!options.book) {
+  if (book === undefined) {
     // 全量构建以仓库里的书为准，清掉已失效的书籍数据目录；单书构建不动其他书
     const allSlugs = new Set(
       discoverBooks().map((bookDir) => readJsonFile<BookConfig>(join(bookDir, "book.json")).slug),
@@ -197,7 +172,7 @@ export async function main(argv: string[] = []): Promise<number> {
   for (const bookDir of targets) {
     const slug = readJsonFile<BookConfig>(join(bookDir, "book.json")).slug;
     await buildBook(bookDir, {
-      onlyWithEvents: options.onlyWithEvents,
+      onlyWithEvents,
       outDir,
       oldManifest: oldManifests.get(slug) ?? null,
     });

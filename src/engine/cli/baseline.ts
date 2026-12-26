@@ -6,6 +6,7 @@ import { listFilesRecursive } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { displayPath, outputDir, ROOT } from "../shared/paths.ts";
+import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import type { JsonObject } from "../shared/contracts/index.ts";
 
@@ -260,35 +261,6 @@ function writeSnapshot(path: string, snapshot: ArtifactSnapshot): void {
   writeFileSync(path, `${JSON.stringify(snapshot, null, 2)}\n`, "utf8");
 }
 
-interface CliOptions {
-  out?: string;
-  file?: string;
-  help: boolean;
-}
-
-function parseOptions(args: string[]): CliOptions {
-  const options: CliOptions = { help: false };
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index] as string;
-    if (arg === "-h" || arg === "--help") {
-      options.help = true;
-    } else if (arg === "--out" || arg === "--file" || arg === "-f") {
-      const value = args[index + 1];
-      if (value === undefined) throw new Error(`${arg} 缺少参数`);
-      index += 1;
-      if (arg === "--out") options.out = value;
-      else options.file = value;
-    } else if (arg.startsWith("--out=")) {
-      options.out = arg.slice("--out=".length);
-    } else if (arg.startsWith("--file=")) {
-      options.file = arg.slice("--file=".length);
-    } else {
-      throw new Error(`未知参数：${arg}`);
-    }
-  }
-  return options;
-}
-
 const USAGE = `用法：node src/engine/cli/baseline.ts <capture|verify> [选项]
 
   capture   从当前产物生成基线文件（默认 baseline/artifacts.json）
@@ -318,22 +290,25 @@ export function main(argv: string[] = process.argv.slice(2)): number {
     console.log(USAGE);
     return 0;
   }
-  const options = parseOptions(argv.slice(1));
-  if (options.help) {
+  const parsed = parseArgs(argv.slice(1), [
+    { name: "out", flags: ["--out"], takesValue: true },
+    { name: "file", flags: ["-f", "--file"], takesValue: true },
+  ]);
+  if (parsed.help) {
     console.log(USAGE);
     return 0;
   }
-  const outDir = outputDir(options.out);
+  expectPositionals(parsed, 0, 0, USAGE);
+  const outDir = outputDir(optionString(parsed, "out") || null);
+  const file = optionString(parsed, "file") || DEFAULT_BASELINE;
 
   if (command === "capture") {
     const snapshot = captureSnapshot(outDir);
-    const file = options.file ?? DEFAULT_BASELINE;
     writeSnapshot(file, snapshot);
     console.log(`[基线] 写入 ${displayPath(file)}：${summarize(snapshot)}`);
     return 0;
   }
   if (command === "verify") {
-    const file = options.file ?? DEFAULT_BASELINE;
     if (!existsSync(file)) {
       throw new Error(`基线文件不存在：${displayPath(file)}，先运行 capture`);
     }
@@ -356,7 +331,12 @@ if (import.meta.url === entry) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
+    if (error instanceof UsageError) {
+      console.error(error.message);
+      process.exitCode = error.code;
+    } else {
+      console.error(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    }
   }
 }

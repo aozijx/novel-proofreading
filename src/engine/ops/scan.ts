@@ -15,7 +15,7 @@ import { readCsvFields, readCsvValues, writeCsv } from "../io/csv.ts";
 import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
 import { SequenceMatcher } from "../proofread/match.ts";
-import { getConfig } from "../shared/config.ts";
+import { CONFIG } from "../shared/config.ts";
 import { resolveBook } from "../shared/paths.ts";
 import {
   codePointArray,
@@ -30,6 +30,7 @@ import {
   optionFlag,
   optionString,
   parseArgs,
+  UsageError,
   parseFloatOption,
 } from "./args.ts";
 import type { CsvRow } from "./event.ts";
@@ -256,7 +257,7 @@ export function main(argv: string[] = []): number {
       name: "min-ratio",
       flags: ["--min-ratio"],
       takesValue: true,
-      defaultValue: String(getConfig("scan.min_ratio")),
+      defaultValue: String(CONFIG.scan.min_ratio),
     },
     { name: "source-id", flags: ["--source-id"], takesValue: true, defaultValue: "" },
     { name: "apply", flags: ["--apply"] },
@@ -264,7 +265,7 @@ export function main(argv: string[] = []): number {
       name: "min-ratio-fill",
       flags: ["--min-ratio-fill"],
       takesValue: true,
-      defaultValue: String(getConfig("scan.min_ratio_fill")),
+      defaultValue: String(CONFIG.scan.min_ratio_fill),
     },
     { name: "only-missing", flags: ["--only-missing"] },
   ]);
@@ -274,7 +275,7 @@ export function main(argv: string[] = []): number {
   }
   const [bookArg] = expectPositionals(parsed, 1, 1, USAGE) as [string];
   const scanArg = optionString(parsed, "path");
-  if (!scanArg) throw new Error(`${USAGE}\n缺少必填参数：--path`);
+  if (!scanArg) throw new UsageError(`${USAGE}\n缺少必填参数：--path`);
   const out = optionString(parsed, "out");
   const minRatio = parseFloatOption(optionString(parsed, "min-ratio"), "--min-ratio");
   const minRatioFill = parseFloatOption(optionString(parsed, "min-ratio-fill"), "--min-ratio-fill");

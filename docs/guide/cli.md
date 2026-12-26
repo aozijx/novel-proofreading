@@ -1,6 +1,6 @@
 # 命令行：统一 Node 引擎入口
 
-构建、校验、单页导出与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点仍为 Python，转码、合并与 CRLF 导出为 Node）另见 [scripts.md](scripts.md)。
+构建、校验、单页导出与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点、转码、合并与 CRLF 导出，均为 Node 脚本）另见 [scripts.md](scripts.md)。
 
 整站流程由根目录 npm scripts 编排：`npm run build`（类型检查 + Vite 前端 + 数据构建）、`npm run typecheck`（只做类型检查）、`npm test`（契约与引擎测试）、`npm run check`（依次执行类型检查、测试与 `check all`）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）。引擎各子命令统一经 `npm run engine -- <命令>` 调用。
 
@@ -23,7 +23,7 @@ npm run engine -- locate 夜明珠 ev_b1e83b1d        # 等价的 npm 入口（e
 | 外部输入路径 | `--path` | `scan 夜明珠 --path <ocr目录>`、`check hygiene --path <目录>` |
 
 - 书目既认目录名（`夜明珠`）也认 slug（`ye-ming-zhu`），由 `src/engine/shared/paths.ts` 的 `resolveBook()` 解析。
-- **退出码统一**：`0` 通过，`1` 有失败项，`2` 用法错误。
+- **退出码统一**：`0` 通过，`1` 有失败项，`2` 用法错误；用法错误（缺参数、未知选项、类型不对、`--json` 非法等）统一打印到 stderr，其余错误打印错误信息并返回 `1`。
 - **默认值不在命令中硬编码**，统一集中于 `src/engine/shared/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
 
 ```bash
@@ -32,7 +32,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 # /tmp/proof.json: {"scan": {"min_ratio": 0.8}, "display": {"limit": 30}}
 ```
 
-覆盖按层深合并，只写要改的几项；键名同 `DEFAULTS`。
+覆盖按层深合并，只写要改的几项；键名同 `DEFAULTS`。配置在启动时整体校验：未知键、类型不符或超出范围（如 `scan.min_ratio` 不在 `0`–`1`、`display.context` 不是非负整数）会一次性列出出错键路径并拒绝运行。
 
 ## npm 命令
 
@@ -129,7 +129,7 @@ node src/engine/cli/main.ts locate 夜明珠 ev_b1e83b1d --context 16
 | `event_id` | 必填 | 如 `ev_b1e83b1d` |
 | `--context N` | `config.display.context`（10） | 区间左右各多显示几个字 |
 
-只读取标注章：段落位于其他章节时直接报错退出，不会进行全书检索。定位口径见 [../internals/locating.md](../internals/locating.md)。
+只读取标注章：段落位于其他章节时直接报错退出（退出码 1），不会进行全书检索。定位口径见 [../internals/locating.md](../internals/locating.md)。
 
 ## `review`
 
@@ -170,7 +170,7 @@ npm run engine -- scan 夜明珠 --path <ocr 目录或文件> [-o out.csv] [--mi
 | `--apply` | 关 | 按报告建议写回；不加只报告 |
 | `--limit N` | `config.display.limit`（8） | 报告里最多打印几条 |
 
-默认只出报告，`--apply` 才写回；它不碰定位、分类，所以构建与校验的口径不受影响。报告里剩下的多是「的／地／得」单字条目——这类按口径就只标一个字，人工判定保持原样，不算待办。分词使用随 npm 安装的 jieba（`@node-rs/jieba`，词典口径与既有结果一致），不再需要 Python 环境。
+默认只出报告，`--apply` 才写回；它不碰定位、分类，所以构建与校验的口径不受影响。报告里剩下的多是「的／地／得」单字条目——这类按口径就只标一个字，人工判定保持原样，不算待办。分词使用随 npm 安装的 jieba（`@node-rs/jieba`，词典口径与既有结果一致）。
 
 ## `event`
 
@@ -208,4 +208,4 @@ npm run engine -- locate 夜明珠 ev_b1e83b1d --context 16
 
 ## 与 `scripts/` 的分界
 
-**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点（`scripts/fetch_qidian.py`，仍为 Python）以及 GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本（三个 Node 脚本）都在 `scripts/`；构建、校验、基线、单页导出与定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [../../src/engine/README.md](../../src/engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。
+**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点（`scripts/fetch_qidian.mjs`）以及 GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本（三个 Node 脚本）都在 `scripts/`；构建、校验、基线、单页导出与定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [../../src/engine/README.md](../../src/engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。

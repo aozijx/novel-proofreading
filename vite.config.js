@@ -1,4 +1,4 @@
-// Vite 只负责前端：web/ 为源码根，构建产物写入 dist/；书籍数据由 Python 生成在 dist/data/。
+// Vite 只负责前端：web/ 为源码根，构建产物写入 dist/；书籍数据由 TS 引擎生成在 dist/data/。
 import { createReadStream, readFileSync, statSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,7 +43,7 @@ function inlineBootstraps() {
   };
 }
 
-// 开发服务器把 /data/* 映射到 Python 生成的 dist/data/*；构建后由静态服务器直接提供同一路径
+// 开发服务器把 /data/* 映射到 TS 引擎生成的 dist/data/*；构建后由静态服务器直接提供同一路径
 function generatedData() {
   return {
     name: "proofread-generated-data",

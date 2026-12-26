@@ -2,7 +2,7 @@
 
 外部引入的参照本之一，只用于比对，不是本地正文的底本，也不参与构建。正文来自起点中文网手机版 `m.qidian.com`；免费与否看目录接口里的 `sS` 字段（`sS=1` 免费、正文完整，`sS=0` 为 VIP，正文被截断，一律跳过，不留半截文本）。
 
-**逐章 txt 不随仓库保存**：176 章正文约 1.5 MB，全部能由 `scripts/fetch_qidian.py` 一条命令重建——书号、落盘目录、只抓免费这些都在 `穷鬼的上下两千年/book.json` 的 `qidian` 段里，命令只要一个书名。仓库只留 `_目录.csv`（章名、章id、卷、免费标记、字数、发布时间）与 `_抓取说明.json`（本次抓取时间与成功清单）。2026-12-21 按脚本整批复抓过一遍，176 个章文件与 2026-12-19 那批**逐字节一致**，合成全文 sha256 也一致。
+**逐章 txt 不随仓库保存**：176 章正文约 1.5 MB，全部能由 `scripts/fetch_qidian.mjs` 一条命令重建——书号、落盘目录、只抓免费这些都在 `穷鬼的上下两千年/book.json` 的 `qidian` 段里，命令只要一个书名。仓库只留 `_目录.csv`（章名、章id、卷、免费标记、字数、发布时间）与 `_抓取说明.json`（本次抓取时间与成功清单）。2026-12-21 按脚本整批复抓过一遍，176 个章文件与 2026-12-19 那批**逐字节一致**，合成全文 sha256 也一致。
 
 ## 收录范围
 
@@ -38,16 +38,16 @@ reference/qidian/
 ├── _目录.csv                   # 序号/卷/章名/章id/是否免费/字数/发布时间
 └── _抓取说明.json              # 抓取时间与成功/失败清单
 
-（001_章名.txt … 逐章正文按需重抓，不入库；_合并全文.txt 同样是生成物）
+（001_章名.txt … 逐章正文按需重抓，不入库；merged.txt 同样是生成物）
 ```
 
 重抓（正文落回本目录，文件名与 2026-12-19 那批一致）：
 
 ```
-python3 scripts/fetch_qidian.py 穷鬼的上下两千年          # 读 book.json 的 qidian 段，抓 176 章
-python3 scripts/fetch_qidian.py qiong-gui --limit 3      # 用 slug 也行，只抓 3 章试跑
-python3 scripts/fetch_qidian.py --all-books             # 所有配了 qidian 的书一起抓
-python3 scripts/fetch_qidian.py 1010696881 /tmp/qd       # 不配置，直接给书号 + 目录
+node scripts/fetch_qidian.mjs 穷鬼的上下两千年          # 读 book.json 的 qidian 段，抓 176 章
+node scripts/fetch_qidian.mjs qiong-gui --limit 3      # 用 slug 也行，只抓 3 章试跑
+node scripts/fetch_qidian.mjs --all-books             # 所有配了 qidian 的书一起抓
+node scripts/fetch_qidian.mjs 1010696881 /tmp/qd       # 不配置，直接给书号 + 目录
 ```
 
 书号、落盘目录、是否只抓免费、每章间隔都写在 `穷鬼的上下两千年/book.json`：
@@ -58,7 +58,7 @@ python3 scripts/fetch_qidian.py 1010696881 /tmp/qd       # 不配置，直接给
 
 `book_id` 也可以直接写整条书籍链接（`https://www.qidian.com/book/1010696881/`），脚本自己取数字。换书只需改这一段，不用动脚本。
 
-脚本每次都会顺手重写 `_目录.csv` 与 `_抓取说明.json`（目录顺序、章名、免费标记以站点为准）。若站点改版导致正文取不到，先跑 `--limit 3` 看提示，再排查 `vite-plugin-ssr_pageContext` 里的 `chapterInfo.content` 是否还在。抓出来的 `*.txt` 与 `_合并全文.txt` 都在 .gitignore 里，不会被误提交。
+脚本每次都会顺手重写 `_目录.csv` 与 `_抓取说明.json`（目录顺序、章名、免费标记以站点为准）。若站点改版导致正文取不到，先跑 `--limit 3` 看提示，再排查 `vite-plugin-ssr_pageContext` 里的 `chapterInfo.content` 是否还在。抓出来的 `*.txt` 与 `merged.txt` 都在 .gitignore 里，不会被误提交。
 
 ## 以哪个为准
 
@@ -67,9 +67,9 @@ python3 scripts/fetch_qidian.py 1010696881 /tmp/qd       # 不配置，直接给
 需要全文时先抓、再合成（输出与当初落盘**逐字节一致**，含开头两个空行、章间两空行）：
 
 ```
-python3 scripts/fetch_qidian.py 穷鬼的上下两千年        # 重抓 176 个免费章（约 5 分钟）
-python3 scripts/合并来源全文.py reference/qidian              # 写到 reference/qidian/_合并全文.txt
-python3 scripts/合并来源全文.py reference/qidian -o /tmp/qd.txt   # 写到别处，仓库更干净
+node scripts/fetch_qidian.mjs 穷鬼的上下两千年        # 重抓 176 个免费章（约 5 分钟）
+node scripts/merge_source.mjs reference/qidian              # 写到 reference/qidian/merged.txt
+node scripts/merge_source.mjs reference/qidian -o /tmp/qd.txt   # 写到别处，仓库更干净
 ```
 
 - **对照、diff、全文检索一律读合成出来的全文**。单一文件，章序即目录序，不会因为文件名排序踩到「109_第一百零六章」这类序号与章名不符的坑。
@@ -78,7 +78,7 @@ python3 scripts/合并来源全文.py reference/qidian -o /tmp/qd.txt   # 写到
 
 ## 拿它做什么
 
-- **定点核对**：本地某章某句拿不准，去合成出来的 `_合并全文.txt` 里搜关键词，看起点怎么写的（前 176 章是免费区，正好覆盖战国篇）。
+- **定点核对**：本地某章某句拿不准，去合成出来的 `merged.txt` 里搜关键词，看起点怎么写的（前 176 章是免费区，正好覆盖战国篇）。
 - **判错字**：本地与起点只差一两个字的，基本可判为转载过程引入的错字。
 - **判用词**：差得多的，多半是作者后来重写或润色，不能照抄，只能标注。
 

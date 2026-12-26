@@ -6,7 +6,7 @@
 import { join } from "node:path";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvValues } from "../io/csv.ts";
-import { getConfig } from "../shared/config.ts";
+import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
 import { codePointSlice } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs, parseIntOption } from "./args.ts";
@@ -36,7 +36,7 @@ export function main(argv: string[] = []): number {
       name: "context",
       flags: ["--context"],
       takesValue: true,
-      defaultValue: String(getConfig("display.context")),
+      defaultValue: String(CONFIG.display.context),
     },
   ]);
   if (parsed.help) {
@@ -58,7 +58,7 @@ export function main(argv: string[] = []): number {
       return 0;
     }
     console.error(`段  ${pid} 不在这一章里 —— 标注错了，不跨章检索`);
-    return 2;
+    return 1;
   }
   console.log(`段  ${pid}（源文件第 ${paragraph.source_line} 行）`);
 

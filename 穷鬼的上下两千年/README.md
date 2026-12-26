@@ -38,7 +38,7 @@
 | `ledger/chapters.csv` | 章节索引：chapter_id／卷／序号／标题／正文摘要 | 480 行 |
 | `ledger/events.csv` | 校对事件：分类、改前改后、锚点偏移、起点证据 | 691 条 |
 | `review/review_decisions.csv` | 人工决策：状态／执行结果／备注 | 691 条 |
-| `reference/qidian/` | 起点目录快照（`_目录.csv`、`_抓取说明.json`）与说明；逐章 txt 与全文都由 `scripts/抓起点免费章.py`、`scripts/合并来源全文.py` 现场重建，不入库 | 本书免费章 176 章 |
+| `reference/qidian/` | 起点目录快照（`_目录.csv`、`_抓取说明.json`）与说明；逐章 txt 与全文都由 `scripts/fetch_qidian.mjs`、`scripts/merge_source.mjs` 现场重建，不入库 | 本书免费章 176 章 |
 
 类型码与中文名统一登记在 `src/engine/ledger/category_map.json`（primary 9 类、secondary 85 类，二级归属唯一），构建与校验都从它读；新增校对类型只改这个文件，转换程序不动。
 

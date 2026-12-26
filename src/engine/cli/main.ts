@@ -12,7 +12,7 @@ import * as review from "../ops/review.ts";
 import * as scan from "../ops/scan.ts";
 import * as trim from "../ops/trim.ts";
 import * as event from "../ops/event.ts";
-import { UsageError } from "../ops/args.ts";
+import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
 
 const COMMANDS = {
   build: "构建：三表 + 正文 → <out>/data 分片",
@@ -38,33 +38,20 @@ const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
 
 const CHECK_USAGE = "用法：node src/engine/cli/main.ts check <pre|post|all|tables|products|hygiene> [--out <目录>]";
 
-function splitOut(rest: string[]): string | null {
-  let out: string | null = null;
-  let index = 0;
-  while (index < rest.length) {
-    const item = rest[index] as string;
-    if (item === "--out") {
-      if (index + 1 >= rest.length) throw new Error("--out 缺少目录");
-      out = rest[index + 1] as string;
-      index += 2;
-    } else if (item.startsWith("--out=")) {
-      out = item.slice("--out=".length);
-      index += 1;
-    } else {
-      index += 1;
-    }
-  }
-  return out;
-}
-
 function runCheck(stage: string, rest: string[]): number {
   if (stage === "tables") return tables.main(rest);
   if (stage === "products") return products.main(rest);
   if (stage === "hygiene") return hygiene.main(rest);
   if (stage === "pre" || stage === "post" || stage === "all") {
+    const parsed = parseArgs(rest, [{ name: "out", flags: ["-o", "--out"], takesValue: true }]);
+    if (parsed.help) {
+      console.log(CHECK_USAGE);
+      return 0;
+    }
+    expectPositionals(parsed, 0, 0, CHECK_USAGE);
+    const out = optionString(parsed, "out");
+    const outArgs = out ? ["--out", out] : [];
     const steps: Array<[string, number]> = [];
-    const out = splitOut(rest);
-    const outArgs = out !== null ? ["--out", out] : [];
     if (stage !== "post") {
       console.log("== 构建前：三表自身 ==");
       steps.push(["tables", tables.main([])]);

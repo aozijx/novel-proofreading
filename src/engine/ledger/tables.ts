@@ -6,6 +6,7 @@ import { discoverBooks } from "../shared/paths.ts";
 import { dictText, quoteText } from "../shared/display.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
+import { expectPositionals, parseArgs } from "../ops/args.ts";
 import {
   chapterRowModel,
   decisionRowModel,
@@ -186,11 +187,15 @@ export function checkBook(bookDir: string): string[] {
   return errors;
 }
 
+const USAGE = "用法：node src/engine/cli/main.ts check tables";
+
 export function main(argv: string[] = []): number {
-  if (argv.includes("-h") || argv.includes("--help")) {
-    console.log("用法：node src/engine/cli/main.ts check tables");
+  const parsed = parseArgs(argv, []);
+  if (parsed.help) {
+    console.log(USAGE);
     return 0;
   }
+  expectPositionals(parsed, 0, 0, USAGE);
   const registryErrors = checkRegistry();
   if (registryErrors.length > 0) {
     console.log(`[失败] category_map.json：${registryErrors.length} 项`);

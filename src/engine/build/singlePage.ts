@@ -11,10 +11,10 @@ import { spawnSync } from "node:child_process";
 import { extname, join, relative, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { isDirectory, isFile, listFilesRecursive, readBytes, readText, toPosixPath, writeText } from "../io/fs.ts";
-import { getConfig } from "../shared/config.ts";
+import { CONFIG } from "../shared/config.ts";
 import { OUT, ROOT, WEB, displayPath } from "../shared/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
-import { optionString, parseArgs } from "../ops/args.ts";
+import { expectPositionals, optionString, parseArgs } from "../ops/args.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts page [-o/--out <输出路径>]";
 
@@ -172,13 +172,14 @@ export function main(argv: string[] = []): number {
       name: "out",
       flags: ["-o", "--out"],
       takesValue: true,
-      defaultValue: String(getConfig("paths.page")),
+      defaultValue: CONFIG.paths.page,
     },
   ]);
   if (parsed.help) {
     console.log(USAGE);
     return 0;
   }
+  expectPositionals(parsed, 0, 0, USAGE);
   const out = resolve(ROOT, optionString(parsed, "out"));
 
   let html = readText(join(WEB, "index.html"));
