@@ -270,7 +270,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 - 阅读工具条（目录 / 本章纠错 / 排版 / 专注）由 `app-header` 在 `mode="reader"` 下渲染到页头 `.header-actions` 内，位于书头（`.book-heading`）右侧；宽屏只显示「排版」「专注」，≤70rem 才出现「目录」「本章纠错」两个抽屉入口。工具条常驻页头，不再随正文滚动，专注模式下也始终可见。
 - 右侧栏 `#issues-panel` 有两个互斥视图：默认 `#issues-view`（随章校记），点「排版」后切换为 `#reader-settings`（排版设置），`workspace.settings-open` 标记当前态；窄屏下排版设置随纠错抽屉一起滑出。关闭或再点「排版」回到随章校记，焦点回到触发按钮。
 - 专注模式（`workspace.focus-mode`）下呼出目录、本章纠错或排版设置时**不退出专注**，只展开当前那一栏（`focus-mode.toc-open` 只给左栏宽度，`focus-mode.issues-open` / `focus-mode.settings-open` 只给右栏宽度，另一栏保持收起）；关闭后回到两侧栏全收起的专注状态。
-- 排版设置项：字号、字体（宋体 / 楷体 / 黑体）、字重、行高、字间距、段间距、每行字数（`readingWidth`，写入 `--reader-measure`，28–56 字）、对齐方式（两端对齐 / 左对齐，写入 `--reader-text-align`）、阅读配色预设（跟随主题 / 纸白 / 羊皮 / 护眼 / 夜间，实质是写入 `color` 与 `backgroundColor`）、自定义文字/背景颜色、恢复默认。全部保存在 `localStorage` 的 `proofread:reader-settings`。
+- 排版设置项：字号、字体（宋体 / 楷体 / 仿宋 / 黑体 / 雅黑 / 幼圆 / 等线 / 系统）、字重、行高、字间距、段间距、每行字数（`readingWidth`，写入 `--reader-measure`，28–56 字）、对齐方式（两端对齐 / 左对齐，写入 `--reader-text-align`）、阅读配色预设（跟随主题 / 纸白 / 羊皮 / 护眼 / 夜间，实质是写入 `color` 与 `backgroundColor`，并联动 `--reader-mark-*` / `--reader-sensitive-*` 高亮配色）、自定义文字/背景颜色、恢复默认。全部保存在 `localStorage` 的 `proofread:reader-settings`。
 - 滚动 `#reader-main`：章头（`.reader-chapter-header`）滚出视口后 `workspace.chapter-in-header` 置位，页头书名换为当前章节标题、作者行换为卷名；滚回章头恢复书名与「作者 · 数据版本」。两页均不再展示重复的 `#chapter-meta`。
 
 ## 缓存与路由

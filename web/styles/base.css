@@ -21,6 +21,11 @@
   --font-sans: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
   --font-serif: "Noto Serif CJK SC", "Songti SC", "SimSun", serif;
   --font-kai: "KaiTi", "STKaiti", "Kaiti SC", "Noto Serif CJK SC", "Songti SC", serif;
+  --font-fangsong: "FangSong", "STFangsong", "FangSong_GB2312", "Noto Serif CJK SC", serif;
+  --font-hei: "SimHei", "Heiti SC", "STHeiti", "Noto Sans CJK SC", sans-serif;
+  --font-youyuan: "YouYuan", "Yuanti SC", "STYuanti", "PingFang SC", sans-serif;
+  --font-dengxian: "DengXian", "等线", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-system: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
 }
 

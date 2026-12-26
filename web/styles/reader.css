@@ -8,6 +8,13 @@
   --reader-text-align: justify;
   --reader-ink: var(--ink);
   --reader-bg: var(--surface);
+  /* 正文高亮：默认跟随站点主题；选阅读配色时由 panels.js 按浅底/深底覆写 */
+  --reader-mark-bg: var(--mark-bg);
+  --reader-mark-line: var(--accent-line-soft);
+  --reader-mark-active: var(--accent);
+  --reader-mark-hover: var(--accent-soft);
+  --reader-sensitive-bg: var(--surface-sensitive);
+  --reader-sensitive-ink: var(--ink-faint);
   --reader-issues-width: 21rem;
   --reader-measure: 42em;
 }
@@ -116,26 +123,26 @@
   padding: 0;
   color: inherit;
   border: 0;
-  border-bottom: 1px solid var(--accent-line-soft);
+  border-bottom: 1px solid var(--reader-mark-line, var(--accent-line-soft));
   border-radius: var(--radius-small);
-  background: var(--mark-bg);
+  background: var(--reader-mark-bg, var(--mark-bg));
   font: inherit;
   cursor: pointer;
   transition: background-color 120ms ease;
 }
 
 .reader-error-mark:hover {
-  background: var(--accent-soft);
+  background: var(--reader-mark-hover, var(--accent-soft));
 }
 
 .reader-error-mark.active {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: inset 0 -2px 0 var(--reader-mark-active, var(--accent));
 }
 
 .reader-error-mark.sensitive {
-  color: var(--ink-faint);
+  color: var(--reader-sensitive-ink, var(--ink-faint));
   border-bottom-style: dashed;
-  background: var(--surface-sensitive);
+  background: var(--reader-sensitive-bg, var(--surface-sensitive));
   font-family: var(--font-sans);
   font-size: 0.75em;
   letter-spacing: 0;
