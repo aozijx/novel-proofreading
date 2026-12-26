@@ -1,7 +1,17 @@
-// 文件基础读写：UTF-8 文本、BOM 处理、目录枚举
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+// 文件基础读写：UTF-8 文本、BOM 处理、目录枚举、增量同步
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
-import { compareCodePoints } from "../shared/unicode.ts";
+import { compareCodePoints } from "../text/unicode.ts";
 
 export function toPosixPath(path: string): string {
   return path.replaceAll("\\", "/");
@@ -60,4 +70,51 @@ export function listFilesRecursive(root: string): string[] {
   };
   walk(root, "");
   return files.sort(compareCodePoints);
+}
+
+function listEntriesRecursive(root: string): Array<{ path: string; relativePath: string; directory: boolean }> {
+  const entries: Array<{ path: string; relativePath: string; directory: boolean }> = [];
+  const walk = (current: string, prefix: string): void => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      const fullPath = join(current, entry.name);
+      entries.push({ path: fullPath, relativePath, directory: entry.isDirectory() });
+      if (entry.isDirectory()) walk(fullPath, relativePath);
+    }
+  };
+  walk(root, "");
+  return entries;
+}
+
+// 把 source 目录同步到 target：内容相同的文件不重写，target 里多出的文件与空目录删掉
+export function syncDirectory(source: string, target: string): [number, number] {
+  let written = 0;
+  mkdirSync(target, { recursive: true });
+  for (const relativePath of listFilesRecursive(source)) {
+    const sourcePath = join(source, relativePath);
+    const destination = join(target, relativePath);
+    if (isFile(destination) && readFileSync(destination).equals(readFileSync(sourcePath))) continue;
+    mkdirSync(dirname(destination), { recursive: true });
+    copyFileSync(sourcePath, destination);
+    written += 1;
+  }
+  let removed = 0;
+  const existing = listEntriesRecursive(target).sort((left, right) =>
+    compareCodePoints(right.relativePath, left.relativePath),
+  );
+  for (const entry of existing) {
+    if (!entry.directory) {
+      if (!isFile(join(source, entry.relativePath))) {
+        unlinkSync(entry.path);
+        removed += 1;
+      }
+    } else {
+      try {
+        if (readdirSync(entry.path).length === 0) rmdirSync(entry.path);
+      } catch {
+        // 目录已随父目录清理或不可读，忽略
+      }
+    }
+  }
+  return [written, removed];
 }

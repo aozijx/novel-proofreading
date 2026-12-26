@@ -47,7 +47,7 @@ review/review_decisions.csv          # 人工决策
 | `anchor_text` | string | 可空 | 定位片段：**应当与正文 `text[start_offset:end_offset]` 逐字相同**；不一致时构建先尝试唯一重定位（在该段中只出现一次，或 `occurrence` 可消歧），仍无法确定时才降级为待确认 |
 | `start_offset` | int | 可空 | 片段起点，单位是 Unicode 码点（不是字节，也不是 UTF-16） |
 | `end_offset` | int | 可空 | 片段终点，半开区间 `[start, end)` |
-| `occurrence` | int | 可空 | 该片段在段落里第几次出现（1 起）。构建直接采用表值，`cli.py check products` 按正文重新计数，不一致即报错 |
+| `occurrence` | int | 可空 | 该片段在段落里第几次出现（1 起）。构建直接采用表值，`node src/engine/cli/main.ts check products` 按正文重新计数，不一致即报错 |
 
 `start_offset` 与 `end_offset` 必须同时有或同时空。有偏移就必须有 `anchor_text`。
 
@@ -123,7 +123,7 @@ ID 由统一函数计算，`python3 engine/cli.py event id|add|regen` 是唯一�
 
 `span` 仅框定改动本身，不框定整段短语：CSV 中的区间是定位时使用的短语范围，构建时会按 `before/after` 收窄至实际改动的字（纯删、纯补收窄至 1 个字），避免正文高亮跨过未改动的标点；收窄后按新片段重算 `occurrence`。保留类（`action=retain`）没有改动可框，不收窄：`span` 保持 CSV 给出的短语范围，否则整句会被缩成一个字，页面高亮到无关的字。`anchor_text` 仍保留原短语。
 
-`before_text` 与 `anchor_text` 含义不同：前者是供人阅读的改前原文（可能带「…」截断），后者是机器定位用的精确片段。构建时若 `anchor_text` 与 `before/after` 均不一致，且该事件尚无 `span`/`parts`（说明级），才回退使用 `anchor_text` 作为改动文本；已定位到具体片段的补入事件不采用此回退，否则「（无）→ 新增整段」会被填成「整段 → 整段」，页面无法体现补入。比较前先去除段首缩进，否则带全角空格的 anchor 会被误判为不一致。收窄时首尾标点一并修正（集合见 `engine/lib/textunits.py` 的 `PUNCT`），`……` 改 `···` 这类纯标点改动不会使整句被高亮。
+`before_text` 与 `anchor_text` 含义不同：前者是供人阅读的改前原文（可能带「…」截断），后者是机器定位用的精确片段。构建时若 `anchor_text` 与 `before/after` 均不一致，且该事件尚无 `span`/`parts`（说明级），才回退使用 `anchor_text` 作为改动文本；已定位到具体片段的补入事件不采用此回退，否则「（无）→ 新增整段」会被填成「整段 → 整段」，页面无法体现补入。比较前先去除段首缩进，否则带全角空格的 anchor 会被误判为不一致。收窄时首尾标点一并修正（集合见 `src/engine/text/textunits.ts` 的 `PUNCT`），`……` 改 `···` 这类纯标点改动不会使整句被高亮。
 
 改动文本的窗口由 `python3 engine/cli.py trim <书目录>` **仅报告、不自动改写**：它按最小差异计算改动核心，列出区间切断正文词语的条目（如 `撤夜不` 断在「不」），并连同整句打印；具体取哪几个字由人工根据句子确定，确认后加 `--apply` 落盘。结构助词（的／地／得）只标一个字，不在此列。构建不参与截断。
 
@@ -202,7 +202,7 @@ ID 由统一函数计算，`python3 engine/cli.py event id|add|regen` 是唯一�
 
 ## 六、表级校验（`check tables`）
 
-`python3 engine/cli.py check tables` 仅检查 CSV，不检查产物：
+`node src/engine/cli/main.ts check tables` 仅检查 CSV，不检查产物：
 
 1. `chapter_id` 唯一、`chapter_no` 1..N 连续、`volume_id` 合法、`content_hash` 是 sha256
 2. `event_id` 唯一、`chapter_id` 存在、`paragraph_id` 前缀匹配

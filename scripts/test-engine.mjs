@@ -11,15 +11,27 @@ import { checkHeaders, parseCsv, readCsvFields, recordsToTable, writeCsv } from 
 import { sha256Hex } from "../src/engine/io/hash.ts";
 import { DEFAULTS, getConfigFrom, loadConfig, mergeConfig } from "../src/engine/shared/config.ts";
 import { OUT, ROOT, WEB, dataDirFor, discoverBooks, displayPath, outputDir, resolveBook } from "../src/engine/shared/paths.ts";
-import { compareCodePoints, codePointLength, codePointSlice, splitLines } from "../src/engine/shared/unicode.ts";
-import { isOpener, trimPunct, trimSpace } from "../src/engine/shared/textunits.ts";
+import { compareCodePoints, codePointLength, codePointSlice, splitLines } from "../src/engine/text/unicode.ts";
+import { isOpener, trimPunct, trimSpace } from "../src/engine/text/textunits.ts";
 import {
   chapterRowModel,
   decisionRowModel,
   eventRowModel,
   formatRowIssue,
   loadCsvRows,
-} from "../src/engine/schemas/rows.ts";
+} from "../src/engine/ledger/rows.ts";
+import { SequenceMatcher } from "../src/engine/proofread/match.ts";
+import { lineGaps, parseMainText, splitSegments } from "../src/engine/text/parse.ts";
+import { placeEvents } from "../src/engine/proofread/locate.ts";
+import { markConflicts } from "../src/engine/proofread/conflicts.ts";
+import { makeEvent } from "../src/engine/proofread/events.ts";
+import { buildFingerprint } from "../src/engine/build/meta.ts";
+import { main as assembleMain } from "../src/engine/build/assemble.ts";
+import { labelsOf, loadCategoryMap, loadVocabulary } from "../src/engine/ledger/vocabulary.ts";
+import { validateBookConfig, validateEventObject } from "../src/engine/validate/schemas.ts";
+import { checkBook as checkTablesBook, checkRegistry } from "../src/engine/ledger/tables.ts";
+import { validateWeb } from "../src/engine/validate/frontend.ts";
+import { validateBook } from "../src/engine/validate/products.ts";
 
 const DATA_ROOT = join(OUT, "data");
 const HAS_DIST = existsSync(join(DATA_ROOT, "books.json"));
@@ -282,4 +294,225 @@ test("产物基线：当前 dist/data 与 baseline/artifacts.json 一致", { ski
 test("哈希：sha256 与已知向量一致", () => {
   assert.equal(sha256Hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
   assert.equal(sha256Hex("中文"), sha256Hex(Buffer.from("中文", "utf8")));
+});
+
+test("数据契约：book/event schema 校验真实数据并拒绝非法字段", () => {
+  const book = readJson(join(ROOT, "夜明珠/book.json"));
+  assert.deepEqual(validateBookConfig(book), []);
+  assert.deepEqual(validateBookConfig(readJson(join(ROOT, "穷鬼的上下两千年/book.json"))), []);
+
+  const badBook = structuredClone(book);
+  delete badBook.slug;
+  badBook.visibility = "hidden";
+  badBook.cover = "a.gif";
+  const issues = validateBookConfig(badBook);
+  const messages = issues.map((issue) => `${issue.path.join(".")}|${issue.message}`);
+  assert.ok(messages.includes("|'slug' is a required property"), messages.join("\n"));
+  assert.ok(messages.includes("visibility|'hidden' is not one of ['private', 'public']"), messages.join("\n"));
+  assert.ok(messages.some((item) => item.startsWith("cover|") && item.includes("does not match")), messages.join("\n"));
+
+  const vocabulary = loadVocabulary();
+  assert.equal(vocabulary.primaries.size, 9);
+  assert.ok(vocabulary.secondaries.has("wrong_character"));
+  assert.deepEqual(checkRegistry(), []);
+
+  withTempDir((dir) => {
+    const sample = makeEvent(
+      {
+        event_id: "ev1", chapter_id: "ch_00000001", paragraph_id: "ch_00000001-p001",
+        category: "word_correction", subcategory: "wrong_character", tags: " 甲;乙；甲、",
+        action: "replace", before_text: "错字", after_text: "正字", description: "说明", reason: "",
+        anchor_text: "错字", start_offset: "0", end_offset: "2", occurrence: "",
+        reference_text: "", reference_source: "local_manuscript", reference_note: "",
+        reference_status: "matched", rule_source: "规则", risk_level: "high", visibility: "",
+        target_platform: "", change_origin: "",
+      },
+      { status: "approved", priority: "", execution_status: "applied" },
+      labelsOf(loadCategoryMap()),
+    );
+    sample.source = { row: 2, chapter: "第一章" };
+    assert.deepEqual(validateEventObject(sample), []);
+    assert.deepEqual(sample.problem.tags, ["甲", "乙"]);
+    assert.equal(sample.problem.basis, "matched_source");
+    assert.equal(sample.change.origin, undefined);
+    assert.equal(sample.compliance.visibility, "internal");
+
+    const badEvent = structuredClone(sample);
+    badEvent.oops = 1;
+    badEvent.location.status = "bad";
+    badEvent.location.span = [1];
+    const eventIssues = validateEventObject(badEvent).map((issue) => `${issue.path.join(".")}|${issue.message}`);
+    assert.ok(
+      eventIssues.some((item) => item === "|Additional properties are not allowed ('oops' was unexpected)"),
+      eventIssues.join("\n"),
+    );
+    assert.ok(
+      eventIssues.some((item) => item.startsWith("location.status|") && item.includes("is not one of")),
+      eventIssues.join("\n"),
+    );
+    assert.ok(
+      eventIssues.some((item) => item.startsWith("location.span|") && item.includes("is too short")),
+      eventIssues.join("\n"),
+    );
+    void dir;
+  });
+});
+
+test("定位：SequenceMatcher 与 Python difflib（autojunk=False）结果一致", () => {
+  const cases = [
+    {
+      a: "这句话有点长", b: "这句话短",
+      blocks: [[0, 0, 3]],
+      ops: [["equal", 0, 3, 0, 3], ["replace", 3, 6, 3, 4]],
+    },
+    {
+      a: "半晌，他走了", b: "他走了半晌",
+      blocks: [[3, 0, 3]],
+      ops: [["delete", 0, 3, 0, 0], ["equal", 3, 6, 0, 3], ["insert", 6, 6, 3, 5]],
+    },
+    {
+      a: "abcdef", b: "abXdef",
+      blocks: [[0, 0, 2], [3, 3, 3]],
+      ops: [["equal", 0, 2, 0, 2], ["replace", 2, 3, 2, 3], ["equal", 3, 6, 3, 6]],
+    },
+    {
+      a: "𠀀有点长", b: "𠀀短",
+      blocks: [[0, 0, 1]],
+      ops: [["equal", 0, 1, 0, 1], ["replace", 1, 4, 1, 2]],
+    },
+  ];
+  for (const item of cases) {
+    const matcher = new SequenceMatcher(Array.from(item.a), Array.from(item.b));
+    assert.deepEqual(
+      matcher.getMatchingBlocks().filter((block) => block.size > 0).map((block) => [block.a, block.b, block.size]),
+      item.blocks,
+      item.a,
+    );
+    assert.deepEqual(
+      matcher.getOpcodes().map((opcode) => [opcode.tag, opcode.i1, opcode.i2, opcode.j1, opcode.j2]),
+      item.ops,
+      item.a,
+    );
+  }
+});
+
+test("正文解析与定位：增补平面字符按码点计偏移与长度", () => {
+  const book = {
+    slug: "t", title: "测试", author: "某", visibility: "private", volume_mode: "auto",
+    sources: { main_text: "t.txt", chapters_csv: "c.csv", events_csv: "e.csv", review_csv: "r.csv" },
+  };
+  const { volumes, chapters } = parseMainText(book, "第一章：开始\n　　他说：𠀀好。\n第二段😀继续。\n");
+  assert.equal(volumes.length, 1);
+  assert.equal(volumes[0].id, "vol01");
+  assert.equal(chapters.length, 1);
+  assert.equal(chapters[0].id, "ch001");
+  assert.equal(chapters[0].character_count, 15);
+  assert.deepEqual(
+    chapters[0].paragraphs.map((paragraph) => [paragraph.pid, paragraph.text, codePointLength(paragraph.text)]),
+    [
+      ["ch001-p001", "　　他说：𠀀好。", 8],
+      ["ch001-p002", "第二段😀继续。", 7],
+    ],
+  );
+  assert.deepEqual(lineGaps(chapters[0]), []);
+  assert.deepEqual(splitSegments(" 甲 ⏎ 乙 ⏎⏎ "), ["甲", "乙"]);
+
+  // 构造一条锚点比改动更宽的事件：收窄后 span 必须按码点落位
+  const labels = labelsOf(loadCategoryMap());
+  const decision = { status: "approved", priority: "normal", execution_status: "applied" };
+  const makeRow = (overrides) => ({
+    event_id: "ev1", chapter_id: "ch001", paragraph_id: "ch001-p001",
+    category: "word_correction", subcategory: "wrong_character", tags: "",
+    action: "replace", before_text: "这句话𠀀有点长", after_text: "这句话𠀀短",
+    description: "", reason: "", anchor_text: "𠀀前这句话𠀀有点长",
+    start_offset: "2", end_offset: "11", occurrence: "",
+    reference_text: "", reference_source: "", reference_note: "",
+    reference_status: "none", rule_source: "", risk_level: "", visibility: "",
+    target_platform: "", change_origin: "",
+    ...overrides,
+  });
+  const chapter = {
+    id: "ch001", title: "第一章", volume_id: "vol01", source_line: 1, events: [], character_count: 0,
+    paragraphs: [{ pid: "ch001-p001", text: "　　𠀀前这句话𠀀有点长。", source_line: 2 }],
+  };
+  const chapterById = new Map([["ch001", chapter]]);
+  const issues = [];
+  const addIssue = (event, field, reason) => issues.push({ eid: event.eid, field, reason });
+
+  const event = makeEvent(makeRow({}), decision, labels);
+  const unassigned = placeEvents([event], chapterById, addIssue);
+  assert.deepEqual(unassigned, []);
+  assert.equal(event.location.status, "located");
+  assert.deepEqual(event.location.span, [4, 11]);
+  assert.equal(event.location.occurrence, 1);
+  assert.deepEqual(issues, []);
+
+  // 纯删字：删除点与 occurrence 也按码点
+  const deletionEvent = makeEvent(
+    makeRow({
+      event_id: "ev2", before_text: "𠀀", after_text: "", anchor_text: "𠀀",
+      start_offset: "1", end_offset: "2",
+    }),
+    decision,
+    labels,
+  );
+  const deletionChapter = {
+    id: "ch001", title: "第一章", volume_id: "vol01", source_line: 1, events: [], character_count: 0,
+    paragraphs: [{ pid: "ch001-p001", text: "前𠀀后", source_line: 2 }],
+  };
+  placeEvents([deletionEvent], new Map([["ch001", deletionChapter]]), addIssue);
+  assert.equal(deletionEvent.location.status, "located");
+  assert.deepEqual(deletionEvent.location.deletion, { at: 1, text: "𠀀" });
+  assert.deepEqual(deletionEvent.location.span, [1, 2]);
+
+  // 跨章事件转 revised；同段重叠事件生成冲突分组
+  const revised = makeEvent(
+    makeRow({ event_id: "ev3", chapter_id: "ch999", change_origin: "author_revision" }),
+    decision,
+    labels,
+  );
+  const overlapA = makeEvent(makeRow({ event_id: "evA" }), decision, labels);
+  const overlapB = makeEvent(
+    makeRow({ event_id: "evB", anchor_text: "这句话𠀀有点长", start_offset: "4", end_offset: "11" }),
+    decision,
+    labels,
+  );
+  const conflictChapter = {
+    id: "ch001", title: "第一章", volume_id: "vol01", source_line: 1, events: [], character_count: 0,
+    paragraphs: [{ pid: "ch001-p001", text: "　　𠀀前这句话𠀀有点长。", source_line: 2 }],
+  };
+  const remaining = placeEvents([revised, overlapA, overlapB], new Map([["ch001", conflictChapter]]), addIssue);
+  assert.deepEqual(remaining.map((item) => item.eid), ["ev3"]);
+  assert.equal(revised.location.status, "revised");
+  markConflicts([overlapA, overlapB], addIssue);
+  assert.equal(overlapA.conflict.id, overlapB.conflict.id);
+  assert.equal(overlapA.conflict.id, `conflict-${canonicalHash(["evA", "evB"]).slice(0, 10)}`);
+  assert.deepEqual(overlapA.conflict.related_event_ids, ["evB"]);
+  assert.deepEqual(overlapB.conflict.related_event_ids, ["evA"]);
+});
+
+test("校验层：三表、前端护栏与产物校验在真实仓库通过", { skip: !HAS_DIST && "缺少 dist/data" }, () => {
+  assert.deepEqual(checkRegistry(), []);
+  assert.deepEqual(checkTablesBook(join(ROOT, "夜明珠")), []);
+  assert.deepEqual(checkTablesBook(join(ROOT, "穷鬼的上下两千年")), []);
+  assert.deepEqual(validateWeb(WEB), []);
+  for (const slug of ["ye-ming-zhu", "qiong-gui"]) {
+    const bookDir = discoverBooks().find((dir) => readJson(join(dir, "book.json")).slug === slug);
+    assert.ok(bookDir, slug);
+    const result = validateBook(bookDir);
+    assert.deepEqual(result.errors, [], slug);
+    assert.equal(result.expected.events, slug === "ye-ming-zhu" ? 530 : 691);
+  }
+  const manifest = readJson(join(DATA_ROOT, "qiong-gui/manifest.json"));
+  assert.equal(manifest.build_version, buildFingerprint());
+});
+
+test("TS 引擎：单书构建产物与回归基线逐项一致（无封面，不依赖 Python）", () => {
+  assert.ok(existsSync(BASELINE_PATH), "缺少 baseline/artifacts.json");
+  const baseline = readJson(BASELINE_PATH);
+  withTempDir((dir) => {
+    assert.equal(assembleMain(["夜明珠", "--out", dir]), 0);
+    const snapshot = captureSnapshot(dir);
+    assert.deepEqual(snapshot.books["ye-ming-zhu"], baseline.books["ye-ming-zhu"]);
+  });
 });

@@ -1,6 +1,6 @@
 // JSON 读写与规范化哈希：与 engine/lib/io.py 的紧凑写盘、canonical_hash、chapter_hash 对齐
 import { readFileSync } from "node:fs";
-import { compareCodePoints } from "../shared/unicode.ts";
+import { compareCodePoints } from "../text/unicode.ts";
 import { writeText } from "./fs.ts";
 import { sha256Hex } from "./hash.ts";
 

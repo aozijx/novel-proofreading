@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { isDirectory, isFile, toPosixPath } from "../io/fs.ts";
 import { readJsonFile } from "../io/json.ts";
 import { CONFIG } from "./config.ts";
-import { compareCodePoints } from "./unicode.ts";
+import { compareCodePoints } from "../text/unicode.ts";
 
 // src/engine/shared/paths.ts → 仓库根
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");

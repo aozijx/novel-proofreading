@@ -7,8 +7,8 @@
 适用场景：修改 `description`、`reason`、`tags`、`note`，修改 `status`、`priority`，增删标签。此流程不修改 `subcategory`，也不修改正文。
 
 ```bash
-python3 engine/cli.py check pre
-python3 engine/cli.py build 夜明珠        # 只重建本书数据；全量用 npm run build:data
+node src/engine/cli/main.ts check pre
+node src/engine/cli/main.ts build 夜明珠  # 只重建本书数据；全量用 npm run build:data
 npm run check
 ```
 
@@ -21,7 +21,7 @@ npm run check
 ```bash
 python3 engine/cli.py event regen 夜明珠           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
 python3 engine/cli.py event regen 夜明珠 --apply   # N 与 M 相等且无碰撞时落盘
-python3 engine/cli.py build 夜明珠
+node src/engine/cli/main.ts build 夜明珠
 npm run check
 ```
 
@@ -66,8 +66,8 @@ npm run check
 5. 重建与校验：
 
    ```bash
-   python3 engine/cli.py check pre
-   python3 engine/cli.py build 夜明珠
+   node src/engine/cli/main.ts check pre
+   node src/engine/cli/main.ts build 夜明珠
    npm run check
    ```
 
@@ -92,7 +92,7 @@ npm run check
 ## 6. 发布
 
 ```bash
-npm run build      # tsc 类型检查 → Vite 构建前端 → Python 生成数据到 dist/data/
+npm run build      # tsc 类型检查 → Vite 构建前端 → TS 引擎生成数据到 dist/data/
 npm run check      # 三表 + 编码换行 + 产物 + 前端 + 不变量
 npm run preview    # 本地预览完整产物
 ```

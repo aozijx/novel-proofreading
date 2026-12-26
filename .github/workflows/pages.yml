@@ -33,7 +33,7 @@ jobs:
           cache: npm
 
       - name: Install Python build dependencies
-        run: python -m pip install jsonschema Pillow
+        run: python -m pip install Pillow
 
       - name: Install frontend dependencies
         run: npm ci

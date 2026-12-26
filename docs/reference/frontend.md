@@ -1,6 +1,6 @@
 # 前端：结构与页面口径
 
-`web/` 是前端源码（Vite 根目录），只读 JSON，不写任何文件。Vite 负责把前端构建到 `dist/`，Python 只把数据生成到 `dist/data/`，npm scripts 负责执行顺序。产物结构见 [artifacts.md](artifacts.md)。
+`web/` 是前端源码（Vite 根目录），只读 JSON，不写任何文件。Vite 负责把前端构建到 `dist/`，TS 引擎只把数据生成到 `dist/data/`，npm scripts 负责执行顺序。产物结构见 [artifacts.md](artifacts.md)。
 
 ## 模块结构
 
@@ -9,7 +9,7 @@
 | 目录 | 内容 |
 |---|---|
 | 入口 | `index.html`（审阅）与 `reader/index.html`（阅读）各一个 Vite 多页入口，模块脚本指向 `review/app.ts` / `reader/app.ts` |
-| `types.ts` + `types/` | 共享数据类型，按主题拆分、由 `types.ts` 统一再导出：`catalog.ts`（书目/索引）、`event.ts`（事件与定位形态）、`chapter.ts`（卷章与正文分片）、`settings.ts`（阅读设置与配置）、`route.ts`（`RouteInfo`）、`components.ts`（自定义元素接口）。事件定位 `EventLocation` 按 `kind` 区分 `single` / `multi` / `deletion` / `chapter_only` / `unresolved` / `unassigned` / `revised`；可选字段在 `core/validate/` 归一化后，模块内部类型不再带可选问号 |
+| `types.ts` + `types/` | 共享数据类型，按主题拆分、由 `types.ts` 统一再导出：`catalog.ts`（书目/索引）、`event.ts`（事件与定位形态）、`chapter.ts`（卷章与正文分片）三项直接转发 `src/engine/shared/contracts/`，与 Node 引擎共用同一套契约；`settings.ts`（阅读设置与配置）、`route.ts`（`RouteInfo`）、`components.ts`（自定义元素接口）为前端本地类型。事件定位 `EventLocation` 按 `kind` 区分 `single` / `multi` / `deletion` / `chapter_only` / `unresolved` / `unassigned` / `revised`；可选字段在 `core/validate/` 归一化后，模块内部类型不再带可选问号 |
 | `components/navigation/` | 导航模板 `nav.html`、元素实现与样式 `nav.ts` / `nav.css`；页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素 |
 | `components/sensitive-gate/` | 敏感确认弹窗 |
 | `components/` | 共享展示组件：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文，跨段事件按段渲染多个块并标出行号范围）；`app-header`（两页页头，阅读模式下把阅读工具条渲染到书头右侧） |
@@ -21,7 +21,7 @@
 
 ## 构建与开发
 
-- **TypeScript**：`web/` 下模块统一用 `.ts`，`tsconfig.json` 开启 `strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noUnusedLocals`、`noUnusedParameters`、`verbatimModuleSyntax`、`noEmit`、`moduleResolution: "Bundler"`、`resolveJsonModule`，`target`/`lib` 为 `ES2023`，只做类型检查、不产出文件。源码里的 import 仍写 `.js` 后缀，由 Vite 解析到同名 `.ts`；类型导入一律用 `import type`（由 `verbatimModuleSyntax` 强制），数组与字典访问按可能越界处理。`web/types.ts` 是跨模块共享的数据契约入口（按主题拆分在 `web/types/`），`npm run typecheck`（`tsc --noEmit`）已包含在 `npm run build` 里。首屏 bootstrap 两个文件保持纯 JS：Vite 插件按原文内联进 HTML，不经过 TS 编译。
+- **TypeScript**：`web/` 下模块统一用 `.ts`，`tsconfig.json` 开启 `strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noUnusedLocals`、`noUnusedParameters`、`verbatimModuleSyntax`、`noEmit`、`moduleResolution: "Bundler"`、`resolveJsonModule`，`target`/`lib` 为 `ES2023`，只做类型检查、不产出文件。源码里的 import 仍写 `.js` 后缀，由 Vite 解析到同名 `.ts`；类型导入一律用 `import type`（由 `verbatimModuleSyntax` 强制），数组与字典访问按可能越界处理。`web/types.ts` 是跨模块共享的数据契约入口（按主题拆分在 `web/types/`；事件、章节、书目类型来自 `src/engine/shared/contracts/`，`web/types/` 只做转发），`npm run typecheck`（`tsc --noEmit`）已包含在 `npm run build` 里。首屏 bootstrap 两个文件保持纯 JS：Vite 插件按原文内联进 HTML，不经过 TS 编译。
 - **类型、状态与数据校验**：
   - **显式数据契约**：`EventLocation` 按 `kind` 区分七种形态——`single`（单段）、`multi`（跨段，`parts` 至少两段）、`deletion`（删除点）、`chapter_only`（章级记录）、`unresolved`（未定位，含 `not_applicable`）、`unassigned`（未分章）、`revised`（作者改稿后）；`RouteInfo` 以 `kind` 区分根、书、章节、未分章。`problem.tags`、`change.origin`、`source.origin`、`location.relocated`、`location.parts`、`location.deletion` 等缺省字段由 `core/validate/` 在载入边界归一化（缺省 `tags` → `[]`，`change.origin` → `"proofread"`，`source.origin` → `"events.csv"`，`relocated` → `false`，`parts` → `[]`，`deletion` → `null`）。校验失败抛出带 JSON 路径的错误（`数据格式错误（index.json.volumes[0]…）：…`）；`located` 却缺少章/段/有效区间、`parts` 只有一段或互相矛盾的数据降级为 `unresolved`，不按已定位取区间。校验代码按 `catalog` / `event` / `chapter` 拆在 `core/validate/`，`core/validate.ts` 只做统一再导出。
   - **契约测试**：`npm test` 运行 `scripts/test-contracts.mjs`（`node:test`，零额外依赖），用 Vite SSR 直接加载 `web/` 的 TS 模块，对照 `dist/data` 真实产物与 `engine/schemas/event.schema.json` 的必需字段、定位形态覆盖、分类分组、设置恢复与迁移、配置结构检查、请求闸门、审阅正文按需请求、阅读分片合并与缓存淘汰。
@@ -32,7 +32,7 @@
 - **Vite 管前端**：`vite.config.js` 以 `web/` 为根，两个 HTML 入口构建到 `dist/`，资源用相对 `base: "./"`，部署在任意子路径下都能加载。组件模板通过 `import ... from "./index.html?raw"` 内联进脚本，不依赖额外的静态 HTML 请求；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏（阅读设置脚本前置同一份 `reader-config.json`）。构建产物只含 `dist/index.html`、`dist/reader/index.html` 与 `dist/assets/`。
 - **详情懒加载评估**：审阅页首屏 JS 为 review 分块 18.36 kB + 共享 reference-view 分块 31.85 kB（gzip 7.35 + 11.36 kB）。详情专属模块（`detail/index.ts`、`detail/panels.ts`、`context-view` 共约 13.6 kB 源码，占 review 分块源码约三分之一）拆出后最多省约 2–3 kB gzip，但首屏默认选中事件就要渲染详情，拆出会多一次异步请求与渲染竞态；共享分块还承担页头、导航、校验等两页共用代码，不能随详情一起延迟。因此保持现有页面级 JS/CSS 拆包，后续详情模块明显增大再按构建数据重评。
 - **单页导出**：`python engine/cli.py page` 通过 `scripts/bundle_single_page.mjs` 调用 Vite，把审阅页入口打成单文件脚本再内联进 HTML；数据仍由 Python 以 gzip + base85 内嵌。
-- **Python 管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
+- **TS 引擎管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
 - **数据路径**：前端用相对路径请求 `data/books.json` 与分片（阅读页在 `reader/` 下用 `../data/...`），与子路径部署兼容；`books.json` 里的 `data_path` 为 `data/<slug>/index.json`。
 - **开发服务器**：`npm run dev` 启动 Vite（默认端口 5173，自动打开浏览器，并预热两个页面入口），`/data/*` 由配置里的中间件映射到 `dist/data/*`（先执行一次 `npm run build:data`）；`npm run preview` 在 4173 端口预览完整 `dist/`，同样自动打开浏览器。
 

@@ -1,6 +1,6 @@
 # CSV 书写约定
 
-校验器负责「结构是否正确」（见 [data-model.md](data-model.md) 第六节），本文件规定「书写是否一致」。手工修改与脚本修改均须遵守；编码与换行由 `engine/cli.py check hygiene` 检查。
+校验器负责「结构是否正确」（见 [data-model.md](data-model.md) 第六节），本文件规定「书写是否一致」。手工修改与脚本修改均须遵守；编码与换行由 `node src/engine/cli/main.ts check hygiene` 检查。
 
 ## 文件层
 

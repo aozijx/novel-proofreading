@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build:web": "vite build",
-    "build:data": "python engine/cli.py build",
+    "build:data": "node src/engine/cli/main.ts build",
     "build": "npm run typecheck && npm run build:web && npm run build:data",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test-contracts.mjs && node scripts/test-engine.mjs",
@@ -14,7 +14,7 @@
     "baseline:capture": "node src/engine/cli/baseline.ts capture",
     "baseline:verify": "node src/engine/cli/baseline.ts verify",
     "baseline:snapshot": "node src/engine/cli/baseline.ts snapshot",
-    "check": "python engine/cli.py check all",
+    "check": "node src/engine/cli/main.ts check all",
     "preview": "vite preview"
   },
   "devDependencies": {

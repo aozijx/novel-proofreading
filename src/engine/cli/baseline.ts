@@ -6,8 +6,8 @@ import { listFilesRecursive } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { displayPath, outputDir, ROOT } from "../shared/paths.ts";
-import { compareCodePoints } from "../shared/unicode.ts";
-import type { JsonObject } from "../types/index.ts";
+import { compareCodePoints } from "../text/unicode.ts";
+import type { JsonObject } from "../shared/contracts/index.ts";
 
 const SNAPSHOT_SCHEMA_VERSION = 1;
 

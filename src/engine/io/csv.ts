@@ -107,6 +107,11 @@ export function readCsv(path: string): CsvRowData[] {
   return readCsvFields(path).rows;
 }
 
+// 与 Python read_csv 返回的 list[dict] 对齐：每行只保留字段名到值的映射
+export function readCsvValues(path: string): Array<Record<string, string | null>> {
+  return readCsvFields(path).rows.map((row) => row.values);
+}
+
 export function readHeader(path: string): string[] {
   const records = parseCsv(readTextStripBom(path));
   const header = records[0];

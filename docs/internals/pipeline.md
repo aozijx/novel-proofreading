@@ -51,7 +51,7 @@
 | `risk_level` 非空 | `compliance` 块 | `action=retain`、`approval_status=pending`、`visibility`/`target_platform` 取表值 |
 | `before_text` / `after_text` | `change.before` / `change.after` | 若 `anchor_text` 与两者均不等（原文带「…」或批注），改用 `anchor_text` 保证区间成立 |
 | `start_offset` / `end_offset` | `location.span` + `location.status` | 区间内文字与 `anchor_text` 相同 → `located`；不同 → `unresolved`；有章无区间 → `chapter_only`；无章 → `unassigned`；`change_origin=author_revision` 且无区间 → `revised` |
-| `occurrence` | `location.occurrence` | 直接取表值；`cli.py check products` 按正文重新计数，不一致时报告「occurrence 应为 N」，构建不会自动修改 |
+| `occurrence` | `location.occurrence` | 直接取表值；`node src/engine/cli/main.ts check products` 按正文重新计数，不一致时报告「occurrence 应为 N」，构建不会自动修改 |
 
 `reference_label` 与 `reference_official` 不再写入事件：构建将 `book.json` 的 `reference_sources`（如 `qidian → 起点、official: true`）收进 `index.json` 的 `reference_sources` 字典，事件只保留 `reference_source_id`，前端查字典取得显示名与「正版」标记。
 
@@ -79,7 +79,7 @@
 
 ## ⑤ 落盘
 
-Python 构建只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空输出根。前端由 Vite 以 `web/` 为根构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；`npm run build` 按「前端 → 数据」顺序执行，因此完整产物始终是 Vite 页面加 Python 数据。
+TS 引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空输出根。前端由 Vite 以 `web/` 为根构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；`npm run build` 按「前端 → 数据」顺序执行，因此完整产物始终是 Vite 页面加 TS 引擎数据。
 
 1. 全量构建（不带书名）先清理 `<out>/data/` 下已不在仓库里的书籍数据目录；单书构建不动其他书籍的目录。`<out>/data/books.json` 每次构建后按当前已有数据的书目重写。
 2. 在书目录下创建临时目录 `.data-build-xxxx/`，先在临时目录中完整写入。
@@ -92,11 +92,11 @@ Python 构建只负责数据：只写 `<out>/data/`，不复制 `web/`、不清�
 ## 三个版本号
 
 - `schema_version`（`3.1.0`）：载荷**契约**的人工语义版本，仅在字段增删改或含义变化时递增。
-- `build_version`：**构建工具**的指纹，由 `engine/lib/*.py`、`engine/build/*.py`、`engine/schemas/*.json`、`engine/category_map.json` 的内容共同哈希取前 8 位。工具修改后自动变化，无需人工维护版本号；`cli.py check products` 将其与产物比对，脚本修改后未重建时会报「构建工具已变，需要重建」。
+- `build_version`：**构建工具**的指纹，由 `src/engine/**/*.ts`、`engine/schemas/*.json`、`engine/category_map.json`、`scripts/cover_webp.py` 按仓库相对路径排序后逐文件内容哈希取前 8 位。工具修改后自动变化，无需人工维护版本号；`node src/engine/cli/main.ts check products` 将其与产物比对，源码修改后未重建时会报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下文。
 
 `data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算：同一份源以两种模式构建出的分片内容不同，版本号必须随之变化，否则浏览器会以旧分片匹配新索引。源未变化时，重建产物逐字节一致，`generated_at` 也不变，构建结果幂等（`npm run build` 会重建 `dist/`，但前后内容一致；单独 `npm run build:data` 只同步数据，不动前端文件）。
 
 ## 自测校验
 
-`python3 engine/cli.py check invariants [--build]` 仅检查产物必须成立的关系（另含体积预算：`index.json` > 120 KB、封面缩略图 > 24 KB 即报错），不比对某一版的具体数字：事件不重不漏、`located / unresolved / chapter_only` 三个计数与 `stats` 一致、`span` 与删字点不越界。修改定位或收窄逻辑后优先执行此命令，比逐页检查页面更高效。
+`node src/engine/cli/main.ts check invariants [--build]` 仅检查产物必须成立的关系（另含体积预算：`index.json` > 120 KB、封面缩略图 > 24 KB 即报错），不比对某一版的具体数字：事件不重不漏、`located / unresolved / chapter_only` 三个计数与 `stats` 一致、`span` 与删字点不越界。修改定位或收窄逻辑后优先执行此命令，比逐页检查页面更高效。

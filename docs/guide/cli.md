@@ -1,12 +1,14 @@
-# 命令行：`engine/cli.py`
+# 命令行：TS 引擎与 Python 交互命令
 
-所有动仓库内数据的命令都从 `engine/cli.py` 进。`scripts/` 下的外部脚本另见 [scripts.md](scripts.md)。
+数据构建与校验从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入；单页导出与面向人的交互命令仍从 `engine/cli.py`（Python）进入。`scripts/` 下的外部脚本另见 [scripts.md](scripts.md)。
 
-整站流程由根目录 npm scripts 编排：`npm run build`（TypeScript 类型检查 + Vite 前端 + Python 数据）、`npm run typecheck`（只做类型检查）、`npm test`（契约与边界测试）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）、`npm run check`（等价 `check all`）。本文件记录 `engine/cli.py` 各子命令与参数。
+整站流程由根目录 npm scripts 编排：`npm run build`（TypeScript 类型检查 + Vite 前端 + TS 引擎数据）、`npm run typecheck`（只做类型检查）、`npm test`（契约与引擎测试）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）、`npm run check`（等价 `check all`）。
 
 ```bash
-python3 engine/cli.py <命令> [...参数]
-python3 engine/cli.py <命令> --help      # 单个命令的 argparse 帮助
+node src/engine/cli/main.ts <命令> [...参数]        # build / check
+node src/engine/cli/main.ts check <阶段> --help     # 查看 check 用法
+python3 engine/cli.py <命令> [...参数]              # page / locate / review / scan / trim / event
+python3 engine/cli.py <命令> --help                 # 单个命令的 argparse 帮助
 ```
 
 ## 通用约定
@@ -21,42 +23,43 @@ python3 engine/cli.py <命令> --help      # 单个命令的 argparse 帮助
 | 条数上限 | `--limit N` | `trim 夜明珠 --limit 20` |
 | 外部输入路径 | `--path` | `scan 夜明珠 --path <ocr目录>`、`check hygiene --path <目录>` |
 
-- 书目既认目录名（`夜明珠`）也认 slug（`ye-ming-zhu`），由 `lib/paths.resolve_book()` 解析。
+- 书目既认目录名（`夜明珠`）也认 slug（`ye-ming-zhu`），由 `lib/paths.resolve_book()` / `shared/paths.ts` 的 `resolveBook()` 解析。
 - **退出码统一**：`0` 通过，`1` 有失败项，`2` 用法错误。
-- **默认值不在命令中硬编码**，统一集中于 `engine/config.py`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
+- **默认值不在命令中硬编码**，Python 侧统一集中于 `engine/config.py`，TS 侧集中于 `src/engine/shared/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
 
 ```bash
 PROOF_CONFIG=/tmp/proof.json python3 engine/cli.py scan 夜明珠 --path <ocr目录>
+PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 # /tmp/proof.json: {"scan": {"min_ratio": 0.8}, "display": {"limit": 30}}
 ```
 
-覆盖按层深合并，只写要改的几项；键名同 `config.DEFAULTS`。
+覆盖按层深合并，只写要改的几项；键名同 `DEFAULTS`。
 
 ## 命令总表
 
-| 命令 | 干什么 | 读 | 写 |
-|---|---|---|---|
-| `build [书]` | 构建书籍数据（前端由 Vite 另建） | 正文 + 三表 + `book.json` | 默认 `dist/data/`（只写数据，不清前端） |
-| `check pre` | 构建前检查＝三表 + 编码换行 | `ledger/`、`review/`、全仓库文本 | 无 |
-| `check all` | 构建后检查＝三表 + 编码换行 + 产物 + 前端 + 不变量 | 上述 + `dist/data/` | 无 |
-| `check tables` | 只查三表 | `ledger/`、`review/` | 无 |
-| `check products [书]` | 只查产物与前端 | `dist/data/`、`book.json` | 无 |
-| `check invariants` | 只查产物不变量 | `dist/data/` | 无 |
-| `check hygiene` | 只查编码与换行 | 全仓库文本 | `--fix-eol` 时改换行 |
-| `page` | 导出单页 HTML（需 Node.js，经 Vite 打包审阅页脚本） | `web/`、`dist/data/` | `dist/reviewer.html` |
-| `locate 书 事件` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
-| `review 书` | 句级复核 | 三表 + 正文 | `-o` 时写 CSV |
-| `scan 书 --path 路径` | 与 OCR 对照 | `events.csv` + OCR 文本 | `--apply` 时写 `events.csv` |
-| `trim 书` | 收敛核对 | `events.csv` | `--apply` 时写 `events.csv` |
-| `event id/add/regen` | 铸 ID / 加事件 / 重铸 | 三表 | `--apply` 时写三表 |
+| 命令 | 入口 | 干什么 | 读 | 写 |
+|---|---|---|---|---|
+| `build [书]` | `node src/engine/cli/main.ts` | 构建书籍数据（前端由 Vite 另建） | 正文 + 三表 + `book.json` | 默认 `dist/data/`（只写数据，不清前端） |
+| `check pre` | `node src/engine/cli/main.ts` | 构建前检查＝三表 + 编码换行 | `ledger/`、`review/`、全仓库文本 | 无 |
+| `check all` | `node src/engine/cli/main.ts` | 构建后检查＝三表 + 编码换行 + 产物 + 前端 + 不变量 | 上述 + `dist/data/` | 无 |
+| `check tables` | `node src/engine/cli/main.ts` | 只查三表 | `ledger/`、`review/` | 无 |
+| `check products [书]` | `node src/engine/cli/main.ts` | 只查产物与前端 | `dist/data/`、`book.json` | 无 |
+| `check invariants` | `node src/engine/cli/main.ts` | 只查产物不变量 | `dist/data/` | 无 |
+| `check hygiene` | `node src/engine/cli/main.ts` | 只查编码与换行 | 全仓库文本 | `--fix-eol` 时改换行 |
+| `page` | `python3 engine/cli.py` | 导出单页 HTML（需 Node.js，经 Vite 打包审阅页脚本） | `web/`、`dist/data/` | `dist/reviewer.html` |
+| `locate 书 事件` | `python3 engine/cli.py` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
+| `review 书` | `python3 engine/cli.py` | 句级复核 | 三表 + 正文 | `-o` 时写 CSV |
+| `scan 书 --path 路径` | `python3 engine/cli.py` | 与 OCR 对照 | `events.csv` + OCR 文本 | `--apply` 时写 `events.csv` |
+| `trim 书` | `python3 engine/cli.py` | 收敛核对 | `events.csv` | `--apply` 时写 `events.csv` |
+| `event id/add/regen` | `python3 engine/cli.py` | 铸 ID / 加事件 / 重铸 | 三表 | `--apply` 时写三表 |
 
 ## `build`
 
 ```bash
-npm run build:data                          # 全量数据构建（内部调用 python engine/cli.py build）
-python3 engine/cli.py build 夜明珠          # 只构建一本，目录名或 slug 都行，保留其他书
-python3 engine/cli.py build --only-with-events
-python3 engine/cli.py build --out public   # 数据输出到 public/data/（前端仍由 Vite 输出到 dist/）
+npm run build:data                                       # 全量数据构建（内部调用 node src/engine/cli/main.ts build）
+node src/engine/cli/main.ts build 夜明珠                 # 只构建一本，目录名或 slug 都行，保留其他书
+node src/engine/cli/main.ts build --only-with-events
+node src/engine/cli/main.ts build --out public          # 数据输出到 public/data/（前端仍由 Vite 输出到 dist/）
 ```
 
 | 参数 | 默认 | 说明 |
@@ -65,19 +68,19 @@ python3 engine/cli.py build --out public   # 数据输出到 public/data/（前�
 | `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录（相对仓库根）。只写 `<out>/data/`，不清空前端产物 |
 | `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台不展示这些章节，穷鬼一书可节省约 3.8 MB |
 
-Python 只管数据：前端源码 `web/` 由 Vite 构建到 `dist/`（`npm run build:web`，会先清空 `dist/`）；`npm run build` 依次执行 TypeScript 类型检查、前端与数据构建。数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
+TS 引擎只管数据：前端源码 `web/` 由 Vite 构建到 `dist/`（`npm run build:web`，会先清空 `dist/`）；`npm run build` 依次执行 TypeScript 类型检查、前端与数据构建。数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
 
 用 `--out` 换数据目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`、`check invariants --out public`（`invariants --build` 会把 `--out` 传给构建）。
 
 ## `check`
 
 ```bash
-python3 engine/cli.py check pre        # 构建前：tables + hygiene
-python3 engine/cli.py check all        # 构建后：tables + hygiene + products + invariants
-python3 engine/cli.py check tables     # 单独执行某一项
-python3 engine/cli.py check products 夜明珠
-python3 engine/cli.py check invariants --build
-python3 engine/cli.py check hygiene --path 夜明珠 --fix-eol
+node src/engine/cli/main.ts check pre        # 构建前：tables + hygiene
+node src/engine/cli/main.ts check all        # 构建后：tables + hygiene + products + invariants
+node src/engine/cli/main.ts check tables     # 单独执行某一项
+node src/engine/cli/main.ts check products 夜明珠
+node src/engine/cli/main.ts check invariants --build
+node src/engine/cli/main.ts check hygiene --path 夜明珠 --fix-eol
 ```
 
 | 参数 | 命令 | 默认 | 说明 |
@@ -176,13 +179,13 @@ python3 engine/cli.py event regen 夜明珠 --apply    # 两边相等才落盘
 
 ```bash
 # 改一条事件（描述、依据、决策）之后
-python3 engine/cli.py check pre                 # 表自洽吗
-npm run build:data                              # 只重建数据（前端不动）；或 npm run build 全量
-python3 engine/cli.py build 夜明珠               # 只重建一本的数据
-npm run check                                   # 等价 check all：产物、前端、不变量一遍过
+node src/engine/cli/main.ts check pre                 # 表自洽吗
+npm run build:data                                    # 只重建数据（前端不动）；或 npm run build 全量
+node src/engine/cli/main.ts build 夜明珠               # 只重建一本的数据
+npm run check                                         # 等价 check all：产物、前端、不变量一遍过
 
 # 修改语法或定位相关逻辑后
-python3 engine/cli.py trim 夜明珠 --limit 20     # 检查是否存在被词切断的区间
+python3 engine/cli.py trim 夜明珠 --limit 20          # 检查是否存在被词切断的区间
 python3 engine/cli.py locate 夜明珠 ev_b1e83b1d --context 16
 ```
 
@@ -190,4 +193,4 @@ python3 engine/cli.py locate 夜明珠 ev_b1e83b1d --context 16
 
 ## 与 `scripts/` 的分界
 
-**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `engine/`。** 抓起点、GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本都在 `scripts/`；构建、校验、定位、复核、对照、单页导出都在 `engine/`。工程层目录与命名约定见 [../../engine/README.md](../../engine/README.md)。
+**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`（构建与校验）与 `engine/`（交互命令与单页导出）。** 抓起点、GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本都在 `scripts/`；构建、校验、基线在 `src/engine/`，定位、复核、对照、单页导出在 `engine/`。工程层目录与命名约定见 [../../engine/README.md](../../engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。

@@ -233,7 +233,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | 字段 | 说明 |
 |---|---|
 | `schema_version` | 产物结构版本 |
-| `build_version` | 构建工具的指纹（`engine/lib/*.py` + `engine/build/*.py` + `schemas/*.json` + `category_map.json` 的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
+| `build_version` | 构建工具的指纹（`src/engine/**/*.ts` + `engine/schemas/*.json` + `engine/category_map.json` + `scripts/cover_webp.py` 按相对路径排序后的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |
