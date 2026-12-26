@@ -53,7 +53,7 @@ review/review_decisions.csv          # 人工决策
 
 ### ID 铸造规则
 
-ID 由统一函数计算，`npm run event -- id|add|regen`（即 `node src/engine/cli/main.ts event`）是唯一入口，手写 ID 一律视为错误。
+ID 由统一函数计算，`npm run engine -- event id|add|regen`（即 `node src/engine/cli/main.ts event`）是唯一入口，手写 ID 一律视为错误。
 
 | ID | 规则 |
 |---|---|
@@ -125,7 +125,7 @@ ID 由统一函数计算，`npm run event -- id|add|regen`（即 `node src/engin
 
 `before_text` 与 `anchor_text` 含义不同：前者是供人阅读的改前原文（可能带「…」截断），后者是机器定位用的精确片段。构建时若 `anchor_text` 与 `before/after` 均不一致，且该事件尚无 `span`/`parts`（说明级），才回退使用 `anchor_text` 作为改动文本；已定位到具体片段的补入事件不采用此回退，否则「（无）→ 新增整段」会被填成「整段 → 整段」，页面无法体现补入。比较前先去除段首缩进，否则带全角空格的 anchor 会被误判为不一致。收窄时首尾标点一并修正（集合见 `src/engine/text/textunits.ts` 的 `PUNCT`），`……` 改 `···` 这类纯标点改动不会使整句被高亮。
 
-改动文本的窗口由 `npm run trim -- <书目录>` **仅报告、不自动改写**：它按最小差异计算改动核心，列出区间切断正文词语的条目（如 `撤夜不` 断在「不」），并连同整句打印；具体取哪几个字由人工根据句子确定，确认后加 `--apply` 落盘。结构助词（的／地／得）只标一个字，不在此列。构建不参与截断。
+改动文本的窗口由 `npm run engine -- trim <书目录>` **仅报告、不自动改写**：它按最小差异计算改动核心，列出区间切断正文词语的条目（如 `撤夜不` 断在「不」），并连同整句打印；具体取哪几个字由人工根据句子确定，确认后加 `--apply` 落盘。结构助词（的／地／得）只标一个字，不在此列。构建不参与截断。
 
 ### 起点证据
 

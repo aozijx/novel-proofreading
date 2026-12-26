@@ -2,12 +2,12 @@
 
 构建、校验、单页导出与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点仍为 Python，转码、合并与 CRLF 导出为 Node）另见 [scripts.md](scripts.md)。
 
-整站流程由根目录 npm scripts 编排：`npm run build`（类型检查 + Vite 前端 + 数据构建）、`npm run typecheck`（只做类型检查）、`npm test`（契约与引擎测试）、`npm run check:data`（台账与产物业务检查）、`npm run check`（依次执行类型检查、测试与业务检查）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）。
+整站流程由根目录 npm scripts 编排：`npm run build`（类型检查 + Vite 前端 + 数据构建）、`npm run typecheck`（只做类型检查）、`npm test`（契约与引擎测试）、`npm run check`（依次执行类型检查、测试与 `check all`）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）。引擎各子命令统一经 `npm run engine -- <命令>` 调用。
 
 ```bash
 node src/engine/cli/main.ts <命令> [...参数]        # 全部命令：build / check / page / locate / review / scan / trim / event
 node src/engine/cli/main.ts <命令> --help           # 单个命令的帮助
-npm run locate -- 夜明珠 ev_b1e83b1d                # 交互命令也有同名 npm 脚本
+npm run engine -- locate 夜明珠 ev_b1e83b1d        # 等价的 npm 入口（engine 后面接子命令）
 ```
 
 ## 通用约定
@@ -27,7 +27,7 @@ npm run locate -- 夜明珠 ev_b1e83b1d                # 交互命令也有同�
 - **默认值不在命令中硬编码**，统一集中于 `src/engine/shared/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
 
 ```bash
-PROOF_CONFIG=/tmp/proof.json npm run scan -- 夜明珠 --path <ocr目录>
+PROOF_CONFIG=/tmp/proof.json npm run engine -- scan 夜明珠 --path <ocr目录>
 PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 # /tmp/proof.json: {"scan": {"min_ratio": 0.8}, "display": {"limit": 30}}
 ```
@@ -39,15 +39,15 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | 命令 | 实际执行 | 用途 |
 |---|---|---|
 | `npm run typecheck` | `tsc --noEmit` | 前端与引擎 TypeScript 类型检查 |
-| `npm test` | `test-contracts.mjs` + `test-engine.mjs` | 契约测试、引擎回归与真实数据测试 |
-| `npm run check:data` | `node src/engine/cli/main.ts check all` | 台账、正文编码与产物业务检查 |
-| `npm run check` | `typecheck` → `test` → `check:data` | 提交前统一检查 |
+| `npm test` | `test-contracts.mjs` + `test-engine.mjs` | 契约测试、引擎回归与真实数据测试（不含基线快照对照） |
+| `npm run check` | `typecheck` → `test` → `check all` | 提交前统一检查 |
 | `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建（前端 + 数据） |
 | `npm run build:web` | `vite build` | 只构建前端到 `dist/`（会先清空 `dist/`） |
 | `npm run build:data` | `node src/engine/cli/main.ts build` | 只构建数据到 `dist/data/` |
-| `npm run baseline:capture` / `verify` | `node src/engine/cli/baseline.ts …` | 产物回归基线 |
-| `npm run page` / `locate` / `review` / `scan` / `trim` / `event` | `node src/engine/cli/main.ts <命令>` | 单页导出与交互命令，参数写在 `--` 之后 |
+| `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口：`check all`、`page`、`locate`、`review`、`scan`、`trim`、`event` 等 |
 | `npm run dev` / `preview` | `vite` / `vite preview` | 开发服务器与产物预览 |
+
+产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`（用法见 [../internals/ts-migration.md](../internals/ts-migration.md) 的「回归基线」）。
 
 ## 命令总表
 
@@ -119,7 +119,7 @@ node src/engine/cli/main.ts check hygiene --path 夜明珠
 ## `locate`
 
 ```bash
-npm run locate -- 穷鬼的上下两千年 ev_671eaefd
+npm run engine -- locate 穷鬼的上下两千年 ev_671eaefd
 node src/engine/cli/main.ts locate 夜明珠 ev_b1e83b1d --context 16
 ```
 
@@ -134,8 +134,8 @@ node src/engine/cli/main.ts locate 夜明珠 ev_b1e83b1d --context 16
 ## `review`
 
 ```bash
-npm run review -- 穷鬼的上下两千年 -o dist/review-sentences.csv   # 对照起点逐章原文
-npm run review -- 夜明珠 -o dist/review-sentences.csv            # 对照各事件的参照结论
+npm run engine -- review 穷鬼的上下两千年 -o dist/review-sentences.csv   # 对照起点逐章原文
+npm run engine -- review 夜明珠 -o dist/review-sentences.csv            # 对照各事件的参照结论
 ```
 
 | 参数 | 默认 | 说明 |
@@ -148,7 +148,7 @@ npm run review -- 夜明珠 -o dist/review-sentences.csv            # 对照各�
 ## `scan`
 
 ```bash
-npm run scan -- 夜明珠 --path <ocr 目录或文件> [-o out.csv] [--min-ratio 0.85] [--apply]
+npm run engine -- scan 夜明珠 --path <ocr 目录或文件> [-o out.csv] [--min-ratio 0.85] [--apply]
 ```
 
 | 参数 | 默认 | 说明 |
@@ -175,10 +175,10 @@ npm run scan -- 夜明珠 --path <ocr 目录或文件> [-o out.csv] [--min-ratio
 ## `event`
 
 ```bash
-npm run event -- id 夜明珠 --chapter ch012 --pid ch012-p003 --span 10:12 --before 良久 --after 好久
-npm run event -- add 夜明珠 --json '{...}' --apply
-npm run event -- regen 夜明珠            # 干跑，只报 ID 变化数
-npm run event -- regen 夜明珠 --apply    # 两边相等才落盘
+npm run engine -- event id 夜明珠 --chapter ch012 --pid ch012-p003 --span 10:12 --before 良久 --after 好久
+npm run engine -- event add 夜明珠 --json '{...}' --apply
+npm run engine -- event regen 夜明珠            # 干跑，只报 ID 变化数
+npm run engine -- event regen 夜明珠 --apply    # 两边相等才落盘
 ```
 
 | 子命令 | 参数 | 说明 |
@@ -196,12 +196,12 @@ npm run event -- regen 夜明珠 --apply    # 两边相等才落盘
 node src/engine/cli/main.ts check pre                 # 表自洽吗
 npm run build:data                                    # 只重建数据（前端不动）；或 npm run build 全量
 node src/engine/cli/main.ts build 夜明珠               # 只重建一本的数据
-npm run check:data                                    # 产物、台账与编码检查
+npm run engine -- check all                           # 产物、台账与编码检查
 npm run check                                         # 类型检查 + 测试 + 业务检查
 
 # 修改语法或定位相关逻辑后
-npm run trim -- 夜明珠 --limit 20                     # 检查是否存在被词切断的区间
-npm run locate -- 夜明珠 ev_b1e83b1d --context 16
+npm run engine -- trim 夜明珠 --limit 20              # 检查是否存在被词切断的区间
+npm run engine -- locate 夜明珠 ev_b1e83b1d --context 16
 ```
 
 改分类、改正文、核对表入账、重铸 ID 的完整顺序见 [workflow.md](workflow.md)。

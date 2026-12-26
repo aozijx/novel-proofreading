@@ -25,7 +25,7 @@
 ├── web/                  # 前端源码（Vite 根，TypeScript）：审阅页 index.html、阅读页 reader/index.html、组件与样式
 ├── src/                  # TS 引擎（src/engine/）：构建、校验、基线、单页导出、交互命令、共享契约与共享数据（词表、Schema）；Node 24+ 直接运行
 ├── baseline/             # 产物回归基线 artifacts.json：事件、定位偏移、正文、索引与清单摘要
-├── package.json          # npm 命令：dev / typecheck / test / check:data / check / baseline:* / build:web / build:data / build / page / locate / review / scan / trim / event / preview
+├── package.json          # npm 命令：dev / build / build:web / build:data / typecheck / test / check / preview / engine
 ├── tsconfig.json         # TypeScript 严格模式配置（只做类型检查，不产出文件）
 ├── vite.config.js        # 前端构建配置：多页入口、输出 dist/、开发期映射 dist/data
 ├── dist/                 # 构建产物（不入库）：Vite 前端 + TS 引擎数据
@@ -117,15 +117,15 @@ npm install
 npm run build:data   # 引擎生成书籍数据到 dist/data/（前端文件保持不动）
 npm run build:web    # Vite 构建前端到 dist/（会清空 dist/）
 npm run typecheck    # tsc --noEmit，按 web/ 与 src/engine/ 校验类型
-npm test             # 契约测试 + 引擎测试：真实产物、定位形态、设置、请求竞态、共享契约、Unicode 偏移、构建与校验
-npm run check:data   # 台账 + 正文编码 + 产物业务检查（等价 node src/engine/cli/main.ts check all）
-npm run check        # 统一检查：typecheck → test → check:data
-npm run baseline:capture  # 从当前 dist/data 生成产物回归基线 baseline/artifacts.json
-npm run baseline:verify   # 当前产物与基线逐项对照
+npm test             # 契约测试 + 引擎测试：真实产物、定位形态、设置、请求竞态、共享契约、Unicode 偏移、构建与校验（不依赖基线快照）
+npm run check        # 统一检查：typecheck → test → 引擎 check all（台账 + 正文编码 + 产物业务检查）
 npm run build        # 依次执行 typecheck、build:web、build:data，得到完整站点
 npm run dev          # Vite 开发服务器（自动打开浏览器）；/data 由中间件映射到 dist/data
 npm run preview      # 预览 dist/ 完整产物（自动打开浏览器）
-npm run page -- -o dist/reviewer.html   # 导出单文件审阅页（locate / review / scan / trim / event 同理）
+npm run engine -- page -o dist/reviewer.html   # 导出单文件审阅页（locate / review / scan / trim / event 同理）
+# 产物回归基线不占 npm 脚本，直接运行：
+node src/engine/cli/baseline.ts capture   # 从当前 dist/data 生成 baseline/artifacts.json
+node src/engine/cli/baseline.ts verify    # 当前产物与基线逐项对照
 ```
 
 数据构建支持单书与自定义输出根，检查命令带同一个 `--out`：

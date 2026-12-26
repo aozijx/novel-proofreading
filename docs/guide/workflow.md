@@ -19,8 +19,8 @@ npm run check
 `subcategory` 参与 `event_id` 的哈希计算，修改后必须整表重铸：
 
 ```bash
-npm run event -- regen 夜明珠           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
-npm run event -- regen 夜明珠 --apply   # N 与 M 相等且无碰撞时落盘
+npm run engine -- event regen 夜明珠           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
+npm run engine -- event regen 夜明珠 --apply   # N 与 M 相等且无碰撞时落盘
 node src/engine/cli/main.ts build 夜明珠
 npm run check
 ```
@@ -63,7 +63,7 @@ npm run check
    ```
 
 3. **添加事件与决策**。新事件的 `start_offset`、`end_offset`、`anchor_text` 按**修改后**正文计算，`anchor_text` 须与正文 `text[start:end]` 逐字相同；`occurrence` 为该片段在段落中第几次出现（从 1 起）。以下两种方式任选其一：
-   - `npm run event -- add 夜明珠 --json '{...}' --apply`（自动铸造 ID 并追加决策行）；
+   - `npm run engine -- event add 夜明珠 --json '{...}' --apply`（自动铸造 ID 并追加决策行）；
    - 直接向两张表各追加一行，再执行 `event regen 夜明珠 --apply` 铸造 ID；干跑时须确认已有事件的 ID 没有漂移。
 4. **核对表记录**：若该条来自 `review/夜明珠_错字核对.csv` 等核对表，入账后从核对表中删除对应行（核对表不纳入版本控制）。
 5. 重建与校验：

@@ -45,7 +45,7 @@ src/engine/
 **默认值不写死在命令中**，统一集中于 `src/engine/shared/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时覆盖时提供一份配置即可：
 
 ```bash
-PROOF_CONFIG=/tmp/proof.json npm run scan -- 夜明珠 --path <ocr目录>
+PROOF_CONFIG=/tmp/proof.json npm run engine -- scan 夜明珠 --path <ocr目录>
 # /tmp/proof.json: {"scan": {"min_ratio": 0.8}, "display": {"limit": 30}}
 ```
 

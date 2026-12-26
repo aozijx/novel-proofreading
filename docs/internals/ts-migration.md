@@ -98,10 +98,9 @@ src/engine/
 
 - `npm run build`：类型检查 + 前端构建 + 数据构建（`build:web` + `build:data`）。
 - `npm run build:data` → `node src/engine/cli/main.ts build`：全量数据构建，支持 `[书]`、`-o/--out`、`--only-with-events`。
-- `npm run check:data` → `node src/engine/cli/main.ts check all`：台账与产物业务检查（`pre` = 三表 + 正文编码；`post` = 统一产物校验；`all` = pre + post，不重复扫描）；也可单跑 `check tables|products|hygiene`。
-- `npm run check`：统一执行 `typecheck` + `test` + `check:data`。
-- `npm run page` / `locate` / `review` / `scan` / `trim` / `event`：面向人的单页导出与校对操作，均走 `node src/engine/cli/main.ts <命令>`，参数说明见 `docs/guide/cli.md`。
-- `npm run baseline:capture` / `baseline:verify` → `node src/engine/cli/baseline.ts capture|verify`：产物回归基线；迁移期用于双引擎对照的 `snapshot`/`compare` 子命令已移除（`captureSnapshot`/`compareSnapshots` 仍作为测试用导出函数保留）。
+- `npm run check`：统一执行 `typecheck` + `test` + `node src/engine/cli/main.ts check all`（`pre` = 三表 + 正文编码；`post` = 统一产物校验；`all` = pre + post，不重复扫描）；也可单跑 `check tables|products|hygiene`。
+- `npm run engine -- <命令>`：引擎子命令统一入口，等价于 `node src/engine/cli/main.ts <命令>`；`check all`、`page`、`locate`、`review`、`scan`、`trim`、`event` 都从这里走，参数说明见 `docs/guide/cli.md`。
+- 产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`；迁移期用于双引擎对照的 `snapshot`/`compare` 子命令已移除（`captureSnapshot`/`compareSnapshots` 仍作为测试用导出函数保留）。
 - 外部脚本：`python3 scripts/fetch_qidian.py`（抓起点）；`node scripts/gbk_to_utf8.mjs`、`node scripts/merge_source.mjs`、`node scripts/export_crlf.mjs`，见 `docs/guide/scripts.md`。
 
 ## 依赖
@@ -122,11 +121,11 @@ src/engine/
 命令：
 
 ```bash
-npm run baseline:capture                 # 从当前 dist/data 生成基线（默认 baseline/artifacts.json）
-npm run baseline:verify                  # 当前产物与基线逐项对照，不一致时列出差异路径
+node src/engine/cli/baseline.ts capture  # 从当前 dist/data 生成基线（默认 baseline/artifacts.json）
+node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，不一致时列出差异路径
 ```
 
-`capture`/`verify` 支持 `--out <目录>` 指向另一份产物根、`-f/--file <路径>` 指定基线文件；`verify` 默认检查 `config.paths.out`（`dist`）。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。
+`capture`/`verify` 支持 `--out <目录>` 指向另一份产物根、`-f/--file <路径>` 指定基线文件；`verify` 默认检查 `config.paths.out`（`dist`）。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。基线属于迁移与产物对照工具，不纳入 `npm test`；`npm test` 只验证契约与引擎功能（单书构建可重复且自洽、快照生成与差异定位），不会因全库快照变化而失败。
 
 ## 运行与代码约定
 
@@ -137,7 +136,7 @@ npm run baseline:verify                  # 当前产物与基线逐项对照，�
 - 状态规则、配置与枚举用 `as const` / `satisfies` 约束（如 `config.ts` 的 `DEFAULTS satisfies ProofConfig`、`web/shared/labels.ts` 的状态标签表按契约联合穷尽）；适合不可变排序的代码统一用 ES2023 `toSorted()`。
 - 判别联合继续按 `kind` 穷尽处理：前端 `web/shared/never.ts` 的 `assertNever()` 用于 `location.kind` 的 switch 默认分支，新增形态时由编译器指出漏处理的分支。
 - 前端不再兼容旧分片与旧阅读设置：`ChapterRef.text_file` 必填、卷分片不再解析 `paragraphs`、阅读页始终并行读取 `volumes/` 与 `texts/`；旧版字号存储键已移除，缺失字段按默认值处理。旧产物需用当前引擎重建。
-- `scripts/test-engine.mjs` 覆盖引擎各层：真实产物 JSON 逐字节重序列化、真实台账 CSV 逐字节写回、配置合并、路径约束、行模型、Unicode 码点/行边界、共享契约 schema 校验、匹配器与样本对照、正文解析与定位（增补平面字符偏移、删字点、revised、冲突）、校验层真实仓库通过、单书构建产物与基线一致、交互命令（事件 ID、句级取句、收敛分词与扫描映射）、单页导出 base85 编码。
+- `scripts/test-engine.mjs` 覆盖引擎各层：真实产物 JSON 逐字节重序列化、真实台账 CSV 逐字节写回、配置合并、路径约束、行模型、Unicode 码点/行边界、共享契约 schema 校验、匹配器与样本对照、正文解析与定位（增补平面字符偏移、删字点、revised、冲突）、校验层真实仓库通过、单书构建产物可重复且自洽、交互命令（事件 ID、句级取句、收敛分词与扫描映射）、单页导出 base85 编码。
 
 ## Unicode 与序列化口径
 

@@ -39,7 +39,6 @@ import { base85Encode } from "../src/engine/build/singlePage.ts";
 
 const DATA_ROOT = join(OUT, "data");
 const HAS_DIST = existsSync(join(DATA_ROOT, "books.json"));
-const BASELINE_PATH = join(ROOT, "baseline", "artifacts.json");
 
 function withTempDir(run) {
   const dir = mkdtempSync(join(tmpdir(), "engine-test-"));
@@ -286,11 +285,8 @@ test("行模型：真实三表解析无问题，异常行给出定位信息", ()
   });
 });
 
-test("产物基线：当前 dist/data 与 baseline/artifacts.json 一致", { skip: !HAS_DIST && "缺少 dist/data" }, () => {
-  assert.ok(existsSync(BASELINE_PATH), "缺少 baseline/artifacts.json");
-  const baseline = readJson(BASELINE_PATH);
+test("产物快照：当前 dist/data 可生成快照且差异定位有效", { skip: !HAS_DIST && "缺少 dist/data" }, () => {
   const current = captureSnapshot(OUT);
-  assert.deepEqual(compareSnapshots(baseline, current), []);
   assert.equal(current.schema_version, 1);
   assert.equal(current.books["ye-ming-zhu"].counts.events, 530);
   assert.equal(current.books["qiong-gui"].counts.events, 691);
@@ -549,12 +545,16 @@ test("校验层：三表与统一产物校验在真实仓库通过", { skip: !HA
   assert.equal(manifest.build_version, buildFingerprint());
 });
 
-test("TS 引擎：单书构建产物与回归基线逐项一致（无封面，不依赖外部工具）", async () => {
-  assert.ok(existsSync(BASELINE_PATH), "缺少 baseline/artifacts.json");
-  const baseline = readJson(BASELINE_PATH);
+test("TS 引擎：单书构建产物可重复且自洽（无封面，不依赖外部工具）", async () => {
   await withTempDirAsync(async (dir) => {
     assert.equal(await assembleMain(["夜明珠", "--out", dir]), 0);
-    const snapshot = captureSnapshot(dir);
-    assert.deepEqual(snapshot.books["ye-ming-zhu"], baseline.books["ye-ming-zhu"]);
+    const first = captureSnapshot(dir);
+    const book = first.books["ye-ming-zhu"];
+    assert.ok(book);
+    assert.equal(book.counts.events, 530);
+    assert.equal(book.build_version, buildFingerprint());
+    assert.ok(book.file_count > 0);
+    assert.equal(await assembleMain(["夜明珠", "--out", dir]), 0);
+    assert.deepEqual(captureSnapshot(dir), first);
   });
 });

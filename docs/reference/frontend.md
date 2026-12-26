@@ -31,7 +31,7 @@
   - **事件分类分组与不可变排序**：`core/event-model.ts` 的 `groupEventsByCategory()` 按主/二级分类分组，组与组内事件都保持原相对顺序，返回新数组、不改动传入列表。审阅与阅读的事件列表在超过一个分类时显示分类标题与条数，单分类保持平铺。排序统一用 ES2023 的 `toSorted()`（正文区间与边界排序），保留原始数组。
 - **Vite 管前端**：`vite.config.js` 以 `web/` 为根，两个 HTML 入口构建到 `dist/`，资源用相对 `base: "./"`，部署在任意子路径下都能加载。组件模板通过 `import ... from "./index.html?raw"` 内联进脚本，不依赖额外的静态 HTML 请求；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏（阅读设置脚本前置同一份 `reader-config.json`）。构建产物只含 `dist/index.html`、`dist/reader/index.html` 与 `dist/assets/`。
 - **详情懒加载评估**：审阅页首屏 JS 为 review 分块 18.36 kB + 共享 reference-view 分块 31.85 kB（gzip 7.35 + 11.36 kB）。详情专属模块（`detail/index.ts`、`detail/panels.ts`、`context-view` 共约 13.6 kB 源码，占 review 分块源码约三分之一）拆出后最多省约 2–3 kB gzip，但首屏默认选中事件就要渲染详情，拆出会多一次异步请求与渲染竞态；共享分块还承担页头、导航、校验等两页共用代码，不能随详情一起延迟。因此保持现有页面级 JS/CSS 拆包，后续详情模块明显增大再按构建数据重评。
-- **单页导出**：`npm run page`（`node src/engine/cli/main.ts page`）通过 `scripts/bundle_single_page.mjs` 调用 Vite，把审阅页入口打成单文件脚本再内联进 HTML；数据由引擎以 gzip + base85 内嵌。
+- **单页导出**：`npm run engine -- page`（`node src/engine/cli/main.ts page`）通过 `scripts/bundle_single_page.mjs` 调用 Vite，把审阅页入口打成单文件脚本再内联进 HTML；数据由引擎以 gzip + base85 内嵌。
 - **TS 引擎管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
 - **数据路径**：前端用相对路径请求 `data/books.json` 与分片（阅读页在 `reader/` 下用 `../data/...`），与子路径部署兼容；`books.json` 里的 `data_path` 为 `data/<slug>/index.json`。
 - **开发服务器**：`npm run dev` 启动 Vite（默认端口 5173，自动打开浏览器，并预热两个页面入口），`/data/*` 由配置里的中间件映射到 `dist/data/*`（先执行一次 `npm run build:data`）；`npm run preview` 在 4173 端口预览完整 `dist/`，同样自动打开浏览器。

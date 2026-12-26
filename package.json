@@ -5,23 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build": "npm run typecheck && npm run build:web && npm run build:data",
     "build:web": "vite build",
     "build:data": "node src/engine/cli/main.ts build",
-    "build": "npm run typecheck && npm run build:web && npm run build:data",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/test-contracts.mjs && node scripts/test-engine.mjs",
-    "test:engine": "node scripts/test-engine.mjs",
-    "baseline:capture": "node src/engine/cli/baseline.ts capture",
-    "baseline:verify": "node src/engine/cli/baseline.ts verify",
-    "check:data": "node src/engine/cli/main.ts check all",
-    "check": "npm run typecheck && npm test && npm run check:data",
-    "page": "node src/engine/cli/main.ts page",
-    "locate": "node src/engine/cli/main.ts locate",
-    "review": "node src/engine/cli/main.ts review",
-    "scan": "node src/engine/cli/main.ts scan",
-    "trim": "node src/engine/cli/main.ts trim",
-    "event": "node src/engine/cli/main.ts event",
-    "preview": "vite preview"
+    "check": "npm run typecheck && npm test && node src/engine/cli/main.ts check all",
+    "preview": "vite preview",
+    "engine": "node src/engine/cli/main.ts"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
