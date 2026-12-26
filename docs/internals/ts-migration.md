@@ -58,7 +58,7 @@ src/engine/
     ├── config.ts        # 配置默认值与深合并
     ├── paths.ts         # 仓库路径与书目解析
     ├── display.ts       # 报错/展示用文本格式（quoteText/displayText/listText/dictText）
-    └── regex.ts         # 书目配置正则（支持行首内联标志 (?i)/(?m)/(?s)）
+    └── regex.ts         # 书目配置正则（JS 语法；兼容行首内联标志 (?i)/(?m)/(?s)）
 ```
 
 `web/` 仍由 Vite 以 `web/` 为根构建，位置未动；`web/types/{event,chapter,catalog}.ts` 直接转发 `src/engine/shared/contracts/*.ts`。`src/engine/` 不参与前端打包，由 Node.js 24+ 直接运行 TS（相对导入写 `.ts`）。
@@ -135,8 +135,9 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 - 运行需要 Node.js 24+；类型检查需要 `@types/node`（已在 `devDependencies`）。
 - 状态规则、配置与枚举用 `as const` / `satisfies` 约束（如 `config.ts` 的 `DEFAULTS satisfies ProofConfig`、`web/shared/labels.ts` 的状态标签表按契约联合穷尽）；适合不可变排序的代码统一用 ES2023 `toSorted()`。
 - 判别联合继续按 `kind` 穷尽处理：前端 `web/shared/never.ts` 的 `assertNever()` 用于 `location.kind` 的 switch 默认分支，新增形态时由编译器指出漏处理的分支。
-- 前端不再兼容旧分片与旧阅读设置：`ChapterRef.text_file` 必填、卷分片不再解析 `paragraphs`、阅读页始终并行读取 `volumes/` 与 `texts/`；旧版字号存储键已移除，缺失字段按默认值处理。旧产物需用当前引擎重建。
-- `scripts/test-engine.mjs` 覆盖引擎各层：真实产物 JSON 逐字节重序列化、真实台账 CSV 逐字节写回、配置合并、路径约束、行模型、Unicode 码点/行边界、共享契约 schema 校验、匹配器与样本对照、正文解析与定位（增补平面字符偏移、删字点、revised、冲突）、校验层真实仓库通过、单书构建产物可重复且自洽、交互命令（事件 ID、句级取句、收敛分词与扫描映射）、单页导出 base85 编码。
+- 前端不再兼容旧分片与旧阅读设置：`ChapterRef.text_file` 必填、卷分片不再解析 `paragraphs`、阅读页始终并行读取 `volumes/` 与 `texts/`；旧版字号存储键已移除，缺失字段按默认值处理。现行产物必填字段在 `web/core/validate/` 与事件 Schema 中对齐（事件含 `compliance`/`conflict`/`source.chapter`/`location.volume_id`，索引含 `schema_version`/`book`/`reference_sources`/`unassigned_events` 与完整 `stats`），`parseIndex` 只接受 `schema_version >= 3.1.0`；已退役字段（`source.origin`/`raw_type`、`reference_label`/`reference_official`、`compliance_note`、`location.offset_unit`、`book_slug`）不再输出也不再读取，旧产物需用当前引擎重建。
+- 配置正则 `shared/regex.ts` 统一按 JS RegExp 语法编译：两本书现有 `volume_pattern`/`extra_chapter_pattern` 不含 Python 专有语法；仅保留行首 `(?i)/(?m)/(?s)` 翻译，`compileConfigMatch` 先拆标志再包裹 `^(?:…)`，其它 Python 内联标志与无法编译的模式给出明确报错。
+- `scripts/test-engine.mjs` 是引擎测试入口，用例按业务拆在 `scripts/tests/`：`unit/` 为纯逻辑与固定样本（JSON、哈希、CSV 解析与固定样本写回、配置与配置正则、路径、Unicode/标点、行模型异常、Schema 契约、定位固定样本 `fixtures/locating.json`、交互命令、单页 base85），不依赖 `dist/data`；`integration/` 读取真实仓库数据、完整产物或执行构建（真实台账 CSV 逐字节写回与三表行模型、真实产物 JSON 重序列化、产物快照与差异定位、校验层真实仓库通过、单书构建产物可重复且自洽）。`fixtures/csv-writeback.json` 固定了 BOM/引号/逗号/换行/空值的 CSV 写回样本。`scripts/test-contracts.mjs` 继续覆盖前端运行时校验、定位形态、设置、请求竞态与分片加载；基线 `src/engine/cli/baseline.ts` 仍作为手动验收入口，不纳入 `npm test`。
 
 ## Unicode 与序列化口径
 

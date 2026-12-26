@@ -3,6 +3,10 @@ import type { Visibility } from "./book.ts";
 import type { WireVolumeRef, VolumeRef } from "./chapter.ts";
 import type { ProofEvent, WireProofEvent } from "./event.ts";
 
+// 产物协议版本：引擎写入 index.json / manifest.json；前端只接受不低于该版本的产物，旧产物需用当前引擎重建
+export const ARTIFACT_SCHEMA_VERSION = "3.1.0";
+export const MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION = ARTIFACT_SCHEMA_VERSION;
+
 export interface ReferenceSource {
   source_id?: string;
   label?: string;
@@ -23,7 +27,7 @@ export interface BookEntry {
   data_path: string;
   data_version: string;
   cover?: string;
-  cover_text?: string;
+  cover_text: string;
 }
 
 export interface Catalog {
@@ -36,7 +40,7 @@ export interface IndexBook {
   author: string;
   visibility: string;
   cover?: string;
-  cover_text?: string;
+  cover_text: string;
 }
 
 export interface BookStats {
@@ -45,18 +49,6 @@ export interface BookStats {
   needs_review: number;
   sensitive: number;
   unresolved: number;
-  volumes?: number;
-  located?: number;
-  chapter_only?: number;
-  revised?: number;
-  unassigned?: number;
-  conflicts?: number;
-  by_review_status?: Record<string, number>;
-  by_execution_status?: Record<string, number>;
-}
-
-// 引擎落盘时统计字段全部齐备
-export interface WireBookStats extends BookStats {
   volumes: number;
   located: number;
   chapter_only: number;
@@ -67,14 +59,18 @@ export interface WireBookStats extends BookStats {
   by_execution_status: Record<string, number>;
 }
 
+// 引擎落盘时统计字段全部齐备
+export type WireBookStats = BookStats;
+
 // 前端读取的索引形态（事件与卷引用为归一化类型）
 export interface IndexData {
+  schema_version: string;
   data_version: string;
+  book: IndexBook;
   volumes: VolumeRef[];
   unassigned_events: ProofEvent[];
-  reference_sources: Record<string, ReferenceSource>;
+  reference_sources: Record<string, ReferenceSourceInfo>;
   stats: BookStats;
-  book?: IndexBook;
 }
 
 // ---- 引擎产物原始形态 ----

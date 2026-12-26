@@ -21,7 +21,7 @@
 
 ## 新增书目
 
-新建 `<书名>/`，放入正文、`book.json`、`ledger/`、`review/`（有参照本时再加 `reference/`），执行 `npm run build:data`（或 `node src/engine/cli/main.ts build <书名>`）。`books.json` 会自动收录（扫描 `*/book.json`）。书目配置字段见 `src/engine/validate/schemas/book.schema.json`，参照来源写在 `book.json` 的 `reference_sources`。
+新建 `<书名>/`，放入正文、`book.json`、`ledger/`、`review/`（有参照本时再加 `reference/`），执行 `npm run build:data`（或 `node src/engine/cli/main.ts build <书名>`）。`books.json` 会自动收录（扫描 `*/book.json`）。书目配置字段见 `src/engine/validate/schemas/book.schema.json`，参照来源写在 `book.json` 的 `reference_sources`。`volume_pattern` 与 `extra_chapter_pattern` 按 JS RegExp 语法书写，仅兼容行首 Python 内联标志 `(?i)/(?m)/(?s)`；`volume_pattern` 只匹配行首（match 语义），`extra_chapter_pattern` 按任意位置匹配。
 
 ## 新增参照来源
 

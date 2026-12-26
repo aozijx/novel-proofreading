@@ -12,7 +12,6 @@ import {
   asArray,
   asNumber,
   asObject,
-  asOptionalNumber,
   asString,
   fail,
 } from "./shared.js";
@@ -30,17 +29,14 @@ function parseChapterRef(value: unknown, path: string): ChapterRef {
 
 export function parseVolume(value: unknown, path: string): VolumeRef {
   const obj = asObject(value, path);
-  const volume: VolumeRef = {
+  return {
     id: asString(obj.id, `${path}.id`),
     title: asString(obj.title, `${path}.title`),
+    chapter_count: asNumber(obj.chapter_count, `${path}.chapter_count`),
+    event_count: asNumber(obj.event_count, `${path}.event_count`),
     chapters: asArray(obj.chapters, `${path}.chapters`)
       .map((item, index) => parseChapterRef(item, `${path}.chapters[${index}]`)),
   };
-  const chapterCount = asOptionalNumber(obj.chapter_count, `${path}.chapter_count`);
-  const eventCount = asOptionalNumber(obj.event_count, `${path}.event_count`);
-  if (chapterCount !== undefined) volume.chapter_count = chapterCount;
-  if (eventCount !== undefined) volume.event_count = eventCount;
-  return volume;
 }
 
 function parseLineGap(value: unknown, path: string): [number, number] {
@@ -54,20 +50,15 @@ function parseLineGap(value: unknown, path: string): [number, number] {
 
 function parseChapterInfo(value: unknown, path: string): ChapterInfo {
   const obj = asObject(value, path);
-  const chapter: ChapterInfo = {
+  return {
     id: asString(obj.id, `${path}.id`),
     title: asString(obj.title, `${path}.title`),
     volume_id: asString(obj.volume_id, `${path}.volume_id`),
+    source_line: asNumber(obj.source_line, `${path}.source_line`),
+    paragraph_count: asNumber(obj.paragraph_count, `${path}.paragraph_count`),
+    line_gaps: asArray(obj.line_gaps, `${path}.line_gaps`)
+      .map((item, index) => parseLineGap(item, `${path}.line_gaps[${index}]`)),
   };
-  const sourceLine = asOptionalNumber(obj.source_line, `${path}.source_line`);
-  const paragraphCount = asOptionalNumber(obj.paragraph_count, `${path}.paragraph_count`);
-  if (sourceLine !== undefined) chapter.source_line = sourceLine;
-  if (paragraphCount !== undefined) chapter.paragraph_count = paragraphCount;
-  if (obj.line_gaps !== undefined && obj.line_gaps !== null) {
-    chapter.line_gaps = asArray(obj.line_gaps, `${path}.line_gaps`)
-      .map((item, index) => parseLineGap(item, `${path}.line_gaps[${index}]`));
-  }
-  return chapter;
 }
 
 function parseParagraphs(value: unknown, path: string): Paragraph[] {
@@ -88,11 +79,12 @@ export function parseTextPayload(value: unknown, path = "texts 分片"): TextPay
   };
 }
 
+// 卷分片只含章元数据与事件；正文段落固定从 texts/ 分片读取后合并
 export function parseChapterData(value: unknown, path = "volumes 分片"): ChapterData {
   const obj = asObject(value, path);
   return {
     chapter: parseChapterInfo(obj.chapter, `${path}.chapter`),
-    events: obj.events === undefined || obj.events === null ? [] : parseEvents(obj.events, `${path}.events`),
-    text: obj.text === undefined || obj.text === null ? null : parseTextPayload(obj.text, `${path}.text`),
+    events: parseEvents(obj.events, `${path}.events`),
+    text: null,
   };
 }

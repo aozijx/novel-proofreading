@@ -19,7 +19,7 @@ import { sectionHeading, chapterTitleById } from "../shared.js";
 import { officialTag } from "../../components/reference-view/index.js";
 import type { Compliance, Conflict, ProofEvent } from "../../types.js";
 
-// 合规处理说明不再随事件输出，前端按三字段现拼；口径与旧版 compliance_note 一致。
+// 合规处理说明由前端按三字段现拼，不随事件输出。
 const COMPLIANCE_VISIBILITY: Record<string, string> = { public: "可公开发布", internal: "仅内部可见", restricted: "限授权范围" };
 const COMPLIANCE_RISK: Record<string, string> = { low: "低", medium: "中", high: "高", critical: "极高" };
 

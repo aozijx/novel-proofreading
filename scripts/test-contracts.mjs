@@ -32,8 +32,8 @@ const { loadReaderRoute } = await server.ssrLoadModule("/reader/loader.ts");
 function rawEvent(overrides = {}) {
   return {
     eid: "ev_test",
-    source: { row: 2 },
-    location: { status: "located", chapter_id: "ch1", pid: "p1", span: [0, 2], anchor: null },
+    source: { row: 2, chapter: "第一章" },
+    location: { volume_id: "v1", status: "located", chapter_id: "ch1", pid: "p1", span: [0, 2], anchor: null },
     problem: {
       category: { primary: "字词纠错", secondary: "错别字" },
       description: "说明",
@@ -54,8 +54,47 @@ function rawEvent(overrides = {}) {
 
 function rawChapterData(overrides = {}) {
   return {
-    chapter: { id: "ch1", title: "第一章", volume_id: "v1" },
+    chapter: {
+      id: "ch1",
+      title: "第一章",
+      volume_id: "v1",
+      source_line: 1,
+      paragraph_count: 1,
+      line_gaps: [],
+    },
     events: [rawEvent()],
+    ...overrides,
+  };
+}
+
+function rawStats(overrides = {}) {
+  return {
+    events: 1,
+    chapters: 1,
+    volumes: 1,
+    located: 1,
+    unresolved: 0,
+    chapter_only: 0,
+    revised: 0,
+    unassigned: 0,
+    conflicts: 0,
+    needs_review: 0,
+    sensitive: 0,
+    by_review_status: { approved: 1 },
+    by_execution_status: { applied: 1 },
+    ...overrides,
+  };
+}
+
+function rawIndex(overrides = {}) {
+  return {
+    schema_version: "3.1.0",
+    data_version: "v1",
+    book: { slug: "b", title: "书", author: "人", visibility: "public", cover_text: "书" },
+    reference_sources: {},
+    volumes: [],
+    stats: rawStats(),
+    unassigned_events: [],
     ...overrides,
   };
 }
@@ -159,32 +198,31 @@ test("定位边界：单段、跨段、删除点、章级、未定位、未分�
   assert.equal(deletion.deletion.at, 1);
 
   const chapterOnly = validate.parseEvent(rawEvent({
-    location: { status: "chapter_only", chapter_id: "ch1", pid: null, span: null, anchor: null },
+    location: { volume_id: "v1", status: "chapter_only", chapter_id: "ch1", pid: null, span: null, anchor: null },
   }), "e").location;
   assert.equal(chapterOnly.kind, "chapter_only");
   assert.equal(chapterOnly.chapter_id, "ch1");
 
   const unassigned = validate.parseEvent(rawEvent({
-    location: { status: "unassigned", chapter_id: null, pid: null, span: null, anchor: null },
+    location: { volume_id: "", status: "unassigned", chapter_id: null, pid: null, span: null, anchor: null },
   }), "e").location;
   assert.equal(unassigned.kind, "unassigned");
 
   const revised = validate.parseEvent(rawEvent({
-    location: { status: "revised", chapter_id: null, pid: null, span: null, anchor: null },
+    location: { volume_id: "v1", status: "revised", chapter_id: null, pid: null, span: null, anchor: null },
   }), "e").location;
   assert.equal(revised.kind, "revised");
 
   const contradictory = validate.parseEvent(rawEvent({
-    location: { status: "located", chapter_id: "ch1", pid: null, span: [0, 2], anchor: null },
+    location: { volume_id: "v1", status: "located", chapter_id: "ch1", pid: null, span: [0, 2], anchor: null },
   }), "e").location;
   assert.equal(contradictory.kind, "unresolved");
   assert.equal(contradictory.status, "unresolved");
 });
 
-test("缺字段与错误类型解析", () => {
-  const legacy = validate.parseEvent(rawEvent({
-    location: { status: "located", chapter_id: "ch1", pid: "p1", span: [0, 2], anchor: null },
-    source: { row: 2 },
+test("缺省字段与错误类型解析", () => {
+  const normalized = validate.parseEvent(rawEvent({
+    location: { volume_id: "v1", status: "located", chapter_id: "ch1", pid: "p1", span: [0, 2], anchor: null },
     change: { action: "replace", before: "甲", after: "乙" },
     problem: {
       category: { primary: "字词纠错", secondary: "错别字" },
@@ -194,36 +232,45 @@ test("缺字段与错误类型解析", () => {
       reference: null,
     },
   }), "e");
-  assert.deepEqual(legacy.problem.tags, []);
-  assert.equal(legacy.change.origin, "proofread");
-  assert.equal(legacy.source.origin, "events.csv");
-  assert.equal(legacy.source.chapter, "");
-  assert.equal(legacy.location.relocated, false);
-  assert.equal(legacy.location.volume_id, "");
-  assert.deepEqual(legacy.location.parts, []);
-  assert.equal(legacy.location.deletion, null);
+  assert.equal(normalized.source.chapter, "第一章");
+  assert.deepEqual(normalized.problem.tags, []);
+  assert.equal(normalized.change.origin, "proofread");
+  assert.equal(normalized.location.relocated, false);
+  assert.equal(normalized.location.occurrence, null);
+  assert.deepEqual(normalized.location.parts, []);
+  assert.equal(normalized.location.deletion, null);
 
   assert.throws(() => validate.parseEvent(rawEvent({ eid: 1 }), "e"), /e\.eid/);
   assert.throws(() => validate.parseEvent(rawEvent({ problem: { ...rawEvent().problem, tags: "x" } }), "e"), /e\.problem\.tags/);
   assert.throws(() => validate.parseEvent(rawEvent({ location: { ...rawEvent().location, status: "unknown" } }), "e"), /e\.location\.status/);
+  assert.throws(() => validate.parseEvent(rawEvent({ location: { ...rawEvent().location, volume_id: undefined } }), "e"), /e\.location\.volume_id/);
+  assert.throws(() => validate.parseEvent(rawEvent({ compliance: undefined }), "e"), /e\.compliance/);
   assert.throws(() => validate.parseEvent(rawEvent({
     location: { ...rawEvent().location, parts: [{ pid: "p1", span: [0, 1] }] },
   }), "e"), /parts.*至少需要 2 段/);
 
-  const bareChapter = validate.parseChapterData({
-    chapter: { id: "ch1", title: "第一章", volume_id: "v1" },
-  }, "ch");
+  const chapterInfo = { id: "ch1", title: "第一章", volume_id: "v1", source_line: 1, paragraph_count: 0, line_gaps: [] };
+  const bareChapter = validate.parseChapterData({ chapter: chapterInfo, events: [] }, "ch");
   assert.deepEqual(bareChapter.events, []);
   assert.equal(bareChapter.text, null);
+  assert.throws(() => validate.parseChapterData({ chapter: chapterInfo }, "ch"), /ch\.events/);
   assert.throws(() => validate.parseVolume({
     id: "v1",
     title: "卷一",
+    chapter_count: 1,
+    event_count: 0,
     chapters: [{ id: "ch1", title: "第一章", file: "volumes/ch1.json", event_count: 0 }],
   }, "v"), /text_file/);
 
   assert.throws(() => validate.parseTextPayload({ chapter_id: "ch1" }), /texts 分片\.paragraphs/);
   assert.throws(() => validate.parseCatalog({ books: {} }), /books\.json\.books/);
-  assert.throws(() => validate.parseIndex({ data_version: "v1", volumes: [], stats: {} }), /index\.json\.stats\.events/);
+  assert.throws(() => validate.parseCatalog({ books: [{ slug: "b", title: "书", author: "人", visibility: "public", data_path: "data/b/index.json", data_version: "v1" }] }), /cover_text/);
+  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: undefined })), /index\.json\.schema_version/);
+  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.0.0" })), /低于最低支持版本/);
+  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "v1" })), /主\.次\.补丁/);
+  assert.throws(() => validate.parseIndex(rawIndex({ stats: {} })), /index\.json\.stats\.events/);
+  assert.throws(() => validate.parseIndex(rawIndex({ reference_sources: { qidian: { source_id: "qidian", label: "起点" } } })), /reference_sources\.qidian\.official/);
+  assert.throws(() => validate.parseIndex(rawIndex({ book: undefined })), /index\.json\.book/);
 });
 
 test("分类分组：保持相对顺序、不改动传入数组、单分类只有一组", () => {
@@ -384,12 +431,21 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
     visibility: "public",
     data_path: "data/b/index.json",
     data_version: "v1",
+    cover_text: "书",
   };
   const volumes = [
-    { id: "v1", title: "卷一", chapters: [{ id: "ch0", title: "空章", file: "volumes/ch0.json", text_file: "texts/ch0.json", event_count: 0 }] },
+    {
+      id: "v1",
+      title: "卷一",
+      chapter_count: 1,
+      event_count: 0,
+      chapters: [{ id: "ch0", title: "空章", file: "volumes/ch0.json", text_file: "texts/ch0.json", event_count: 0 }],
+    },
     {
       id: "v2",
       title: "卷二",
+      chapter_count: 1,
+      event_count: 1,
       chapters: [
         { id: "ch1", title: "有事件", file: "volumes/ch1.json", text_file: "texts/ch1.json", event_count: 1 },
       ],
@@ -399,13 +455,7 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
   assert.equal(locateReviewChapter(volumes, "missing"), null);
   assert.equal(locateReviewChapter(volumes, null)?.chapter.id, "ch1");
 
-  const index = {
-    data_version: "v1",
-    volumes,
-    unassigned_events: [],
-    reference_sources: {},
-    stats: { events: 1, chapters: 2, needs_review: 0, sensitive: 0, unresolved: 0 },
-  };
+  const index = rawIndex({ volumes });
   const textPayload = { chapter_id: "ch1", paragraphs: [{ pid: "p1", text: "正文" }] };
 
   const run = async (event) => {
@@ -434,7 +484,7 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
   assert.equal(located.payload.chapterData?.text?.paragraphs.length, 1);
 
   const chapterOnly = await run(rawEvent({
-    location: { status: "chapter_only", chapter_id: "ch1", pid: null, span: null, anchor: null },
+    location: { volume_id: "v1", status: "chapter_only", chapter_id: "ch1", pid: null, span: null, anchor: null },
   }));
   assert.equal(chapterOnly.requested.some((path) => path.includes("texts/ch1.json")), false);
   assert.equal(chapterOnly.payload.chapterData?.text, null);
@@ -448,6 +498,7 @@ test("阅读页加载：合并事件分片与正文分片", async () => {
     visibility: "public",
     data_path: "data/b/index.json",
     data_version: "v1",
+    cover_text: "书",
   };
   const payload = await loadReaderRoute({
     existingBooks: [book],
@@ -455,17 +506,15 @@ test("阅读页加载：合并事件分片与正文分片", async () => {
     route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: "ev_test" },
     request: async (path) => {
       if (path.startsWith("../data/b/index.json")) {
-        return {
-          data_version: "v1",
+        return rawIndex({
           volumes: [{
             id: "v1",
             title: "卷",
+            chapter_count: 1,
+            event_count: 1,
             chapters: [{ id: "ch1", title: "章", file: "volumes/ch1.json", text_file: "texts/ch1.json", event_count: 1 }],
           }],
-          unassigned_events: [],
-          reference_sources: {},
-          stats: { events: 1, chapters: 1, needs_review: 0, sensitive: 0, unresolved: 0 },
-        };
+        });
       }
       if (path.startsWith("../data/b/volumes/ch1.json")) return rawChapterData();
       if (path.startsWith("../data/b/texts/ch1.json")) {

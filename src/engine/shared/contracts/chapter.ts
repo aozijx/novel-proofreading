@@ -10,9 +10,9 @@ export interface ChapterInfo {
   id: string;
   title: string;
   volume_id: string;
-  source_line?: number;
-  paragraph_count?: number;
-  line_gaps?: [number, number][];
+  source_line: number;
+  paragraph_count: number;
+  line_gaps: [number, number][];
 }
 
 export interface ChapterRef {
@@ -27,8 +27,8 @@ export interface VolumeRef {
   id: string;
   title: string;
   chapters: ChapterRef[];
-  chapter_count?: number;
-  event_count?: number;
+  chapter_count: number;
+  event_count: number;
 }
 
 export interface TextPayload {
@@ -45,19 +45,9 @@ export interface ChapterData {
 
 // ---- 引擎产物分片的原始形态（构建时全部字段齐备）----
 
-export interface WireChapterInfo extends ChapterInfo {
-  source_line: number;
-  paragraph_count: number;
-  line_gaps: [number, number][];
-}
-
+export type WireChapterInfo = ChapterInfo;
 export type WireChapterRef = ChapterRef;
-
-export interface WireVolumeRef extends VolumeRef {
-  chapters: WireChapterRef[];
-  chapter_count: number;
-  event_count: number;
-}
+export type WireVolumeRef = VolumeRef;
 
 export interface VolumePayload {
   chapter: WireChapterInfo;

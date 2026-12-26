@@ -10,6 +10,8 @@
     "change",
     "review",
     "execution",
+    "compliance",
+    "conflict",
     "reference_source_id",
     "reference_text"
   ],
@@ -48,15 +50,6 @@
         "null"
       ]
     },
-    "reference_label": {
-      "type": [
-        "string",
-        "null"
-      ]
-    },
-    "reference_official": {
-      "type": "boolean"
-    },
     "reference_text": {
       "type": [
         "string",
@@ -68,30 +61,18 @@
     "source": {
       "type": "object",
       "required": [
-        "row"
+        "row",
+        "chapter"
       ],
       "properties": {
-        "origin": {
-          "type": "string",
-          "enum": [
-            "events.csv",
-            "review_decisions.csv"
-          ],
-          "default": "events.csv",
-          "description": "这条记录出自哪张表；缺省即 events.csv，决策表将来也能单独成条。JSON Schema 的 default 仅作文档，读方要自己补默认值"
-        },
         "row": {
           "type": "integer",
           "minimum": 2,
-          "description": "在 origin 那张表里的行号（含表头，从 2 起），回头查原文用"
+          "description": "在 events.csv 里的行号（含表头，从 2 起），回头查原文用"
         },
         "chapter": {
           "type": "string",
           "description": "记录当时写的章标题（原样留存，章节拆并后可与当前章名不同）"
-        },
-        "raw_type": {
-          "type": "string",
-          "description": "历史字段：类别原样拼法「一级·二级」，与 problem.category 同构，构建不再输出；保留定义仅为读旧产物"
         }
       },
       "additionalProperties": false
@@ -99,6 +80,7 @@
     "location": {
       "type": "object",
       "required": [
+        "volume_id",
         "chapter_id",
         "pid",
         "span",
@@ -144,11 +126,6 @@
             "additionalProperties": false
           }
         },
-        "offset_unit": {
-          "type": "string",
-          "default": "unicode_codepoint",
-          "description": "span 的单位；缺省即 unicode_codepoint（码点），只有换单位时才写。default 仅作文档，读方按缺省处理"
-        },
         "pid": {
           "type": [
             "string",
@@ -166,7 +143,7 @@
           },
           "minItems": 2,
           "maxItems": 2,
-          "description": "改前文本里的区间，单位见 offset_unit"
+          "description": "改前文本里的区间，单位固定为 Unicode 码点"
         },
         "occurrence": {
           "type": [
@@ -257,7 +234,7 @@
             "type": "string"
           },
           "uniqueItems": true,
-          "description": "历史字段：新产物不再输出空数组；非空时仍保留"
+          "description": "标签数组；空数组省略，非空时输出"
         },
         "description": {
           "type": "string"
@@ -434,10 +411,6 @@
             "string",
             "null"
           ]
-        },
-        "compliance_note": {
-          "type": "string",
-          "description": "历史字段：旧产物里由 risk_level/visibility/target_platform 拼好的说明；新产物不再输出，前端按三字段生成"
         },
         "target_platform": {
           "type": "string",

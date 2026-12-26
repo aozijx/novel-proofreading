@@ -37,23 +37,26 @@ dist/data/
   "author": "非玩家角色",
   "visibility": "private",
   "data_path": "data/qiong-gui/index.json",
+  "cover_text": "穷",
   "data_version": "<构建时重算>"
 }]}
 ```
 
-`data_path` 与 `data_version` 缺一不可：前端使用 `book.data_path` 请求首页，使用 `data_version` 拼接 `?v=` 缓存标签，缺少时会请求到 `undefined`。书名旁的封面是「检查更新」入口，点击一次即手动执行一次版本检查。示例中不写死具体值，`data_version` 每次构建按源摘要重算（见 [../internals/pipeline.md](../internals/pipeline.md)）。
+`data_path`、`data_version`、`cover_text` 缺一不可：前端使用 `book.data_path` 请求首页，使用 `data_version` 拼接 `?v=` 缓存标签，封面占位字用 `cover_text`。书名旁的封面是「检查更新」入口，点击一次即手动执行一次版本检查。示例中不写死具体值，`data_version` 每次构建按源摘要重算（见 [../internals/pipeline.md](../internals/pipeline.md)）。
 
 ## index.json
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `schema_version` | string | 产物结构版本，当前 `3.1.0` |
+| `schema_version` | string | 产物协议版本，当前 `3.1.0`；前端最低支持 `3.1.0`，更低或缺失时直接报错，需用当前引擎重建 |
 | `data_version` | string | 源摘要前 20 位，前端后续请求的缓存键 |
-| `book` | object | `slug` / `title` / `author` / `visibility` / `cover` / `cover_text` |
+| `book` | object | `slug` / `title` / `author` / `visibility` / `cover`（可选） / `cover_text` |
 | `reference_sources` | object | 书级来源字典：`{来源 ID: {source_id, label, official}}`，事件只留 `reference_source_id`，显示名与「正版」标记由前端查这张表 |
 | `volumes` | array | 卷目录，卷内章节全部内联 |
-| `stats` | object | 统计，见下 |
+| `stats` | object | 统计，见下；字段全部必填 |
 | `unassigned_events` | array | 没有章节归属的事件（全书级规则），结构与章内事件相同 |
+
+以上字段全部为现行产物必填字段（`cover` 仅在书目录里有封面图时出现）。
 
 ```json
 "volumes": [{
@@ -77,8 +80,7 @@ dist/data/
 |---|---|---|
 | 卷 | `id` / `title` | 卷 ID（`vol01`）与卷名 |
 | 卷 | `chapter_count` | 本章节数 |
-| 卷 | `event_count` | 本卷事件数 |
-| 卷 | `chapters` | 章引用数组 |
+| 卷 | `event_count` | 本卷事件数 || 卷 | `chapters` | 章引用数组 |
 | 章 | `id` / `title` | 章 ID（`ch_d3aa0e` 类短哈希）与章标题 |
 | 章 | `file` | 事件分片相对路径，前端直接拼 `data/<slug>/` 请求 |
 | 章 | `text_file` | 正文分片相对路径；审阅页只在展开上下文时按需请求，阅读页并行请求 |
@@ -143,14 +145,14 @@ dist/data/
 | 字段 | 说明 |
 |---|---|
 | `eid` | 事件 ID，深链与决策对齐用 |
-| `source` | `row`（该表里的行号，含表头从 2 起）/ `chapter`（记录时写的章名，章节拆并后可与当前不同）；`origin` 缺省不写，缺省即 `events.csv`（将来决策表单独成条时才写别的值）；`raw_type` 已不再输出，分类见 `problem.category` |
+| `source` | `row`（`events.csv` 里的行号，含表头从 2 起）/ `chapter`（记录时写的章名，章节拆并后可与当前不同） |
 | `location` | 定位块，见下 |
 | `problem` | 问题块，见下 |
 | `change` | `action` / `before` / `after`；`origin` 缺省不写，缺省即 `proofread`（本次校对），仅 `author_revision` 作者改稿时写出，前端在「来源与判断依据」显示「改动来源：作者改稿」 |
 | `review` | `status` / `priority` |
 | `execution` | `status` |
-| `compliance` | 敏感事件才有，见下；其余为 `null` |
-| `conflict` | `id` / `status` / `related_event_ids`；无重叠为 `null` |
+| `compliance` | 敏感事件才有，见下；其余为 `null`（字段必填） |
+| `conflict` | `id` / `status` / `related_event_ids`；无重叠为 `null`（字段必填） |
 | `reference_source_id` | 参照来源 ID，如 `qidian` |
 | `reference_text` | 可直接比对的参照原文，可空 |
 
@@ -162,7 +164,6 @@ dist/data/
 |---|---|
 | `volume_id` | 记录时所在卷；章节改挂卷后仍能追回当时的归属 |
 | `chapter_id` | 章 ID；全书级事件为 `null`，是定位链的键 |
-| `offset_unit` | `span` 的单位，**缺省不写，缺省即 `unicode_codepoint`**；将来换 UTF-16 或字节偏移时才写出别的值 |
 | `pid` | 段落 ID；无区间时为 `null` |
 | `span` | `[start, end)`，单位 Unicode 码点；无区间为 `null` |
 | `status` | `located` 区间成立 / `unresolved` 区间取字不符 / `chapter_only` 挂章但无区间 / `revised` 作者改稿后旧句不在正文 / `unassigned` 无章节 / `not_applicable` |
@@ -208,7 +209,7 @@ dist/data/
 | `approval_by` | 审批人，可空 |
 | `approval_at` | 审批时间，可空 |
 
-`compliance_note` 已不再随事件输出：前端按该条自身的 `visibility`／`target_platform`／`risk_level` 拼接生成（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」），口径与旧字段一致；事件本身的说明在 `problem.description`，两处不重复。
+合规处理说明由前端按该条自身的 `visibility`／`target_platform`／`risk_level` 拼接生成（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」）；事件本身的说明在 `problem.description`，两处不重复。
 
 正文高亮仅绘制 `location.span`，`span` 在构建时已收窄至改动的字，因此高亮不会跨过未改动的标点；整句范围需通过「正文上下文」阅读，不能依赖高亮长度。
 「修改前后」只展示一个最小可读单位（优先取词，无法取词时保留单字），整段正文由下方「正文上下文」展示，两处不重复；该口径由 `npm run engine -- trim <书>` 报告，人工定稿后写入 `events.csv`，前端不做二次截断。
@@ -219,14 +220,12 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 
 | 字段 | 缺省值 | 前端处理 |
 |---|---|---|
-| `source.origin` | `events.csv` | `event.source.origin || "events.csv"` |
-| `location.offset_unit` | `unicode_codepoint` | 不读该字段（固定按码点） |
-| `location.occurrence` | `1` | 不读该字段 |
-| `change.origin` | `proofread` | `event.change?.origin === "author_revision"` 才当作者改稿 |
-| `problem.tags` | `[]` | `(event.problem.tags || [])` |
-| `reference_sources[id].label` / `official` | 来源 ID / `false` | `referenceSourceOf()` 返回 `{id, label, official}` |
+| `change.origin` | `proofread` | 仅 `author_revision` 时写出；缺省按本次校对处理 |
+| `problem.tags` | `[]` | 空数组省略，读方补 `[]` |
+| `location.relocated` | `false` | 仅自动挪回原位时写出 |
+| `location.occurrence` | `null` | 无区间或未记录时为 `null` |
 
-旧版产物里的 `schema_version`、`book_slug`（章分片顶层）、`source.raw_type`、`source.origin`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit` 均已停止输出，新前端不再读它们。前端也不再兼容旧分片形态：章引用的 `text_file` 必填，正文段落只从 `texts/` 读取，卷分片里的 `paragraphs` 不再解析。
+**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受 `>= 3.1.0` 的产物，缺失、格式错误或更低版本会直接报错并提示重建。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象；旧产物需用当前引擎重建。
 
 ## manifest.json
 

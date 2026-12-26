@@ -11,7 +11,6 @@ export function categoryLabel(event: ProofEvent): string {
 export function eventTitle(event: ProofEvent): string {
   return event.problem.category.secondary
     || event.problem.category.primary
-    || event.source.raw_type
     || "校对事件";
 }
 

@@ -1,0 +1,159 @@
+{
+  "rowDefaults": {
+    "chapter_id": "ch001",
+    "paragraph_id": "ch001-p001",
+    "category": "word_correction",
+    "subcategory": "wrong_character",
+    "tags": "",
+    "action": "replace",
+    "before_text": "",
+    "after_text": "",
+    "description": "",
+    "reason": "",
+    "anchor_text": "",
+    "start_offset": "",
+    "end_offset": "",
+    "occurrence": "",
+    "reference_text": "",
+    "reference_source": "",
+    "reference_note": "",
+    "reference_status": "none",
+    "rule_source": "",
+    "risk_level": "",
+    "visibility": "",
+    "target_platform": "",
+    "change_origin": ""
+  },
+  "cases": [
+    {
+      "name": "单段：增补平面字符按码点收窄",
+      "paragraphs": ["　　𠀀前这句话𠀀有点长。"],
+      "rows": [
+        {
+          "event_id": "ev1",
+          "before_text": "这句话𠀀有点长",
+          "after_text": "这句话𠀀短",
+          "anchor_text": "𠀀前这句话𠀀有点长",
+          "start_offset": "2",
+          "end_offset": "11"
+        }
+      ],
+      "expected": {
+        "located": [
+          {
+            "event_id": "ev1",
+            "status": "located",
+            "kind": "single",
+            "span": [4, 11],
+            "occurrence": 1,
+            "relocated": false
+          }
+        ],
+        "remaining": [],
+        "issues": []
+      }
+    },
+    {
+      "name": "跨段：相邻段落按 ⏎ 分段并逐段收窄",
+      "paragraphs": ["他说甲好。", "她说乙好。"],
+      "rows": [
+        {
+          "event_id": "ev_multi",
+          "paragraph_id": "",
+          "before_text": "他说甲坏。⏎她说乙坏。",
+          "after_text": "他说甲好。⏎她说乙好。"
+        }
+      ],
+      "expected": {
+        "located": [
+          {
+            "event_id": "ev_multi",
+            "status": "located",
+            "kind": "multi",
+            "span": [3, 4],
+            "occurrence": null,
+            "parts": [
+              { "pid": "ch001-p001", "span": [3, 4] },
+              { "pid": "ch001-p002", "span": [3, 4] }
+            ],
+            "anchor": "他说甲好。\n她说乙好。"
+          }
+        ],
+        "remaining": [],
+        "issues": []
+      }
+    },
+    {
+      "name": "删除点：纯删字按码点记删除位置",
+      "paragraphs": ["前𠀀后"],
+      "rows": [
+        {
+          "event_id": "ev_delete",
+          "before_text": "𠀀",
+          "after_text": "",
+          "anchor_text": "𠀀",
+          "start_offset": "1",
+          "end_offset": "2"
+        }
+      ],
+      "expected": {
+        "located": [
+          {
+            "event_id": "ev_delete",
+            "status": "located",
+            "kind": "deletion",
+            "span": [1, 2],
+            "deletion": { "at": 1, "text": "𠀀" }
+          }
+        ],
+        "remaining": [],
+        "issues": []
+      }
+    },
+    {
+      "name": "作者改稿与同段重叠冲突",
+      "paragraphs": ["　　𠀀前这句话𠀀有点长。"],
+      "rows": [
+        {
+          "event_id": "ev3",
+          "chapter_id": "ch999",
+          "change_origin": "author_revision",
+          "before_text": "这句话𠀀有点长",
+          "after_text": "这句话𠀀短",
+          "anchor_text": "𠀀前这句话𠀀有点长",
+          "start_offset": "2",
+          "end_offset": "11"
+        },
+        {
+          "event_id": "evA",
+          "before_text": "这句话𠀀有点长",
+          "after_text": "这句话𠀀短",
+          "anchor_text": "𠀀前这句话𠀀有点长",
+          "start_offset": "2",
+          "end_offset": "11"
+        },
+        {
+          "event_id": "evB",
+          "before_text": "这句话𠀀有点长",
+          "after_text": "这句话𠀀短",
+          "anchor_text": "这句话𠀀有点长",
+          "start_offset": "4",
+          "end_offset": "11"
+        }
+      ],
+      "expected": {
+        "located": [
+          { "event_id": "evA", "status": "located", "kind": "single", "span": [4, 11] },
+          { "event_id": "evB", "status": "located", "kind": "single", "span": [4, 11] }
+        ],
+        "remaining": ["ev3"],
+        "revised": ["ev3"],
+        "conflict": {
+          "events": ["evA", "evB"],
+          "related": { "evA": ["evB"], "evB": ["evA"] }
+        },
+        "conflictIssues": 2
+      }
+    }
+  ]
+}

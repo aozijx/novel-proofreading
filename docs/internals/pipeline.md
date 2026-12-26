@@ -53,7 +53,7 @@
 | `start_offset` / `end_offset` | `location.span` + `location.status` | 区间内文字与 `anchor_text` 相同 → `located`；不同 → `unresolved`；有章无区间 → `chapter_only`；无章 → `unassigned`；`change_origin=author_revision` 且无区间 → `revised` |
 | `occurrence` | `location.occurrence` | 直接取表值；`node src/engine/cli/main.ts check products` 按正文重新计数，不一致时报告「occurrence 应为 N」，构建不会自动修改 |
 
-`reference_label` 与 `reference_official` 不再写入事件：构建将 `book.json` 的 `reference_sources`（如 `qidian → 起点、official: true`）收进 `index.json` 的 `reference_sources` 字典，事件只保留 `reference_source_id`，前端查字典取得显示名与「正版」标记。
+参照来源的显示名与「正版」标记不放事件里：构建将 `book.json` 的 `reference_sources`（如 `qidian → 起点、official: true`）收进 `index.json` 的 `reference_sources` 字典，事件只保留 `reference_source_id`，前端查字典取得显示名与「正版」标记。
 
 ## ④ 组装
 

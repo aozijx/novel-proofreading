@@ -47,7 +47,7 @@ export function makeEvent(row: RawCsvRow, decision: RawCsvRow, labels: CategoryL
     ),
   ];
   const basis = basisForStatus(rowValue(row, "reference_status") ?? "");
-  // 缺省语义：pid/span/occurrence 缺省即 null；offset_unit 缺省即 unicode_codepoint
+  // 缺省语义：pid/span/occurrence 缺省即 null；span 固定按 Unicode 码点
   const location: WireEventLocation = {
     chapter_id: rowValue(row, "chapter_id"),
     pid: rowValue(row, "paragraph_id") || null,
@@ -104,8 +104,8 @@ export function makeEvent(row: RawCsvRow, decision: RawCsvRow, labels: CategoryL
   const execution: EventExecution = {
     status: decision.execution_status as ExecutionStatus,
   };
-  // 缺省语义：source.origin 缺省即 events.csv；raw_type 由 category 拼出不再输出；
-  // reference_label / reference_official 改由书级来源字典按 reference_source_id 查
+  // source 固定为 events.csv 的 row/chapter；分类见 problem.category；
+  // 参照来源的 label/official 由书级来源字典按 reference_source_id 查
   return {
     eid: rowValue(row, "event_id") as string,
     source: { row: 0, chapter: "" },

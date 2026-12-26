@@ -60,7 +60,6 @@ export const BASIS_LABELS: Record<string, string> = {
 };
 
 // 参照来源标签：事件只留 reference_source_id，label/official 查 index.json 的 reference_sources。
-// JSON Schema 的 default 不会自动填值，缺省语义在这里显式兜底。
 export function referenceSourceOf(
   event: ProofEvent,
   referenceSources?: Record<string, ReferenceSource> | null,

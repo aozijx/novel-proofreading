@@ -12,7 +12,6 @@ export type ComplianceAction = "replace" | "delete" | "mask" | "blank" | "retain
 export type ApprovalStatus = "pending" | "approved" | "rejected";
 export type ConflictStatus = "unresolved" | "resolved";
 export type ChangeOrigin = "proofread" | "author_revision";
-export type SourceOrigin = "events.csv" | "review_decisions.csv";
 
 export interface LocationPart {
   pid: string;
@@ -136,8 +135,6 @@ export interface EventExecution {
 export interface EventSource {
   row: number;
   chapter: string;
-  origin: SourceOrigin;
-  raw_type?: string;
 }
 
 export interface Compliance {
@@ -149,7 +146,6 @@ export interface Compliance {
   approval_status: ApprovalStatus;
   approval_by: string | null;
   approval_at: string | null;
-  compliance_note?: string;
 }
 
 export interface Conflict {
@@ -171,8 +167,6 @@ export interface ProofEvent {
   conflict: Conflict | null;
   reference_source_id: string | null;
   reference_text: string | null;
-  reference_label?: string | null;
-  reference_official?: boolean;
 }
 
 // ---- 产物 JSON 原始形态（缺省语义：空 tags / origin=proofread / relocated=false 等可省略）----
@@ -186,7 +180,6 @@ export interface WireEventLocation {
   volume_id?: string;
   chapter_id: string | null;
   parts?: LocationPart[];
-  offset_unit?: string;
   pid: string | null;
   span: [number, number] | null;
   occurrence?: number | null;
@@ -197,10 +190,8 @@ export interface WireEventLocation {
 }
 
 export interface WireEventSource {
-  origin?: SourceOrigin;
   row: number;
-  chapter?: string;
-  raw_type?: string;
+  chapter: string;
 }
 
 export interface WireEventProblem {
@@ -233,7 +224,5 @@ export interface WireProofEvent {
   compliance: Compliance | null;
   conflict: Conflict | null;
   reference_source_id: string | null;
-  reference_label?: string | null;
-  reference_official?: boolean;
   reference_text: string | null;
 }

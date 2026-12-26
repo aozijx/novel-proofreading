@@ -23,7 +23,6 @@ import type {
   ReviewPriority,
   ReviewStatus,
   RiskLevel,
-  SourceOrigin,
 } from "../../types.js";
 import {
   asArray,
@@ -33,7 +32,6 @@ import {
   asNumber,
   asObject,
   asOptionalBoolean,
-  asOptionalString,
   asString,
   fail,
   parseSpan,
@@ -74,7 +72,6 @@ const COMPLIANCE_VISIBILITIES: readonly ComplianceVisibility[] = ["public", "int
 const APPROVAL_STATUSES: readonly ApprovalStatus[] = ["pending", "approved", "rejected"];
 const CONFLICT_STATUSES: readonly ConflictStatus[] = ["unresolved", "resolved"];
 const CHANGE_ORIGINS: readonly ChangeOrigin[] = ["proofread", "author_revision"];
-const SOURCE_ORIGINS: readonly SourceOrigin[] = ["events.csv", "review_decisions.csv"];
 
 function parseLocationPart(value: unknown, path: string): LocationPart {
   const obj = asObject(value, path);
@@ -98,7 +95,7 @@ function parseLocation(value: unknown, path: string): EventLocation {
   const pid = asNullableString(obj.pid, `${path}.pid`);
   const span = parseSpan(obj.span, `${path}.span`);
   const anchor = asNullableString(obj.anchor, `${path}.anchor`);
-  const volumeId = asOptionalString(obj.volume_id, `${path}.volume_id`) ?? "";
+  const volumeId = asString(obj.volume_id, `${path}.volume_id`);
   const occurrence = obj.occurrence === undefined || obj.occurrence === null
     ? null
     : asNumber(obj.occurrence, `${path}.occurrence`);
@@ -206,24 +203,17 @@ function parseExecution(value: unknown, path: string): EventExecution {
 
 function parseSource(value: unknown, path: string): EventSource {
   const obj = asObject(value, path);
-  const originRaw = obj.origin;
-  const source: EventSource = {
+  return {
     row: asNumber(obj.row, `${path}.row`),
-    chapter: asOptionalString(obj.chapter, `${path}.chapter`) ?? "",
-    origin: originRaw === undefined || originRaw === null
-      ? "events.csv"
-      : asEnum(originRaw, SOURCE_ORIGINS, `${path}.origin`),
+    chapter: asString(obj.chapter, `${path}.chapter`),
   };
-  const rawType = asOptionalString(obj.raw_type, `${path}.raw_type`);
-  if (rawType !== undefined) source.raw_type = rawType;
-  return source;
 }
 
 function parseCompliance(value: unknown, path: string): Compliance {
   const obj = asObject(value, path);
   const targetPlatform = asString(obj.target_platform, `${path}.target_platform`);
   if (!targetPlatform) fail(`${path}.target_platform`, "不能为空");
-  const compliance: Compliance = {
+  return {
     risk_level: asEnum(obj.risk_level, RISK_LEVELS, `${path}.risk_level`),
     action: asEnum(obj.action, COMPLIANCE_ACTIONS, `${path}.action`),
     visibility: asEnum(obj.visibility, COMPLIANCE_VISIBILITIES, `${path}.visibility`),
@@ -233,9 +223,6 @@ function parseCompliance(value: unknown, path: string): Compliance {
     approval_by: asNullableString(obj.approval_by, `${path}.approval_by`),
     approval_at: asNullableString(obj.approval_at, `${path}.approval_at`),
   };
-  const note = asOptionalString(obj.compliance_note, `${path}.compliance_note`);
-  if (note !== undefined) compliance.compliance_note = note;
-  return compliance;
 }
 
 function parseConflict(value: unknown, path: string): Conflict {
@@ -252,7 +239,7 @@ export function parseEvent(value: unknown, path: string): ProofEvent {
   const obj = asObject(value, path);
   const eid = asString(obj.eid, `${path}.eid`);
   if (!eid) fail(`${path}.eid`, "不能为空");
-  const event: ProofEvent = {
+  return {
     eid,
     source: parseSource(obj.source, `${path}.source`),
     location: parseLocation(obj.location, `${path}.location`),
@@ -260,20 +247,11 @@ export function parseEvent(value: unknown, path: string): ProofEvent {
     change: parseChange(obj.change, `${path}.change`),
     review: parseReview(obj.review, `${path}.review`),
     execution: parseExecution(obj.execution, `${path}.execution`),
-    compliance: obj.compliance === undefined || obj.compliance === null
-      ? null
-      : parseCompliance(obj.compliance, `${path}.compliance`),
-    conflict: obj.conflict === undefined || obj.conflict === null
-      ? null
-      : parseConflict(obj.conflict, `${path}.conflict`),
+    compliance: obj.compliance === null ? null : parseCompliance(obj.compliance, `${path}.compliance`),
+    conflict: obj.conflict === null ? null : parseConflict(obj.conflict, `${path}.conflict`),
     reference_source_id: asNullableString(obj.reference_source_id, `${path}.reference_source_id`),
     reference_text: asNullableString(obj.reference_text, `${path}.reference_text`),
   };
-  const referenceLabel = asNullableString(obj.reference_label, `${path}.reference_label`);
-  if (referenceLabel !== null) event.reference_label = referenceLabel;
-  const referenceOfficial = asOptionalBoolean(obj.reference_official, `${path}.reference_official`);
-  if (referenceOfficial !== undefined) event.reference_official = referenceOfficial;
-  return event;
 }
 
 export function parseEvents(value: unknown, path: string): ProofEvent[] {

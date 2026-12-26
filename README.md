@@ -21,7 +21,7 @@
 小说校对/
 ├── README.md             # 本文件：仓库约定
 ├── docs/                 # 文档：guide/（操作）、reference/（参考）、internals/（实现），地图见 docs/README.md
-├── scripts/              # 外部边界：fetch_qidian（Python）；merge_source、gbk_to_utf8、export_crlf（Node）；另含单页打包脚本
+├── scripts/              # 外部边界：fetch_qidian（Python）；merge_source、gbk_to_utf8、export_crlf（Node）；单页打包脚本；tests/ 按业务拆分的引擎测试（unit/ 纯逻辑与固定样本，integration/ 真实数据与构建）
 ├── web/                  # 前端源码（Vite 根，TypeScript）：审阅页 index.html、阅读页 reader/index.html、组件与样式
 ├── src/                  # TS 引擎（src/engine/）：构建、校验、基线、单页导出、交互命令、共享契约与共享数据（词表、Schema）；Node 24+ 直接运行
 ├── baseline/             # 产物回归基线 artifacts.json：事件、定位偏移、正文、索引与清单摘要
@@ -139,7 +139,7 @@ node src/engine/cli/main.ts check all --out public
 
 各命令的参数、退出码、以及「什么逻辑进 src/engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `src/engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
 
-`web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS（阅读设置脚本前置同一份 `web/shared/reader-config.json`）。前端在载入 JSON 的边界用 `web/core/validate/`（入口 `validate.ts`）校验并归一化数据，字段契约来自 `src/engine/shared/contracts/`（`web/types/` 只做转发）。`npm test` 用 `scripts/test-contracts.mjs` 对照真实产物、JSON Schema、TS 类型与运行时解析，覆盖定位边界、设置恢复、请求竞态、审阅正文按需请求与缓存淘汰；`scripts/test-engine.mjs` 覆盖引擎各层（JSON/CSV 与既有口径逐字节对照、共享契约与 Ajv Schema 校验、SequenceMatcher、Unicode 码点偏移、定位、交互命令、单页编码、构建与产物校验）。TS 引擎结构、共享契约与基线用法见 [docs/internals/ts-migration.md](docs/internals/ts-migration.md)。TS 引擎只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
+`web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS（阅读设置脚本前置同一份 `web/shared/reader-config.json`）。前端在载入 JSON 的边界用 `web/core/validate/`（入口 `validate.ts`）校验并归一化数据，字段契约来自 `src/engine/shared/contracts/`（`web/types/` 只做转发）。`npm test` 用 `scripts/test-contracts.mjs` 对照真实产物、JSON Schema、TS 类型与运行时解析，覆盖定位边界、设置恢复、请求竞态、审阅正文按需请求与缓存淘汰；`scripts/test-engine.mjs` 是引擎测试入口，用例按业务拆在 `scripts/tests/`（`unit/` 纯逻辑与固定样本不依赖 `dist/data`，`integration/` 读取真实台账/完整产物或执行单书构建），覆盖 JSON/CSV 与既有口径逐字节对照、配置与配置正则、Schema 校验、SequenceMatcher、Unicode 码点偏移、定位固定样本、交互命令、单页编码与产物校验。TS 引擎结构、共享契约与基线用法见 [docs/internals/ts-migration.md](docs/internals/ts-migration.md)。TS 引擎只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
 
 完整构建后把 `dist/` 当站点根就能打开审阅台：
 
