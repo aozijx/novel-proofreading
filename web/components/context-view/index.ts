@@ -25,7 +25,7 @@ function appendHighlightedText(container: Element, text: string, span: [number, 
   const characters = Array.from(text);
   const [start, end] = span;
   let lead = 0;
-  while (lead < characters.length && /\s/.test(characters[lead])) lead += 1;
+  while (lead < characters.length && /\s/.test(characters[lead] ?? "")) lead += 1;
   const markStart = Math.max(start, Math.min(lead, end));
   container.append(document.createTextNode(characters.slice(0, markStart).join("")));
   if (markStart < end) {
@@ -53,17 +53,22 @@ export function renderContextView({
     const indexes: number[] = [];
     for (const part of location.parts) {
       const index = paragraphs.findIndex((candidate) => candidate.pid === part.pid);
-      if (index < 0) continue;
+      const paragraph = paragraphs[index];
+      if (index < 0 || !paragraph) continue;
       indexes.push(index);
       const block = element("blockquote", "context-block");
-      appendHighlightedText(block, paragraphs[index].text, part.span);
+      appendHighlightedText(block, paragraph.text, part.span);
       section.append(block);
     }
     if (indexes.length) {
       const first = paragraphLineNumber(chapter, Math.min(...indexes));
       const last = paragraphLineNumber(chapter, Math.max(...indexes));
       const label = first && last ? (first === last ? `第 ${first} 行` : `第 ${first}–${last} 行`) : "正文行号未记录";
-      const contiguous = indexes.every((value, position) => position === 0 || value === indexes[position - 1] + 1);
+      const contiguous = indexes.every((value, position) => {
+        if (position === 0) return true;
+        const previous = indexes[position - 1];
+        return previous !== undefined && value === previous + 1;
+      });
       const caption = element("p", "location-caption", contiguous ? label : `${label}（跨段）`);
       caption.title = `${location.parts.length} 段改动 · ${location.parts.map((part) => part.pid).join(" → ")}`;
       section.append(caption);
@@ -71,7 +76,7 @@ export function renderContextView({
     return section;
   }
   const paragraphIndex = paragraphs.findIndex((candidate) => candidate.pid === location.pid);
-  const paragraph = paragraphIndex >= 0 ? paragraphs[paragraphIndex] : null;
+  const paragraph = paragraphIndex >= 0 ? paragraphs[paragraphIndex] ?? null : null;
   if (location.status === "located" && paragraph) {
     const block = element("blockquote", "context-block");
     if (location.deletion) {

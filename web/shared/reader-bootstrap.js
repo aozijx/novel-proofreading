@@ -41,7 +41,7 @@
     if (presetName !== "custom" && !presets[presetName]) {
       presetName = "custom";
       for (var name in presets) {
-        if (!Object.prototype.hasOwnProperty.call(presets, name)) continue;
+        if (!Object.hasOwn(presets, name)) continue;
         if ((saved.color || "") === presets[name].color && (saved.backgroundColor || "") === presets[name].backgroundColor) {
           presetName = name;
           break;

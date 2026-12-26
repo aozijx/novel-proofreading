@@ -42,7 +42,8 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
     if (state.books.length === 0) throw new Error("books.json 中没有可展示的书籍。");
 
     const route = parseRoute();
-    const slug = route.slug || state.books[0].slug;
+    const slug = route.slug || state.books[0]?.slug;
+    if (!slug) throw new Error("books.json 中没有可展示的书籍。");
     const book = state.books.find((candidate) => candidate.slug === slug);
     if (!book) throw new Error(`找不到书目：${slug}`);
 

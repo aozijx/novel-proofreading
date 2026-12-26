@@ -77,6 +77,7 @@ function shortestEditScript(left: string[], right: string[]): EditStep[] | null 
   let y = finalY;
   for (let distance = trace.length - 1; distance > 0; distance -= 1) {
     const vectorBefore = trace[distance];
+    if (!vectorBefore) return null;
     const diagonal = x - y;
     const down = diagonal === -distance
       || (diagonal !== distance && (vectorBefore.get(diagonal - 1) ?? -Infinity) < (vectorBefore.get(diagonal + 1) ?? -Infinity));
@@ -84,29 +85,29 @@ function shortestEditScript(left: string[], right: string[]): EditStep[] | null 
     const previousX = vectorBefore.get(previousDiagonal) ?? 0;
     const previousY = previousX - previousDiagonal;
     while (x > previousX && y > previousY) {
-      reversed.push({ type: "equal", value: left[x - 1] });
+      reversed.push({ type: "equal", value: left[x - 1] ?? "" });
       x -= 1;
       y -= 1;
     }
     if (x === previousX) {
-      reversed.push({ type: "insert", value: right[previousY] });
+      reversed.push({ type: "insert", value: right[previousY] ?? "" });
       y = previousY;
     } else {
-      reversed.push({ type: "delete", value: left[previousX] });
+      reversed.push({ type: "delete", value: left[previousX] ?? "" });
       x = previousX;
     }
   }
   while (x > 0 && y > 0) {
-    reversed.push({ type: "equal", value: left[x - 1] });
+    reversed.push({ type: "equal", value: left[x - 1] ?? "" });
     x -= 1;
     y -= 1;
   }
   while (x > 0) {
-    reversed.push({ type: "delete", value: left[x - 1] });
+    reversed.push({ type: "delete", value: left[x - 1] ?? "" });
     x -= 1;
   }
   while (y > 0) {
-    reversed.push({ type: "insert", value: right[y - 1] });
+    reversed.push({ type: "insert", value: right[y - 1] ?? "" });
     y -= 1;
   }
   return reversed.reverse();

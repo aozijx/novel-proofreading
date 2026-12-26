@@ -1,0 +1,18 @@
+{
+  "json.schemaDownload.enable": false,
+  "json.schemas": [
+    {
+      "fileMatch": ["tsconfig.json", "/tsconfig.json"],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "extends": { "type": "string" },
+          "compilerOptions": { "type": "object" },
+          "include": { "type": "array", "items": { "type": "string" } },
+          "exclude": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": true
+      }
+    }
+  ]
+}

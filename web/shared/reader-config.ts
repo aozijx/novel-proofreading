@@ -42,11 +42,11 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
 };
 
 export function isFontFamilyKey(value: string): value is FontFamilyKey {
-  return Object.prototype.hasOwnProperty.call(FONT_FAMILIES, value);
+  return Object.hasOwn(FONT_FAMILIES, value);
 }
 
 export function isPresetKey(value: string): value is ReadingPresetKey {
-  return Object.prototype.hasOwnProperty.call(READING_PRESETS, value);
+  return Object.hasOwn(READING_PRESETS, value);
 }
 
 export function isPresetName(value: string): value is ReadingPresetName {

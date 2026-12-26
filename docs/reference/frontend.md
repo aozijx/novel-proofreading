@@ -14,19 +14,20 @@
 | `components/sensitive-gate/` | 敏感确认弹窗 |
 | `components/` | 共享展示组件：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）；`app-header`（两页页头，阅读模式下把阅读工具条渲染到书头右侧） |
 | `shared/` | 基础能力：`dom.ts`（建节点、查询、`child` 取模板子节点、`requireElements` 一次性收齐必要元素、清空、公共小件）、`format.ts`（计数、截断、空值）、`labels.ts`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.ts`（逐字 diff）、`theme.ts`（主题）、`theme-bootstrap.js`（首屏主题预置）、`reader-config.json` + `reader-config.ts`（阅读设置的默认值、范围、字体与配色预设，唯一配置来源）、`reader-bootstrap.js`（首屏阅读设置预置）、`templates.ts`（组件模板加载：模板 HTML 用 Vite `?raw` 导入后解析，页面已内嵌时直接复用 DOM） |
-| `core/` | 数据与通用业务能力：`data-client.ts`（取数与缓存）、`validate.ts`（载入边界的数据校验与归一化：`parseCatalog` / `parseIndex` / `parseChapterData` / `parseTextPayload`）、`route.ts`（hash 路由解析）、`catalog.ts`（书目入口）、`event-model.ts`（事件的只读字段语义）、`book-model.ts`（卷章查询） |
+| `core/` | 数据与通用业务能力：`data-client.ts`（取数与缓存）、`validate.ts`（载入边界的数据校验与归一化：`parseCatalog` / `parseIndex` / `parseChapterData` / `parseTextPayload`）、`route.ts`（hash 路由解析）、`catalog.ts`（书目入口）、`event-model.ts`（事件的只读字段语义与 `groupEventsByCategory` 分类分组）、`book-model.ts`（卷章查询） |
 | `review/` | 审阅侧：`app.ts`（只启动）、`controller.ts`（路由加载、交互绑定、构建版本轮询）、`render.ts`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.ts`（状态、DOM 引用与状态转换函数）、`shared.ts`、`api.ts` |
 | `reader/` | 阅读侧：`app.ts`（只启动）、`controller.ts`（路由加载、交互与页头标题随滚动切换）、`store.ts`（状态、DOM 引用与状态转换函数）、`settings-model.ts`（设置读取/归一化/收敛/持久化，纯数据不碰 DOM）、`settings-view.ts`（把设置写到 CSS 变量与控件、处理排版控件交互）、`focus.ts`（专注模式）、`panels.ts`（目录/纠错/排版设置侧栏开关、遮罩与焦点回收）、`sensitive.ts`（敏感内容确认弹窗入口）、`chapter.ts`、`content.ts`、`events.ts`、`inspector.ts` |
 | `styles/` | `tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`toolbar.css`（共享工具栏：页头阅读工具条、排版设置下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏、纠错栏与排版设置视图） |
 
 ## 构建与开发
 
-- **TypeScript**：`web/` 下模块统一用 `.ts`，`tsconfig.json` 开启 `strict`、`noEmit`、`moduleResolution: "Bundler"`、`resolveJsonModule`，`target`/`lib` 为 `ES2023`，只做类型检查、不产出文件。源码里的 import 仍写 `.js` 后缀，由 Vite 解析到同名 `.ts`；类型导入用 `import type`。`web/types.ts` 是跨模块共享的数据契约，`npm run typecheck`（`tsc --noEmit`）已包含在 `npm run build` 里。首屏 bootstrap 两个文件保持纯 JS：Vite 插件按原文内联进 HTML，不经过 TS 编译。
+- **TypeScript**：`web/` 下模块统一用 `.ts`，`tsconfig.json` 开启 `strict`、`noUncheckedIndexedAccess`、`verbatimModuleSyntax`、`noEmit`、`moduleResolution: "Bundler"`、`resolveJsonModule`，`target`/`lib` 为 `ES2023`，只做类型检查、不产出文件。源码里的 import 仍写 `.js` 后缀，由 Vite 解析到同名 `.ts`；类型导入一律用 `import type`（由 `verbatimModuleSyntax` 强制），数组与字典访问按可能越界处理。`web/types.ts` 是跨模块共享的数据契约，`npm run typecheck`（`tsc --noEmit`）已包含在 `npm run build` 里。首屏 bootstrap 两个文件保持纯 JS：Vite 插件按原文内联进 HTML，不经过 TS 编译。
 - **类型、状态与数据校验**：
   - **显式数据契约**：`EventLocation` 以 `status: "located"` 区分「有章/段/区间」与其余状态；`RouteInfo` 以 `kind` 区分根、书、章节、未分章；`problem.tags`、`change.origin`、`source.origin`、`location.relocated`、`location.parts` 等缺省字段由 `core/validate.ts` 在载入边界归一化（缺省 `tags` → `[]`，`change.origin` → `"proofread"`，`source.origin` → `"events.csv"`）。校验失败抛出带 JSON 路径的错误（`数据格式错误（index.json.volumes[0]…）：…`）；`located` 却缺少章/段/有效区间的矛盾数据降级为 `unresolved`，不按已定位取区间。
   - **状态转换集中**：`review/state.ts` 与 `reader/store.ts` 各自导出 `apply…Route`、`set…Catalog`、`clear…Cache`、`select…Event`、`set…PendingSensitive`、`reveal…/hide…Sensitive`、`begin…Request` / `isCurrent…Request`；控制器只通过转换函数改状态，请求竞态用递增 `requestId` 判断。
   - **DOM 引用与初始化检查**：页面入口模块在 `await whenHeaderReady()` 之后用 `requireElements<T>(spec)` 一次收齐所有必要元素（缺失时列出全部缺项），组件模板内取子节点用 `child(root, selector, label)`，不再到处写可能为空的 `querySelector`。
-  - **设置单一来源**：`shared/reader-config.json` 保存 `settingsKey`、`focusKey`、默认值、各设置项范围、字体栈与配色预设。TS 侧通过 `reader-config.ts` 导入；`reader-bootstrap.js` 由 Vite 插件在注入前拼接 `var __READER_CONFIG__ = …`，两处共用同一份数据，不再各维护一套默认值与范围。
+  - **设置单一来源**：`shared/reader-config.json` 保存 `settingsKey`、`focusKey`、默认值、各设置项范围、字体栈与配色预设。TS 侧通过 `reader-config.ts` 导入；`reader-bootstrap.js` 由 Vite 插件在注入前拼接 `var __READER_CONFIG__ = …`，两处共用同一份数据，不再各维护一套默认值与范围。配置字段检查用 `Object.hasOwn()`。
+  - **事件分类分组与不可变排序**：`core/event-model.ts` 的 `groupEventsByCategory()` 按主/二级分类分组，组与组内事件都保持原相对顺序，返回新数组、不改动传入列表。审阅与阅读的事件列表在超过一个分类时显示分类标题与条数，单分类保持平铺。排序统一用 ES2023 的 `toSorted()`（正文区间与边界排序），保留原始数组。
 - **Vite 管前端**：`vite.config.js` 以 `web/` 为根，两个 HTML 入口构建到 `dist/`，资源用相对 `base: "./"`，部署在任意子路径下都能加载。组件模板通过 `import ... from "./index.html?raw"` 内联进脚本，不依赖额外的静态 HTML 请求；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏（阅读设置脚本前置同一份 `reader-config.json`）。构建产物只含 `dist/index.html`、`dist/reader/index.html` 与 `dist/assets/`。
 - **单页导出**：`python engine/cli.py page` 通过 `scripts/bundle_single_page.mjs` 调用 Vite，把审阅页入口打成单文件脚本再内联进 HTML；数据仍由 Python 以 gzip + base85 内嵌。
 - **Python 管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
@@ -42,7 +43,7 @@
 - `before` 与 `after` 均为空的整段或全书级事件，列表与「修改前后」改用说明文字，不显示两个「（空）」
 - 只有一侧为空时（保留、补入），只显示有内容的一侧，不补「（空）」占位
 - `保留`、`敏感保留` 已由审阅状态与敏感面板表达，不再作为标签重复展示
-- 分类标题只在一处出现：小字是主分类，大标题是二级分类
+- 分类标题只在一处出现：小字是主分类，大标题是二级分类；事件列表超过一个分类时按分类分组显示，组内不再重复分类小字，单分类章节保持平铺
 
 ### 阅读页页头与工具栏
 

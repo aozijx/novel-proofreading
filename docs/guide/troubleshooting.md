@@ -18,6 +18,7 @@
 | `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据，或 `dist/data/` 被清空 | 先执行 `npm run build:data`，再刷新页面 |
 | `npm run build:data` 报 `No module named jsonschema` | 当前 `python` 未安装构建依赖 | 执行 `python -m pip install jsonschema Pillow`，或确认 npm 脚本使用的 Python 环境 |
 | `npm run build` 在 `tsc --noEmit` 阶段报类型错误 | 前端模块与 `web/types.ts` 或 DOM 类型不符 | 按报错文件修正；可单独执行 `npm run typecheck` 复现 |
+| 编辑器提示 `tsconfig.json` 无法从 `schemastore.org` 加载架构（json 65541） | 离线或网络受限，VS Code 尝试下载在线 JSON Schema | 仓库 `.vscode/settings.json` 已关闭 schema 下载并为 `tsconfig.json` 指定本地内联 schema；若仍显示旧提示，重开窗口或执行「Developer: Reload Window」 |
 | `engine/cli.py page` 报找不到 `node` 或打包失败 | 单页导出经 Vite 打包审阅页脚本 | 确认 Node.js 24+ 已安装且在 PATH 上，并先执行 `npm install` |
 
 ## 事件 ID 与重铸

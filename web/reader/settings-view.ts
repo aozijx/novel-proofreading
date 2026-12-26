@@ -45,23 +45,24 @@ let appliedMarks = "";
 function parseColor(value?: string | null): number[] | null {
   const text = String(value || "").trim();
   const hex = text.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (hex) {
-    const raw = hex[1].length === 3 ? hex[1].replace(/./g, (c) => c + c) : hex[1];
+  const hexBody = hex?.[1];
+  if (hexBody) {
+    const raw = hexBody.length === 3 ? hexBody.replace(/./g, (c) => c + c) : hexBody;
     return [0, 2, 4].map((i) => parseInt(raw.slice(i, i + 2), 16));
   }
   const rgb = text.match(/^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
-  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  if (rgb) return [Number(rgb[1] ?? 0), Number(rgb[2] ?? 0), Number(rgb[3] ?? 0)];
   return null;
 }
 
 function isDarkColor(value?: string | null): boolean {
   const rgb = parseColor(value);
   if (!rgb) return false;
-  const [r, g, b] = rgb.map((c) => {
+  const luminance = rgb.map((c) => {
     const s = c / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
+  return 0.2126 * (luminance[0] ?? 0) + 0.7152 * (luminance[1] ?? 0) + 0.0722 * (luminance[2] ?? 0) < 0.4;
 }
 
 function resolvePresetName(settings: ReaderSettings): ReadingPresetName {

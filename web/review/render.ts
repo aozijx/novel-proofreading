@@ -1,8 +1,8 @@
 // 渲染层：只负责把 state 变成 DOM，不发起请求
 import { state, dom, announce, ACTION_LABELS, SENSITIVE_PLACEHOLDER } from "./state.js";
 import { element, clear, formatNumber, truncate, displayValue, previewValue, isSensitiveHidden, reviewBadge, showEmpty } from "./shared.js";
-import { categoryLabel } from "../core/event-model.js";
-import type { BookEntry, ChapterRef } from "../types.js";
+import { categoryLabel, groupEventsByCategory } from "../core/event-model.js";
+import type { BookEntry, ChapterRef, ProofEvent } from "../types.js";
 import "../components/navigation/nav.js";
 
 import { renderDetail } from "./detail/index.js";
@@ -184,59 +184,74 @@ export function renderEventList(): void {
   }
 
   const fragment = document.createDocumentFragment();
-  for (const event of state.events) {
-    const hidden = isSensitiveHidden(event);
-    const link = element("a", "event-item");
-    link.href = eventHash(event.eid);
-    link.setAttribute("role", "listitem");
-    link.dataset.eid = event.eid;
-    if (event.compliance) link.classList.add("sensitive");
-    if (state.event?.eid === event.eid) {
-      link.classList.add("active");
-      link.setAttribute("aria-current", "page");
+  const groups = groupEventsByCategory(state.events);
+  const grouped = groups.length > 1;
+  for (const group of groups) {
+    if (grouped) {
+      const heading = element("div", "event-group-title");
+      heading.setAttribute("role", "presentation");
+      heading.append(
+        element("span", "", group.label),
+        element("span", "event-group-count", formatNumber(group.events.length)),
+      );
+      fragment.append(heading);
     }
-
-    const topLine = element("div", "event-item-topline");
-    topLine.append(element("span", "category-label", categoryLabel(event)));
-    topLine.append(reviewBadge(event.review.status));
-    link.append(topLine);
-
-    if (hidden) {
-      link.append(element("p", "event-long-preview", SENSITIVE_PLACEHOLDER));
-    } else {
-      const before = previewValue(event.change.before);
-      const after = previewValue(event.change.after);
-      if (!before && !after) {
-        link.append(element("p", "event-long-preview", truncate(event.problem.description || "整段调整，无对应正文片段", 60)));
-      } else if (!before || !after) {
-        link.append(element("p", "event-long-preview", truncate(displayValue(before || after), 60)));
-      } else {
-        const preview = element("div", "event-change-preview");
-        preview.append(
-          element("span", "preview-text preview-old", truncate(displayValue(before), 60)),
-          element("span", "preview-arrow", "→"),
-          element("span", "preview-text", truncate(displayValue(after), 60)),
-        );
-        link.append(preview);
-      }
-    }
-
-    const footer = element("div", "event-item-footer");
-    // 缺省语义：problem.tags 已在载入边界归一化为数组（缺失即空数组）
-    const listTags = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
-    const source = element("span", "event-source", listTags.join(" · "));
-    source.title = `来源：${event.source.origin || "events.csv"} 第 ${event.source.row} 行`;
-    const action = event.change.action || "";
-    const markerText = event.compliance
-      ? "敏感内容"
-      : event.location.status === "unresolved"
-        ? "定位待确认"
-        : ACTION_LABELS[action] || action;
-    footer.append(source, element("span", event.compliance ? "sensitive-mini-label" : "", markerText));
-    link.append(footer);
-    fragment.append(link);
+    for (const event of group.events) fragment.append(createEventItem(event, !grouped));
   }
   dom.eventList.replaceChildren(fragment);
+}
+
+function createEventItem(event: ProofEvent, showCategory: boolean): HTMLAnchorElement {
+  const hidden = isSensitiveHidden(event);
+  const link = element("a", "event-item");
+  link.href = eventHash(event.eid);
+  link.setAttribute("role", "listitem");
+  link.dataset.eid = event.eid;
+  if (event.compliance) link.classList.add("sensitive");
+  if (state.event?.eid === event.eid) {
+    link.classList.add("active");
+    link.setAttribute("aria-current", "page");
+  }
+
+  const topLine = element("div", "event-item-topline");
+  if (showCategory) topLine.append(element("span", "category-label", categoryLabel(event)));
+  topLine.append(reviewBadge(event.review.status));
+  link.append(topLine);
+
+  if (hidden) {
+    link.append(element("p", "event-long-preview", SENSITIVE_PLACEHOLDER));
+  } else {
+    const before = previewValue(event.change.before);
+    const after = previewValue(event.change.after);
+    if (!before && !after) {
+      link.append(element("p", "event-long-preview", truncate(event.problem.description || "整段调整，无对应正文片段", 60)));
+    } else if (!before || !after) {
+      link.append(element("p", "event-long-preview", truncate(displayValue(before || after), 60)));
+    } else {
+      const preview = element("div", "event-change-preview");
+      preview.append(
+        element("span", "preview-text preview-old", truncate(displayValue(before), 60)),
+        element("span", "preview-arrow", "→"),
+        element("span", "preview-text", truncate(displayValue(after), 60)),
+      );
+      link.append(preview);
+    }
+  }
+
+  const footer = element("div", "event-item-footer");
+  // 缺省语义：problem.tags 已在载入边界归一化为数组（缺失即空数组）
+  const listTags = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
+  const source = element("span", "event-source", listTags.join(" · "));
+  source.title = `来源：${event.source.origin || "events.csv"} 第 ${event.source.row} 行`;
+  const action = event.change.action || "";
+  const markerText = event.compliance
+    ? "敏感内容"
+    : event.location.status === "unresolved"
+      ? "定位待确认"
+      : ACTION_LABELS[action] || action;
+  footer.append(source, element("span", event.compliance ? "sensitive-mini-label" : "", markerText));
+  link.append(footer);
+  return link;
 }
 
 export function renderError(error: unknown): void {

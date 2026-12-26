@@ -37,7 +37,7 @@ function appendParagraphText(container: Element, paragraph: ParagraphView, event
     start: event.location.span[0],
     end: event.location.span[1],
   })).filter((range) => range.start < range.end && range.end <= characters.length)
-    .sort((left, right) => left.start - right.start || left.end - right.end);
+    .toSorted((left, right) => left.start - right.start || left.end - right.end);
 
   if (ranges.length === 0) {
     container.append(document.createTextNode(paragraph.displayText));
@@ -49,11 +49,11 @@ function appendParagraphText(container: Element, paragraph: ParagraphView, event
     points.add(range.start);
     points.add(range.end);
   }
-  const boundaries = Array.from(points).sort((left, right) => left - right);
+  const boundaries = Array.from(points).toSorted((left, right) => left - right);
   for (let index = 0; index < boundaries.length - 1; index += 1) {
     const start = boundaries[index];
     const end = boundaries[index + 1];
-    if (start === end) continue;
+    if (start === undefined || end === undefined || start === end) continue;
     const active = ranges.filter((range) => range.start <= start && range.end >= end);
     if (active.length === 0) {
       container.append(document.createTextNode(characters.slice(start, end).join("")));
@@ -71,6 +71,7 @@ function appendParagraphText(container: Element, paragraph: ParagraphView, event
 
     const selected = active.find((range) => range.event.eid === state.event?.eid);
     const target = selected || active[0];
+    if (!target) continue;
     container.append(createErrorMark(target.event, characters.slice(start, end).join(""), false, active, context));
   }
 }
