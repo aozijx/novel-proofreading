@@ -212,6 +212,9 @@ dist/data/
 
 `compliance_note` 已不再随事件输出：前端按该条自己的 `visibility`／`target_platform`／`risk_level` 现拼（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」），口径与旧字段一致；事件本身的说明在 `problem.description`，两处不重复。
 
+正文高亮只画 `location.span`，而 `span` 在构建时已收窄到改动的字，所以高亮不会跨过未改动的标点；整句范围要靠「正文上下文」的上下文读，不靠高亮长度。
+「修改前后」只摆一个最小可读单位（字词优先，收不到词就留字），整段正文由下方的「正文上下文」负责，两处不要重复；该口径由 `engine/cli.py trim` 报告、人工定稿后写进 events.csv，前端不再二次截断。
+
 ### 缺省字段（读方必须自己补）
 
 JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在产物里补值**。以下字段缺省时由读方显式兜底：
@@ -226,9 +229,6 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `reference_sources[id].label` / `official` | 来源 ID / `false` | `referenceSourceOf()` 返回 `{id, label, official}` |
 
 旧版产物里的 `schema_version`、`book_slug`（章分片顶层）、`source.raw_type`、`source.origin`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit` 均已停止输出，新前端不再读它们。
-
-正文高亮只画 `location.span`，而 `span` 在构建时已收窄到改动的字，所以高亮不会跨过未改动的标点；整句范围要靠「正文上下文」的上下文读，不靠高亮长度。
-「修改前后」只摆一个最小可读单位（字词优先，收不到词就留字），整段正文由下方的「正文上下文」负责，两处不要重复；该口径由 `engine/cli.py trim` 报告、人工定稿后写进 events.csv，前端不再二次截断。
 
 ## manifest.json
 
