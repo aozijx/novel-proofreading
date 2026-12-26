@@ -91,7 +91,7 @@ TS 引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空�
 
 ## 三个版本号
 
-- `schema_version`（`3.1.0`）：载荷**契约**的人工语义版本，仅在字段增删改或含义变化时递增。
+- `schema_version`（`3.1.0`）：载荷**契约**的人工语义版本，管理字段增删改、缺省语义以及偏移单位（当前固定为 Unicode 码点，覆盖 `span`、`parts[].span`、`deletion.at`）等协议语义；这些内容有任何变化都必须递增版本，并同步前端最低支持版本 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION`，旧产物需重建。
 - `build_version`：**构建工具**的指纹，由 `src/engine/**/*.{ts,json}`（TS 源码、Schema 与分类词表等配置）按仓库相对路径排序后逐文件内容哈希取前 8 位。工具修改后自动变化，无需人工维护版本号；`node src/engine/cli/main.ts check products` 将其与产物比对，源码修改后未重建时会报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下文。
 

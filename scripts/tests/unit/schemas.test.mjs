@@ -108,6 +108,15 @@ test("数据契约：共享枚举常量与事件 Schema 同步", () => {
   }
 });
 
+test("数据契约：偏移单位在 Schema 中固定为 Unicode 码点", () => {
+  const schema = readJson(join(ROOT, "src/engine/validate/schemas/event.schema.json"));
+  const location = schema.$defs.location.properties;
+  assert.match(location.span.description, /Unicode 码点/);
+  assert.match(location.parts.items.properties.span.description, /Unicode 码点/);
+  assert.match(location.deletion.properties.at.description, /Unicode 码点/);
+  assert.equal(location.offset_unit, undefined);
+});
+
 test("共享契约：无 Node 依赖，前端类型仅转发契约", () => {
   const contractDir = join(ROOT, "src/engine/shared/contracts");
   const files = readdirSync(contractDir).filter((name) => name.endsWith(".ts"));

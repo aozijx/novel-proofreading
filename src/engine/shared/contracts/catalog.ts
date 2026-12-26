@@ -4,6 +4,7 @@ import type { WireVolumeRef, VolumeRef } from "./chapter.ts";
 import type { ProofEvent, WireProofEvent } from "./event.ts";
 
 // 产物协议版本：引擎写入 index.json / manifest.json；前端只接受不低于该版本的产物，旧产物需用当前引擎重建
+// 字段增删改、缺省语义或偏移单位（当前固定为 Unicode 码点）变化时必须递增，并同步前端最低支持版本
 export const ARTIFACT_SCHEMA_VERSION = "3.1.0";
 export const MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION = ARTIFACT_SCHEMA_VERSION;
 

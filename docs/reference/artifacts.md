@@ -16,6 +16,20 @@ dist/data/
 
 每章拆两份：`volumes/` 放章元数据与事件，`texts/` 放正文段落。审阅页只需要事件（只请求 `file`），阅读页才要正文（并行请求 `file` 与 `text_file`）；审阅页展开正文上下文时才按需请求 `text_file`。
 
+## 偏移单位（Unicode 码点）
+
+产物中所有指向正文的偏移都以 **Unicode 码点**为单位、从 `0` 起计数，具体包括：
+
+| 字段 | 语义 |
+|---|---|
+| `location.span` | 段落正文里的半开区间 `[start, end)` |
+| `location.parts[].span` | 跨段改动中每一段各自的半开区间 `[start, end)` |
+| `location.deletion.at` | 纯删字的删除点，`0` 起；等于段落码点长度时表示删在段尾 |
+
+这不是 UTF-8 字节偏移，也不是 JavaScript 的 UTF-16 码元偏移。Python 的 `str` 索引按 Unicode 码点，而 JS 的 `length` / `slice` 按 UTF-16 码元：遇到增补平面字符（如生僻字 `𠀀` 或表情 `😀`）时，一个码点在 JS 里占两个码元，直接拿偏移去 `slice` 会让高亮错位、定位漂移。前端按码点渲染与切片（`web/reader/content.ts` 用 `Array.from(text)` 拆成码点数组后再按 `span` 切片），引擎侧统一使用 `src/engine/text/unicode.ts` 的 `codePointLength` / `codePointSlice` / `codePointArray`。
+
+偏移单位属于**产物协议语义**，由 `index.json` 的 `schema_version` 统一管理，不再在每个事件里写 `location.offset_unit`（该字段已退役）。若未来改变偏移单位（例如改用 UTF-16 或字节）或任何字段含义，必须递增 `schema_version`、同步 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与前端版本校验，旧产物需用当前引擎重建，不能新旧混用。
+
 ## books.json
 
 | 字段 | 类型 | 说明 |
@@ -48,7 +62,7 @@ dist/data/
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `schema_version` | string | 产物协议版本，当前 `3.1.0`；前端最低支持 `3.1.0`，更低或缺失时直接报错，需用当前引擎重建 |
+| `schema_version` | string | 产物协议版本，当前 `3.1.0`；管理字段契约与偏移单位（Unicode 码点）等协议语义，变更须递增版本。前端最低支持 `3.1.0`，更低或缺失时直接报错，需用当前引擎重建 |
 | `data_version` | string | 源摘要前 20 位，前端后续请求的缓存键 |
 | `book` | object | `slug` / `title` / `author` / `visibility` / `cover`（可选） / `cover_text` |
 | `reference_sources` | object | 书级来源字典：`{来源 ID: {source_id, label, official}}`，事件只留 `reference_source_id`，显示名与「正版」标记由前端查这张表 |
@@ -80,7 +94,8 @@ dist/data/
 |---|---|---|
 | 卷 | `id` / `title` | 卷 ID（`vol01`）与卷名 |
 | 卷 | `chapter_count` | 本章节数 |
-| 卷 | `event_count` | 本卷事件数 || 卷 | `chapters` | 章引用数组 |
+| 卷 | `event_count` | 本卷事件数 |
+| 卷 | `chapters` | 章引用数组 |
 | 章 | `id` / `title` | 章 ID（`ch_d3aa0e` 类短哈希）与章标题 |
 | 章 | `file` | 事件分片相对路径，前端直接拼 `data/<slug>/` 请求 |
 | 章 | `text_file` | 正文分片相对路径；审阅页只在展开上下文时按需请求，阅读页并行请求 |
@@ -165,10 +180,11 @@ dist/data/
 | `volume_id` | 记录时所在卷；章节改挂卷后仍能追回当时的归属 |
 | `chapter_id` | 章 ID；全书级事件为 `null`，是定位链的键 |
 | `pid` | 段落 ID；无区间时为 `null` |
-| `span` | `[start, end)`，单位 Unicode 码点；无区间为 `null` |
+| `span` | 半开区间 `[start, end)`，单位 Unicode 码点（不是字节或 UTF-16 码元）；无区间为 `null` |
 | `status` | `located` 区间成立 / `unresolved` 区间取字不符 / `chapter_only` 挂章但无区间 / `revised` 作者改稿后旧句不在正文 / `unassigned` 无章节 / `not_applicable` |
 | `occurrence` | 该片段在段落里第几次出现，1 起；**仅非空时输出**（无区间或首次出现不写该键，读方按 `1` 处理） |
-| `parts` | 跨段改动才有：`[{pid, span}]`，按正文顺序每段一条、段落编号递增，`change` 文本按 `⏎` 切出的第 i 段对应 `parts[i]`。`pid`/`span` 仍为 `parts[0]`，旧代码无需修改 |
+| `parts` | 跨段改动才有：`[{pid, span}]`，按正文顺序每段一条、段落编号递增，`change` 文本按 `⏎` 切出的第 i 段对应 `parts[i]`；每段 `span` 同为 `[start, end)`、单位 Unicode 码点。`pid`/`span` 仍为 `parts[0]`，旧代码无需修改 |
+| `deletion` | 纯删字才有：`{at, text}`；`at` 是删除点（单位 Unicode 码点，0 起，可等于段落码点长度表示删在段尾），`text` 为被删原文；无删除点时不写该键（读方按 `null` 处理） |
 | `anchor` | 定位片段原文；跨段事件是各段之间用 `\n` 连起来的整段 |
 
 ### 跨段改动
@@ -225,13 +241,13 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `location.relocated` | `false` | 仅自动挪回原位时写出 |
 | `location.occurrence` | `null` | 无区间或未记录时为 `null` |
 
-**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受 `>= 3.1.0` 的产物，缺失、格式错误或更低版本会直接报错并提示重建。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象；旧产物需用当前引擎重建。
+**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受 `>= 3.1.0` 的产物，缺失、格式错误或更低版本会直接报错并提示重建。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象；旧产物需用当前引擎重建。其中 `location.offset_unit` 退役是因为偏移单位已提升为协议级固定约定——`span`、`parts[].span`、`deletion.at` 一律为 Unicode 码点偏移，由 `schema_version` 管理，语义见「偏移单位（Unicode 码点）」，不再逐事件重复声明。
 
 ## manifest.json
 
 | 字段 | 说明 |
 |---|---|
-| `schema_version` | 产物结构版本 |
+| `schema_version` | 产物协议版本（与 `index.json` 相同，管理字段契约与偏移单位等协议语义） |
 | `build_version` | 构建工具的指纹（`src/engine/**/*.{ts,json}`：TS 源码、Schema 与分类词表等配置，按相对路径排序后的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |

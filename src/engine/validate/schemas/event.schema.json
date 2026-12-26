@@ -120,7 +120,8 @@
                   "minimum": 0
                 },
                 "minItems": 2,
-                "maxItems": 2
+                "maxItems": 2,
+                "description": "跨段中该段的区间 [start, end)，单位固定为 Unicode 码点"
               }
             },
             "additionalProperties": false
@@ -143,7 +144,7 @@
           },
           "minItems": 2,
           "maxItems": 2,
-          "description": "改前文本里的区间，单位固定为 Unicode 码点"
+          "description": "改前文本里的区间 [start, end)，单位固定为 Unicode 码点（不是 UTF-8 字节，也不是 JS UTF-16 码元）"
         },
         "occurrence": {
           "type": [
@@ -181,7 +182,8 @@
           "properties": {
             "at": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "description": "删除点，单位固定为 Unicode 码点（0 起，等于段落码点长度时表示删在段尾）"
             },
             "text": {
               "type": "string"

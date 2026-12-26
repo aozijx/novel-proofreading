@@ -36,6 +36,7 @@ interface SpanRange {
 }
 
 function appendParagraphText(container: Element, paragraph: ParagraphView, ranges: SpanRange[], context: RenderContext): void {
+  // 产物 span 以 Unicode 码点计（生僻字、表情在 JS 里占两个 UTF-16 码元），先按码点拆开再切片
   const characters = Array.from(paragraph.displayText);
   const eventRanges: EventRange[] = ranges.map((range) => ({
     event: range.event,

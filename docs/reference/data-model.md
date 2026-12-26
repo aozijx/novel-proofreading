@@ -43,13 +43,15 @@ review/review_decisions.csv          # 人工决策
 | `event_id` | string | ✓ | 事件 ID，如 `ev_b1e83b1d`。**决策表靠它对齐**；由 `event` 命令按内容确定性铸出，规则见下节 |
 | `chapter_id` | string | 可空 | 所属章节；空表示全书级规则（跨章、不挂具体段落），构建时进 `unassigned_events` |
 | `paragraph_id` | string | 可空 | 段落 ID，形如 `ch_e5d3aa0e-p001`，必须以前面的 `chapter_id` 开头 |
-| `parts` | 数组 | 可空 | 跨段改动：`[{pid, span}]`，按正文顺序**每段一条、段落编号递增**（`⏎` 表示相邻段落，能连号时优先连号；补入内容偶尔分散在章首与中段两三处，此时允许跳段，但每段都必须在章内唯一命中）。`change` 文本按 `⏎` 切段的第 i 段对 `parts[i]`；单段事件不写这一项，`start_offset`/`end_offset` 与 `parts[0]` 保持一致 |
+| `parts` | 数组 | 可空 | 跨段改动：`[{pid, span}]`，按正文顺序**每段一条、段落编号递增**（`⏎` 表示相邻段落，能连号时优先连号；补入内容偶尔分散在章首与中段两三处，此时允许跳段，但每段都必须在章内唯一命中）。`change` 文本按 `⏎` 切段的第 i 段对 `parts[i]`；单段事件不写这一项，`start_offset`/`end_offset` 与 `parts[0]` 保持一致；每段 `span` 与 `start_offset`/`end_offset` 同为 Unicode 码点偏移 |
 | `anchor_text` | string | 可空 | 定位片段：**应当与正文 `text[start_offset:end_offset]` 逐字相同**；不一致时构建先尝试唯一重定位（在该段中只出现一次，或 `occurrence` 可消歧），仍无法确定时才降级为待确认 |
 | `start_offset` | int | 可空 | 片段起点，单位是 Unicode 码点（不是字节，也不是 UTF-16） |
 | `end_offset` | int | 可空 | 片段终点，半开区间 `[start, end)` |
 | `occurrence` | int | 可空 | 该片段在段落里第几次出现（1 起）。构建直接采用表值，`node src/engine/cli/main.ts check products` 按正文重新计数，不一致即报错 |
 
 `start_offset` 与 `end_offset` 必须同时有或同时空。有偏移就必须有 `anchor_text`。
+
+产物中的 `location.span`、`location.parts[].span`、`location.deletion.at` 沿用同一单位（Unicode 码点，`0` 起），不再逐事件输出 `offset_unit`；单位由产物协议 `schema_version` 管理，详见 [artifacts.md](artifacts.md) 的「偏移单位（Unicode 码点）」。
 
 ### ID 铸造规则
 
