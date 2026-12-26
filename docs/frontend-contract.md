@@ -269,7 +269,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 
 - 阅读工具条（目录 / 本章纠错 / 排版 / 专注）由 `app-header` 在 `mode="reader"` 下渲染到页头 `.header-actions` 内，位于书头（`.book-heading`）右侧；宽屏只显示「排版」「专注」，≤70rem 才出现「目录」「本章纠错」两个抽屉入口。工具条常驻页头，不再随正文滚动，专注模式下也始终可见。
 - 右侧栏 `#issues-panel` 有两个互斥视图：默认 `#issues-view`（随章校记），点「排版」后切换为 `#reader-settings`（排版设置），`workspace.settings-open` 标记当前态；窄屏下排版设置随纠错抽屉一起滑出。关闭或再点「排版」回到随章校记，焦点回到触发按钮。
-- 滚动 `#reader-main`：章头（`.reader-chapter-header`）滚出视口后 `workspace.chapter-in-header` 置位，页头书名换为当前章节标题、作者行换为卷名；滚回章头恢复书名与「作者 · 数据版本」。阅读页不再展示重复的 `#chapter-meta`。
+- 滚动 `#reader-main`：章头（`.reader-chapter-header`）滚出视口后 `workspace.chapter-in-header` 置位，页头书名换为当前章节标题、作者行换为卷名；滚回章头恢复书名与「作者 · 数据版本」。两页均不再展示重复的 `#chapter-meta`。
 
 ## 缓存与路由
 

@@ -112,12 +112,10 @@ function renderVolumes() {
 }
 
 function renderChapterHeader() {
-  clear(dom.chapterMeta);
   clear(dom.chapterPager);
   if (state.scope === "unassigned") {
     dom.chapterKicker.textContent = "全书 · 未分配定位";
     dom.chapterTitle.textContent = "未分章事件";
-    dom.chapterMeta.append(element("span", "", `${formatNumber(state.events.length)} 条事件`));
     return;
   }
   if (!state.chapterData) {
@@ -126,14 +124,10 @@ function renderChapterHeader() {
     return;
   }
 
-  const { chapter, paragraphs } = state.chapterData;
+  const { chapter } = state.chapterData;
   const volume = state.volumes.find((candidate) => candidate.id === chapter.volume_id);
   dom.chapterKicker.textContent = volume?.title || chapter.volume_id;
   dom.chapterTitle.textContent = chapter.title;
-  dom.chapterMeta.append(
-    element("span", "", `${formatNumber(state.events.length)} 条事件`),
-    element("span", "", `${formatNumber(chapter.paragraph_count ?? paragraphs?.length ?? 0)} 段正文`),
-  );
 
   const chapters = state.volumes.flatMap((item) => item.chapters);
   const currentIndex = chapters.findIndex((item) => item.id === chapter.id);

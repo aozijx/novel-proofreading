@@ -48,7 +48,6 @@ const dom = {
   unassignedCount: document.querySelector("#unassigned-count"),
   chapterKicker: document.querySelector("#chapter-kicker"),
   chapterTitle: document.querySelector("#chapter-title"),
-  chapterMeta: document.querySelector("#chapter-meta"),
   chapterPager: document.querySelector("#chapter-pager"),
   eventList: document.querySelector("#event-list"),
   eventDetail: document.querySelector("#event-detail"),
