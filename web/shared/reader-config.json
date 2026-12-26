@@ -1,0 +1,42 @@
+{
+  "settingsKey": "proofread:reader-settings",
+  "focusKey": "proofread:reader-focus",
+  "legacyFontSizeKey": "proofread:reader-font-size",
+  "defaults": {
+    "fontSize": 18,
+    "fontFamily": "serif",
+    "fontWeight": 400,
+    "lineHeight": 2,
+    "letterSpacing": 0.015,
+    "paragraphGap": 1.25,
+    "readingWidth": 42,
+    "textAlign": "justify",
+    "color": "",
+    "backgroundColor": "",
+    "preset": "theme"
+  },
+  "ranges": {
+    "fontSize": { "min": 15, "max": 28 },
+    "lineHeight": { "min": 1.6, "max": 2.4 },
+    "letterSpacing": { "min": -0.02, "max": 0.08 },
+    "paragraphGap": { "min": 0.8, "max": 2.4 },
+    "readingWidth": { "min": 28, "max": 56 }
+  },
+  "fonts": {
+    "serif": "var(--font-serif)",
+    "kai": "var(--font-kai)",
+    "fangsong": "var(--font-fangsong)",
+    "sans": "var(--font-hei)",
+    "yahei": "var(--font-sans)",
+    "youyuan": "var(--font-youyuan)",
+    "dengxian": "var(--font-dengxian)",
+    "system": "var(--font-system)"
+  },
+  "presets": {
+    "theme": { "label": "跟随主题", "color": "", "backgroundColor": "" },
+    "paper": { "label": "纸白", "color": "#252a27", "backgroundColor": "#fbfaf7" },
+    "sepia": { "label": "羊皮", "color": "#3b3226", "backgroundColor": "#f4ecd8" },
+    "green": { "label": "护眼", "color": "#233024", "backgroundColor": "#e6f0e0" },
+    "night": { "label": "夜间", "color": "#d8d6cf", "backgroundColor": "#1c1f1e" }
+  }
+}

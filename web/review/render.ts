@@ -128,7 +128,7 @@ function renderVolumes(): void {
     signature: index.data_version || "",
   });
 
-  const count = index.unassigned_events?.length || 0;
+  const count = index.unassigned_events.length;
   dom.unassignedLink.hidden = count === 0;
   dom.unassignedLink.href = unassignedHash();
   dom.unassignedLink.classList.toggle("active", state.scope === "unassigned");
@@ -222,8 +222,8 @@ export function renderEventList(): void {
     }
 
     const footer = element("div", "event-item-footer");
-    // 缺省语义：problem.tags 新产物不再输出空数组，读方按空补
-    const listTags = (event.problem.tags || []).filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
+    // 缺省语义：problem.tags 已在载入边界归一化为数组（缺失即空数组）
+    const listTags = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
     const source = element("span", "event-source", listTags.join(" · "));
     source.title = `来源：${event.source.origin || "events.csv"} 第 ${event.source.row} 行`;
     const action = event.change.action || "";

@@ -16,7 +16,9 @@ export function updateActiveEvent(eid: string | null): void {
 }
 
 export function renderEvents(): void {
-  const events = state.chapterData!.events || [];
+  const chapterData = state.chapterData;
+  if (!chapterData) return;
+  const events = chapterData.events;
   if (events.length === 0) {
     const empty = element("div", "empty-state compact");
     empty.append(element("p", "", "本章没有校对事件，可继续阅读。"));
@@ -28,7 +30,7 @@ export function renderEvents(): void {
   for (const event of events) {
     const hidden = isSensitiveHidden(event);
     const link = element("a", `reader-event-item${state.event?.eid === event.eid ? " active" : ""}`);
-    link.href = chapterHash(state.chapterData!.chapter.id, event.eid);
+    link.href = chapterHash(chapterData.chapter.id, event.eid);
     link.setAttribute("role", "listitem");
     link.dataset.eid = event.eid;
     if (state.event?.eid === event.eid) link.setAttribute("aria-current", "true");

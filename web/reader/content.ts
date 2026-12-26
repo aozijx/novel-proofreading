@@ -25,8 +25,8 @@ interface RenderContext {
 // 后续纠错覆写只替换这里的显示层；原始 paragraphs、pid 与事件 span 保持只读。
 function chapterView(chapterData: ChapterData): { paragraphs: ParagraphView[]; events: ProofEvent[] } {
   return {
-    paragraphs: (chapterData.paragraphs || []).map((paragraph) => ({ ...paragraph, displayText: paragraph.text })),
-    events: chapterData.events || [],
+    paragraphs: (chapterData.paragraphs ?? []).map((paragraph) => ({ ...paragraph, displayText: paragraph.text })),
+    events: chapterData.events,
   };
 }
 
@@ -113,7 +113,9 @@ export function updateActiveMark(eid: string | null): void {
 
 export function renderContent(): void {
   clear(dom.content);
-  const view = chapterView(state.chapterData!);
+  const chapterData = state.chapterData;
+  if (!chapterData) return;
+  const view = chapterView(chapterData);
   if (view.paragraphs.length === 0) {
     const empty = element("div", "empty-state");
     empty.append(element("h2", "", "本章没有正文段落"), element("p", "", "可从目录选择其他章节。"));

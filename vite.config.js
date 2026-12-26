@@ -18,7 +18,11 @@ const CONTENT_TYPES = {
   ".jpeg": "image/jpeg",
 };
 
-// 首屏主题/阅读设置脚本必须同步执行，保持普通 <script> 并直接内联进 HTML，避免闪屏与产物 404
+const readerBootstrapPath = resolve(webRoot, "shared/reader-bootstrap.js");
+const readerConfigPath = resolve(webRoot, "shared/reader-config.json");
+
+// 首屏主题/阅读设置脚本必须同步执行，保持普通 <script> 并直接内联进 HTML，避免闪屏与产物 404。
+// 阅读设置预置脚本与 TS 模块共用 reader-config.json：这里把同一份配置注入内联脚本。
 function inlineBootstraps() {
   return {
     name: "proofread-inline-bootstraps",
@@ -28,7 +32,11 @@ function inlineBootstraps() {
         return html.replace(/<script src="([^"]+)"><\/script>/g, (match, src) => {
           const filePath = resolve(dirname(ctx.filename), src);
           if (!filePath.startsWith(webRoot + sep)) return match;
-          return `<script>\n${readFileSync(filePath, "utf8").trim()}\n</script>`;
+          let code = readFileSync(filePath, "utf8").trim();
+          if (filePath === readerBootstrapPath) {
+            code = `var __READER_CONFIG__ = ${readFileSync(readerConfigPath, "utf8").trim()};\n${code}`;
+          }
+          return `<script>\n${code}\n</script>`;
         });
       },
     },

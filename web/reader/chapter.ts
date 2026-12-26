@@ -5,8 +5,9 @@ import { state, dom, chapterHash, allChapters } from "./store.js";
 import type { ChapterRef } from "../types.js";
 
 export function renderBook(): void {
-  const book = state.book!;
-  const index = state.index!;
+  const book = state.book;
+  const index = state.index;
+  if (!book || !index) return;
   dom.bookList.render({
     books: state.books,
     currentSlug: book.slug,
@@ -41,12 +42,13 @@ export function renderBook(): void {
 }
 
 export function renderVolumes(): void {
+  const currentChapterId = state.chapterReference?.id || null;
   const currentVolumeId = state.volumes.find((volume) => (
-    volume.chapters || []
-  ).some((chapter) => chapter.id === state.chapterReference?.id))?.id || null;
+    volume.chapters.some((chapter) => chapter.id === currentChapterId)
+  ))?.id || null;
   dom.volumeList.render({
     volumes: state.volumes,
-    currentChapterId: state.chapterReference?.id || null,
+    currentChapterId,
     currentVolumeId,
     hrefFor: (chapterId) => chapterHash(chapterId),
     eventUnit: "条纠错",
@@ -56,25 +58,29 @@ export function renderVolumes(): void {
 
 // 页头书名/作者：在章节顶部显示书目信息；滚动进正文后换成当前卷名与章节标题
 export function renderHeaderTitle(): void {
-  if (!state.book || !state.index) return;
-  const inBody = dom.workspace.classList.contains("chapter-in-header") && state.chapterData;
-  if (inBody && state.chapterData) {
-    const chapter = state.chapterData.chapter;
-    const volume = state.volumes.find((candidate) => (candidate.chapters || []).some((item) => item.id === chapter.id));
+  const book = state.book;
+  const index = state.index;
+  if (!book || !index) return;
+  const chapterData = state.chapterData;
+  if (dom.workspace.classList.contains("chapter-in-header") && chapterData) {
+    const chapter = chapterData.chapter;
+    const volume = state.volumes.find((candidate) => candidate.chapters.some((item) => item.id === chapter.id));
     dom.bookAuthor.textContent = volume?.title || chapter.volume_id;
     dom.bookTitle.textContent = chapter.title;
     return;
   }
-  dom.bookTitle.textContent = state.book.title;
-  dom.bookAuthor.textContent = `${state.book.author} · 数据 ${state.index.data_version.slice(0, 8)}`;
+  dom.bookTitle.textContent = book.title;
+  dom.bookAuthor.textContent = `${book.author} · 数据 ${index.data_version.slice(0, 8)}`;
 }
 
 export function renderChapter(): void {
-  const chapter = state.chapterData!.chapter;
-  const volume = state.volumes.find((candidate) => candidate.chapters?.some((item) => item.id === chapter.id));
+  const chapterData = state.chapterData;
+  if (!chapterData) return;
+  const chapter = chapterData.chapter;
+  const volume = state.volumes.find((candidate) => candidate.chapters.some((item) => item.id === chapter.id));
   const chapters = allChapters();
   const currentIndex = chapters.findIndex((item) => item.id === chapter.id);
-  const events = state.chapterData!.events || [];
+  const events = chapterData.events;
 
   dom.chapterKicker.textContent = volume?.title || chapter.volume_id;
   dom.chapterTitle.textContent = chapter.title;
@@ -89,7 +95,6 @@ export function renderChapter(): void {
 }
 
 function renderPager(container: HTMLElement, previous?: ChapterRef, next?: ChapterRef): void {
-  if (!container) return;
   clear(container);
   if (previous) {
     const link = element("a", "pager-prev", "← 上一章");

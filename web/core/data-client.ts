@@ -1,16 +1,17 @@
-// 数据访问：统一处理 JSON 分片的缓存、版本标签与无缓存刷新
+// 数据访问：统一处理 JSON 分片的缓存、版本标签与无缓存刷新；返回值交给 core/validate.ts 校验
 export interface DataClient {
-  get<T = any>(path: string): Promise<T>;
-  fresh<T = any>(path: string): Promise<T>;
+  get(path: string): Promise<unknown>;
+  fresh(path: string): Promise<unknown>;
 }
 
-export function createDataClient(cache: Map<string, Promise<any>> = new Map()): DataClient {
-  async function get<T = any>(path: string): Promise<T> {
-    if (!cache.has(path)) {
-      const request = fetch(path)
+export function createDataClient(cache: Map<string, Promise<unknown>> = new Map()): DataClient {
+  async function get(path: string): Promise<unknown> {
+    let request = cache.get(path);
+    if (!request) {
+      request = fetch(path)
         .then((response) => {
           if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          return response.json() as Promise<T>;
+          return response.json() as Promise<unknown>;
         })
         .catch((error: unknown) => {
           cache.delete(path);
@@ -19,13 +20,13 @@ export function createDataClient(cache: Map<string, Promise<any>> = new Map()): 
         });
       cache.set(path, request);
     }
-    return cache.get(path) as Promise<T>;
+    return request;
   }
 
-  async function fresh<T = any>(path: string): Promise<T> {
+  async function fresh(path: string): Promise<unknown> {
     const response = await fetch(path, { cache: "no-store" });
     if (!response.ok) throw new Error(`无法读取 ${path}：HTTP ${response.status}`);
-    return response.json() as Promise<T>;
+    return response.json() as Promise<unknown>;
   }
 
   return { get, fresh };

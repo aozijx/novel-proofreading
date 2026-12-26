@@ -45,7 +45,7 @@ export function renderInspector(): void {
     ? "此事件包含敏感内容，修改前后与处理说明均已隐藏。"
     : event.problem.description || "未记录修改理由。"));
 
-  if (typeof event.reference_text === "string" && event.reference_text && !hidden) {
+  if (event.reference_text && !hidden) {
     const source = referenceSourceOf(event, state.index?.reference_sources);
     fragment.append(renderReferenceView({
       text: event.reference_text,
@@ -77,7 +77,8 @@ export function renderInspector(): void {
     actions.append(sensitive);
   }
   const review = element("a", "button secondary", "在审阅台打开");
-  review.href = `../index.html${chapterHash(state.chapterData!.chapter.id, event.eid)}`;
+  const chapterId = state.chapterData?.chapter.id;
+  review.href = chapterId ? `../index.html${chapterHash(chapterId, event.eid)}` : "../index.html";
   actions.append(review);
   fragment.append(actions);
   dom.inspector.replaceChildren(fragment);

@@ -2,7 +2,7 @@
 import { element, sectionHeading } from "../../shared/dom.js";
 import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
 import { paragraphLineNumber } from "../../core/book-model.js";
-import type { ChapterInfo, EventDeletion, EventLocation, LocationPart, Paragraph } from "../../types.js";
+import type { ChapterInfo, EventDeletion, EventLocation, Paragraph } from "../../types.js";
 
 interface ContextViewOptions {
   location: EventLocation;
@@ -13,7 +13,7 @@ interface ContextViewOptions {
 
 function appendDeletionText(container: Element, text: string, deletion: EventDeletion): void {
   const characters = Array.from(text);
-  const at = Math.max(0, Math.min(deletion.at ?? 0, characters.length));
+  const at = Math.max(0, Math.min(deletion.at, characters.length));
   container.append(document.createTextNode(characters.slice(0, at).join("")));
   const mark = element("mark", "deletion-space", "");
   mark.title = deletion.text ? `此处删去「${deletion.text}」` : "此处有删字";
@@ -49,16 +49,14 @@ export function renderContextView({
     return section;
   }
 
-  const parts: LocationPart[] | null = Array.isArray(location.parts) ? location.parts : null;
-  if (location.status === "located" && parts && parts.length) {
+  if (location.status === "located" && location.parts.length) {
     const indexes: number[] = [];
-    for (const part of parts) {
-      const span = part.span;
+    for (const part of location.parts) {
       const index = paragraphs.findIndex((candidate) => candidate.pid === part.pid);
-      if (index < 0 || !span) continue;
+      if (index < 0) continue;
       indexes.push(index);
       const block = element("blockquote", "context-block");
-      appendHighlightedText(block, paragraphs[index].text, span);
+      appendHighlightedText(block, paragraphs[index].text, part.span);
       section.append(block);
     }
     if (indexes.length) {
@@ -67,14 +65,14 @@ export function renderContextView({
       const label = first && last ? (first === last ? `第 ${first} 行` : `第 ${first}–${last} 行`) : "正文行号未记录";
       const contiguous = indexes.every((value, position) => position === 0 || value === indexes[position - 1] + 1);
       const caption = element("p", "location-caption", contiguous ? label : `${label}（跨段）`);
-      caption.title = `${parts.length} 段改动 · ${parts.map((part) => part.pid).join(" → ")}`;
+      caption.title = `${location.parts.length} 段改动 · ${location.parts.map((part) => part.pid).join(" → ")}`;
       section.append(caption);
     }
     return section;
   }
   const paragraphIndex = paragraphs.findIndex((candidate) => candidate.pid === location.pid);
   const paragraph = paragraphIndex >= 0 ? paragraphs[paragraphIndex] : null;
-  if (location.status === "located" && paragraph && location.span) {
+  if (location.status === "located" && paragraph) {
     const block = element("blockquote", "context-block");
     if (location.deletion) {
       appendDeletionText(block, paragraph.text, location.deletion);

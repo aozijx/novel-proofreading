@@ -1,10 +1,12 @@
 // 阅读页状态、DOM 引用与公共小件
 import { REVIEW_LABELS } from "../shared/labels.js";
-import { element, query } from "../shared/dom.js";
+import { element, requireElements } from "../shared/dom.js";
 import { createDataClient } from "../core/data-client.js";
 import { parseRoute, makeChapterHash } from "../core/route.js";
 import { allChapters as coreAllChapters } from "../core/book-model.js";
 import { isLocated, isEventSensitiveHidden } from "../core/event-model.js";
+import { whenHeaderReady } from "../components/app-header/index.js";
+import { readSettings } from "./settings-model.js";
 import type {
   BookEntry,
   BookListElement,
@@ -18,54 +20,6 @@ import type {
   VolumeTreeElement,
 } from "../types.js";
 
-export const SETTINGS_KEY = "proofread:reader-settings";
-export const FONT_MIN = 15;
-export const FONT_MAX = 28;
-export const WIDTH_MIN = 28;
-export const WIDTH_MAX = 56;
-export const DEFAULT_SETTINGS: ReaderSettings = Object.freeze({
-  fontSize: 18,
-  fontFamily: "serif",
-  fontWeight: 400,
-  lineHeight: 2,
-  letterSpacing: 0.015,
-  paragraphGap: 1.25,
-  readingWidth: 42,
-  textAlign: "justify",
-  color: "",
-  backgroundColor: "",
-  preset: "theme",
-});
-
-function readSettings(): ReaderSettings {
-  const settings: ReaderSettings = { ...DEFAULT_SETTINGS };
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY);
-    const saved = raw ? JSON.parse(raw) || {} : null;
-    if (saved) {
-      Object.assign(settings, saved);
-      // 旧版设置没有 preset 字段：留空交给页面按颜色反推，避免把自定义配色误认成「跟随主题」
-      if (typeof saved.preset !== "string" || !saved.preset) settings.preset = "";
-    } else {
-      // 兼容旧版只存字号的键
-      const oldFontSize = Number.parseInt(localStorage.getItem("proofread:reader-font-size") || "", 10);
-      if (Number.isFinite(oldFontSize)) settings.fontSize = oldFontSize;
-    }
-  } catch {
-    // 无法读取存储时使用默认设置。
-  }
-  settings.fontSize = Math.min(FONT_MAX, Math.max(FONT_MIN, Number(settings.fontSize) || DEFAULT_SETTINGS.fontSize));
-  settings.fontWeight = Number(settings.fontWeight) || DEFAULT_SETTINGS.fontWeight;
-  settings.lineHeight = Number(settings.lineHeight) || DEFAULT_SETTINGS.lineHeight;
-  settings.letterSpacing = Number.isFinite(Number(settings.letterSpacing))
-    ? Number(settings.letterSpacing)
-    : DEFAULT_SETTINGS.letterSpacing;
-  settings.paragraphGap = Number(settings.paragraphGap) || DEFAULT_SETTINGS.paragraphGap;
-  settings.readingWidth = Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, Math.round(Number(settings.readingWidth) || DEFAULT_SETTINGS.readingWidth)));
-  if (settings.textAlign !== "left") settings.textAlign = DEFAULT_SETTINGS.textAlign;
-  return settings;
-}
-
 export interface ReaderState {
   books: BookEntry[];
   book: BookEntry | null;
@@ -74,7 +28,7 @@ export interface ReaderState {
   chapterData: ChapterData | null;
   chapterReference: ChapterRef | null;
   event: ProofEvent | null;
-  cache: Map<string, Promise<any>>;
+  cache: Map<string, Promise<unknown>>;
   revealed: Set<string>;
   pendingSensitive: string | null;
   requestId: number;
@@ -125,36 +79,36 @@ export const state: ReaderState = {
   settings: readSettings(),
 };
 
-await customElements.whenDefined("app-header");
+await whenHeaderReady();
 
-export const dom: ReaderDom = {
-  workspace: query<HTMLElement>("#reader-workspace"),
-  main: query<HTMLElement>("#reader-main"),
-  bookList: query<BookListElement>("#book-list"),
-  bookTitle: query<HTMLElement>("#book-title"),
-  bookAuthor: query<HTMLElement>("#book-author"),
-  bookCover: query<HTMLImageElement>("#book-cover"),
-  bookCoverFallback: query<HTMLElement>("#book-cover-fallback"),
-  bookProgress: query<HTMLElement>("#book-progress"),
-  bookEventTotal: query<HTMLElement>("#book-event-total"),
-  volumeList: query<VolumeTreeElement>("#volume-list"),
-  chapterTotal: query<HTMLElement>("#chapter-total"),
-  chapterKicker: query<HTMLElement>("#chapter-kicker"),
-  chapterTitle: query<HTMLElement>("#chapter-title"),
-  chapterPager: query<HTMLElement>("#chapter-pager"),
-  content: query<HTMLElement>("#reader-content"),
-  issues: query<HTMLElement>("#issues-panel"),
-  issuesView: query<HTMLElement>("#issues-view"),
-  chapterEventCount: query<HTMLElement>("#chapter-event-count"),
-  chapterEvents: query<HTMLElement>("#chapter-events"),
-  inspector: query<HTMLElement>("#event-inspector"),
-  reviewLink: query<HTMLAnchorElement>("#review-link"),
-  backdrop: query<HTMLElement>("#reader-backdrop"),
-  sensitiveDialog: query<SensitiveGateElement>("#sensitive-dialog"),
-  status: query<HTMLElement>("#reader-status"),
-  settingsPanel: query<HTMLElement>("#reader-settings"),
-  chapterPagerEnd: query<HTMLElement>("#chapter-pager-end"),
-};
+export const dom: ReaderDom = requireElements<ReaderDom>({
+  workspace: "#reader-workspace",
+  main: "#reader-main",
+  bookList: "#book-list",
+  bookTitle: "#book-title",
+  bookAuthor: "#book-author",
+  bookCover: "#book-cover",
+  bookCoverFallback: "#book-cover-fallback",
+  bookProgress: "#book-progress",
+  bookEventTotal: "#book-event-total",
+  volumeList: "#volume-list",
+  chapterTotal: "#chapter-total",
+  chapterKicker: "#chapter-kicker",
+  chapterTitle: "#chapter-title",
+  chapterPager: "#chapter-pager",
+  content: "#reader-content",
+  issues: "#issues-panel",
+  issuesView: "#issues-view",
+  chapterEventCount: "#chapter-event-count",
+  chapterEvents: "#chapter-events",
+  inspector: "#event-inspector",
+  reviewLink: "#review-link",
+  backdrop: "#reader-backdrop",
+  sensitiveDialog: "#sensitive-dialog",
+  status: "#reader-status",
+  settingsPanel: "#reader-settings",
+  chapterPagerEnd: "#chapter-pager-end",
+});
 
 const client = createDataClient(state.cache);
 
@@ -170,7 +124,7 @@ export function chapterHash(
   return makeChapterHash(slug || "", chapterId, eventId ?? null);
 }
 
-export const fetchJSON = <T = any>(path: string, fresh = false): Promise<T> => (fresh ? client.fresh<T>(path) : client.get<T>(path));
+export const fetchJSON = (path: string, fresh = false): Promise<unknown> => (fresh ? client.fresh(path) : client.get(path));
 
 export function allChapters(): ChapterRef[] {
   return coreAllChapters(state.volumes);
@@ -190,3 +144,61 @@ export function setLoading(loading: boolean): void {
   dom.workspace.setAttribute("aria-busy", String(loading));
   dom.bookList.setAttribute("aria-busy", String(loading));
 }
+
+// —— 状态转换：控制器只通过以下函数改 state，路由、选中事件与敏感会话各自有明确入口 ——
+export interface ReaderRouteData {
+  book: BookEntry;
+  index: IndexData;
+  volumes: VolumeRef[];
+  chapterData: ChapterData;
+  chapterReference: ChapterRef;
+  event: ProofEvent | null;
+}
+
+function applyReaderRoute(data: ReaderRouteData): void {
+  Object.assign(state, data);
+}
+
+function setReaderCatalog(books: BookEntry[]): void {
+  state.books = books;
+}
+
+function clearReaderCache(): void {
+  state.cache.clear();
+}
+
+function selectReaderEvent(event: ProofEvent | null): void {
+  state.event = event;
+}
+
+function setReaderPendingSensitive(eid: string | null): void {
+  state.pendingSensitive = eid;
+}
+
+function revealReaderSensitive(eid: string): void {
+  state.revealed.add(eid);
+}
+
+function hideReaderSensitive(eid: string): void {
+  state.revealed.delete(eid);
+}
+
+function beginReaderRequest(): number {
+  return ++state.requestId;
+}
+
+function isCurrentReaderRequest(requestId: number): boolean {
+  return requestId === state.requestId;
+}
+
+export {
+  applyReaderRoute,
+  setReaderCatalog,
+  clearReaderCache,
+  selectReaderEvent,
+  setReaderPendingSensitive,
+  revealReaderSensitive,
+  hideReaderSensitive,
+  beginReaderRequest,
+  isCurrentReaderRequest,
+};

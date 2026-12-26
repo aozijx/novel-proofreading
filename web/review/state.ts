@@ -1,5 +1,6 @@
 // 审阅页状态与 DOM 引用：文案词表从 shared/labels.js 统一取
-import { query } from "../shared/dom.js";
+import { requireElements } from "../shared/dom.js";
+import { whenHeaderReady } from "../components/app-header/index.js";
 import {
   REVIEW_LABELS,
   EXECUTION_LABELS,
@@ -37,7 +38,7 @@ export interface ReviewState {
   event: ProofEvent | null;
   scope: ReviewScope;
   currentVolumeId: string | null;
-  cache: Map<string, Promise<any>>;
+  cache: Map<string, Promise<unknown>>;
   revealed: Set<string>;
   requestId: number;
   pendingSensitive: string | null;
@@ -82,30 +83,30 @@ const state: ReviewState = {
   pendingSensitive: null,
 };
 
-await customElements.whenDefined("app-header");
+await whenHeaderReady();
 
-const dom: ReviewDom = {
-  workspace: query<HTMLElement>("#workspace"),
-  bookList: query<BookListElement>("#book-list"),
-  bookTitle: query<HTMLElement>("#book-title"),
-  bookAuthor: query<HTMLElement>("#book-author"),
-  bookCover: query<HTMLImageElement>("#book-cover"),
-  bookCoverFallback: query<HTMLElement>("#book-cover-fallback"),
-  bookCoverButton: query<HTMLButtonElement>("#book-cover-button"),
-  readerLink: query<HTMLAnchorElement>("#reader-link"),
-  bookStats: query<HTMLElement>("#book-stats"),
-  volumeList: query<VolumeTreeElement>("#volume-list"),
-  chapterTotal: query<HTMLElement>("#chapter-total"),
-  unassignedLink: query<HTMLAnchorElement>("#unassigned-link"),
-  unassignedCount: query<HTMLElement>("#unassigned-count"),
-  chapterKicker: query<HTMLElement>("#chapter-kicker"),
-  chapterTitle: query<HTMLElement>("#chapter-title"),
-  chapterPager: query<HTMLElement>("#chapter-pager"),
-  eventList: query<HTMLElement>("#event-list"),
-  eventDetail: query<HTMLElement>("#event-detail"),
-  sensitiveDialog: query<SensitiveGateElement>("#sensitive-dialog"),
-  appStatus: query<HTMLElement>("#app-status"),
-};
+const dom: ReviewDom = requireElements<ReviewDom>({
+  workspace: "#workspace",
+  bookList: "#book-list",
+  bookTitle: "#book-title",
+  bookAuthor: "#book-author",
+  bookCover: "#book-cover",
+  bookCoverFallback: "#book-cover-fallback",
+  bookCoverButton: "#book-cover-button",
+  readerLink: "#reader-link",
+  bookStats: "#book-stats",
+  volumeList: "#volume-list",
+  chapterTotal: "#chapter-total",
+  unassignedLink: "#unassigned-link",
+  unassignedCount: "#unassigned-count",
+  chapterKicker: "#chapter-kicker",
+  chapterTitle: "#chapter-title",
+  chapterPager: "#chapter-pager",
+  eventList: "#event-list",
+  eventDetail: "#event-detail",
+  sensitiveDialog: "#sensitive-dialog",
+  appStatus: "#app-status",
+});
 
 function announce(message: string): void {
   dom.appStatus.textContent = message;
@@ -116,11 +117,69 @@ function setLoading(loading: boolean): void {
   dom.bookList.setAttribute("aria-busy", String(loading));
 }
 
+// —— 状态转换：控制器只通过以下函数改 state，路由、选中项与敏感会话各自有明确入口 ——
+export interface ReviewRouteData {
+  book: BookEntry;
+  index: IndexData;
+  volumes: VolumeRef[];
+  chapterData: ChapterData | null;
+  events: ProofEvent[];
+  event: ProofEvent | null;
+  scope: ReviewScope;
+  currentVolumeId: string | null;
+}
+
+function applyReviewRoute(data: ReviewRouteData): void {
+  Object.assign(state, data);
+}
+
+function setReviewCatalog(books: BookEntry[]): void {
+  state.books = books;
+}
+
+function clearReviewSelection(): void {
+  state.event = null;
+  state.events = [];
+}
+
+function clearReviewCache(): void {
+  state.cache.clear();
+}
+
+function setReviewPendingSensitive(eid: string | null): void {
+  state.pendingSensitive = eid;
+}
+
+function revealReviewSensitive(eid: string): void {
+  state.revealed.add(eid);
+}
+
+function hideReviewSensitive(eid: string): void {
+  state.revealed.delete(eid);
+}
+
+function beginReviewRequest(): number {
+  return ++state.requestId;
+}
+
+function isCurrentReviewRequest(requestId: number): boolean {
+  return requestId === state.requestId;
+}
+
 export {
   state,
   dom,
   announce,
   setLoading,
+  applyReviewRoute,
+  setReviewCatalog,
+  clearReviewSelection,
+  clearReviewCache,
+  setReviewPendingSensitive,
+  revealReviewSensitive,
+  hideReviewSensitive,
+  beginReviewRequest,
+  isCurrentReviewRequest,
   basisLabel,
   REVIEW_LABELS,
   EXECUTION_LABELS,

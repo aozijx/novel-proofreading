@@ -13,9 +13,11 @@ class SensitiveGateElement extends HTMLElement {
   connectedCallback(): void {
     if (this.dialog) return;
     const fragment = sensitiveTemplates["sensitive-gate-template"].content.cloneNode(true) as DocumentFragment;
-    this.dialog = fragment.firstElementChild as HTMLDialogElement;
+    const dialog = fragment.firstElementChild;
+    if (!(dialog instanceof HTMLDialogElement)) throw new Error("敏感确认模板缺少 <dialog> 元素");
+    this.dialog = dialog;
     this.append(fragment);
-    this.dialog.addEventListener("close", () => this.dispatchEvent(new Event("close")));
+    dialog.addEventListener("close", () => this.dispatchEvent(new Event("close")));
   }
 
   get open(): boolean {

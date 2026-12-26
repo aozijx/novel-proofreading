@@ -51,8 +51,7 @@ export function renderReviewStrip(event: ProofEvent): HTMLElement {
   return strip;
 }
 
-export function renderSensitivePanel(event: ProofEvent, hidden: boolean): HTMLElement {
-  const compliance = event.compliance!;
+export function renderSensitivePanel(compliance: Compliance, hidden: boolean): HTMLElement {
   const panel = element("section", "sensitive-panel");
   const copy = element("div");
   copy.append(
@@ -66,8 +65,7 @@ export function renderSensitivePanel(event: ProofEvent, hidden: boolean): HTMLEl
   return panel;
 }
 
-export function renderComplianceSection(event: ProofEvent, hidden: boolean): HTMLElement {
-  const compliance = event.compliance!;
+export function renderComplianceSection(compliance: Compliance, hidden: boolean): HTMLElement {
   const section = element("section", "detail-section");
   section.append(sectionHeading("敏感与合规", "保留原文不代表允许公开"));
   const grid = element("dl", "compliance-grid");
@@ -117,7 +115,7 @@ export function renderSourceSection(event: ProofEvent): HTMLElement {
     fields.push(["原始章节", originChapter, true]);
   }
   fields.push(["规则来源", ruleSourceLabel, false], ["判断依据", basisLabel(event, state.index?.reference_sources), false]);
-  if (event.change?.origin === "author_revision") fields.push(["改动来源", "作者改稿", false]);
+  if (event.change.origin === "author_revision") fields.push(["改动来源", "作者改稿", false]);
   if (event.problem.reference) fields.push(["来源引用", event.problem.reference, true]);
   for (const [label, value, full] of fields) {
     const field = element("div", `source-field${full ? " full" : ""}`);

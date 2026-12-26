@@ -8,25 +8,26 @@ import {
   chapterHash,
   fetchJSON,
   setLoading,
+  applyReaderRoute,
+  setReaderCatalog,
+  clearReaderCache,
+  setReaderPendingSensitive,
+  revealReaderSensitive,
+  hideReaderSensitive,
+  beginReaderRequest,
+  isCurrentReaderRequest,
 } from "./store.js";
+import { parseCatalog, parseIndex, parseChapterData, parseTextPayload } from "../core/validate.js";
 import { categoryLabel } from "../core/event-model.js";
 import { renderBook, renderVolumes, renderChapter, renderHeaderTitle } from "./chapter.js";
 import { renderContent, updateActiveMark } from "./content.js";
 import { renderEvents, updateActiveEvent } from "./events.js";
 import { renderInspector, selectEvent, scrollToEvent } from "./inspector.js";
-import type { Catalog, ChapterData, IndexData, Paragraph, TextPayload, VolumeRef } from "../types.js";
-import {
-  applyReaderSettings,
-  closePanels,
-  closeSettings,
-  togglePanel,
-  toggleSettings,
-  toggleFocus,
-  restoreFocus,
-  syncPanels,
-  requestSensitive,
-  resetSettings,
-} from "./panels.js";
+import { applyReaderSettings, resetSettings } from "./settings-view.js";
+import { closePanels, closeSettings, togglePanel, toggleSettings, syncPanels } from "./panels.js";
+import { toggleFocus, restoreFocus } from "./focus.js";
+import { requestSensitive } from "./sensitive.js";
+import type { ChapterData } from "../types.js";
 
 // 滚进正文（章头滚出视口）后，页头书名换成当前章节标题；回到章头恢复书目信息
 let headerTitleFrame = 0;
@@ -76,12 +77,12 @@ function renderError(error: unknown): void {
 }
 
 async function loadRoute(): Promise<void> {
-  const requestId = ++state.requestId;
+  const requestId = beginReaderRequest();
   setLoading(true);
   try {
     if (state.books.length === 0) {
-      const catalog = await fetchJSON<Catalog>("../data/books.json", true);
-      state.books = Array.isArray(catalog.books) ? catalog.books : [];
+      const catalog = parseCatalog(await fetchJSON("../data/books.json", true));
+      setReaderCatalog(catalog.books);
     }
     if (state.books.length === 0) throw new Error("books.json 中没有可阅读的书籍。");
 
@@ -91,9 +92,9 @@ async function loadRoute(): Promise<void> {
     if (!book) throw new Error(`找不到书目：${slug}`);
 
     const indexPath = `../${book.data_path}?v=${encodeURIComponent(book.data_version)}`;
-    const index = await fetchJSON<IndexData>(indexPath);
-    const volumes: VolumeRef[] = Array.isArray(index.volumes) ? index.volumes : [];
-    const chapters = volumes.flatMap((volume) => volume.chapters || []);
+    const index = parseIndex(await fetchJSON(indexPath));
+    const volumes = index.volumes;
+    const chapters = volumes.flatMap((volume) => volume.chapters);
     if (chapters.length === 0) throw new Error("本书没有可阅读的章节。");
     const chapterReference = route.chapterId
       ? chapters.find((chapter) => chapter.id === route.chapterId)
@@ -109,22 +110,25 @@ async function loadRoute(): Promise<void> {
       ? `../${dataBase}${chapterReference.text_file}?v=${version}`
       : null;
     const [eventsPayload, textPayload] = await Promise.all([
-      fetchJSON<ChapterData>(eventsPath),
-      textPath ? fetchJSON<TextPayload>(textPath) : Promise.resolve(null),
+      fetchJSON(eventsPath).then((value) => parseChapterData(value)),
+      textPath ? fetchJSON(textPath).then((value) => parseTextPayload(value)) : Promise.resolve(null),
     ]);
-    const paragraphs: Paragraph[] = textPayload && Array.isArray(textPayload.paragraphs)
-      ? textPayload.paragraphs
-      : (eventsPayload.paragraphs || []);
-    const chapterData: ChapterData = { chapter: eventsPayload.chapter, paragraphs, events: eventsPayload.events || [] };
-    const events = Array.isArray(chapterData.events) ? chapterData.events : [];
+    const paragraphs = textPayload ? textPayload.paragraphs : (eventsPayload.paragraphs ?? []);
+    const chapterData: ChapterData = {
+      chapter: eventsPayload.chapter,
+      paragraphs,
+      events: eventsPayload.events,
+      text: textPayload,
+    };
+    const events = chapterData.events;
     const event = route.eventId ? events.find((candidate) => candidate.eid === route.eventId) || null : null;
     if (route.eventId && !event) throw new Error(`当前章节中找不到校对事件：${route.eventId}`);
-    if (requestId !== state.requestId) return;
+    if (!isCurrentReaderRequest(requestId)) return;
 
     const sameChapter = state.book?.slug === book.slug
       && state.index?.data_version === index.data_version
       && state.chapterReference?.id === chapterReference.id;
-    Object.assign(state, { book, index, volumes, chapterData, chapterReference, event });
+    applyReaderRoute({ book, index, volumes, chapterData, chapterReference, event });
     if (sameChapter) {
       renderSelection();
     } else {
@@ -147,9 +151,9 @@ async function loadRoute(): Promise<void> {
       dom.main.scrollTop = 0;
     }
   } catch (error) {
-    if (requestId === state.requestId) renderError(error);
+    if (isCurrentReaderRequest(requestId)) renderError(error);
   } finally {
-    if (requestId === state.requestId) setLoading(false);
+    if (isCurrentReaderRequest(requestId)) setLoading(false);
   }
 }
 
@@ -170,7 +174,7 @@ document.addEventListener("click", (event) => {
   if (action === "hide-sensitive") {
     const eid = actionNode.dataset.eid;
     if (!eid) return;
-    state.revealed.delete(eid);
+    hideReaderSensitive(eid);
     renderAll();
     announce("已重新隐藏敏感原文。");
   }
@@ -200,15 +204,15 @@ dom.bookList.addEventListener("click", (event) => {
     event.preventDefault();
     return;
   }
-  state.cache.clear();
+  clearReaderCache();
   closePanels();
 });
 
 dom.sensitiveDialog.addEventListener("close", () => {
   const eid = state.pendingSensitive;
-  state.pendingSensitive = null;
+  setReaderPendingSensitive(null);
   if (dom.sensitiveDialog.returnValue !== "confirm" || !eid) return;
-  state.revealed.add(eid);
+  revealReaderSensitive(eid);
   renderAll();
   requestAnimationFrame(() => scrollToEvent(eid));
   announce("敏感原文仅在当前阅读会话中显示。 ");

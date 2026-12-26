@@ -20,6 +20,26 @@ export function queryOptional<T extends Element>(selector: string): T | null {
   return document.querySelector<T>(selector);
 }
 
+// 组件模板内按选择器取子节点：缺失时直接报出模板名与选择器，不把 null 带到下游
+export function child<T extends Element = HTMLElement>(root: ParentNode, selector: string, label = "模板"): T {
+  const node = root.querySelector<T>(selector);
+  if (!node) throw new Error(`${label}缺少元素：${selector}`);
+  return node;
+}
+
+// 页面初始化时一次收齐所有必要 DOM 引用，缺哪个一并列出，避免时序问题拖到首次交互才炸
+export function requireElements<T extends { [K in keyof T]: Element }>(spec: { [K in keyof T]: string }): T {
+  const missing: string[] = [];
+  const found: Record<string, Element> = {};
+  for (const [key, selector] of Object.entries(spec as Record<string, string>)) {
+    const node = document.querySelector(selector);
+    if (node) found[key] = node;
+    else missing.push(`${key}（${selector}）`);
+  }
+  if (missing.length) throw new Error(`页面缺少必要元素：${missing.join("、")}`);
+  return found as T;
+}
+
 export function clear(node: Element): void {
   node.replaceChildren();
 }

@@ -1,31 +1,35 @@
 // 阅读设置预置：在样式与业务模块加载前读取本地设置，避免正文先按默认字号/配色渲染再跳变
-// 保持纯 JS：Vite 的 inlineBootstraps 插件按原文内联进 HTML，不经过 TypeScript 编译
+// 保持纯 JS：Vite 的 inlineBootstraps 插件按原文内联进 HTML，并在前面注入 reader-config.json 为 __READER_CONFIG__
 (function () {
   try {
-    var raw = localStorage.getItem("proofread:reader-settings");
+    var config = __READER_CONFIG__;
+    var raw = localStorage.getItem(config.settingsKey);
     if (!raw) return;
     var saved = JSON.parse(raw);
     if (!saved || typeof saved !== "object") return;
 
     var root = document.documentElement;
-    var fontSizes = { serif: "var(--font-serif)", kai: "var(--font-kai)", fangsong: "var(--font-fangsong)", sans: "var(--font-hei)", yahei: "var(--font-sans)", youyuan: "var(--font-youyuan)", dengxian: "var(--font-dengxian)", system: "var(--font-system)" };
+    var defaults = config.defaults;
+    var ranges = config.ranges;
+    var fonts = config.fonts;
+    var presets = config.presets;
 
-    function clampNumber(value, min, max, fallback) {
+    function clampNumber(value, range, fallback) {
       var number = Number(value);
       if (!Number.isFinite(number)) return fallback;
-      return Math.min(max, Math.max(min, number));
+      return Math.min(range.max, Math.max(range.min, number));
     }
 
-    var fontSize = Math.round(clampNumber(saved.fontSize, 15, 28, 18));
-    var lineHeight = clampNumber(saved.lineHeight, 1.6, 2.4, 2);
-    var letterSpacing = clampNumber(saved.letterSpacing, -0.02, 0.08, 0.015);
-    var paragraphGap = clampNumber(saved.paragraphGap, 0.8, 2.4, 1.25);
-    var readingWidth = Math.round(clampNumber(saved.readingWidth, 28, 56, 42));
+    var fontSize = Math.round(clampNumber(saved.fontSize, ranges.fontSize, defaults.fontSize));
+    var lineHeight = clampNumber(saved.lineHeight, ranges.lineHeight, defaults.lineHeight);
+    var letterSpacing = clampNumber(saved.letterSpacing, ranges.letterSpacing, defaults.letterSpacing);
+    var paragraphGap = clampNumber(saved.paragraphGap, ranges.paragraphGap, defaults.paragraphGap);
+    var readingWidth = Math.round(clampNumber(saved.readingWidth, ranges.readingWidth, defaults.readingWidth));
     var fontWeight = Number(saved.fontWeight);
-    if (!fontWeight) fontWeight = 400;
+    if (!fontWeight) fontWeight = defaults.fontWeight;
 
     root.style.setProperty("--reader-font-size", fontSize / 16 + "rem");
-    root.style.setProperty("--reader-font-family", fontSizes[saved.fontFamily] || fontSizes.serif);
+    root.style.setProperty("--reader-font-family", fonts[saved.fontFamily] || fonts[defaults.fontFamily]);
     root.style.setProperty("--reader-font-weight", String(fontWeight));
     root.style.setProperty("--reader-line-height", String(lineHeight));
     root.style.setProperty("--reader-letter-spacing", letterSpacing + "em");
@@ -33,18 +37,12 @@
     root.style.setProperty("--reader-measure", readingWidth + "em");
     root.style.setProperty("--reader-text-align", saved.textAlign === "left" ? "left" : "justify");
 
-    var presets = {
-      theme: ["", ""],
-      paper: ["#252a27", "#fbfaf7"],
-      sepia: ["#3b3226", "#f4ecd8"],
-      green: ["#233024", "#e6f0e0"],
-      night: ["#d8d6cf", "#1c1f1e"],
-    };
     var presetName = typeof saved.preset === "string" ? saved.preset : "";
     if (presetName !== "custom" && !presets[presetName]) {
       presetName = "custom";
       for (var name in presets) {
-        if ((saved.color || "") === presets[name][0] && (saved.backgroundColor || "") === presets[name][1]) {
+        if (!Object.prototype.hasOwnProperty.call(presets, name)) continue;
+        if ((saved.color || "") === presets[name].color && (saved.backgroundColor || "") === presets[name].backgroundColor) {
           presetName = name;
           break;
         }

@@ -1,8 +1,23 @@
-// 共享数据类型：与 dist/data 的 JSON 契约对应，只列前端实际读取的字段
+// 共享数据类型：与 dist/data 的 JSON 契约对应。
+// 可选/可空字段在 core/validate.ts 的载入边界归一化，模块内部拿到的都是补齐后的结构。
+export type EventAction = "replace" | "retain" | "insert" | "delete";
+export type ReviewStatus = "pending" | "approved" | "rejected" | "needs_review" | "needs_author" | "false_positive" | "retained";
+export type ReviewPriority = "low" | "normal" | "high" | "urgent";
+export type ExecutionStatus = "not_applied" | "applied" | "verified" | "failed" | "rolled_back";
+export type LocationStatus = "located" | "unresolved" | "not_applicable" | "chapter_only" | "unassigned" | "revised";
+export type ProblemBasis = "also_wrong" | "matched_source" | "no_source" | "source_conflict" | "uncertain" | "editorial";
+export type RiskLevel = "low" | "medium" | "high" | "critical";
+export type ComplianceVisibility = "public" | "internal" | "restricted";
+export type ComplianceAction = "replace" | "delete" | "mask" | "blank" | "retain";
+export type ApprovalStatus = "pending" | "approved" | "rejected";
+export type ConflictStatus = "unresolved" | "resolved";
+export type ChangeOrigin = "proofread" | "author_revision";
+export type SourceOrigin = "events.csv" | "review_decisions.csv";
+
 export interface ReferenceSource {
+  source_id?: string;
   label?: string;
   official?: boolean;
-  [key: string]: unknown;
 }
 
 export interface BookEntry {
@@ -14,115 +29,130 @@ export interface BookEntry {
   data_version: string;
   cover?: string;
   cover_text?: string;
-  [key: string]: unknown;
 }
 
 export interface Catalog {
   books: BookEntry[];
-  [key: string]: unknown;
+}
+
+export interface IndexBook {
+  slug: string;
+  title: string;
+  author: string;
+  visibility: string;
+  cover?: string;
+  cover_text?: string;
 }
 
 export interface Category {
-  primary?: string;
-  secondary?: string;
-  [key: string]: unknown;
-}
-
-export interface EventChange {
-  action?: string;
-  before?: string | null;
-  after?: string | null;
-  origin?: string;
-  [key: string]: any;
+  primary: string | null;
+  secondary: string | null;
 }
 
 export interface LocationPart {
   pid: string;
-  span?: [number, number] | null;
-  [key: string]: any;
+  span: [number, number];
 }
 
 export interface EventDeletion {
-  at?: number | null;
-  text?: string | null;
-  [key: string]: any;
+  at: number;
+  text: string | null;
 }
 
-export interface EventLocation {
-  status: string;
-  chapter_id?: string | null;
-  pid?: string | null;
-  span?: [number, number] | null;
-  parts?: LocationPart[] | null;
-  deletion?: EventDeletion | null;
-  occurrence?: number | null;
-  [key: string]: any;
+interface EventLocationBase {
+  chapter_id: string | null;
+  pid: string | null;
+  span: [number, number] | null;
+  anchor: string | null;
+  volume_id: string;
+  occurrence: number | null;
+  relocated: boolean;
+  parts: LocationPart[];
+  deletion: EventDeletion | null;
 }
+
+export interface LocatedEventLocation extends EventLocationBase {
+  status: "located";
+  chapter_id: string;
+  pid: string;
+  span: [number, number];
+}
+
+export interface OtherEventLocation extends EventLocationBase {
+  status: Exclude<LocationStatus, "located">;
+}
+
+export type EventLocation = LocatedEventLocation | OtherEventLocation;
 
 export interface EventProblem {
   category: Category;
-  description?: string;
-  tags?: string[];
-  basis?: string;
-  rule_source?: string;
-  reference?: string;
-  [key: string]: any;
+  description: string;
+  basis: ProblemBasis;
+  rule_source: string | null;
+  reference: string | null;
+  tags: string[];
 }
 
-export interface EventSource {
-  raw_type?: string;
-  chapter?: string;
-  origin?: string;
-  row?: number;
-  [key: string]: any;
+export interface EventChange {
+  action: EventAction;
+  before: string | null;
+  after: string | null;
+  origin: ChangeOrigin;
 }
 
 export interface EventReview {
-  status: string;
-  [key: string]: any;
+  status: ReviewStatus;
+  priority: ReviewPriority;
 }
 
 export interface EventExecution {
-  status: string;
-  [key: string]: any;
+  status: ExecutionStatus;
+}
+
+export interface EventSource {
+  row: number;
+  chapter: string;
+  origin: SourceOrigin;
+  raw_type?: string;
 }
 
 export interface Compliance {
-  visibility?: string;
-  target_platform?: string;
-  risk_level?: string;
-  action?: string;
-  approval_required?: boolean;
-  approval_status?: string;
-  [key: string]: any;
+  risk_level: RiskLevel;
+  action: ComplianceAction;
+  visibility: ComplianceVisibility;
+  target_platform: string;
+  approval_required: boolean;
+  approval_status: ApprovalStatus;
+  approval_by: string | null;
+  approval_at: string | null;
+  compliance_note?: string;
 }
 
 export interface Conflict {
   id: string;
-  status: string;
+  status: ConflictStatus;
   related_event_ids: string[];
-  [key: string]: any;
 }
 
 export interface ProofEvent {
   eid: string;
+  source: EventSource;
+  location: EventLocation;
   problem: EventProblem;
   change: EventChange;
-  location: EventLocation;
-  source: EventSource;
   review: EventReview;
   execution: EventExecution;
-  compliance?: Compliance | null;
-  conflict?: Conflict | null;
-  reference_text?: string;
-  reference_source_id?: string | null;
-  [key: string]: any;
+  compliance: Compliance | null;
+  conflict: Conflict | null;
+  reference_source_id: string | null;
+  reference_text: string | null;
+  reference_label?: string | null;
+  reference_official?: boolean;
 }
 
 export interface Paragraph {
   pid: string;
   text: string;
-  [key: string]: unknown;
 }
 
 export interface ChapterInfo {
@@ -130,63 +160,61 @@ export interface ChapterInfo {
   title: string;
   volume_id: string;
   source_line?: number;
+  paragraph_count?: number;
   line_gaps?: [number, number][];
-  [key: string]: any;
 }
 
 export interface ChapterRef {
   id: string;
   title: string;
-  volume_id?: string;
   file: string;
   text_file?: string;
   event_count: number;
-  [key: string]: any;
 }
 
 export interface VolumeRef {
   id: string;
   title: string;
-  chapters?: ChapterRef[];
-  [key: string]: any;
+  chapters: ChapterRef[];
+  chapter_count?: number;
+  event_count?: number;
 }
 
 export interface BookStats {
   events: number;
   chapters: number;
+  needs_review: number;
+  sensitive: number;
+  unresolved: number;
   volumes?: number;
   located?: number;
-  unresolved?: number;
+  chapter_only?: number;
   revised?: number;
   unassigned?: number;
   conflicts?: number;
-  needs_review: number;
-  sensitive: number;
-  [key: string]: any;
+  by_review_status?: Record<string, number>;
+  by_execution_status?: Record<string, number>;
 }
 
 export interface IndexData {
   data_version: string;
   volumes: VolumeRef[];
-  unassigned_events?: ProofEvent[];
-  reference_sources?: Record<string, ReferenceSource>;
+  unassigned_events: ProofEvent[];
+  reference_sources: Record<string, ReferenceSource>;
   stats: BookStats;
-  book?: { cover?: string; [key: string]: any };
-  [key: string]: any;
+  book?: IndexBook;
 }
 
 export interface TextPayload {
   chapter_id: string;
   paragraphs: Paragraph[];
-  [key: string]: any;
 }
 
 export interface ChapterData {
   chapter: ChapterInfo;
-  events?: ProofEvent[];
+  events: ProofEvent[];
   paragraphs?: Paragraph[];
-  text?: TextPayload | null;
-  [key: string]: any;
+  text: TextPayload | null;
 }
 
 export interface DiffOperation {
@@ -194,9 +222,13 @@ export interface DiffOperation {
   text: string;
 }
 
+export type FontFamilyKey = "serif" | "kai" | "fangsong" | "sans" | "yahei" | "youyuan" | "dengxian" | "system";
+export type ReadingPresetKey = "theme" | "paper" | "sepia" | "green" | "night";
+export type ReadingPresetName = ReadingPresetKey | "custom" | "";
+
 export interface ReaderSettings {
   fontSize: number;
-  fontFamily: string;
+  fontFamily: FontFamilyKey;
   fontWeight: number;
   lineHeight: number;
   letterSpacing: number;
@@ -205,16 +237,15 @@ export interface ReaderSettings {
   textAlign: "justify" | "left";
   color: string;
   backgroundColor: string;
-  preset: string;
-  [key: string]: string | number;
+  preset: ReadingPresetName;
 }
 
-export interface RouteInfo {
-  slug?: string;
-  chapterId?: string | null;
-  unassigned?: boolean;
-  eventId?: string | null;
-}
+// 路由是四选一的显式形态：根、书、章节、未分章事件，避免「字段都可选」带来的猜测
+export type RouteInfo =
+  | { kind: "root"; slug: null; chapterId: null; unassigned: false; eventId: null }
+  | { kind: "book"; slug: string; chapterId: null; unassigned: false; eventId: null }
+  | { kind: "chapter"; slug: string; chapterId: string; unassigned: false; eventId: string | null }
+  | { kind: "unassigned"; slug: string; chapterId: null; unassigned: true; eventId: string | null };
 
 export interface BookListOptions {
   books: BookEntry[];

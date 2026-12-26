@@ -1,8 +1,23 @@
 // 审阅页控制器：路由加载、交互绑定、构建版本轮询
-import { state, dom, announce, setLoading } from "./state.js";
+import {
+  state,
+  dom,
+  announce,
+  setLoading,
+  applyReviewRoute,
+  setReviewCatalog,
+  clearReviewSelection,
+  clearReviewCache,
+  setReviewPendingSensitive,
+  revealReviewSensitive,
+  hideReviewSensitive,
+  beginReviewRequest,
+  isCurrentReviewRequest,
+} from "./state.js";
 import { parseRoute, fetchJSON, fetchJSONFresh } from "./api.js";
 import { formatNumber } from "./shared.js";
-import type { Catalog, ChapterData, ChapterRef, IndexData, ProofEvent, TextPayload, VolumeRef } from "../types.js";
+import { parseCatalog, parseChapterData, parseIndex, parseTextPayload } from "../core/validate.js";
+import type { ChapterData, ChapterRef, ProofEvent, VolumeRef } from "../types.js";
 import {
   chapterHash,
   unassignedHash,
@@ -15,14 +30,14 @@ import {
 } from "./render.js";
 
 async function loadRoute({ silent = false, full = false }: { silent?: boolean; full?: boolean } = {}): Promise<void> {
-  const requestId = ++state.requestId;
+  const requestId = beginReviewRequest();
   // 这一帧之前焦点是否在导航里：决定渲染完把焦点交给章节标题，别让键盘用户掉回 body
   const cameFromNav = Boolean(document.activeElement?.closest("#volume-list, #chapter-pager, #unassigned-link"));
   setLoading(true);
   try {
     if (state.books.length === 0) {
-      const catalog = await fetchJSONFresh<Catalog>("data/books.json");
-      state.books = Array.isArray(catalog.books) ? catalog.books : [];
+      const catalog = parseCatalog(await fetchJSONFresh("data/books.json"));
+      setReviewCatalog(catalog.books);
     }
     if (state.books.length === 0) throw new Error("books.json 中没有可展示的书籍。");
 
@@ -31,7 +46,7 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
     const book = state.books.find((candidate) => candidate.slug === slug);
     if (!book) throw new Error(`找不到书目：${slug}`);
 
-    const index = await fetchJSON<IndexData>(`${book.data_path}?v=${encodeURIComponent(book.data_version)}`);
+    const index = parseIndex(await fetchJSON(`${book.data_path}?v=${encodeURIComponent(book.data_version)}`));
     const dataBase = book.data_path.replace(/index\.json$/, "");
     const cacheTag = `v=${encodeURIComponent(index.data_version)}`;
     // 卷目录已内联在 index.json，省掉 5 个卷索引请求
@@ -42,7 +57,7 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
     if (!route.unassigned) {
       if (route.chapterId) {
         for (const volume of volumes) {
-          const match = (volume.chapters || []).find((chapter) => chapter.id === route.chapterId);
+          const match = volume.chapters.find((chapter) => chapter.id === route.chapterId);
           if (match) {
             currentVolume = volume;
             chapterReference = match;
@@ -51,26 +66,26 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
         }
         if (!chapterReference) throw new Error(`找不到章节：${route.chapterId}`);
       } else {
-        currentVolume = volumes.find((volume) => (volume.chapters || []).some((chapter) => chapter.event_count > 0)) || volumes[0] || null;
-        chapterReference = (currentVolume?.chapters || []).find((chapter) => chapter.event_count > 0) || currentVolume?.chapters?.[0] || null;
+        currentVolume = volumes.find((volume) => volume.chapters.some((chapter) => chapter.event_count > 0)) || volumes[0] || null;
+        chapterReference = currentVolume?.chapters.find((chapter) => chapter.event_count > 0) || currentVolume?.chapters[0] || null;
       }
     }
 
     let chapterData: ChapterData | null = null;
     let events: ProofEvent[] = [];
     if (route.unassigned) {
-      events = index.unassigned_events || [];
+      events = index.unassigned_events;
     } else if (chapterReference) {
       // 审阅页只取事件分片（volumes/），正文分片（texts/）不再随章下载
-      chapterData = await fetchJSON<ChapterData>(`${dataBase}${chapterReference.file}?${cacheTag}`);
-      events = chapterData.events || [];
+      chapterData = parseChapterData(await fetchJSON(`${dataBase}${chapterReference.file}?${cacheTag}`));
+      events = chapterData.events;
       // 正文上下文按需取：选中的事件有定位（located）才去拿本段正文，没事件或全未定位就不取
       const candidate = route.eventId
         ? events.find((item) => item.eid === route.eventId)
         : events[0];
-      if (candidate?.location?.status === "located" && chapterReference.text_file) {
+      if (candidate?.location.status === "located" && chapterReference.text_file) {
         try {
-          chapterData.text = await fetchJSON<TextPayload>(`${dataBase}${chapterReference.text_file}?${cacheTag}`);
+          chapterData.text = parseTextPayload(await fetchJSON(`${dataBase}${chapterReference.text_file}?${cacheTag}`));
         } catch {
           // 正文只是上下文展示：拿不到就按无段落渲染，不影响事件列表与审阅
           chapterData.text = null;
@@ -79,11 +94,11 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
     }
 
     const event = route.eventId
-      ? events.find((candidate) => candidate.eid === route.eventId)
+      ? events.find((candidate) => candidate.eid === route.eventId) || null
       : events[0] || null;
     if (route.eventId && !event) throw new Error(`当前章节中找不到事件：${route.eventId}`);
 
-    if (requestId !== state.requestId) return;
+    if (!isCurrentReviewRequest(requestId)) return;
 
     const scope = route.unassigned ? "unassigned" : "chapter";
     const sameView = !full
@@ -91,8 +106,8 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
       && state.index?.data_version === index.data_version
       && state.scope === scope
       && (state.chapterData?.chapter.id || null) === (chapterData?.chapter.id || null)
-      && (state.index?.unassigned_events?.length || 0) === (index.unassigned_events?.length || 0);
-    Object.assign(state, {
+      && state.index?.unassigned_events.length === index.unassigned_events.length;
+    applyReviewRoute({
       book,
       index,
       volumes,
@@ -119,9 +134,9 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
     if (!silent) announce(`${book.title} · ${scopeLabel}，共 ${events.length} 条事件${position}。`);
     if (cameFromNav) dom.chapterTitle.focus();
   } catch (error) {
-    if (requestId === state.requestId) renderError(error);
+    if (isCurrentReviewRequest(requestId)) renderError(error);
   } finally {
-    if (requestId === state.requestId) setLoading(false);
+    if (isCurrentReviewRequest(requestId)) setLoading(false);
   }
 }
 
@@ -135,11 +150,11 @@ dom.eventDetail.addEventListener("click", (event) => {
   if (action === "retry") {
     loadRoute();
   } else if (action === "reveal-sensitive" && state.event) {
-    state.pendingSensitive = state.event.eid;
+    setReviewPendingSensitive(state.event.eid);
     dom.sensitiveDialog.returnValue = "";
     dom.sensitiveDialog.showModal();
   } else if (action === "hide-sensitive" && state.event) {
-    state.revealed.delete(state.event.eid);
+    hideReviewSensitive(state.event.eid);
     renderEventList();
     renderDetail();
     announce("敏感原文已重新隐藏。");
@@ -154,14 +169,15 @@ dom.eventDetail.addEventListener("click", (event) => {
 });
 
 dom.sensitiveDialog.addEventListener("close", () => {
-  if (dom.sensitiveDialog.returnValue === "confirm" && state.pendingSensitive) {
-    state.revealed.add(state.pendingSensitive);
+  const pending = state.pendingSensitive;
+  if (dom.sensitiveDialog.returnValue === "confirm" && pending) {
+    revealReviewSensitive(pending);
     renderEventList();
     renderDetail();
     announce("已确认，敏感原文仅在当前内部审阅会话中显示。");
     dom.eventDetail.querySelector<HTMLElement>('[data-action="hide-sensitive"]')?.focus({ preventScroll: true });
   }
-  state.pendingSensitive = null;
+  setReviewPendingSensitive(null);
 });
 
 // —— 构建更新后自动换数据 ——
@@ -181,8 +197,8 @@ async function refreshIfStale(force = false): Promise<void> {
   lastVersionCheck = Date.now();
   dom.bookCoverButton.setAttribute("aria-busy", "true");
   try {
-    const catalog = await fetchJSONFresh<Catalog>("data/books.json");
-    const nextBooks = Array.isArray(catalog.books) ? catalog.books : [];
+    const catalog = parseCatalog(await fetchJSONFresh("data/books.json"));
+    const nextBooks = catalog.books;
     const next = nextBooks.find((candidate) => candidate.slug === currentBook.slug);
     if (!next) return;
     if (next.data_version === state.index?.data_version) {
@@ -191,11 +207,10 @@ async function refreshIfStale(force = false): Promise<void> {
     }
 
     const previous = parseRoute();
-    state.books = nextBooks;
-    state.cache.clear();
+    setReviewCatalog(nextBooks);
+    clearReviewCache();
     // loadRoute 失败时不会覆盖 state，先清掉旧的选中项，才能判断事件是否已被删
-    state.event = null;
-    state.events = [];
+    clearReviewSelection();
     await loadRoute({ silent: true, full: true });
     if (previous.eventId && !state.event) {
       const fallback = previous.unassigned
