@@ -77,4 +77,8 @@ export type {
   SourceManifestEntry,
   WireBookStats,
 } from "./catalog.ts";
-export { ARTIFACT_SCHEMA_VERSION, MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION } from "./catalog.ts";
+export {
+  ARTIFACT_SCHEMA_VERSION,
+  MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
+  MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
+} from "./catalog.ts";

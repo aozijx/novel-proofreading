@@ -8,6 +8,7 @@ interface ContextViewOptions {
   location: EventLocation;
   paragraphs?: Paragraph[];
   chapter?: ChapterInfo | null;
+  textError?: string | null;
   hidden?: boolean;
 }
 
@@ -41,12 +42,23 @@ export function renderContextView({
   location,
   paragraphs = [],
   chapter = null,
+  textError = null,
   hidden = false,
 }: ContextViewOptions): HTMLElement {
   const section = element("section", "detail-section");
   section.append(sectionHeading("正文上下文"));
   if (hidden) {
     section.append(element("div", "notice", SENSITIVE_PLACEHOLDER));
+    return section;
+  }
+  if (textError) {
+    const notice = element("div", "notice");
+    notice.append(element("p", "", `正文加载失败：${textError}`));
+    const retry = element("button", "button", "重新加载");
+    retry.type = "button";
+    retry.dataset.action = "retry";
+    notice.append(retry);
+    section.append(notice);
     return section;
   }
 

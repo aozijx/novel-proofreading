@@ -27,7 +27,7 @@
 - [pipeline.md](internals/pipeline.md)：构建管线五阶段、统计口径、版本号、落盘与不变量
 - [locating.md](internals/locating.md)：定位口径（仅查标注章）与句级复核口径
 - [extending.md](internals/extending.md)：扩展指南（加类型、加列、加书、加参照来源）
-- [ts-migration.md](internals/ts-migration.md)：引擎目录结构、共享契约与运行时校验、依赖与产物回归基线、Unicode/序列化口径
+- [ts-migration.md](internals/ts-migration.md)：引擎目录结构、共享契约与运行时校验、依赖与产物回归基线、Unicode/序列化与 `build_version` 口径
 
 ## `docs/` 之外的文档
 

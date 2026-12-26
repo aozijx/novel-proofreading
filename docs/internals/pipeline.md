@@ -91,8 +91,8 @@ TS 引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空�
 
 ## 三个版本号
 
-- `schema_version`（`3.1.0`）：载荷**契约**的人工语义版本，管理字段增删改、缺省语义以及偏移单位（当前固定为 Unicode 码点，覆盖 `span`、`parts[].span`、`deletion.at`）等协议语义；这些内容有任何变化都必须递增版本，并同步前端最低支持版本 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION`，旧产物需重建。
-- `build_version`：**构建工具**的指纹，由 `src/engine/**/*.{ts,json}`（TS 源码、Schema 与分类词表等配置）按仓库相对路径排序后逐文件内容哈希取前 8 位。工具修改后自动变化，无需人工维护版本号；`node src/engine/cli/main.ts check products` 将其与产物比对，源码修改后未重建时会报「构建工具已变，需要重建」。
+- `schema_version`（`3.1.0`）：载荷**契约**的人工语义版本，管理字段增删改、缺省语义以及偏移单位（当前固定为 Unicode 码点，覆盖 `span`、`parts[].span`、`deletion.at`）等协议语义；这些内容有任何变化都必须递增版本，并同步前端支持窗口 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` / `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION`，旧产物需重建，高于当前版本的产物需更新前端。
+- `build_version`：**构建工具**的指纹，由数据构建入口 `build/assemble.ts` 沿相对导入遍历到的 TS 模块与 `src/engine/**/*.json`（Schema 与分类词表等配置）按仓库相对路径排序后逐文件内容哈希取前 8 位。参与数据构建的代码或配置修改后自动变化，无需人工维护版本号；修改 CLI 入口、交互命令、单页导出或校验工具不会改变该值。`node src/engine/cli/main.ts check products` 将其与产物比对，构建相关源码修改后未重建时会报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下文。
 
 `data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算：同一份源以两种模式构建出的分片内容不同，版本号必须随之变化，否则浏览器会以旧分片匹配新索引。源未变化时，重建产物逐字节一致，`generated_at` 也不变，构建结果幂等（`npm run build` 会重建 `dist/`，但前后内容一致；单独 `npm run build:data` 只同步数据，不动前端文件）。

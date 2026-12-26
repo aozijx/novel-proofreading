@@ -1,40 +1,30 @@
 // 书目配置正则：book.json 的 volume_pattern / extra_chapter_pattern 统一按 JS RegExp 语法书写；
-// 兼容配置里沿用 Python 的行首内联标志 (?i)/(?m)/(?s)（可组合，如 (?im)），其它标志明确报错
+// 不支持 Python 风格的行首内联标志（如 (?i)），遇到时给出明确报错
 const INLINE_FLAGS = /^\(\?([aiLmsux]+)\)/;
-const SUPPORTED_FLAGS = new Set(["i", "m", "s"]);
 
-function splitInlineFlags(pattern: string, flags: string): { source: string; flags: string } {
-  let source = pattern;
-  const resolved = new Set(flags);
-  const inline = INLINE_FLAGS.exec(source);
+function rejectInlineFlags(pattern: string): void {
+  const inline = INLINE_FLAGS.exec(pattern);
   if (inline) {
-    const letters = inline[1] as string;
-    const unsupported = [...letters].filter((letter) => !SUPPORTED_FLAGS.has(letter));
-    if (unsupported.length > 0) {
-      throw new Error(`配置正则不支持内联标志 (?${letters})：仅支持 (?i)/(?m)/(?s)`);
-    }
-    source = source.slice(inline[0].length);
-    for (const letter of letters) resolved.add(letter);
+    throw new Error(`配置正则不支持内联标志 (?${inline[1] as string})：请改用 JS RegExp 语法（忽略大小写可用 [Aa] 等字符类）`);
   }
-  return { source, flags: [...resolved].join("") };
 }
 
-function compile(source: string, flags: string, pattern: string): RegExp {
+function compile(source: string, pattern: string): RegExp {
   try {
-    return new RegExp(source, flags);
+    return new RegExp(source);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`配置正则无法编译：${pattern}（${message}）`);
   }
 }
 
-export function compileConfigPattern(pattern: string, flags = ""): RegExp {
-  const parsed = splitInlineFlags(pattern, flags);
-  return compile(parsed.source, parsed.flags, pattern);
+export function compileConfigPattern(pattern: string): RegExp {
+  rejectInlineFlags(pattern);
+  return compile(pattern, pattern);
 }
 
-// 只在字符串开头匹配（等价于 match 语义）；先拆行首内联标志，再包裹表达式
+// 只在字符串开头匹配（等价于 match 语义）
 export function compileConfigMatch(pattern: string): RegExp {
-  const parsed = splitInlineFlags(pattern, "");
-  return compile(`^(?:${parsed.source})`, parsed.flags, pattern);
+  rejectInlineFlags(pattern);
+  return compile(`^(?:${pattern})`, pattern);
 }

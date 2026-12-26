@@ -46,7 +46,7 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
     });
     if (!isCurrentReviewRequest(requestId)) return;
 
-    const { books, book, index, volumes, chapterData, events, event, scope, currentVolumeId } = payload;
+    const { books, book, index, volumes, chapterData, textError, events, event, scope, currentVolumeId } = payload;
     if (state.books.length === 0) setReviewCatalog(books);
     const sameView = !full
       && state.book?.slug === book.slug
@@ -54,7 +54,7 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
       && state.scope === scope
       && (state.chapterData?.chapter.id || null) === (chapterData?.chapter.id || null)
       && state.index?.unassigned_events.length === index.unassigned_events.length;
-    applyReviewRoute({ book, index, volumes, chapterData, events, event, scope, currentVolumeId });
+    applyReviewRoute({ book, index, volumes, chapterData, textError, events, event, scope, currentVolumeId });
 
     if (sameView) renderSelection();
     else renderAll();

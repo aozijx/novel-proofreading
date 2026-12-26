@@ -1,30 +1,50 @@
-// 构建版本：工具指纹，覆盖 src/engine 下全部 TS 源码与 JSON 数据（Schema、分类词表等配置）
+// 构建版本：数据构建入口可达模块的指纹（从 build/assemble.ts 沿相对导入遍历，再计入 src/engine 下全部 JSON）
+// 只覆盖参与数据构建的代码与配置：修改 CLI 入口、交互命令、单页导出或校验工具不会改变 build_version
 // 按仓库相对路径排序后逐文件计入内容哈希；任一输入变化都会改变 build_version
 import { readdirSync, readFileSync } from "node:fs";
-import { extname, join, relative } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { sha256Hex } from "../io/hash.ts";
 import { toPosixPath } from "../io/fs.ts";
 import { ROOT } from "../shared/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 
-const INPUT_EXTENSIONS = new Set([".ts", ".json"]);
+const ENGINE_ROOT = join(ROOT, "src", "engine");
+const BUILD_ENTRY = join(ENGINE_ROOT, "build", "assemble.ts");
+const IMPORT_SPECIFIER = /(?:from\s+|import\s+)["'](\.\.?\/[^"']+\.ts)["']/g;
 
-function listInputs(dir: string): string[] {
+function collectModules(entry: string): Set<string> {
+  const modules = new Set<string>();
+  const pending = [entry];
+  while (pending.length > 0) {
+    const file = pending.pop() as string;
+    if (modules.has(file)) continue;
+    modules.add(file);
+    for (const match of readFileSync(file, "utf8").matchAll(IMPORT_SPECIFIER)) {
+      pending.push(resolve(dirname(file), match[1] as string));
+    }
+  }
+  return modules;
+}
+
+function listJson(dir: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...listInputs(full));
-    else if (entry.isFile() && INPUT_EXTENSIONS.has(extname(entry.name))) files.push(full);
+    if (entry.isDirectory()) files.push(...listJson(full));
+    else if (entry.isFile() && extname(entry.name) === ".json") files.push(full);
   }
   return files;
 }
 
-export function buildFingerprint(): string {
-  const inputs = listInputs(join(ROOT, "src", "engine")).toSorted((left, right) =>
+export function fingerprintInputs(): string[] {
+  return [...new Set([...collectModules(BUILD_ENTRY), ...listJson(ENGINE_ROOT)])].toSorted((left, right) =>
     compareCodePoints(toPosixPath(relative(ROOT, left)), toPosixPath(relative(ROOT, right))),
   );
+}
+
+export function buildFingerprint(): string {
   const chunks: Buffer[] = [];
-  for (const path of inputs) {
+  for (const path of fingerprintInputs()) {
     chunks.push(Buffer.from(toPosixPath(relative(ROOT, path)), "utf8"));
     chunks.push(Buffer.from([0]));
     chunks.push(readFileSync(path));

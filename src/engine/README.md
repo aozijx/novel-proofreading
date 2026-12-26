@@ -5,7 +5,7 @@
 ```
 src/engine/
 ├── README.md                       # 本文件：目录约定与边界
-├── cli/                            # 统一入口 main.ts、产物回归基线 baseline.ts
+├── cli/                            # 统一入口 main.ts、build/products 命令入口、产物回归基线 baseline.ts
 ├── ops/                            # 交互命令：locate / review / scan / trim / event 与参数解析
 ├── books/                          # 封面（Sharp 转码）、参照来源字典
 ├── text/                           # Unicode 码点/分行/空白、标点集合、正文解析
@@ -54,7 +54,7 @@ PROOF_CONFIG=/tmp/proof.json npm run engine -- scan 夜明珠 --path <ocr目录>
 ## 数据文件
 
 - `ledger/category_map.json`：校对类型词表，`check tables` 与构建校验据此检查 `category` / `subcategory` 归属。
-- `validate/schemas/book.schema.json`、`validate/schemas/event.schema.json`：JSON Schema（Draft 2020-12），由 Ajv 在构建、产物校验与契约测试中加载。修改 schema 会改变 `build_version`，需要重建产物。
+- `validate/schemas/book.schema.json`、`validate/schemas/event.schema.json`：JSON Schema（Draft 2020-12），由 Ajv 在构建、产物校验与契约测试中加载。修改 schema 会改变 `build_version`，需要重建产物。`build_version` 只覆盖数据构建入口可达的模块与全部 JSON，修改 CLI、交互命令、单页导出或校验工具不改变该值。
 
 ## 依赖与运行
 

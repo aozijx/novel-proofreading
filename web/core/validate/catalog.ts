@@ -1,6 +1,7 @@
 // 书目与索引校验：books.json、index.json、统计与参照来源
-// 只接受当前产物协议（schema_version 不低于最低支持版本），旧产物需用当前引擎重建
+// 只接受当前产物协议（schema_version 落在最低与最高支持版本之间），旧产物需重建，过新的产物需更新前端
 import {
+  MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
   MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
   type BookEntry,
   type BookStats,
@@ -113,6 +114,10 @@ function parseSchemaVersion(value: unknown, path: string): string {
   const minimum = parseVersion(MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION, "最低支持版本");
   if (compareVersions(actual, minimum) < 0) {
     fail(path, `产物协议版本 ${version} 低于最低支持版本 ${MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION}，请用当前引擎重建`);
+  }
+  const maximum = parseVersion(MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION, "最高支持版本");
+  if (compareVersions(actual, maximum) > 0) {
+    fail(path, `产物协议版本 ${version} 高于最高支持版本 ${MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION}，请更新前端或重新构建`);
   }
   return version;
 }

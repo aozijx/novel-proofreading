@@ -6,9 +6,7 @@ import { readJsonFile, writeJson } from "../io/json.ts";
 import { isDirectory, isFile, syncDirectory } from "../io/fs.ts";
 import { markConflicts } from "../proofread/conflicts.ts";
 import { placeEvents } from "../proofread/locate.ts";
-import { CONFIG } from "../shared/config.ts";
-import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
-import { OUT, discoverBooks, displayPath, outputDir, resolveBook } from "../shared/paths.ts";
+import { OUT, discoverBooks, displayPath } from "../shared/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
 import { coverTextOf } from "../books/cover.ts";
@@ -134,54 +132,4 @@ export function pruneStaleBooks(dataRoot: string, validSlugs: Set<string>): stri
     removed.push(name);
   }
   return removed;
-}
-
-const USAGE = "用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events]";
-
-export async function main(argv: string[] = []): Promise<number> {
-  const parsed = parseArgs(argv, [
-    { name: "out", flags: ["-o", "--out"], takesValue: true, defaultValue: CONFIG.paths.out },
-    { name: "only-with-events", flags: ["--only-with-events"] },
-  ]);
-  if (parsed.help) {
-    console.log(USAGE);
-    return 0;
-  }
-  const [book] = expectPositionals(parsed, 0, 1, USAGE);
-  const onlyWithEvents = optionFlag(parsed, "only-with-events");
-  const targets = book ? [resolveBook(book)] : discoverBooks();
-  const outDir = outputDir(optionString(parsed, "out"));
-  const dataRoot = join(outDir, "data");
-  const targetSlugs = new Set(
-    targets.map((bookDir) => readJsonFile<BookConfig>(join(bookDir, "book.json")).slug),
-  );
-  // 源没变时沿用旧清单里的 generated_at，重建结果保持幂等
-  const oldManifests = new Map<string, BookManifest>();
-  for (const slug of targetSlugs) {
-    const oldPath = join(dataRoot, slug, "manifest.json");
-    if (isFile(oldPath)) oldManifests.set(slug, readJsonFile<BookManifest>(oldPath));
-  }
-  let removedSlugs: string[] = [];
-  if (book === undefined) {
-    // 全量构建以仓库里的书为准，清掉已失效的书籍数据目录；单书构建不动其他书
-    const allSlugs = new Set(
-      discoverBooks().map((bookDir) => readJsonFile<BookConfig>(join(bookDir, "book.json")).slug),
-    );
-    removedSlugs = pruneStaleBooks(dataRoot, allSlugs);
-  }
-  for (const bookDir of targets) {
-    const slug = readJsonFile<BookConfig>(join(bookDir, "book.json")).slug;
-    await buildBook(bookDir, {
-      onlyWithEvents,
-      outDir,
-      oldManifest: oldManifests.get(slug) ?? null,
-    });
-  }
-  writeBooksIndex(outDir);
-  let detail = `构建 ${targets.length} 本`;
-  if (removedSlugs.length > 0) {
-    detail += `，清理失效目录 ${removedSlugs.length} 个（${removedSlugs.join("、")}）`;
-  }
-  console.log(`[数据] ${displayPath(dataRoot)}：${detail}`);
-  return 0;
 }

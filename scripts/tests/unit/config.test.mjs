@@ -89,20 +89,18 @@ test("配置：字段类型、范围与未知键校验", () => {
   });
 });
 
-test("配置正则：行首内联标志翻译、match 语义与错误提示", () => {
+test("配置正则：JS 语法、match 语义与错误提示", () => {
   assert.equal(compileConfigPattern("^第[一二三四五六七八九十]+部(?:$|[　 ])").test("第一部　风起"), true);
+  assert.equal(compileConfigPattern("[Aa]bc").test("Abc"), true);
 
-  const caseInsensitive = compileConfigPattern("(?i)abc");
-  assert.equal(caseInsensitive.test("ABC"), true);
-  assert.equal(compileConfigPattern("(?i)abc", "i").test("AbC"), true, "重复标志应去重");
-
-  const match = compileConfigMatch("(?i)abc");
-  assert.equal(match.test("ABCdef"), true, "行首内联标志在 match 语义下仍生效");
+  const match = compileConfigMatch("abc");
+  assert.equal(match.test("abcdef"), true);
   assert.equal(match.test("xabc"), false, "match 只匹配字符串开头");
-  assert.equal(compileConfigMatch("(?m)^第二部$").test("第二部"), true);
   assert.equal(compileConfigMatch("^第[一二]+部").test("第一部　风起"), true);
   assert.equal(compileConfigMatch("^第[一二]+部(?:$|[　 ])").test("第一部曲"), false);
 
+  assert.throws(() => compileConfigPattern("(?i)abc"), /不支持内联标志/);
+  assert.throws(() => compileConfigMatch("(?m)^第二部$"), /不支持内联标志/);
   assert.throws(() => compileConfigPattern("(?x)abc"), /不支持内联标志/);
   assert.throws(() => compileConfigPattern("("), /配置正则无法编译/);
   assert.throws(() => compileConfigMatch("(?P<name>abc)"), /配置正则无法编译/);

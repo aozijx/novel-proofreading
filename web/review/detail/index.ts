@@ -58,6 +58,7 @@ export function renderDetail(): void {
       location: event.location,
       paragraphs: state.chapterData?.text?.paragraphs || [],
       chapter: state.chapterData?.chapter || null,
+      textError: state.textError,
       hidden,
     }),
   );

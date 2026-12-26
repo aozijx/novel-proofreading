@@ -266,7 +266,10 @@ test("缺省字段与错误类型解析", () => {
   assert.throws(() => validate.parseCatalog({ books: {} }), /books\.json\.books/);
   assert.throws(() => validate.parseCatalog({ books: [{ slug: "b", title: "书", author: "人", visibility: "public", data_path: "data/b/index.json", data_version: "v1" }] }), /cover_text/);
   assert.throws(() => validate.parseIndex(rawIndex({ schema_version: undefined })), /index\.json\.schema_version/);
+  assert.equal(validate.parseIndex(rawIndex()).schema_version, "3.1.0");
   assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.0.0" })), /低于最低支持版本/);
+  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.2.0" })), /高于最高支持版本/);
+  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "4.0.0" })), /高于最高支持版本/);
   assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "v1" })), /主\.次\.补丁/);
   assert.throws(() => validate.parseIndex(rawIndex({ stats: {} })), /index\.json\.stats\.events/);
   assert.throws(() => validate.parseIndex(rawIndex({ reference_sources: { qidian: { source_id: "qidian", label: "起点" } } })), /reference_sources\.qidian\.official/);
@@ -458,7 +461,7 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
   const index = rawIndex({ volumes });
   const textPayload = { chapter_id: "ch1", paragraphs: [{ pid: "p1", text: "正文" }] };
 
-  const run = async (event) => {
+  const run = async (event, { text = "ok" } = {}) => {
     const requested = [];
     const payload = await loadReviewRoute({
       existingBooks: [book],
@@ -469,7 +472,11 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
         if (path.startsWith("data/b/volumes/ch1.json")) {
           return rawChapterData({ events: [event] });
         }
-        if (path.startsWith("data/b/texts/ch1.json")) return textPayload;
+        if (path.startsWith("data/b/texts/ch1.json")) {
+          if (text === "abort") throw Object.assign(new Error("请求已取消"), { name: "AbortError" });
+          if (text === "fail") throw new Error("无法读取 data/b/texts/ch1.json：HTTP 404");
+          return textPayload;
+        }
         throw new Error(`unexpected ${path}`);
       },
       freshRequest: async () => {
@@ -482,12 +489,25 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
   const located = await run(rawEvent());
   assert.ok(located.requested.some((path) => path.includes("texts/ch1.json")));
   assert.equal(located.payload.chapterData?.text?.paragraphs.length, 1);
+  assert.equal(located.payload.textError, null);
 
   const chapterOnly = await run(rawEvent({
     location: { volume_id: "v1", status: "chapter_only", chapter_id: "ch1", pid: null, span: null, anchor: null },
   }));
   assert.equal(chapterOnly.requested.some((path) => path.includes("texts/ch1.json")), false);
   assert.equal(chapterOnly.payload.chapterData?.text, null);
+  assert.equal(chapterOnly.payload.textError, null);
+
+  const textFailed = await run(rawEvent(), { text: "fail" });
+  assert.equal(textFailed.payload.chapterData?.text, null);
+  assert.equal(textFailed.payload.textError, "无法读取 data/b/texts/ch1.json：HTTP 404");
+  assert.equal(textFailed.payload.events.length, 1, "正文加载失败不影响事件列表");
+
+  await assert.rejects(
+    () => run(rawEvent(), { text: "abort" }),
+    (error) => error.name === "AbortError",
+    "取消请求应继续向上抛，而不是当成正文加载失败",
+  );
 });
 
 test("阅读页加载：合并事件分片与正文分片", async () => {

@@ -1,4 +1,5 @@
 // 审阅页路由加载：书目与索引、章节定位、事件分片与正文按需加载；不碰状态与 DOM
+import { isAbortError } from "../core/data-client.js";
 import { parseCatalog, parseChapterData, parseIndex, parseTextPayload } from "../core/validate.js";
 import type {
   BookEntry,
@@ -44,6 +45,7 @@ export interface ReviewRoutePayload {
   index: IndexData;
   volumes: VolumeRef[];
   chapterData: ChapterData | null;
+  textError: string | null;
   events: ProofEvent[];
   event: ProofEvent | null;
   scope: ReviewScope;
@@ -74,6 +76,7 @@ export async function loadReviewRoute({
 
   let chapterLocation: ReviewChapterLocation | null = null;
   let chapterData: ChapterData | null = null;
+  let textError: string | null = null;
   let events: ProofEvent[] = [];
   if (route.unassigned) {
     events = index.unassigned_events;
@@ -91,9 +94,11 @@ export async function loadReviewRoute({
       if (candidate?.location.status === "located") {
         try {
           chapterData.text = parseTextPayload(await request(`${dataBase}${chapterLocation.chapter.text_file}?${cacheTag}`));
-        } catch {
-          // 正文只是上下文展示：拿不到就按无段落渲染，不影响事件列表与审阅
+        } catch (error) {
+          // 请求被新路由取消时继续向上抛，由控制器按请求闸门丢弃；真正的加载/解析失败记录原因供正文上下文提示
+          if (isAbortError(error)) throw error;
           chapterData.text = null;
+          textError = error instanceof Error ? error.message : String(error);
         }
       }
     }
@@ -110,6 +115,7 @@ export async function loadReviewRoute({
     index,
     volumes,
     chapterData,
+    textError,
     events,
     event,
     scope: route.unassigned ? "unassigned" : "chapter",

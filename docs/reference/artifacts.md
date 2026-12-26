@@ -14,7 +14,7 @@ dist/data/
 │   └── texts/vol01/ch_e5d3aa0e.json      # 正文分片：段落正文
 ```
 
-每章拆两份：`volumes/` 放章元数据与事件，`texts/` 放正文段落。审阅页只需要事件（只请求 `file`），阅读页才要正文（并行请求 `file` 与 `text_file`）；审阅页展开正文上下文时才按需请求 `text_file`。
+每章拆两份：`volumes/` 放章元数据与事件，`texts/` 放正文段落。审阅页只需要事件（只请求 `file`），阅读页才要正文（并行请求 `file` 与 `text_file`）；审阅页展开正文上下文时才按需请求 `text_file`，该请求失败只在正文上下文显示原因与「重新加载」按钮，不影响事件列表与审阅，切换路由导致的中止则静默丢弃。
 
 ## 偏移单位（Unicode 码点）
 
@@ -28,7 +28,7 @@ dist/data/
 
 这不是 UTF-8 字节偏移，也不是 JavaScript 的 UTF-16 码元偏移。Python 的 `str` 索引按 Unicode 码点，而 JS 的 `length` / `slice` 按 UTF-16 码元：遇到增补平面字符（如生僻字 `𠀀` 或表情 `😀`）时，一个码点在 JS 里占两个码元，直接拿偏移去 `slice` 会让高亮错位、定位漂移。前端按码点渲染与切片（`web/reader/content.ts` 用 `Array.from(text)` 拆成码点数组后再按 `span` 切片），引擎侧统一使用 `src/engine/text/unicode.ts` 的 `codePointLength` / `codePointSlice` / `codePointArray`。
 
-偏移单位属于**产物协议语义**，由 `index.json` 的 `schema_version` 统一管理，不再在每个事件里写 `location.offset_unit`（该字段已退役）。若未来改变偏移单位（例如改用 UTF-16 或字节）或任何字段含义，必须递增 `schema_version`、同步 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与前端版本校验，旧产物需用当前引擎重建，不能新旧混用。
+偏移单位属于**产物协议语义**，由 `index.json` 的 `schema_version` 统一管理，不再在每个事件里写 `location.offset_unit`（该字段已退役）。若未来改变偏移单位（例如改用 UTF-16 或字节）或任何字段含义，必须递增 `schema_version`、同步 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` / `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与前端版本校验，旧产物需用当前引擎重建，不能新旧混用。
 
 ## books.json
 
@@ -62,7 +62,7 @@ dist/data/
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `schema_version` | string | 产物协议版本，当前 `3.1.0`；管理字段契约与偏移单位（Unicode 码点）等协议语义，变更须递增版本。前端最低支持 `3.1.0`，更低或缺失时直接报错，需用当前引擎重建 |
+| `schema_version` | string | 产物协议版本，当前 `3.1.0`；管理字段契约与偏移单位（Unicode 码点）等协议语义，变更须递增版本。前端只接受最低支持版本与最高支持版本之间的产物（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错 |
 | `data_version` | string | 源摘要前 20 位，前端后续请求的缓存键 |
 | `book` | object | `slug` / `title` / `author` / `visibility` / `cover`（可选） / `cover_text` |
 | `reference_sources` | object | 书级来源字典：`{来源 ID: {source_id, label, official}}`，事件只留 `reference_source_id`，显示名与「正版」标记由前端查这张表 |
@@ -248,7 +248,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | 字段 | 说明 |
 |---|---|
 | `schema_version` | 产物协议版本（与 `index.json` 相同，管理字段契约与偏移单位等协议语义） |
-| `build_version` | 构建工具的指纹（`src/engine/**/*.{ts,json}`：TS 源码、Schema 与分类词表等配置，按相对路径排序后的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
+| `build_version` | 构建工具的指纹（数据构建入口 `build/assemble.ts` 可达的 TS 模块与 `src/engine/**/*.json`，按相对路径排序后的内容哈希，8 位），只随参与数据构建的代码与配置变化，CLI、交互命令与单页导出等改动不影响该值 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |

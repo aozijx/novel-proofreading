@@ -2,10 +2,10 @@
 // Node 引擎统一入口：构建、校验、单页导出与面向人的校对操作
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import * as assemble from "../build/assemble.ts";
+import * as build from "./build.ts";
 import * as singlePage from "../build/singlePage.ts";
 import * as tables from "../ledger/tables.ts";
-import * as products from "../validate/products.ts";
+import * as products from "./products.ts";
 import * as hygiene from "../validate/hygiene.ts";
 import * as locate from "../ops/locate.ts";
 import * as review from "../ops/review.ts";
@@ -92,7 +92,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     }
     return runCheck(rest[0] as string, rest.slice(1));
   }
-  if (name === "build") return await assemble.main(rest);
+  if (name === "build") return await build.main(rest);
   if (name === "page") return singlePage.main(rest);
   if (name === "locate") return locate.main(rest);
   if (name === "review") return review.main(rest);

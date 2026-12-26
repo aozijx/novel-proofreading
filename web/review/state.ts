@@ -36,6 +36,7 @@ export interface ReviewState {
   index: IndexData | null;
   volumes: VolumeRef[];
   chapterData: ChapterData | null;
+  textError: string | null;
   events: ProofEvent[];
   event: ProofEvent | null;
   scope: ReviewScope;
@@ -74,6 +75,7 @@ const state: ReviewState = {
   index: null,
   volumes: [],
   chapterData: null,
+  textError: null,
   events: [],
   event: null,
   scope: "chapter",
@@ -123,6 +125,7 @@ export interface ReviewRouteData {
   index: IndexData;
   volumes: VolumeRef[];
   chapterData: ChapterData | null;
+  textError: string | null;
   events: ProofEvent[];
   event: ProofEvent | null;
   scope: ReviewScope;

@@ -4,6 +4,7 @@ import "./tests/unit/json.test.mjs";
 import "./tests/unit/hash.test.mjs";
 import "./tests/unit/csv.test.mjs";
 import "./tests/unit/config.test.mjs";
+import "./tests/unit/meta.test.mjs";
 import "./tests/unit/cli.test.mjs";
 import "./tests/unit/fetch-qidian.test.mjs";
 import "./tests/unit/paths.test.mjs";
