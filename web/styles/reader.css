@@ -178,7 +178,7 @@
 
   .mobile-panel-tool[data-action="toggle-issues"],
   .panel-close {
-    display: inline-block;
+    display: inline-flex;
   }
 
   .reader-backdrop:not([hidden]) {
@@ -222,7 +222,32 @@
   }
 
   .mobile-panel-tool[data-action="toggle-toc"] {
-    display: inline-block;
+    display: inline-flex;
+  }
+
+  .reader-toolbar {
+    padding-inline: var(--space-5);
+  }
+
+  /* 窄屏的排版面板改为底部面板：从底部升起，不盖住正文主体 */
+  .reader-settings {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    width: 100%;
+    max-height: min(75dvh, 34rem);
+    border: 0;
+    border-top: 1px solid var(--line-strong);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding-block-end: env(safe-area-inset-bottom, 0);
+    transform: translateY(102%);
+  }
+
+  .reader-settings.open {
+    transform: none;
   }
 
   .reader-chapter-header,
@@ -267,7 +292,7 @@
   }
 
   .reader-toolbar {
-    flex-wrap: wrap;
+    padding-inline: var(--space-4);
   }
 
   .inspector-change {
@@ -283,6 +308,19 @@
   grid-template-columns: 0 minmax(0, 1fr) 0;
 }
 
+/* 默认工具栏随内容滚动；专注模式两侧栏收起，工具条吸顶，随时可退出专注 */
+.reader-workspace.focus-mode .reader-toolbar-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--reader-bg, var(--surface));
+  border-bottom: 1px solid var(--line);
+}
+
+.reader-workspace.focus-mode .reader-toolbar {
+  padding-block: var(--space-3);
+}
+
 .reader-workspace.focus-mode .reader-toc {
   transform: translateX(-102%);
   visibility: hidden;
@@ -291,12 +329,6 @@
 .reader-workspace.focus-mode .reader-issues {
   transform: translateX(102%);
   visibility: hidden;
-}
-
-@media (hover: none) {
-  .reader-tool {
-    min-height: 2.75rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -320,7 +352,7 @@
   .reader-toc,
   .reader-issues,
   .reader-backdrop,
-  .reader-toolbar,
+  .reader-toolbar-wrap,
   .reader-chapter-header .chapter-pager,
   .chapter-pager-end {
     display: none !important;

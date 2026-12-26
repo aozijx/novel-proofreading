@@ -123,9 +123,9 @@ document.addEventListener("click", (event) => {
   const actionNode = event.target.closest("[data-action]");
   if (!actionNode) return;
   const action = actionNode.dataset.action;
-  if (action === "toggle-toc") togglePanel("toc-open");
-  if (action === "toggle-issues") togglePanel("issues-open");
-  if (action === "toggle-settings") toggleSettings();
+  if (action === "toggle-toc") togglePanel("toc-open", actionNode);
+  if (action === "toggle-issues") togglePanel("issues-open", actionNode);
+  if (action === "toggle-settings") toggleSettings(undefined, actionNode);
   if (action === "close-settings") closeSettings();
   if (action === "toggle-focus") toggleFocus();
   if (action === "reset-settings") resetSettings();

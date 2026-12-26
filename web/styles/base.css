@@ -260,24 +260,7 @@ app-header {
   margin-inline-end: 0;
 }
 
-.mode-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2.5rem;
-  padding-inline: var(--space-4);
-  color: var(--ink-soft);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-small);
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.mode-link:hover {
-  color: var(--ink);
-  border-color: var(--accent-line);
-  background: var(--surface-hover);
-}
+/* .mode-link（阅读 / 审阅切换按钮）与工具栏按钮同规格，定义在 styles/toolbar.css */
 
 .book-cover-button,
 .reader-cover {

@@ -95,16 +95,31 @@ export function resetSettings() {
   announce("已恢复默认阅读设置。");
 }
 
-export function toggleSettings(force) {
+let settingsTrigger = null;
+let panelTrigger = null;
+
+export function toggleSettings(force, trigger = null) {
   const panel = dom.settingsPanel;
   if (!panel) return;
   const open = force ?? !panel.classList.contains("open");
+  if (open) settingsTrigger = trigger || document.activeElement;
   panel.classList.toggle("open", open);
   panel.setAttribute("aria-hidden", String(!open));
+  dom.workspace.classList.toggle("settings-open", open);
   for (const button of document.querySelectorAll('[data-action="toggle-settings"]')) {
     button.setAttribute("aria-expanded", String(open));
   }
-  if (open) syncSettingsControls();
+  if (open) {
+    syncSettingsControls();
+    // 面板打开后焦点进面板（下一帧等可见性生效）；关闭后回到触发按钮（无障碍：键盘不丢位置）
+    requestAnimationFrame(() => {
+      if (panel.classList.contains("open")) panel.querySelector("select, input, button")?.focus({ preventScroll: true });
+    });
+  } else {
+    const target = settingsTrigger;
+    settingsTrigger = null;
+    if (target && document.contains(target)) target.focus({ preventScroll: true });
+  }
 }
 
 function syncFocusButtons(active) {
@@ -138,16 +153,28 @@ export function closeSettings() {
 }
 
 export function closePanels() {
+  const wasOpen = dom.workspace.classList.contains("toc-open") || dom.workspace.classList.contains("issues-open");
   dom.workspace.classList.remove("toc-open", "issues-open");
   syncPanels();
+  if (wasOpen) {
+    const target = panelTrigger;
+    panelTrigger = null;
+    if (target && document.contains(target)) target.focus({ preventScroll: true });
+  }
+  closeSettings();
 }
 
-export function togglePanel(name) {
+export function togglePanel(name, trigger = null) {
   const other = name === "toc-open" ? "issues-open" : "toc-open";
   const opening = !dom.workspace.classList.contains(name);
   dom.workspace.classList.remove(other);
   dom.workspace.classList.toggle(name);
-  if (opening) setFocus(false, true);
+  if (opening) {
+    panelTrigger = trigger || document.activeElement;
+    setFocus(false, true);
+  } else {
+    panelTrigger = null;
+  }
   syncPanels();
 }
 
@@ -169,4 +196,13 @@ document.addEventListener("input", (event) => {
   const input = event.target.closest?.("[data-setting]");
   if (!input) return;
   updateSetting(input.dataset.setting, input.value);
+});
+
+// 点击面板外任意处收起排版面板（不抢焦点：焦点由 closeSettings 交回触发按钮）
+document.addEventListener("pointerdown", (event) => {
+  if (!dom.settingsPanel?.classList.contains("open")) return;
+  const target = event.target;
+  if (dom.settingsPanel.contains(target)) return;
+  if (target.closest?.('[data-action="toggle-settings"]')) return;
+  closeSettings();
 });
