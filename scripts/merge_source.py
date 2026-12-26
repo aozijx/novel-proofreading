@@ -1,11 +1,6 @@
 #!/usr/bin/env python3
 """把某一来源目录下的逐章 txt 按目录顺序合并成一份全文，供对照与 diff。
 
-用法：
-    python3 scripts/merge_source.py 穷鬼的上下两千年/reference/qidian
-    python3 scripts/merge_source.py 穷鬼的上下两千年/reference/qidian -o /tmp/qd.txt
-    python3 scripts/merge_source.py 某书/reference/qidian --all        # 含非免费章
-
 顺序一律取该目录 `index.csv` 的「序号」列，不按文件名排序：逐章文件名前缀与
 章名里的中文数字本来就存在错位（如 109_第一百零六章…），按字典序拼会把章拼乱。
 没有 `index.csv` 时退回文件名顺序。

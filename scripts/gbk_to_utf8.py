@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """把 GBK/GB18030 的 txt 转成 UTF-8 副本，并在转换后核对字数。
 
-用法：
-    python3 scripts/gbk_to_utf8.py 原文件.txt                  # 生成 原文件_utf8.txt
-    python3 scripts/gbk_to_utf8.py 原文件.txt -o 指定输出.txt
-
 规矩（见根 README）：
 - 只读原文件，绝不覆盖；输出落在新文件上，核对无误后再决定要不要替换。
 - 转换后必须字数一致：汉字数、总字符数、行数三项都对齐才算过；对不上就非零退出，别往仓库里放。
@@ -59,7 +55,7 @@ def main():
     if not ok:
         print("字数对不上，转换有问题，勿入库", file=sys.stderr)
         return 1
-    print("三项一致，可入库（入库前记得跑 scripts/自检.py）")
+    print("三项一致，可入库（入库前记得跑 python3 engine/cli.py check all --out dist）")
     return 0
 
 

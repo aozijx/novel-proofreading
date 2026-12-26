@@ -2,7 +2,6 @@
 """校验三表（chapters / events / review_decisions）自身的一致性。
 
 只管 CSV，不看构建产物：表能过这里，cli.py build 才有意义。
-    python3 engine/cli.py check tables
 """
 from __future__ import annotations
 

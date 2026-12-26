@@ -1,0 +1,191 @@
+# 命令行：`engine/cli.py`
+
+所有动仓库内数据的命令都从 `engine/cli.py` 进。`scripts/` 下的外部脚本另见 [scripts.md](scripts.md)。
+
+```bash
+python3 engine/cli.py <命令> [...参数]
+python3 engine/cli.py <命令> --help      # 单个命令的 argparse 帮助
+```
+
+## 通用约定
+
+**参数分四类，各命令一致：**
+
+| 类别 | 形式 | 例 |
+|---|---|---|
+| 书目 | 位置参数 `book`，留空＝全部（仅 `build` / `event regen` 允许留空） | `build 夜明珠`、`build` |
+| 输出文件 | `-o, --out` | `review 夜明珠 -o report.csv` |
+| 写盘 | `--apply`（不给就只打印） | `scan … --apply` |
+| 条数上限 | `--limit N` | `trim 夜明珠 --limit 20` |
+| 外部输入路径 | `--path` | `scan 夜明珠 --path <ocr目录>`、`check hygiene --path <目录>` |
+
+- 书目既认目录名（`夜明珠`）也认 slug（`ye-ming-zhu`），由 `lib/paths.resolve_book()` 解析。
+- **退出码统一**：`0` 通过，`1` 有失败项，`2` 用法错误。
+- **默认值不在命令中硬编码**，统一集中于 `engine/config.py`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
+
+```bash
+PROOF_CONFIG=/tmp/proof.json python3 engine/cli.py scan 夜明珠 --path <ocr目录>
+# /tmp/proof.json: {"scan": {"min_ratio": 0.8}, "display": {"limit": 30}}
+```
+
+覆盖按层深合并，只写要改的几项；键名同 `config.DEFAULTS`。
+
+## 命令总表
+
+| 命令 | 干什么 | 读 | 写 |
+|---|---|---|---|
+| `build [书]` | 构建完整站点 | 正文 + 三表 + `book.json` + `web/` | 默认 `dist/`（静态文件 + `data/`），每次先清空 |
+| `check pre` | 构建前检查＝三表 + 编码换行 | `ledger/`、`review/`、全仓库文本 | 无 |
+| `check all` | 构建后检查＝三表 + 编码换行 + 产物 + 前端 + 不变量 | 上述 + `dist/data/` | 无 |
+| `check tables` | 只查三表 | `ledger/`、`review/` | 无 |
+| `check products [书]` | 只查产物与前端 | `dist/data/`、`book.json` | 无 |
+| `check invariants` | 只查产物不变量 | `dist/data/` | 无 |
+| `check hygiene` | 只查编码与换行 | 全仓库文本 | `--fix-eol` 时改换行 |
+| `page` | 导出单页 HTML | `web/`、`dist/data/` | `dist/reviewer.html` |
+| `locate 书 事件` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
+| `review 书` | 句级复核 | 三表 + 正文 | `-o` 时写 CSV |
+| `scan 书 --path 路径` | 与 OCR 对照 | `events.csv` + OCR 文本 | `--apply` 时写 `events.csv` |
+| `trim 书` | 收敛核对 | `events.csv` | `--apply` 时写 `events.csv` |
+| `event id/add/regen` | 铸 ID / 加事件 / 重铸 | 三表 | `--apply` 时写三表 |
+
+## `build`
+
+```bash
+python3 engine/cli.py build                # 构建全部（扫 */book.json）
+python3 engine/cli.py build 夜明珠          # 只构建一本，目录名或 slug 都行
+python3 engine/cli.py build --only-with-events
+python3 engine/cli.py build --out public   # 输出完整站点到 public/，可直接发布 Pages
+```
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `book` | 空＝全部 | 书目目录名（`夜明珠`）或 slug（`ye-ming-zhu`） |
+| `-o, --out <目录>` | `config.paths.out`（`dist`） | 输出根目录（相对仓库根）。构建开始时整个清空，再把 `web/` 静态文件和 `data/` 放进去 |
+| `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台不展示这些章节，穷鬼一书可节省约 3.8 MB |
+
+构建流程：清空输出根 → 复制 `web/` 静态源码 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 生成 `<out>/data/books.json`。输出根只放构建产物，无需清单，每次清空即可保证纯净；中途失败会留下半成品，重新执行即可。只构建一本时，其余在册书目的旧产物保持不变。
+
+用 `--out` 换输出目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`、`check invariants --out public`（`invariants --build` 会把 `--out` 传给构建）。
+
+## `check`
+
+```bash
+python3 engine/cli.py check pre        # 构建前：tables + hygiene
+python3 engine/cli.py check all        # 构建后：tables + hygiene + products + invariants
+python3 engine/cli.py check tables     # 单独执行某一项
+python3 engine/cli.py check products 夜明珠
+python3 engine/cli.py check invariants --build
+python3 engine/cli.py check hygiene --path 夜明珠 --fix-eol
+```
+
+| 参数 | 命令 | 默认 | 说明 |
+|---|---|---|---|
+| `book` | `products` | 空＝全部 | 只查一本 |
+| `-o, --out <目录>` | `products` / `invariants` | `config.paths.out`（`dist`） | 校验哪个输出根下的产物 |
+| `--build` | `invariants` | 关 | 先重建再查 |
+| `--path <目录>` | `hygiene` | 仓库根 | 只查某个目录 |
+| `--fix-eol` | `hygiene` | 关 | 把 CRLF 直接改成 LF，改完仍要 `git diff` 复核 |
+| `--quiet` | `hygiene` | 关 | 只打印问题，不打印统计 |
+
+`pre` 与 `all` 里的子检查按顺序执行，任一失败整体返回 1，并打印失败环节名。`hygiene` 跳过的目录在 `config.hygiene.skip_dirs`。
+
+## `page`
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `-o, --out` | `config.paths.page`（`dist/reviewer.html`） | 输出路径（相对仓库根） |
+
+数据用 gzip + base85 内嵌，`file://` 直接打开就能用，不需要静态服务。
+
+## `locate`
+
+```bash
+python3 engine/cli.py locate 穷鬼的上下两千年 ev_671eaefd
+python3 engine/cli.py locate 夜明珠 ev_b1e83b1d --context 16
+```
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `book` | 必填 | 书目目录名或 slug |
+| `event_id` | 必填 | 如 `ev_b1e83b1d` |
+| `--context N` | `config.display.context`（10） | 区间左右各多显示几个字 |
+
+只读取标注章：段落位于其他章节时直接报错退出，不会进行全书检索。定位口径见 [../internals/locating.md](../internals/locating.md)。
+
+## `review`
+
+```bash
+python3 engine/cli.py review 穷鬼的上下两千年 -o dist/review-sentences.csv   # 对照起点逐章原文
+python3 engine/cli.py review 夜明珠 -o dist/review-sentences.csv            # 对照各事件的参照结论
+```
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `book` | 必填 | 书目目录名或 slug |
+| `-o, --out PATH` | 空＝只打印 | 另存一份复核表 |
+
+判定分三档：`与来源一致`、`来源同误（本条是有意订正）`、`来源无对照`。`来源无对照` 表示来源未覆盖该句（起点仅收免费章，夜明珠无起点来源），**不代表没有问题，而是必须人工查看的条目**。口径见 [../internals/locating.md](../internals/locating.md)。
+
+## `scan`
+
+```bash
+python3 engine/cli.py scan 夜明珠 --path <ocr 目录或文件> [-o out.csv] [--min-ratio 0.85] [--apply]
+```
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `book` | 必填 | 书目目录名或 slug |
+| `--path PATH` | 必填 | OCR 目录或单个 `.txt`（项目外素材） |
+| `-o, --out PATH` | 空 | 另存逐条判定明细 |
+| `--min-ratio F` | `config.scan.min_ratio`（0.85） | 判定「可比」的最低对齐率 |
+| `--source-id ID` | 按路径识别 | 写入 `reference_source`；识别顺序＝`book.json` 的 `reference_sources` 键 → `config.reference.source_hints` |
+| `--apply` | 关 | 写回 `events.csv`；不加只打印 |
+| `--min-ratio-fill F` | `config.scan.min_ratio_fill`（0.95） | 回填所需的最低对齐率（比判定更严） |
+| `--only-missing` | 关 | 只补还没有参照的事件，已有结论不动 |
+
+## `trim`
+
+| 参数 | 默认 | 说明 |
+|---|---|---|
+| `book` | 必填 | 书目目录名或 slug |
+| `--apply` | 关 | 按报告建议写回；不加只报告 |
+| `--limit N` | `config.display.limit`（8） | 报告里最多打印几条 |
+
+默认只出报告，`--apply` 才写回；它不碰定位、分类，所以构建与校验的口径不受影响。报告里剩下的多是「的／地／得」单字条目——这类按口径就只标一个字，人工判定保持原样，不算待办。
+
+## `event`
+
+```bash
+python3 engine/cli.py event id 夜明珠 --chapter ch012 --pid ch012-p003 --span 10:12 --before 良久 --after 好久
+python3 engine/cli.py event add 夜明珠 --json '{...}' --apply
+python3 engine/cli.py event regen 夜明珠            # 干跑，只报 ID 变化数
+python3 engine/cli.py event regen 夜明珠 --apply    # 两边相等才落盘
+```
+
+| 子命令 | 参数 | 说明 |
+|---|---|---|
+| `id` | `book`、`--chapter`、`--pid`、`--span 开始:结束`（半开区间，如 `12:14`，只认冒号）、`--before`、`--after`、`--subcategory` | 按内容铸 ID，只打印 |
+| `add` | `book`、`--json`（必填，事件各列）、`--status`（默认 `approved`）、`--apply` | 追加一条事件 + 对应决策 |
+| `regen` | `book`（留空＝全部）、`--apply` | 整表重铸 ID；默认干跑 |
+
+`event` 是事件 ID 的唯一铸造入口，规则见 [../reference/data-model.md](../reference/data-model.md) 的「ID 铸造规则」。`regen` 默认干跑，只打印「ID 变化 N 条 / 去重后 M 个」，确认两者相等后再加 `--apply`；它同时改写 `events.csv` 与 `review_decisions.csv`，操作幂等。
+
+## 典型流程
+
+```bash
+# 改一条事件（描述、依据、决策）之后
+python3 engine/cli.py check pre                 # 表自洽吗
+python3 engine/cli.py build 夜明珠               # 重建分片
+python3 engine/cli.py check all                 # 产物、前端、不变量一遍过
+python3 engine/cli.py page                      # 需要单文件时再导
+
+# 修改语法或定位相关逻辑后
+python3 engine/cli.py trim 夜明珠 --limit 20     # 检查是否存在被词切断的区间
+python3 engine/cli.py locate 夜明珠 ev_b1e83b1d --context 16
+```
+
+改分类、改正文、核对表入账、重铸 ID 的完整顺序见 [workflow.md](workflow.md)。
+
+## 与 `scripts/` 的分界
+
+**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `engine/`。** 抓起点、GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本都在 `scripts/`；构建、校验、定位、复核、对照、单页导出都在 `engine/`。工程层目录与命名约定见 [../../engine/README.md](../../engine/README.md)。

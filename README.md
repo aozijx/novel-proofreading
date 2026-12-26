@@ -20,7 +20,7 @@
 ```
 小说校对/
 ├── README.md             # 本文件：仓库约定
-├── docs/                 # data-model.md、pipeline.md、frontend-contract.md
+├── docs/                 # 文档：guide/（操作）、reference/（参考）、internals/（实现），地图见 docs/README.md
 ├── engine/               # 工程层：cli.py 入口 + config.py 默认值
 │                         #   lib/（共享库）、build/（构建与单页）
 │                         #   check/（校验）、ops/（定位、复核、对照）、schemas/
@@ -96,11 +96,11 @@ python3 engine/cli.py check hygiene              # 查全仓库：CRLF、BOM、�
 python3 engine/cli.py check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要 git diff 复核
 ```
 
-另外四个小工具按需用：`scripts/fetch_qidian.py`（重抓起点免费章，正文不入库）、`scripts/gbk_to_utf8.py`（GBK 文本转 UTF-8）、`scripts/merge_source.py`（逐章 txt 拼全文）、`scripts/export_crlf.py`（给阅读器导出副本，副本不入库）。都带 `--help`。
+另外四个小工具按需用：`scripts/fetch_qidian.py`（重抓起点免费章，正文不入库）、`scripts/gbk_to_utf8.py`（GBK 文本转 UTF-8）、`scripts/merge_source.py`（逐章 txt 拼全文）、`scripts/export_crlf.py`（给阅读器导出副本，副本不入库）。参数与示例见 `docs/guide/scripts.md`。
 
 ## 数据与产物
 
-一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/data-model.md`。
+一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/reference/data-model.md`。
 
 ```bash
 python3 engine/cli.py check pre      # 构建前：三表自身 + 编码换行
@@ -110,7 +110,7 @@ python3 engine/cli.py check all      # 构建后：三表 + 产物 + 前端 + �
 python3 engine/cli.py check all --out public  # 检查指定输出目录
 ```
 
-各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `engine/README.md`。
+各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。
 
 `web/` 是站点源码（HTML/CSS/JS），不再放构建数据。构建产物默认写 `dist/`：每次构建**先整个清空输出目录**，再把 `web/` 复制过去、生成 `dist/data/`，所以 `dist/` 永远只含本次构建结果，可直接作为静态站点根发布（如 GitHub Pages）。`--out <目录>` 可改输出根（相对仓库根，默认 `config.paths.out=dist`），检查命令带同一个 `--out`。
 
@@ -144,7 +144,7 @@ brotli_types application/json text/css application/javascript text/plain image/s
 
 改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。网页上点不改任何数据。
 
-三份说明按需查：`docs/data-model.md`（表结构）、`docs/pipeline.md`（构建步骤、统计口径、加类型／加列／加书、常见报错）、`docs/frontend-contract.md`（产物字段、缓存与路由）。
+文档分层组织，先看 `docs/README.md` 文档地图：`guide/`（命令、脚本、流程、排错）、`reference/`（表结构、CSV 约定、产物契约、前端）、`internals/`（构建管线、定位口径、扩展指南）。
 
 ## 说明
 

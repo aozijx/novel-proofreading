@@ -1,9 +1,5 @@
 """按标注章取正文：只用事件自带的 chapter_id 和 paragraph_id 定位，不在全书里搜。
 
-用法：
-    python3 engine/cli.py locate 穷鬼的上下两千年 ev_c196874b
-    python3 engine/cli.py locate 夜明珠 ev_421a2a78 --context 12
-
 三级顺序固定为 章 → 段 → 区间：
     1. chapter_id 决定读哪一章（章节表里的标题、行号一并给出），不匹配就停；
     2. paragraph_id 必须在**这一章**里存在，指向别章直接报错，不跨章找；

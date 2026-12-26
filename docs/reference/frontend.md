@@ -1,0 +1,50 @@
+# 前端：结构与页面口径
+
+`web/` 是纯静态站源码，只读 JSON，不写任何文件。产物结构见 [artifacts.md](artifacts.md)。
+
+## 模块结构
+
+前端按「页面入口 + HTML 自定义元素 + 共享模块」组织：
+
+| 目录 | 内容 |
+|---|---|
+| 入口 | `index.html`（审阅）与 `reader/index.html`（阅读）各一个入口 |
+| `components/navigation/` | 导航模板 `nav.html`、元素实现与样式 `nav.js` / `nav.css`；页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素 |
+| `components/sensitive-gate/` | 敏感确认弹窗 |
+| `components/` | 共享展示组件：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）；`app-header`（两页页头，阅读模式下把阅读工具条渲染到书头右侧） |
+| `shared/` | 基础能力：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.js`（逐字 diff）、`theme.js`（主题）、`templates.js`（组件模板加载） |
+| `core/` | 数据与通用业务能力：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询） |
+| `review/` | 审阅侧：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.js`、`shared.js`、`api.js` |
+| `reader/` | 阅读侧：`app.js`（只启动）、`controller.js`（路由加载、交互与页头标题随滚动切换）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`（阅读侧栏、排版设置与专注模式） |
+| `styles/` | `tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`toolbar.css`（共享工具栏：页头阅读工具条、排版设置下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏、纠错栏与排版设置视图） |
+
+## 页面展示口径
+
+页面只留读者要判断的信息，内部标识不进版面：
+
+- 不显示 `ev_…` 编号、`ch_…-pNNN` 段落号、`span [start, end)`、`occurrence`、CSV 行号、`data_version`；偏移与行号放在对应元素的 `title` 提示里，需要核对时悬停可查
+- 零值统计不显示（`校对事件` 除外）；列表每条事件均显示审阅状态徽章（含「已通过」）
+- `before` 与 `after` 均为空的整段或全书级事件，列表与「修改前后」改用说明文字，不显示两个「（空）」
+- 只有一侧为空时（保留、补入），只显示有内容的一侧，不补「（空）」占位
+- `保留`、`敏感保留` 已由审阅状态与敏感面板表达，不再作为标签重复展示
+- 分类标题只在一处出现：小字是主分类，大标题是二级分类
+
+### 阅读页页头与工具栏
+
+- 阅读工具条（目录 / 本章纠错 / 排版 / 专注）由 `app-header` 在 `mode="reader"` 下渲染到页头 `.header-actions` 内，位于书头（`.book-heading`）右侧；宽屏只显示「排版」「专注」，≤70rem 才出现「目录」「本章纠错」两个抽屉入口。工具条常驻页头，不再随正文滚动，专注模式下也始终可见。
+- 右侧栏 `#issues-panel` 有两个互斥视图：默认 `#issues-view`（随章校记），点击「排版」后切换为 `#reader-settings`（排版设置），`workspace.settings-open` 标记当前态；窄屏下排版设置随纠错抽屉一起滑出。关闭或再点「排版」回到随章校记，焦点回到触发按钮。
+- 专注模式（`workspace.focus-mode`）下呼出目录、本章纠错或排版设置时**不退出专注**，只展开当前那一栏（`focus-mode.toc-open` 只给左栏宽度，`focus-mode.issues-open` / `focus-mode.settings-open` 只给右栏宽度，另一栏保持收起）；关闭后回到两侧栏全收起的专注状态。
+- 排版设置项：字号、字体（宋体 / 楷体 / 仿宋 / 黑体 / 雅黑 / 幼圆 / 等线 / 系统）、字重、行高、字间距、段间距、每行字数（`readingWidth`，写入 `--reader-measure`，28–56 字）、对齐方式（两端对齐 / 左对齐，写入 `--reader-text-align`）、阅读配色预设（跟随主题 / 纸白 / 羊皮 / 护眼 / 夜间，实质是写入 `color` 与 `backgroundColor`，并联动 `--reader-mark-*` / `--reader-sensitive-*` 高亮配色）、自定义文字/背景颜色、恢复默认。全部保存在 `localStorage` 的 `proofread:reader-settings`。
+- 滚动 `#reader-main`：章头（`.reader-chapter-header`）滚出视口后 `workspace.chapter-in-header` 置位，页头书名换为当前章节标题、作者行换为卷名；滚回章头恢复书名与「作者 · 数据版本」。两页均不再展示重复的 `#chapter-meta`。
+
+## 缓存与路由
+
+- 前端先取 `data/books.json`，用 `book.data_version` 请求 `index.json`，再用 `index.data_version` 作后续所有分片请求的 `?v=` 标签；构建后版本变化，浏览器自动失效旧分片。`volumes/` 与 `texts/` 两类分片都用同一个 `?v=` 标签。
+- **按需取分片**：审阅页只请求事件分片（`volumes/…`）；展开正文上下文时才按需请求对应章的 `texts/…`（仅 `located` 事件且 `text_file` 存在时，失败不阻塞事件区）。阅读页并行请求 `file` 与 `text_file`，合并为 `{chapter, paragraphs, events}`。
+- **自动更新**：书目入口 `data/books.json` 用 `no-store` 取，不受缓存影响；页面每 60 秒（切回标签页、窗口重新聚焦时也各查一次）取一次它，比对 `data_version`；书名旁的封面图（无封面时为书名首字占位）可点，随时手动触发一次检查，不必等轮询。变化后清除内存分片缓存并原地重载当前路由，不停留在旧数据上：章节、事件与滚动位置均保持不变。自动轮询与聚焦检查不播报，避免干扰读屏；仅手动点击封面触发时播报「校对数据已更新到最新构建，共 N 条事件」，不覆盖路由自身的播报。封面缺失或图片加载失败（`onerror`）的书目统一使用同一占位：书名首字，由构建按书名自动生成（`books[].cover_text`），前端不硬编码；图片 `alt` 仅写「封面」，不带书名。上述两种情况下按钮均可正常点击，手动入口不会消失。若原事件在新的构建中已被删除，则跳转至其所属章节。
+- 路由：`#/book/<slug>/chapter/<chapter_id>/event/<event_id>`；未分章事件走 `#/book/<slug>/unassigned`（带事件时为 `#/book/<slug>/unassigned/event/<event_id>`）。
+- 敏感事件：带 `compliance` 时默认折叠原文、上下文与合规说明，列表只显示占位文案。
+
+## 前端只读，决策回写在表里
+
+审阅台不提供写接口：改决策要改 `review/review_decisions.csv`，重跑 `python3 engine/cli.py build`。若需在网页中点击按钮修改状态，需要另行增加本地写服务或导出后合并，当前未实现。

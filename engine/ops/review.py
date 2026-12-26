@@ -5,10 +5,6 @@
 
 判定以台账的 reference_status 为准：那是人对照来源写下的结论，
 这里只把它翻成一句话，不再用字符串替换拼「改前句」去猜。
-
-用法：
-    python3 engine/cli.py review 穷鬼的上下两千年                 # 直接看
-    python3 engine/cli.py review 夜明珠 -o /tmp/review.csv          # 要存盘才给 -o
 """
 
 from __future__ import annotations

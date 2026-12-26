@@ -2,24 +2,7 @@
 
 仓库里不再保存这批正文（176 章、1.5 MB）：只留目录索引与抓取说明，需要原文时现场重抓。
 
-**书的信息只写在 `book.json` 里**，不散落在命令行和本文件：
-
-    "qidian": {
-      "book_id": 1010696881,          # 必填：起点书号，也可以写整条链接
-      "source_dir": "reference/qidian", # 落盘目录，相对书目录；默认 reference/qidian
-      "free_only": true,              # 默认 true：只抓 sS=1 的免费章
-      "delay": 1.2                    # 每章间隔秒数
-    }
-
-用法（按书抓，读 `book.json`）：
-
-    python3 scripts/fetch_qidian.py 穷鬼的上下两千年
-    python3 scripts/fetch_qidian.py qiong-gui --limit 3     # 也可用 slug
-    python3 scripts/fetch_qidian.py --all-books            # 所有配了 qidian 的书
-
-临时抓某本没进配置的书（书号或链接都行）：
-
-    python3 scripts/fetch_qidian.py 1010696881 /tmp/qd --limit 3
+**书的信息只写在 `book.json` 的 `qidian` 块里**，不散落在命令行和本文件。
 
 落盘格式（与 2026-12-19 那批逐字节一致）：
     <序号:03d>_<章名>.txt   首行章名，空一行，之后每段一行、段首两个全角空格
@@ -240,10 +223,6 @@ def main() -> None:
     crawl(book_id_of(qidian["book_id"]), directory / qidian.get("source_dir", "reference/qidian"),
           free_only=not args.all and qidian.get("free_only", True),
           limit=args.limit, delay=delay, skip_existing=args.skip_existing)
-
-
-if __name__ == "__main__":
-    main()
 
 
 if __name__ == "__main__":

@@ -1,10 +1,6 @@
 #!/usr/bin/env python3
 """给阅读器导出 CRLF 副本（legado、多看、Kindle 常见需求），源文件不动。
 
-用法：
-    python3 scripts/export_crlf.py 穷鬼的上下两千年/《穷鬼的上下两千年》非玩家角色.txt
-    # 生成 …非玩家角色_CRLF.txt
-
 规矩：仓库里的源文件永远 LF；CRLF 只存在于导出副本里，副本名带 _CRLF 后缀，且不入库（.gitignore）。
 """
 import argparse

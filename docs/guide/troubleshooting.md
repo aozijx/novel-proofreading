@@ -1,0 +1,40 @@
+# 常见报错与处理
+
+## 构建与校验
+
+| 报错 | 原因 | 处理 |
+|---|---|---|
+| `chapters.csv N 行，正文解析出 M 章` | 正文增删了章节，表未同步 | 补表或恢复正文 |
+| `content_hash 与正文不一致` | 正文被修改，`chapters.csv` 未更新 | 按 [workflow.md](workflow.md) 第 3 节重算该章 `content_hash` 并写回表 |
+| `缺列：[...]` | 表头被修改 | 补回该列（`engine/lib/const.py` 的 `REQUIRED_FIELDS`） |
+| `有 N 条决策找不到事件` | 删除事件时未删除对应决策 | 删除对应决策行 |
+| `某事件没有对应决策` | 新增事件时未创建决策 | 补充 `pending` 决策 |
+| `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `engine/cli.py locate` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
+| `未配置的参照来源` | `reference_source` 未登记 | 在 `book.json` 的 `reference_sources` 中添加 |
+| `构建工具已变，需要重建` | `engine/` 代码或 schema 已修改，产物仍是旧版 | 重新执行 `build` |
+| `index.json 超过体积预算` / `封面缩略图超过预算` | 产物异常膨胀 | `check invariants` 会指出具体文件，检查是否多写了正文或缩略图未缩放 |
+| 构建中途失败，输出目录仅剩部分文件 | 构建开始时已清空输出根，中途异常留下半成品 | 按报错修复后重新执行 `build`；`dist/` 不入库，不会丢失历史数据 |
+
+## 事件 ID 与重铸
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 修改 `subcategory` 后 `check tables` 报 ID 相关错误 / 决策对不上 | `subcategory` 参与 `event_id` 哈希，ID 已变化但未重铸 | 先执行 `event regen <书>` 干跑确认，再执行 `--apply` |
+| `event regen` 报「有碰撞，先别写」 | 去重后条数少于总行数，存在两条 payload 完全相同 | 查找重复行（同章、同段、同改动），删除重复行或修改到可区分后再执行 regen |
+| regen 后多出若干「同子类」的 ID 变化 | 同 payload 的兄弟行 `dup_index` 前移 | 正常现象；确认两张表已同步即可 |
+| 修改 `description` 后 ID 未变化 | 描述不参与哈希 | 检查表中文字是否已写入；只有位置、改动文本、`subcategory` 会改变 ID |
+
+## 复核与对照
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `review` 报「起点原文不在仓库里。先跑…」 | 起点逐章 txt 未抓取（被 `.gitignore` 忽略） | 先执行 `python3 scripts/fetch_qidian.py <书>`，或将 `-o` 指向已有对照表 |
+| `review` 中大量「来源无对照」 | 来源未覆盖这些章节（起点仅收免费章；夜明珠无起点来源） | 此类条目供人工判断，不属于错误；结论写入 `review_decisions.note` |
+| `locate` 报「章节表里没有 ch_…」/「段落不在标注章」 | 事件标注的章节或段落与当前正文不一致 | 用 `locate` 核对章号，修改事件表的 `chapter_id` / `paragraph_id` |
+
+## 仓库卫生
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `check hygiene` 报 CRLF / BOM / 非 UTF-8 | 编辑器保存为 CRLF 或带 BOM | 用 `check hygiene --fix-eol` 修正换行；BOM 问题按根 README「编码与换行」处理（`*.csv` 必须带 BOM，其余不得带） |
+| 文本文件中混入 `\r` | 外部脚本或 Windows 工具写出 | 同上；脚本写出统一使用 `newline="\n"` |

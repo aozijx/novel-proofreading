@@ -1,11 +1,6 @@
 #!/usr/bin/env python3
 """仓库自检：换行（CRLF）与编码（UTF-8、BOM）。
 
-用法：
-    python3 engine/cli.py check hygiene                  # 查全仓库
-    python3 engine/cli.py check hygiene --path 某目录     # 只查某个目录
-    python3 engine/cli.py check hygiene --fix-eol        # 顺手把 CRLF 改成 LF（改完仍以 git diff 复核）
-
 规则（与根 README「换行与编码」一致）：
     *.txt / *.csv / *.md / *.json / *.py   一律 LF，不许出现 \\r
     *.txt / *.md / *.json / *.py           一律 UTF-8 无 BOM

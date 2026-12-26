@@ -11,14 +11,7 @@ ID 规则（确定性，只有一条）：
 所以：位置和改动不变 → ID 不变；描述改字 → ID 不变；只有增删同 payload 的兄弟行
 才可能让后面那条的 dup_index 挪位。
 
-用法：
-    python3 engine/cli.py event id 夜明珠 --pid ch_be87d227-p003 --span 12:14 \
-        --before 好象 --after 好像 --subcategory homophone
-    python3 engine/cli.py event add 夜明珠 --json '{"paragraph_id": ..., ...}'
-    python3 engine/cli.py event regen 夜明珠            # 干跑，只打印会怎么变
-    python3 engine/cli.py event regen 夜明珠 --apply    # 真正重写两张表
-
-注意：改前改后以连字符开头时（如 `--` → `——`），必须写成 `--before='--'` 的等号形式，
+改前改后以连字符开头时（如 `--` → `——`），要写成 `--before='--'` 的等号形式，
 否则 argparse 会把它当成选项截断；或者干脆用 `add --json` 传整行。
 """
 

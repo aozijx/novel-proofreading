@@ -1,8 +1,8 @@
 """集中配置：路径、默认阈值、显示条数、来源识别。
 
 默认值只写在这里，命令行的 `default=` 一律引用本文件，不在各命令里散落数字。
-临时改：`PROOF_CONFIG=/path/to/over.json python3 engine/cli.py ...`，
-JSON 的键与下面 `DEFAULTS` 同名（按层深合并），只写要改的那几项即可。
+临时改：用环境变量 `PROOF_CONFIG` 指向一份覆盖 JSON，键与下面 `DEFAULTS` 同名
+（按层深合并），只写要改的那几项即可。
 """
 from __future__ import annotations
 

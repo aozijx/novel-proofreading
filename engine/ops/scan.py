@@ -11,9 +11,6 @@
 - `matched`  扫描本此处与改后一致（出版本就是改后的写法）
 - `also_wrong` 扫描本此处与改前一致（出版本同错，说明是作者/原书用字）
 - `unavailable` 对不齐或改位落在 OCR 噪声段，不给结论
-
-用法：
-    python3 engine/cli.py scan 夜明珠 --path <ocr 目录或文件> [-o out.csv] [--min-ratio 0.85]
 """
 
 from __future__ import annotations

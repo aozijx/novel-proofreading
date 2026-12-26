@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 """校对仓库的统一入口：构建、校验、单页导出、以及几个面向人的操作命令。
 
-    python3 engine/cli.py build 夜明珠
-    python3 engine/cli.py check pre            # 构建前：三表 + 仓库编码/换行
-    python3 engine/cli.py check all            # 构建后：表 + 产物 + 前端 + 不变量
-    python3 engine/cli.py page                 # 打一份自包含 HTML
-
-各子命令的参数见 `engine/README.md`，或直接 `python3 engine/cli.py <命令> --help`。
+各子命令的参数与退出码由 argparse 帮助给出（`python3 engine/cli.py <命令> --help`）。
 这里只做分派，不放业务逻辑：能单独 `python3 -m engine.xxx` 跑的，也能从这里进。
 """
 from __future__ import annotations
@@ -102,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         print("用法：python3 engine/cli.py <命令> [...参数]\n")
         for name, text in COMMANDS.items():
             print(f"  {name:<8}{text}")
-        print("\n细节见 engine/README.md。")
+        print()
         return 0 if args else 2
     name, rest = args[0], args[1:]
     if name not in COMMANDS:

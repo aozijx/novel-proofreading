@@ -11,10 +11,6 @@
 构建产物不需要人读，少一成体积比看得懂重要。字母表刻意避开了尖括号、`&`、引号、反引号、反斜杠、斜杠
 这几个在 HTML/JS 里有歧义的字符，于是塞进 <script> 里不用转义，也不会撞出 `</script`。
 压完再截断补齐的零字节，靠 data-length 记真实长度。
-
-用法：
-    python3 engine/cli.py page                 # 写到 dist/reviewer.html
-    python3 engine/cli.py page -o dist/x.html  # 换个输出位置
 """
 
 from __future__ import annotations

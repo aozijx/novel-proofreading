@@ -4,10 +4,6 @@
 真按它改写就会把「有种的」变成「有懂得」。所以这里只做一件事——
 找出区间落在词中间、读起来断成半截的条目，连同整句一起打出来；
 改哪几个字由人（或复核时的模型）看句子定，写完用 `--apply` 落盘。
-
-用法：
-    python3 engine/cli.py trim 穷鬼的上下两千年            # 只报告，不写
-    python3 engine/cli.py trim 穷鬼的上下两千年 --apply    # 按报告里的建议写回
 """
 
 from __future__ import annotations

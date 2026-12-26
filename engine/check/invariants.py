@@ -3,9 +3,6 @@
 
 跑完 cli.py build 之后用它兜底——不比对某一版的具体数字（那会天天要改），
 只检查产物必须成立的关系。定位、收窄、删字这些逻辑一改，这里立刻能报警。
-
-    python3 engine/cli.py check invariants            # 检查 dist/data 现状
-    python3 engine/cli.py check invariants --build    # 先重建再检查
 """
 from __future__ import annotations
 
