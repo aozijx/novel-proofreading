@@ -168,6 +168,10 @@ function isCurrentReviewRequest(requestId: number): boolean {
   return requests.isCurrent(requestId);
 }
 
+function reviewRequestSignal(requestId: number): AbortSignal | null {
+  return requests.signal(requestId);
+}
+
 export {
   state,
   dom,
@@ -182,6 +186,7 @@ export {
   hideReviewSensitive,
   beginReviewRequest,
   isCurrentReviewRequest,
+  reviewRequestSignal,
   basisLabel,
   REVIEW_LABELS,
   EXECUTION_LABELS,

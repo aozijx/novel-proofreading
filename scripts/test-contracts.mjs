@@ -352,14 +352,22 @@ test("阅读配置结构检查：缺失或类型错误会直接报出字段路�
   }), /defaults\.fontFamily/);
 });
 
-test("请求闸门：快速切章时旧请求晚到不能覆盖新页面", async () => {
+test("请求闸门：快速切章时旧请求晚到不能覆盖新页面，并中止旧信号", async () => {
   const gate = createRequestGate();
   let committed = "";
   const commit = (token, value) => {
     if (gate.isCurrent(token)) committed = value;
   };
   const first = gate.begin();
+  const firstSignal = gate.signal(first);
+  assert.ok(firstSignal instanceof AbortSignal);
+  assert.equal(firstSignal.aborted, false);
   const second = gate.begin();
+  assert.equal(firstSignal.aborted, true, "新请求开始时应中止上一轮信号");
+  assert.equal(gate.signal(first), null);
+  const secondSignal = gate.signal(second);
+  assert.ok(secondSignal instanceof AbortSignal);
+  assert.equal(secondSignal.aborted, false);
   assert.equal(gate.isCurrent(first), false);
   assert.equal(gate.isCurrent(second), true);
   await Promise.resolve();
@@ -491,5 +499,54 @@ test("分片缓存：超出容量淘汰最久未用条目", async () => {
     assert.equal(cache.has("/c"), true);
     await client.get("/a");
     assert.equal(calls.filter((path) => path === "/a").length, 1, "命中缓存的条目不应重复请求");
+  });
+});
+
+test("过期请求中止：AbortSignal 取消后不污染缓存，新请求重新发出", async () => {
+  const calls = [];
+  const abortError = () => Object.assign(new Error("aborted"), { name: "AbortError" });
+  await withFetch((path, options) => {
+    calls.push(path);
+    return new Promise((resolve, reject) => {
+      const signal = options?.signal;
+      if (signal?.aborted) {
+        reject(abortError());
+        return;
+      }
+      signal?.addEventListener("abort", () => reject(abortError()), { once: true });
+      if (path === "/fast") resolve({ ok: true, json: async () => ({ path }) });
+      // "/slow" 保持挂起，只能靠 signal 中止
+    });
+  }, async () => {
+    const cache = new Map();
+    const client = createDataClient(cache, 4);
+
+    const controller = new AbortController();
+    const slow = client.get("/slow", { signal: controller.signal });
+    assert.equal(cache.has("/slow"), true);
+    controller.abort();
+    await assert.rejects(slow, (error) => error.name === "AbortError");
+    assert.equal(cache.has("/slow"), false, "中止的请求应立即移出缓存");
+
+    // 新路由用新 signal 重新请求，不复用旧的中止 Promise
+    const nextController = new AbortController();
+    const slowAgain = client.get("/slow", { signal: nextController.signal });
+    assert.equal(cache.has("/slow"), true);
+    assert.equal(calls.filter((path) => path === "/slow").length, 2);
+    nextController.abort();
+    await assert.rejects(slowAgain, (error) => error.name === "AbortError");
+    assert.equal(cache.has("/slow"), false);
+
+    // 已中止的 signal 直接拒绝，不再发请求
+    const countBefore = calls.length;
+    await assert.rejects(client.get("/fast", { signal: nextController.signal }), (error) => error.name === "AbortError");
+    assert.equal(calls.length, countBefore);
+    assert.equal(cache.has("/fast"), false);
+
+    // 无 signal 的普通请求仍可正常命中缓存
+    const okController = new AbortController();
+    assert.deepEqual(await client.get("/fast", { signal: okController.signal }), { path: "/fast" });
+    assert.deepEqual(await client.get("/fast"), { path: "/fast" });
+    assert.equal(calls.filter((path) => path === "/fast").length, 1);
   });
 });

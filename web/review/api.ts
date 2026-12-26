@@ -5,6 +5,10 @@ import { parseRoute } from "../core/route.js";
 
 const client = createDataClient(state.cache);
 
-export const fetchJSON = (path: string): Promise<unknown> => client.get(path);
-export const fetchJSONFresh = (path: string): Promise<unknown> => client.fresh(path);
+export const fetchJSON = (path: string, signal?: AbortSignal): Promise<unknown> => (
+  signal ? client.get(path, { signal }) : client.get(path)
+);
+export const fetchJSONFresh = (path: string, signal?: AbortSignal): Promise<unknown> => (
+  signal ? client.fresh(path, { signal }) : client.fresh(path)
+);
 export { parseRoute };

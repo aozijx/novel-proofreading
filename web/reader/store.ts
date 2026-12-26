@@ -123,7 +123,10 @@ export function chapterHash(
   return makeChapterHash(slug || "", chapterId, eventId ?? null);
 }
 
-export const fetchJSON = (path: string, fresh = false): Promise<unknown> => (fresh ? client.fresh(path) : client.get(path));
+export const fetchJSON = (path: string, fresh = false, signal?: AbortSignal): Promise<unknown> => {
+  if (fresh) return signal ? client.fresh(path, { signal }) : client.fresh(path);
+  return signal ? client.get(path, { signal }) : client.get(path);
+};
 
 export function allChapters(): ChapterRef[] {
   return coreAllChapters(state.volumes);
@@ -192,6 +195,10 @@ function isCurrentReaderRequest(requestId: number): boolean {
   return requests.isCurrent(requestId);
 }
 
+function readerRequestSignal(requestId: number): AbortSignal | null {
+  return requests.signal(requestId);
+}
+
 export {
   applyReaderRoute,
   setReaderCatalog,
@@ -202,4 +209,5 @@ export {
   hideReaderSensitive,
   beginReaderRequest,
   isCurrentReaderRequest,
+  readerRequestSignal,
 };

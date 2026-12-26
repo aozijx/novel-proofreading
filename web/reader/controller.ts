@@ -16,6 +16,7 @@ import {
   hideReaderSensitive,
   beginReaderRequest,
   isCurrentReaderRequest,
+  readerRequestSignal,
 } from "./store.js";
 import { loadReaderRoute } from "./loader.js";
 import { categoryLabel } from "../core/event-model.js";
@@ -77,10 +78,11 @@ function renderError(error: unknown): void {
 
 async function loadRoute(): Promise<void> {
   const requestId = beginReaderRequest();
+  const signal = readerRequestSignal(requestId);
   setLoading(true);
   try {
     const payload = await loadReaderRoute({
-      request: fetchJSON,
+      request: (path, fresh) => fetchJSON(path, fresh, signal ?? undefined),
       existingBooks: state.books,
       currentBook: state.book,
       route: parseRoute(),

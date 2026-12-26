@@ -13,6 +13,7 @@ import {
   hideReviewSensitive,
   beginReviewRequest,
   isCurrentReviewRequest,
+  reviewRequestSignal,
 } from "./state.js";
 import { parseRoute, fetchJSON, fetchJSONFresh } from "./api.js";
 import { formatNumber } from "./shared.js";
@@ -31,14 +32,15 @@ import {
 
 async function loadRoute({ silent = false, full = false }: { silent?: boolean; full?: boolean } = {}): Promise<void> {
   const requestId = beginReviewRequest();
+  const signal = reviewRequestSignal(requestId);
   // 这一帧之前焦点是否在导航里：决定渲染完把焦点交给章节标题，别让键盘用户掉回 body
   const cameFromNav = Boolean(document.activeElement?.closest("#volume-list, #chapter-pager, #unassigned-link"));
   setLoading(true);
   try {
     const route = parseRoute();
     const payload = await loadReviewRoute({
-      request: fetchJSON,
-      freshRequest: fetchJSONFresh,
+      request: (path) => fetchJSON(path, signal ?? undefined),
+      freshRequest: (path) => fetchJSONFresh(path, signal ?? undefined),
       existingBooks: state.books,
       route,
     });

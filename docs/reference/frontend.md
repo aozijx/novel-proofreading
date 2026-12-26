@@ -30,6 +30,7 @@
   - **设置单一来源**：`shared/reader-config.json` 保存 `settingsKey`、`focusKey`、默认值、各设置项范围、字体栈、字重列表（`fontWeights`）与配色预设。TS 侧通过 `reader-config.ts` 导入并做结构检查；`reader-bootstrap.js` 由 Vite 插件在注入前拼接 `var __READER_CONFIG__ = …`，两处共用同一份数据，不再各维护一套默认值与范围。配置字段检查用 `Object.hasOwn()`。
   - **事件分类分组与不可变排序**：`core/event-model.ts` 的 `groupEventsByCategory()` 按主/二级分类分组，组与组内事件都保持原相对顺序，返回新数组、不改动传入列表。审阅与阅读的事件列表在超过一个分类时显示分类标题与条数，单分类保持平铺。排序统一用 ES2023 的 `toSorted()`（正文区间与边界排序），保留原始数组。
 - **Vite 管前端**：`vite.config.js` 以 `web/` 为根，两个 HTML 入口构建到 `dist/`，资源用相对 `base: "./"`，部署在任意子路径下都能加载。组件模板通过 `import ... from "./index.html?raw"` 内联进脚本，不依赖额外的静态 HTML 请求；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏（阅读设置脚本前置同一份 `reader-config.json`）。构建产物只含 `dist/index.html`、`dist/reader/index.html` 与 `dist/assets/`。
+- **详情懒加载评估**：审阅页首屏 JS 为 review 分块 18.36 kB + 共享 reference-view 分块 31.85 kB（gzip 7.35 + 11.36 kB）。详情专属模块（`detail/index.ts`、`detail/panels.ts`、`context-view` 共约 13.6 kB 源码，占 review 分块源码约三分之一）拆出后最多省约 2–3 kB gzip，但首屏默认选中事件就要渲染详情，拆出会多一次异步请求与渲染竞态；共享分块还承担页头、导航、校验等两页共用代码，不能随详情一起延迟。因此保持现有页面级 JS/CSS 拆包，后续详情模块明显增大再按构建数据重评。
 - **单页导出**：`python engine/cli.py page` 通过 `scripts/bundle_single_page.mjs` 调用 Vite，把审阅页入口打成单文件脚本再内联进 HTML；数据仍由 Python 以 gzip + base85 内嵌。
 - **Python 管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
 - **数据路径**：前端用相对路径请求 `data/books.json` 与分片（阅读页在 `reader/` 下用 `../data/...`），与子路径部署兼容；`books.json` 里的 `data_path` 为 `data/<slug>/index.json`。
@@ -58,7 +59,8 @@
 ## 缓存与路由
 
 - 前端先取 `data/books.json`，用 `book.data_version` 请求 `index.json`，再用 `index.data_version` 作后续所有分片请求的 `?v=` 标签；构建后版本变化，浏览器自动失效旧分片。`volumes/` 与 `texts/` 两类分片都用同一个 `?v=` 标签。
-- **按需取分片**：审阅页只请求事件分片（`volumes/…`）；展开正文上下文时才按需请求对应章的 `texts/…`（仅 `located` 事件且 `text_file` 存在时，失败不阻塞事件区）。阅读页并行请求 `file` 与 `text_file`，合并为 `{chapter, paragraphs, events}`。分片缓存为 LRU，默认容量 32（`createDataClient(cache, limit)`），长时间阅读不会无限保留已读章节；过期请求由 `core/request-gate.ts` 闸门拦截，晚到的旧响应不会提交。
+- **按需取分片**：审阅页只请求事件分片（`volumes/…`）；展开正文上下文时才按需请求对应章的 `texts/…`（仅 `located` 事件且 `text_file` 存在时，失败不阻塞事件区）。阅读页并行请求 `file` 与 `text_file`，合并为 `{chapter, paragraphs, events}`。分片缓存为 LRU，默认容量 32（`createDataClient(cache, limit)`），长时间阅读不会无限保留已读章节。
+- **请求竞态与中止**：`core/request-gate.ts` 每次 `begin()` 递增编号并新建 `AbortController`，同时中止上一轮尚未完成的信号；控制器只把当前 token 的 `signal` 绑进 `request` 函数，旧 token 晚到的响应或错误都不会提交。`data-client` 的 `get/fresh` 接受 `{ signal }`：带 signal 的在途请求被中止时立即移出缓存、调用方以 `AbortError` 结束，新路由不会复用已中止的 Promise；已缓存的成功结果不受旧 signal 中止影响。
 - **自动更新**：书目入口 `data/books.json` 用 `no-store` 取，不受缓存影响；页面每 60 秒（切回标签页、窗口重新聚焦时也各查一次）取一次它，比对 `data_version`；书名旁的封面图（无封面时为书名首字占位）可点，随时手动触发一次检查，不必等轮询。变化后清除内存分片缓存并原地重载当前路由，不停留在旧数据上：章节、事件与滚动位置均保持不变。自动轮询与聚焦检查不播报，避免干扰读屏；仅手动点击封面触发时播报「校对数据已更新到最新构建，共 N 条事件」，不覆盖路由自身的播报。封面缺失或图片加载失败（`onerror`）的书目统一使用同一占位：书名首字，由构建按书名自动生成（`books[].cover_text`），前端不硬编码；图片 `alt` 仅写「封面」，不带书名。上述两种情况下按钮均可正常点击，手动入口不会消失。若原事件在新的构建中已被删除，则跳转至其所属章节。
 - 路由：`#/book/<slug>/chapter/<chapter_id>/event/<event_id>`；未分章事件走 `#/book/<slug>/unassigned`（带事件时为 `#/book/<slug>/unassigned/event/<event_id>`）。
 - 敏感事件：带 `compliance` 时默认折叠原文、上下文与合规说明，列表只显示占位文案。
