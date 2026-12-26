@@ -64,8 +64,11 @@ export async function buildBook(bookDir: string, options: BuildBookOptions = {})
   markConflicts(events, addIssue);
   const stats = buildStats(events, chapters, volumes, issues);
 
+  const targetDir = join(dataRoot, book.slug);
   const tempDir = mkdtempSync(join(bookDir, ".data-build-"));
   let index: BookIndex | undefined;
+  let written = 0;
+  let removed = 0;
   try {
     const volumeRefs = await writeVolumes(tempDir, book, volumes, onlyWithEvents);
     index = writeIndex(tempDir, book, bookDir, dataVersion, volumeRefs, stats, unassigned);
@@ -77,18 +80,18 @@ export async function buildBook(bookDir: string, options: BuildBookOptions = {})
     if (errors.length > 0) {
       throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
     }
-    const targetDir = join(dataRoot, book.slug);
-    const [written, removed] = syncDirectory(tempDir, targetDir);
-    console.log(`[同步] ${displayPath(targetDir)}：写入 ${written} 个文件，删除 ${removed} 个`);
+    [written, removed] = syncDirectory(tempDir, targetDir);
   } finally {
     if (existsSync(tempDir)) rmSync(tempDir, { recursive: true, force: true });
   }
 
-  const detail = Object.entries(stats)
-    .filter(([, value]) => typeof value === "number")
-    .map(([key, value]) => `${key}=${value}`)
-    .join("，");
-  console.log(`[构建完成] ${book.title}：${detail}`);
+  console.log(`[构建] ${book.title}`);
+  console.log(
+    `  事件  ${stats.events} 条（已定位 ${stats.located} · 章级 ${stats.chapter_only} · 改稿 ${stats.revised} · 未定位 ${stats.unresolved} · 未分章 ${stats.unassigned}）`,
+  );
+  console.log(`  复核  冲突 ${stats.conflicts} · 待复核 ${stats.needs_review} · 敏感 ${stats.sensitive}`);
+  console.log(`  规模  ${stats.chapters} 章 · ${stats.volumes} 卷`);
+  console.log(`  输出  ${displayPath(targetDir)}（写入 ${written} 个文件，删除 ${removed} 个）`);
   return index as BookIndex;
 }
 
@@ -115,7 +118,7 @@ export function writeBooksIndex(outDir: string = OUT): void {
   }
   const sortedBooks = books.toSorted((left, right) => compareCodePoints(left.title, right.title));
   writeJson(join(dataRoot, "books.json"), { books: sortedBooks });
-  console.log(`[书目] ${displayPath(join(dataRoot, "books.json"))}：收录 ${books.length} 本`);
+  console.log(`[书目] ${displayPath(join(dataRoot, "books.json"))}（收录 ${books.length} 本）`);
 }
 
 // 全量构建时删掉已不在仓库里的书籍数据目录；data 根下的文件（如 books.json）不动

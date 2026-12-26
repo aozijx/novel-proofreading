@@ -20,6 +20,7 @@ export async function main(argv: string[] = []): Promise<number> {
     return 0;
   }
   const [book] = expectPositionals(parsed, 0, 1, USAGE);
+  console.log("== 数据构建 ==");
   const onlyWithEvents = optionFlag(parsed, "only-with-events");
   const targets = book ? [resolveBook(book)] : discoverBooks();
   const outDir = outputDir(optionString(parsed, "out"));
@@ -54,6 +55,6 @@ export async function main(argv: string[] = []): Promise<number> {
   if (removedSlugs.length > 0) {
     detail += `，清理失效目录 ${removedSlugs.length} 个（${removedSlugs.join("、")}）`;
   }
-  console.log(`[数据] ${displayPath(dataRoot)}：${detail}`);
+  console.log(`[完成] ${displayPath(dataRoot)}：${detail}`);
   return 0;
 }
