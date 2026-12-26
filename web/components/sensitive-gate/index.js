@@ -1,9 +1,10 @@
 // 敏感内容确认：审阅页与阅读页共用的原生自定义元素
-import { loadTemplates } from "../../shared/templates.js";
+import { templatesFromHTML } from "../../shared/templates.js";
+import sensitiveGateHtml from "./index.html?raw";
 
-const sensitiveTemplates = await loadTemplates(
+const sensitiveTemplates = templatesFromHTML(
   ["sensitive-gate-template"],
-  new URL("./index.html", import.meta.url),
+  sensitiveGateHtml,
 );
 
 class SensitiveGateElement extends HTMLElement {

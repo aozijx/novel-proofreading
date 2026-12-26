@@ -13,7 +13,10 @@
 | `未配置的参照来源` | `reference_source` 未登记 | 在 `book.json` 的 `reference_sources` 中添加 |
 | `构建工具已变，需要重建` | `engine/` 代码或 schema 已修改，产物仍是旧版 | 重新执行 `build` |
 | `index.json 超过体积预算` / `封面缩略图超过预算` | 产物异常膨胀 | `check invariants` 会指出具体文件，检查是否多写了正文或缩略图未缩放 |
-| 构建中途失败，输出目录仅剩部分文件 | 构建开始时已清空输出根，中途异常留下半成品 | 按报错修复后重新执行 `build`；`dist/` 不入库，不会丢失历史数据 |
+| 构建中途失败，目标书籍旧数据仍在 | 数据先写入临时目录并校验，通过后才同步 | 按报错修复后重新执行构建；`dist/` 不入库，不会丢失历史数据 |
+| `dist/` 只有页面没有 `data/` | `npm run build:web` 会清空 `dist/`，之后未重建数据 | 执行 `npm run build`（前端 + 数据）或单独补 `npm run build:data` |
+| `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据，或 `dist/data/` 被清空 | 先执行 `npm run build:data`，再刷新页面 |
+| `npm run build:data` 报 `No module named jsonschema` | 当前 `python` 未安装构建依赖 | 执行 `python -m pip install jsonschema Pillow`，或确认 npm 脚本使用的 Python 环境 |
 
 ## 事件 ID 与重铸
 

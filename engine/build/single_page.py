@@ -57,6 +57,18 @@ MODULE_ORDER = [
 ]
 
 
+RAW_HTML_IMPORT = re.compile(r'^import\s+(\w+)\s+from\s+"([^"]+\.html)\?raw";?\s*$', re.M)
+
+
+def inline_raw_html_imports(source: str, base: Path) -> str:
+    """单页版把 `import x from "./x.html?raw"` 还原成字符串常量，模板已内嵌在页面里。"""
+    def replace(match: re.Match[str]) -> str:
+        name, relative = match.groups()
+        html = (base / relative).read_text(encoding="utf-8")
+        return f"const {name} = {json.dumps(html, ensure_ascii=False)};"
+    return RAW_HTML_IMPORT.sub(replace, source)
+
+
 def strip_module_source(source: str) -> str:
     lines = source.splitlines()
     kept: list[str] = []
@@ -151,7 +163,10 @@ def main(argv: list[str] | None = None) -> int:
     bootstrap = (WEB / "shared/theme-bootstrap.js").read_text(encoding="utf-8")
     html = html.replace("</head>", f"<script>\n{bootstrap}\n</script>\n<style>\n{css}\n</style>\n</head>", 1)
 
-    scripts = "\n\n".join(strip_module_source((WEB / name).read_text(encoding="utf-8")) for name in MODULE_ORDER)
+    scripts = "\n\n".join(
+        strip_module_source(inline_raw_html_imports((WEB / name).read_text(encoding="utf-8"), (WEB / name).parent))
+        for name in MODULE_ORDER
+    )
     component_templates = "\n".join(path.read_text(encoding="utf-8") for path in (
         WEB / "components" / "app-header" / "index.html",
         WEB / "components" / "navigation" / "nav.html",

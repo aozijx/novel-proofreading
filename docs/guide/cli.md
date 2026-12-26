@@ -2,6 +2,8 @@
 
 所有动仓库内数据的命令都从 `engine/cli.py` 进。`scripts/` 下的外部脚本另见 [scripts.md](scripts.md)。
 
+整站流程由根目录 npm scripts 编排：`npm run build`（Vite 前端 + Python 数据）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）、`npm run check`（等价 `check all`）。本文件记录 `engine/cli.py` 各子命令与参数。
+
 ```bash
 python3 engine/cli.py <命令> [...参数]
 python3 engine/cli.py <命令> --help      # 单个命令的 argparse 帮助
@@ -34,7 +36,7 @@ PROOF_CONFIG=/tmp/proof.json python3 engine/cli.py scan 夜明珠 --path <ocr目
 
 | 命令 | 干什么 | 读 | 写 |
 |---|---|---|---|
-| `build [书]` | 构建完整站点 | 正文 + 三表 + `book.json` + `web/` | 默认 `dist/`（静态文件 + `data/`），每次先清空 |
+| `build [书]` | 构建书籍数据（前端由 Vite 另建） | 正文 + 三表 + `book.json` | 默认 `dist/data/`（只写数据，不清前端） |
 | `check pre` | 构建前检查＝三表 + 编码换行 | `ledger/`、`review/`、全仓库文本 | 无 |
 | `check all` | 构建后检查＝三表 + 编码换行 + 产物 + 前端 + 不变量 | 上述 + `dist/data/` | 无 |
 | `check tables` | 只查三表 | `ledger/`、`review/` | 无 |
@@ -51,21 +53,21 @@ PROOF_CONFIG=/tmp/proof.json python3 engine/cli.py scan 夜明珠 --path <ocr目
 ## `build`
 
 ```bash
-python3 engine/cli.py build                # 构建全部（扫 */book.json）
-python3 engine/cli.py build 夜明珠          # 只构建一本，目录名或 slug 都行
+npm run build:data                          # 全量数据构建（内部调用 python engine/cli.py build）
+python3 engine/cli.py build 夜明珠          # 只构建一本，目录名或 slug 都行，保留其他书
 python3 engine/cli.py build --only-with-events
-python3 engine/cli.py build --out public   # 输出完整站点到 public/，可直接发布 Pages
+python3 engine/cli.py build --out public   # 数据输出到 public/data/（前端仍由 Vite 输出到 dist/）
 ```
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `book` | 空＝全部 | 书目目录名（`夜明珠`）或 slug（`ye-ming-zhu`） |
-| `-o, --out <目录>` | `config.paths.out`（`dist`） | 输出根目录（相对仓库根）。构建开始时整个清空，再把 `web/` 静态文件和 `data/` 放进去 |
+| `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录（相对仓库根）。只写 `<out>/data/`，不清空前端产物 |
 | `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台不展示这些章节，穷鬼一书可节省约 3.8 MB |
 
-构建流程：清空输出根 → 复制 `web/` 静态源码 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 生成 `<out>/data/books.json`。输出根只放构建产物，无需清单，每次清空即可保证纯净；中途失败会留下半成品，重新执行即可。只构建一本时，其余在册书目的旧产物保持不变。
+Python 只管数据：前端源码 `web/` 由 Vite 构建到 `dist/`（`npm run build:web`，会先清空 `dist/`）；`npm run build` 依次执行前端与数据构建。数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
 
-用 `--out` 换输出目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`、`check invariants --out public`（`invariants --build` 会把 `--out` 传给构建）。
+用 `--out` 换数据目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`、`check invariants --out public`（`invariants --build` 会把 `--out` 传给构建）。
 
 ## `check`
 
@@ -95,7 +97,7 @@ python3 engine/cli.py check hygiene --path 夜明珠 --fix-eol
 |---|---|---|
 | `-o, --out` | `config.paths.page`（`dist/reviewer.html`） | 输出路径（相对仓库根） |
 
-数据用 gzip + base85 内嵌，`file://` 直接打开就能用，不需要静态服务。
+数据用 gzip + base85 内嵌，可直接用浏览器打开，不依赖本地服务器。
 
 ## `locate`
 
@@ -175,9 +177,9 @@ python3 engine/cli.py event regen 夜明珠 --apply    # 两边相等才落盘
 ```bash
 # 改一条事件（描述、依据、决策）之后
 python3 engine/cli.py check pre                 # 表自洽吗
-python3 engine/cli.py build 夜明珠               # 重建分片
-python3 engine/cli.py check all                 # 产物、前端、不变量一遍过
-python3 engine/cli.py page                      # 需要单文件时再导
+npm run build:data                              # 只重建数据（前端不动）；或 npm run build 全量
+python3 engine/cli.py build 夜明珠               # 只重建一本的数据
+npm run check                                   # 等价 check all：产物、前端、不变量一遍过
 
 # 修改语法或定位相关逻辑后
 python3 engine/cli.py trim 夜明珠 --limit 20     # 检查是否存在被词切断的区间

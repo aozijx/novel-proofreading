@@ -21,7 +21,7 @@
 
 ## 新增书目
 
-新建 `<书名>/`，放入正文、`book.json`、`ledger/`、`review/`（有参照本时再加 `reference/`），执行 `python3 engine/cli.py build`。`books.json` 会自动收录（扫描 `*/book.json`）。书目配置字段见 `engine/schemas/book.schema.json`，参照来源写在 `book.json` 的 `reference_sources`。
+新建 `<书名>/`，放入正文、`book.json`、`ledger/`、`review/`（有参照本时再加 `reference/`），执行 `npm run build:data`（或 `python3 engine/cli.py build <书名>`）。`books.json` 会自动收录（扫描 `*/book.json`）。书目配置字段见 `engine/schemas/book.schema.json`，参照来源写在 `book.json` 的 `reference_sources`。
 
 ## 新增参照来源
 

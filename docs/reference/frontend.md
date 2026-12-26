@@ -1,6 +1,6 @@
 # 前端：结构与页面口径
 
-`web/` 是纯静态站源码，只读 JSON，不写任何文件。产物结构见 [artifacts.md](artifacts.md)。
+`web/` 是前端源码（Vite 根目录），只读 JSON，不写任何文件。Vite 负责把前端构建到 `dist/`，Python 只把数据生成到 `dist/data/`，npm scripts 负责执行顺序。产物结构见 [artifacts.md](artifacts.md)。
 
 ## 模块结构
 
@@ -8,15 +8,22 @@
 
 | 目录 | 内容 |
 |---|---|
-| 入口 | `index.html`（审阅）与 `reader/index.html`（阅读）各一个入口 |
+| 入口 | `index.html`（审阅）与 `reader/index.html`（阅读）各一个 Vite 多页入口 |
 | `components/navigation/` | 导航模板 `nav.html`、元素实现与样式 `nav.js` / `nav.css`；页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素 |
 | `components/sensitive-gate/` | 敏感确认弹窗 |
 | `components/` | 共享展示组件：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）；`app-header`（两页页头，阅读模式下把阅读工具条渲染到书头右侧） |
-| `shared/` | 基础能力：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.js`（逐字 diff）、`theme.js`（主题）、`theme-bootstrap.js`（首屏主题预置）、`reader-bootstrap.js`（首屏阅读设置预置）、`templates.js`（组件模板加载） |
+| `shared/` | 基础能力：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.js`（逐字 diff）、`theme.js`（主题）、`theme-bootstrap.js`（首屏主题预置）、`reader-bootstrap.js`（首屏阅读设置预置）、`templates.js`（组件模板加载：模板 HTML 用 Vite `?raw` 导入后解析，页面已内嵌时直接复用 DOM） |
 | `core/` | 数据与通用业务能力：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询） |
 | `review/` | 审阅侧：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.js`、`shared.js`、`api.js` |
 | `reader/` | 阅读侧：`app.js`（只启动）、`controller.js`（路由加载、交互与页头标题随滚动切换）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`（阅读侧栏、排版设置与专注模式） |
 | `styles/` | `tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`toolbar.css`（共享工具栏：页头阅读工具条、排版设置下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏、纠错栏与排版设置视图） |
+
+## 构建与开发
+
+- **Vite 管前端**：`vite.config.js` 以 `web/` 为根，两个 HTML 入口构建到 `dist/`，资源用相对 `base: "./"`，部署在任意子路径下都能加载。组件模板通过 `import ... from "./index.html?raw"` 内联进脚本，不依赖额外的静态 HTML 请求；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏。构建产物只含 `dist/index.html`、`dist/reader/index.html` 与 `dist/assets/`。
+- **Python 管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
+- **数据路径**：前端用相对路径请求 `data/books.json` 与分片（阅读页在 `reader/` 下用 `../data/...`），与子路径部署兼容；`books.json` 里的 `data_path` 为 `data/<slug>/index.json`。
+- **开发服务器**：`npm run dev` 启动 Vite（默认端口 5173，自动打开浏览器，并预热两个页面入口），`/data/*` 由配置里的中间件映射到 `dist/data/*`（先执行一次 `npm run build:data`）；`npm run preview` 在 4173 端口预览完整 `dist/`，同样自动打开浏览器。
 
 ## 页面展示口径
 
@@ -47,4 +54,4 @@
 
 ## 前端只读，决策回写在表里
 
-审阅台不提供写接口：改决策要改 `review/review_decisions.csv`，重跑 `python3 engine/cli.py build`。若需在网页中点击按钮修改状态，需要另行增加本地写服务或导出后合并，当前未实现。
+审阅台不提供写接口：改决策要改 `review/review_decisions.csv`，重跑 `npm run build:data`（或 `npm run build`）。若需在网页中点击按钮修改状态，需要另行增加本地写服务或导出后合并，当前未实现。

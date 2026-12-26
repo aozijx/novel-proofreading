@@ -1,6 +1,6 @@
 # 产物契约（`dist/data/`）
 
-`web/` 只读 JSON，不写任何文件。构建时源码复制到输出根（默认 `dist/`），数据生成在 `dist/data/`，每次构建先清空整个输出目录，**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 可换输出根。
+`web/` 是前端源码，由 Vite 构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；数据由 Python 生成在 `dist/data/`，只写数据、不清空前端文件。完整构建用 `npm run build`（先前端后数据）。**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 只换数据输出根。
 
 ```
 dist/data/

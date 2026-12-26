@@ -1,6 +1,6 @@
 # 校对与入账流程
 
-按修改对象分为以下固定流程。每条流程均以 `check all` 全部通过收尾，随后按需提交。
+按修改对象分为以下固定流程。每条流程均以 `npm run check`（等价 `check all`）全部通过收尾，随后按需提交。
 
 ## 1. 仅修改表内文字或决策
 
@@ -8,8 +8,8 @@
 
 ```bash
 python3 engine/cli.py check pre
-python3 engine/cli.py build 夜明珠        # 或留空重建全部
-python3 engine/cli.py check all
+python3 engine/cli.py build 夜明珠        # 只重建本书数据；全量用 npm run build:data
+npm run check
 ```
 
 修改 `description`、`reason`、`tags`、`note` 不影响 `event_id`，因为 ID 仅由位置、改动文本与 `subcategory` 决定。
@@ -22,7 +22,7 @@ python3 engine/cli.py check all
 python3 engine/cli.py event regen 夜明珠           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
 python3 engine/cli.py event regen 夜明珠 --apply   # N 与 M 相等且无碰撞时落盘
 python3 engine/cli.py build 夜明珠
-python3 engine/cli.py check all
+npm run check
 ```
 
 要点：
@@ -68,7 +68,7 @@ python3 engine/cli.py check all
    ```bash
    python3 engine/cli.py check pre
    python3 engine/cli.py build 夜明珠
-   python3 engine/cli.py check all
+   npm run check
    ```
 
 **注意事项：**
@@ -87,14 +87,14 @@ python3 engine/cli.py check all
 
 - 一次提交只包含相关文件：正文、`chapters.csv`、`events.csv`、`review_decisions.csv`；核对表等未跟踪文件不得 `git add`。
 - 提交信息写明书名、轮次与处数（如「夜明珠：错字核对表确认修改条目入账（4 处），正文同步」）。
-- 提交前 `python3 engine/cli.py check all` 须全部通过；`check hygiene` 已包含在其中。
+- 提交前 `npm run check` 须全部通过；`check hygiene` 已包含在其中。
 
 ## 6. 发布
 
 ```bash
-python3 engine/cli.py build --out dist
-python3 engine/cli.py check all --out dist
-python3 -m http.server --directory dist 8000    # 本地预览：http://localhost:8000/
+npm run build      # Vite 构建前端 → Python 生成数据到 dist/data/
+npm run check      # 三表 + 编码换行 + 产物 + 前端 + 不变量
+npm run preview    # 本地预览完整产物
 ```
 
-推送到 `master` 后，GitHub Actions（`.github/workflows/`）会执行 `build --out dist`、`check all --out dist` 并部署 Pages。部署侧的 gzip / Brotli 配置见根 [README.md](../../README.md) 的「数据与产物」。
+推送到 `master` 后，GitHub Actions（`.github/workflows/`）会执行 `npm run build`、`npm run check` 并部署 Pages。部署侧的 gzip / Brotli 配置见根 [README.md](../../README.md) 的「数据与产物」。

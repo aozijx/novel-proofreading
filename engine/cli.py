@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 COMMANDS = {
-    "build": "构建：三表 + 正文 → web/data 分片",
+    "build": "构建：三表 + 正文 → <out>/data 分片",
     "check": "校验：pre / post / all，或单跑 tables / products / invariants / hygiene",
     "page": "导出单页：把 web/ 打成自包含 HTML",
     "locate": "按事件自带的章/段/区间取正文，核对锚点",

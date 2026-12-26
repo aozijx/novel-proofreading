@@ -1,11 +1,12 @@
 // 导航组件：原生自定义元素 book-list / volume-tree，模板在 nav.html 中共享
 import { element } from "../../shared/dom.js";
 import { formatNumber } from "../../shared/format.js";
-import { loadTemplates } from "../../shared/templates.js";
+import { templatesFromHTML } from "../../shared/templates.js";
+import navHtml from "./nav.html?raw";
 
 const TEMPLATE_IDS = ["book-item-template", "volume-group-template", "chapter-link-template"];
 
-const navTemplates = await loadTemplates(TEMPLATE_IDS, new URL("./nav.html", import.meta.url));
+const navTemplates = templatesFromHTML(TEMPLATE_IDS, navHtml);
 const fillers = new WeakMap();
 
 function cloneTemplate(id) {

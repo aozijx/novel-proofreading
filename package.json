@@ -1,0 +1,20 @@
+{
+  "name": "novel-proofreading",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:web": "vite build",
+    "build:data": "python engine/cli.py build",
+    "build": "npm run build:web && npm run build:data",
+    "check": "python engine/cli.py check all",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

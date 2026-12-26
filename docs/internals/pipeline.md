@@ -13,7 +13,7 @@
         │
         ├─ ④ 组装：章分片、冲突、统计
         │
-        └─ ⑤ 落盘：清空 <out> → 复制 web/ → 临时目录校验 → 同步 <out>/data/<slug>/
+        └─ ⑤ 落盘：全量清理失效书目目录 → 临时目录校验 → 同步 <out>/data/<slug>/ → 更新 books.json
 ```
 
 命令与参数见 [../guide/cli.md](../guide/cli.md)；定位与复核口径见 [locating.md](locating.md)；扩展步骤见 [extending.md](extending.md)；报错处理见 [../guide/troubleshooting.md](../guide/troubleshooting.md)。
@@ -79,11 +79,13 @@
 
 ## ⑤ 落盘
 
-1. 清空输出根（默认 `dist/`），将 `web/` 的静态源码复制过去；`dist/` 因此始终只含本次构建结果，可直接作为静态站点根发布。
+Python 构建只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空输出根。前端由 Vite 以 `web/` 为根构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；`npm run build` 按「前端 → 数据」顺序执行，因此完整产物始终是 Vite 页面加 Python 数据。
+
+1. 全量构建（不带书名）先清理 `<out>/data/` 下已不在仓库里的书籍数据目录；单书构建不动其他书籍的目录。`<out>/data/books.json` 每次构建后按当前已有数据的书目重写。
 2. 在书目录下创建临时目录 `.data-build-xxxx/`，先在临时目录中完整写入。
-3. 执行 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键即报错，因此为事件增加字段必须同步 `event.schema.json`）、`reference_source` 是否在书级来源字典中、span 与正文一致性（正文从 `texts/` 读取，与 `volumes/` 的 `chapter_id` 对账）、`occurrence` 重算、stats 自洽。任一项不通过即抛错；输出目录在构建开始时已清空，中途失败会留下半成品，重新执行即可。
-4. 逐文件比对后同步到 `<out>/data/<slug>/`：内容相同不重写，源中不存在的文件删除。
-5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version`。
+3. 执行 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键即报错，因此为事件增加字段必须同步 `event.schema.json`）、`reference_source` 是否在书级来源字典中、span 与正文一致性（正文从 `texts/` 读取，与 `volumes/` 的 `chapter_id` 对账）、`occurrence` 重算、stats 自洽。任一项不通过即抛错并清理临时目录，目标书籍的旧数据保持不变。
+4. 逐文件比对后同步到 `<out>/data/<slug>/`：内容相同不重写，源中不存在的文件删除；因此单书重建只影响该书目录。
+5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version / cover_text`，有封面时附 `cover`。
 6. `--only-with-events`：没有事件的章节在 `texts/` 分片中的 `paragraphs` 写为空数组（`chapter.paragraph_count`、`line_gaps` 仍如实给出）。校对台不会在这些章节中展示正文，保留正文只会浪费带宽。默认仍输出全量。
 7. 落盘的 JSON 一律紧凑（`separators=(",", ":")`，不缩进）：产物仅供浏览器读取，不纳入版本控制，缩进只会增加传输体积与序列化耗时。封面同理，`data/<slug>/cover.webp` 是高度缩至 168px 的缩略图（页面按 56px 显示，可满足 3 倍屏），书目录中的原图保持不变。
 
@@ -93,7 +95,7 @@
 - `build_version`：**构建工具**的指纹，由 `engine/lib/*.py`、`engine/build/*.py`、`engine/schemas/*.json`、`engine/category_map.json` 的内容共同哈希取前 8 位。工具修改后自动变化，无需人工维护版本号；`cli.py check products` 将其与产物比对，脚本修改后未重建时会报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下文。
 
-`data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算：同一份源以两种模式构建出的分片内容不同，版本号必须随之变化，否则浏览器会以旧分片匹配新索引。源未变化时，重建产物逐字节一致，`generated_at` 也不变，构建结果幂等（`dist/` 每次整目录重建，但内容一致）。
+`data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算：同一份源以两种模式构建出的分片内容不同，版本号必须随之变化，否则浏览器会以旧分片匹配新索引。源未变化时，重建产物逐字节一致，`generated_at` 也不变，构建结果幂等（`npm run build` 会重建 `dist/`，但前后内容一致；单独 `npm run build:data` 只同步数据，不动前端文件）。
 
 ## 自测校验
 

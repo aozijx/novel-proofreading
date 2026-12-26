@@ -1,0 +1,121 @@
+// Vite 只负责前端：web/ 为源码根，构建产物写入 dist/；书籍数据由 Python 生成在 dist/data/。
+import { createReadStream, readFileSync, statSync } from "node:fs";
+import { dirname, extname, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+
+const projectRoot = fileURLToPath(new URL(".", import.meta.url));
+const webRoot = resolve(projectRoot, "web");
+const outDir = resolve(projectRoot, "dist");
+const dataDir = resolve(outDir, "data");
+
+const CONTENT_TYPES = {
+  ".json": "application/json; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+// 首屏主题/阅读设置脚本必须同步执行，保持普通 <script> 并直接内联进 HTML，避免闪屏与产物 404
+function inlineBootstraps() {
+  return {
+    name: "proofread-inline-bootstraps",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        return html.replace(/<script src="([^"]+)"><\/script>/g, (match, src) => {
+          const filePath = resolve(dirname(ctx.filename), src);
+          if (!filePath.startsWith(webRoot + sep)) return match;
+          return `<script>\n${readFileSync(filePath, "utf8").trim()}\n</script>`;
+        });
+      },
+    },
+  };
+}
+
+// 开发服务器把 /data/* 映射到 Python 生成的 dist/data/*；构建后由静态服务器直接提供同一路径
+function generatedData() {
+  return {
+    name: "proofread-generated-data",
+    configureServer(server) {
+      server.middlewares.use("/data", (req, res, next) => {
+        if (req.method !== "GET" && req.method !== "HEAD") return next();
+        let pathname;
+        try {
+          pathname = decodeURIComponent((req.url || "/").split("?")[0]);
+        } catch {
+          res.statusCode = 400;
+          res.end("无效的数据路径");
+          return;
+        }
+        const filePath = resolve(dataDir, `.${pathname}`);
+        if (filePath !== dataDir && !filePath.startsWith(dataDir + sep)) {
+          res.statusCode = 403;
+          res.end("禁止访问数据目录之外的文件");
+          return;
+        }
+        try {
+          const stat = statSync(filePath);
+          if (!stat.isFile()) throw new Error("not a file");
+          res.statusCode = 200;
+          res.setHeader("Content-Type", CONTENT_TYPES[extname(filePath).toLowerCase()] || "application/octet-stream");
+          res.setHeader("Content-Length", stat.size);
+          res.setHeader("Cache-Control", "no-store");
+          if (req.method === "HEAD") {
+            res.end();
+            return;
+          }
+          createReadStream(filePath).pipe(res);
+        } catch {
+          res.statusCode = 404;
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          res.end(`未找到 ${pathname}：请先执行 npm run build:data 生成书籍数据`);
+        }
+      });
+    },
+  };
+}
+
+export default defineConfig({
+  root: webRoot,
+  base: "./",
+  publicDir: false,
+  appType: "mpa",
+  plugins: [inlineBootstraps(), generatedData()],
+  server: {
+    open: true,
+    port: 5173,
+    fs: {
+      allow: [projectRoot],
+    },
+    // 启动时预热两个页面入口，首次打开少等模块转换
+    warmup: {
+      clientFiles: [
+        resolve(webRoot, "review/app.js"),
+        resolve(webRoot, "reader/app.js"),
+        resolve(webRoot, "shared/templates.js"),
+      ],
+    },
+  },
+  preview: {
+    open: true,
+    port: 4173,
+  },
+  build: {
+    outDir,
+    emptyOutDir: true,
+    // Vite 8 默认基线：Chrome/Edge 111+、Firefox 114+、Safari 16.4+（比 es2022 新）
+    target: "baseline-widely-available",
+    // 页面只有图标与封面，小资源内联成 data URI，减少首屏请求
+    assetsInlineLimit: 4096,
+    rollupOptions: {
+      input: {
+        review: resolve(webRoot, "index.html"),
+        reader: resolve(webRoot, "reader/index.html"),
+      },
+    },
+  },
+});

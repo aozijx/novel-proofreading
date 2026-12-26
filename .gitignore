@@ -7,6 +7,9 @@ desktop.ini
 __pycache__/
 *.pyc
 
+# Node
+node_modules/
+
 # 打包件与临时产物
 *.zip
 *.bak

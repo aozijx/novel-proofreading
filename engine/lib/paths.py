@@ -24,7 +24,7 @@ def display_path(path: Path) -> str:
 def output_dir(value: str | Path | None = None) -> Path:
     """构建输出根：空值用 config.paths.out；相对路径按仓库根解析。
 
-    输出目录每次构建会被整个清空，所以不能是仓库根、它的父目录，也不能与站点源码目录互相包含。
+    数据只写入输出目录下的 data/，不清空前端构建产物；仍不能是仓库根、它的父目录，也不能与站点源码目录互相包含。
     """
     path = Path(value) if value not in (None, "") else OUT
     if not path.is_absolute():

@@ -4,6 +4,8 @@
 
 与 `scripts/` 的分界只有一条：**涉及仓库外部世界的操作归 `scripts/`，仅涉及仓库内台账与产物的操作归 `engine/`。** 抓取起点、GBK 转码、逐章 txt 合并、为阅读器导出 CRLF 副本均属 `scripts/`（用法见 [docs/guide/scripts.md](../docs/guide/scripts.md)）；构建、校验、定位、复核、对照、单页导出均属 `engine/`。
 
+与前端构建的分界同样清晰：**`engine/` 只把书籍数据写入 `<out>/data/`，不复制 `web/`、不清空输出根；`web/` 由根目录的 Vite 构建到 `dist/`；npm scripts 负责编排前端与数据的先后顺序。** 全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。
+
 ## 命名与参数约定
 
 **文件名与目录名一律使用英文**，仅书名与三张表的内容保留中文：书目录为 `夜明珠/`（书名），其下为 `book.json`、`ledger/`、`review/`、`reference/`、`README.md`。新增文件照此执行，不使用 `抓起点.py`、`_目录.csv` 一类命名。
@@ -44,7 +46,7 @@ engine/
 │   ├── buildmeta.py        #   构建指纹与 build_version（只由构建代码/schema 内容算）
 │   ├── reference.py        #   参照来源：标签、正版标记、按路径识别 source id
 │   ├── cover.py            #   封面查找与首字占位
-│   ├── io.py               #   CSV 读写、JSON 紧凑写盘、内容摘要、封面转 webp、目录清空/复制/同步
+│   ├── io.py               #   CSV 读写、JSON 紧凑写盘、内容摘要、封面转 webp、目录同步
 │   ├── text.py             #   正文解析：分卷、分章、分段、章内行号偏移
 │   ├── locate.py           #   事件定位：章 → 段 → 区间，区间收窄、纯删字标记
 │   ├── conflicts.py        #   修改冲突：同段区间重叠的事件分组互指
@@ -53,7 +55,7 @@ engine/
 ├── build/
 │   ├── inputs.py           #   构建输入：book.json、正文、三表读取与章节对齐
 │   ├── payload.py          #   产物排版：统计、章分片、索引、清单、封面
-│   ├── assemble.py         #   构建编排：清空输出 → 复制静态站点 → 输入 → 定位 → 排盘 → 校验 → 同步
+│   ├── assemble.py         #   构建编排：输入 → 定位 → 排盘 → 临时目录校验 → 同步 data/ → 书目入口
 │   └── single_page.py      # 单页导出：web/ → 一个自包含 HTML（数据 gzip + base85 内嵌）
 ├── check/
 │   ├── tables.py           # 三表自身：表头、ID、引用、重复、状态机
@@ -69,7 +71,7 @@ engine/
     └── event.py            # 铸事件 ID / 加事件 / 整表重铸
 ```
 
-依赖：Python 3.12、`jsonschema`（构建与校验必需）、`jieba`（仅 `trim` 使用）、`Pillow`（可选，未安装时跳过封面缩放，直接复制）。
+依赖：Python 3.12+、`jsonschema`（构建与校验必需）、`jieba`（仅 `trim` 使用）、`Pillow`（可选，未安装时跳过封面缩放，直接复制）。前端构建另需 Node.js 24+（`>=24`）与 npm（`npm install` 安装 Vite）；环境要求与命令见根 [README.md](../README.md) 与 [docs/guide/cli.md](../docs/guide/cli.md)。
 
 ## 代码文档约定
 

@@ -25,6 +25,10 @@
 │                         #   lib/（共享库）、build/（构建与单页）
 │                         #   check/（校验）、ops/（定位、复核、对照）、schemas/
 ├── scripts/              # 外部边界：fetch_qidian、gbk_to_utf8、merge_source、export_crlf
+├── web/                  # 前端源码（Vite 根）：审阅页 index.html、阅读页 reader/index.html、组件与样式
+├── package.json          # npm 命令：dev / build:web / build:data / build / check / preview
+├── vite.config.js        # 前端构建配置：多页入口、输出 dist/、开发期映射 dist/data
+├── dist/                 # 构建产物（不入库）：Vite 前端 + Python 数据
 └── <书名>/
     ├── 《书名》作者.txt    # 正文
     ├── book.json         # 书目配置：slug、封面、四份输入的位置
@@ -102,23 +106,44 @@ python3 engine/cli.py check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，�
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/reference/data-model.md`。
 
+**环境要求**：Python 3.12+（构建与校验需要 `jsonschema`，封面缩放可选 `Pillow`）；Node.js 24+（`>=24`）与 npm（Vite 前端构建）。首次安装：
+
 ```bash
-python3 engine/cli.py check pre      # 构建前：三表自身 + 编码换行
-python3 engine/cli.py build <书名>    # 构建一本；留空则重建全部
-python3 engine/cli.py build --out public  # 可选：换个输出目录
-python3 engine/cli.py check all      # 构建后：三表 + 产物 + 前端 + 不变量
-python3 engine/cli.py check all --out public  # 检查指定输出目录
+python -m pip install jsonschema Pillow   # Windows 用 python，macOS/Linux 可用 python3
+npm install
 ```
 
-各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。
+npm 脚本里调用的命令名是 `python`，需指向已安装上述依赖的解释器；系统只有 `python3` 时，把 `package.json` 中两处 `python` 改成 `python3` 或建同名别名即可。
 
-`web/` 是站点源码（HTML/CSS/JS），不再放构建数据。构建产物默认写 `dist/`：每次构建**先整个清空输出目录**，再把 `web/` 复制过去、生成 `dist/data/`，所以 `dist/` 永远只含本次构建结果，可直接作为静态站点根发布（如 GitHub Pages）。`--out <目录>` 可改输出根（相对仓库根，默认 `config.paths.out=dist`），检查命令带同一个 `--out`。
-
-构建后把 `dist/` 当站点根就能打开审阅台：
+**职责与命令**：Vite 管前端（`web/` → `dist/`），Python 管数据（三表 + 正文 → `dist/data/`），npm 只管执行顺序。Python 构建只写 `<out>/data/`，不清空前端产物；Vite 构建会先清空 `dist/`，所以完整构建必须先前端、后数据。
 
 ```bash
-python3 engine/cli.py build
-python3 -m http.server --directory dist 8000   # http://localhost:8000/
+npm run build:data   # Python 生成书籍数据到 dist/data/（前端文件保持不动）
+npm run build:web    # Vite 构建前端到 dist/（会清空 dist/）
+npm run build        # 依次执行 build:web、build:data，得到完整站点
+npm run dev          # Vite 开发服务器（自动打开浏览器）；/data 由中间件映射到 dist/data
+npm run preview      # 预览 dist/ 完整产物（自动打开浏览器）
+npm run check        # 等价于 python engine/cli.py check all
+```
+
+数据构建支持单书与自定义输出根，检查命令带同一个 `--out`：
+
+```bash
+python engine/cli.py check pre            # 构建前：三表自身 + 编码换行
+python engine/cli.py build 夜明珠          # 只重建一本；其他书籍数据目录保留
+python engine/cli.py build --out public   # 可选：换个数据输出根（前端仍需 Vite 输出到 dist/）
+python engine/cli.py check all --out public
+```
+
+各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
+
+`web/` 是前端源码（HTML/CSS/JS），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。Python 只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
+
+完整构建后把 `dist/` 当站点根就能打开审阅台：
+
+```bash
+npm run build
+npm run preview      # 预览完整产物
 ```
 
 正式部署同样把 `dist/` 当站点根（nginx、对象存储、任意静态托管都行），**开 gzip，最好再开 Brotli**，构建侧不做预压缩。nginx 最少这几行：

@@ -11,10 +11,10 @@ from ..config import get
 from ..lib.conflicts import mark_conflicts
 from ..lib.cover import cover_text_of
 from ..lib.events import assemble_events, labels_of
-from ..lib.io import copy_directory, read_json, reset_directory, sync_directory, write_json, write_needs_review
+from ..lib.io import read_json, sync_directory, write_json, write_needs_review
 from ..lib.locate import place_events
 from ..lib.manifest import source_manifest
-from ..lib.paths import OUT, ROOT, WEB, discover_books, display_path, output_dir, resolve_book
+from ..lib.paths import OUT, ROOT, discover_books, display_path, output_dir, resolve_book
 from .inputs import load_book, load_chapters, load_event_rows
 from .payload import build_stats, write_cover, write_index, write_manifest, write_volumes
 
@@ -91,6 +91,19 @@ def write_books_index(out_dir: Path = OUT) -> None:
             entry["cover"] = f"data/{book['slug']}/cover.webp"
         books.append(entry)
     write_json(data_root / "books.json", {"books": sorted(books, key=lambda item: item["title"])})
+    print(f"[书目] {display_path(data_root / 'books.json')}：收录 {len(books)} 本")
+
+
+def prune_stale_books(data_root: Path, valid_slugs: set[str]) -> list[str]:
+    """全量构建时删掉已不在仓库里的书籍数据目录；data 根下的文件（如 books.json）不动。"""
+    if not data_root.is_dir():
+        return []
+    removed: list[str] = []
+    for path in sorted(data_root.iterdir()):
+        if path.is_dir() and path.name not in valid_slugs:
+            shutil.rmtree(path)
+            removed.append(path.name)
+    return removed
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -102,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
         "-o",
         "--out",
         default=get("paths.out"),
-        help="输出目录（站点根，相对仓库根；默认见 config.paths.out=dist）。构建开始时整个清空",
+        help="数据输出根（站点根，相对仓库根；默认见 config.paths.out=dist）。只写 <out>/data/，不清空前端产物",
     )
     parser.add_argument(
         "--only-with-events",
@@ -112,42 +125,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     targets = [resolve_book(args.book)] if args.book else discover_books()
     out_dir = output_dir(args.out)
+    data_root = out_dir / "data"
     target_slugs = {read_json(book_dir / "book.json")["slug"] for book_dir in targets}
-    all_slugs = {read_json(book_dir / "book.json")["slug"] for book_dir in discover_books()}
-    kept_slugs = sorted(all_slugs - target_slugs)
-    # 只构建一本时，其他书的产物在清空输出前先留一份，避免被连带丢掉
-    out_dir.parent.mkdir(parents=True, exist_ok=True)
-    kept_dir = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}-keep-", dir=out_dir.parent)) if kept_slugs else None
-    try:
-        if kept_dir:
-            for slug in kept_slugs:
-                source = out_dir / "data" / slug
-                if source.is_dir():
-                    shutil.copytree(source, kept_dir / slug)
-        # 清空输出前先记住旧清单：源没变时沿用 generated_at，重建结果保持幂等
-        old_manifests: dict[str, dict[str, Any]] = {}
-        for slug in target_slugs:
-            old_path = out_dir / "data" / slug / "manifest.json"
-            if old_path.is_file():
-                old_manifests[slug] = read_json(old_path)
-        reset_directory(out_dir)
-        static_written = copy_directory(WEB, out_dir, skip=("data",))
-        if kept_dir:
-            for slug in kept_slugs:
-                source = kept_dir / slug
-                if source.is_dir():
-                    shutil.copytree(source, out_dir / "data" / slug)
-        for book_dir in targets:
-            slug = read_json(book_dir / "book.json")["slug"]
-            build_book(
-                book_dir,
-                only_with_events=args.only_with_events,
-                out_dir=out_dir,
-                old_manifest=old_manifests.get(slug),
-            )
-        write_books_index(out_dir)
-    finally:
-        if kept_dir:
-            shutil.rmtree(kept_dir, ignore_errors=True)
-    print(f"[输出] {display_path(out_dir)}：已清空重建，复制静态文件 {static_written} 个")
+    # 源没变时沿用旧清单里的 generated_at，重建结果保持幂等
+    old_manifests: dict[str, dict[str, Any]] = {}
+    for slug in target_slugs:
+        old_path = data_root / slug / "manifest.json"
+        if old_path.is_file():
+            old_manifests[slug] = read_json(old_path)
+    removed_slugs: list[str] = []
+    if not args.book:
+        # 全量构建以仓库里的书为准，清掉已失效的书籍数据目录；单书构建不动其他书
+        all_slugs = {read_json(book_dir / "book.json")["slug"] for book_dir in discover_books()}
+        removed_slugs = prune_stale_books(data_root, all_slugs)
+    for book_dir in targets:
+        slug = read_json(book_dir / "book.json")["slug"]
+        build_book(
+            book_dir,
+            only_with_events=args.only_with_events,
+            out_dir=out_dir,
+            old_manifest=old_manifests.get(slug),
+        )
+    write_books_index(out_dir)
+    detail = f"构建 {len(targets)} 本"
+    if removed_slugs:
+        detail += f"，清理失效目录 {len(removed_slugs)} 个（{'、'.join(removed_slugs)}）"
+    print(f"[数据] {display_path(data_root)}：{detail}")
     return 0
