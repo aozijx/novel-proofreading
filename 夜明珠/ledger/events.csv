@@ -525,3 +525,7 @@ ev_65854384,ch_cb32ded4,ch_cb32ded4-p077,word_correction,wrong_character,错字�
 ev_421941fc,ch_cb32ded4,ch_cb32ded4-p076,word_correction,missing_character,错字核对;高置信,replace,摞厚厚的,一摞厚厚的,漏字·缺「一」。,错字核对表第 301 条（高置信）,一摞厚厚的,37,42,1,,,,editorial,editorial,,,,
 ev_51f7a115,ch_cb32ded4,ch_cb32ded4-p177,word_correction,proper_noun_misspelling,错字核对;高置信,replace,余同我一枪,余风一枪,人名错误·「余同我」应为「余风」。,错字核对表第 302 条（高置信）,余风一枪,13,17,1,,,,editorial,editorial,,,,
 ev_b5f98702,ch_6a204a25,ch_6a204a25-p032,word_correction,wrong_character,错字核对;高置信,replace,阳光明媚的清蝰,阳光明媚的清晨,错字·「蝰」应为「晨」。,错字核对表第 305 条（高置信）,阳光明媚的清晨,15,22,1,,,,editorial,editorial,,,,
+ev_1cc6bc07,ch_a5f5fb23,ch_a5f5fb23-p006,word_correction,extra_character,错字核对;高置信,replace,聂先生的病原菌情算是基本稳定,聂先生的病情算是基本稳定,多字·「病原菌情」当作「病情」，「原菌」为衍字。,错字核对表第 282 条（高置信）,聂先生的病情算是基本稳定,7,19,1,,,,editorial,editorial,,,,
+ev_ad05c6d8,ch_a5f5fb23,ch_a5f5fb23-p179,word_correction,wrong_character,错字核对;高置信,replace,今天那晚才回来，的电话也不开机,今天这么晚才回来，电话也不开机,错字·「那晚」应为「这么晚」，「的」为衍字。,错字核对表第 287 条（高置信）,今天这么晚才回来，电话也不开机,4,19,1,,,,editorial,editorial,,,,
+ev_5a50b246,ch_cb32ded4,ch_cb32ded4-p216,word_correction,wrong_character,错字核对;高置信,replace,将一脸苍白求恩始终都没有说过话的林熙敏提了起来,将一脸苍白、始终都没有说过话的林熙敏提了起来,错字·「求恩」为占位污染，当作「、」。,错字核对表第 304 条（高置信）,将一脸苍白、始终都没有说过话的林熙敏提了起来,27,49,1,,,,editorial,editorial,,,,
+ev_1866194e,ch_6a204a25,ch_6a204a25-p036,word_correction,wrong_character,错字核对;高置信,replace,第一次感觉到了饥饰物,第一次感觉到了饥饿感,错字·「饥饰物」应为「饥饿感」。,错字核对表第 306 条（高置信）,第一次感觉到了饥饿感,19,29,1,,,,editorial,editorial,,,,
