@@ -1,6 +1,5 @@
 // 集中配置：与 engine/config.py 对齐，默认值只写在这里
 import { readFileSync } from "node:fs";
-// 集中配置结构：与 engine/config.py 的 DEFAULTS 对齐
 export interface ProofConfig {
   paths: {
     web: string;
@@ -38,7 +37,7 @@ export const DEFAULTS: ProofConfig = {
     limit: 8,
   },
   hygiene: {
-    skip_dirs: [".git", "__pycache__", ".tmp-tool-results", "node_modules", "dist"],
+    skip_dirs: [".git", "__pycache__", ".tmp-tool-results", "node_modules", "dist", "dist-ts", ".workbuddy-ai"],
   },
   reference: {
     source_hints: {},

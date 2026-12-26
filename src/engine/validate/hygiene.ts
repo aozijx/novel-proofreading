@@ -1,14 +1,12 @@
-// 仓库自检：换行（CRLF）与编码（UTF-8、BOM）；与 engine/check/hygiene.py 对齐
-// 规则：*.txt / *.csv / *.md / *.json / *.py / *.ps1 一律 LF；
-//       *.txt / *.md / *.json / *.py 一律 UTF-8 无 BOM；*.csv 允许 UTF-8 但必须带 BOM
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+// 正文编码自检：只检查正文文本（*.txt）是否为合法 UTF-8 且不带 BOM
+// 换行交给 .gitattributes / .editorconfig，CSV 的 BOM 由 CSV 读写层保证，其他文件格式交给编辑器/Prettier
+import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { getConfig } from "../shared/config.ts";
 import { ROOT } from "../shared/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 
-const TEXT_EXT = new Set([".txt", ".csv", ".md", ".json", ".py", ".ps1"]);
-const BOM_OK_EXT = new Set([".csv"]);
+const TEXT_EXT = ".txt";
 
 function skipDirs(): Set<string> {
   const configured = getConfig("hygiene.skip_dirs") as string[] | null;
@@ -28,8 +26,8 @@ function walk(root: string, skip: Set<string>): string[] {
       if (entry.isDirectory()) {
         if (skip.has(entry.name)) continue;
         visit(join(dir, entry.name));
-      } else if (entry.isFile()) {
-        if (TEXT_EXT.has(extname(entry.name).toLowerCase())) files.push(join(dir, entry.name));
+      } else if (entry.isFile() && extname(entry.name).toLowerCase() === TEXT_EXT) {
+        files.push(join(dir, entry.name));
       }
     }
   };
@@ -39,13 +37,12 @@ function walk(root: string, skip: Set<string>): string[] {
 
 interface CliArgs {
   path: string;
-  fixEol: boolean;
   quiet: boolean;
   help: boolean;
 }
 
 function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { path: ROOT, fixEol: false, quiet: false, help: false };
+  const args: CliArgs = { path: ROOT, quiet: false, help: false };
   for (let index = 0; index < argv.length; index += 1) {
     const item = argv[index] as string;
     if (item === "--path") {
@@ -55,8 +52,6 @@ function parseArgs(argv: string[]): CliArgs {
       index += 1;
     } else if (item.startsWith("--path=")) {
       args.path = item.slice("--path=".length);
-    } else if (item === "--fix-eol") {
-      args.fixEol = true;
     } else if (item === "--quiet") {
       args.quiet = true;
     } else if (item === "-h" || item === "--help") {
@@ -122,55 +117,28 @@ function show<T>(title: string, rows: T[], format: (row: T) => string): number {
 export function main(argv: string[] = []): number {
   const args = parseArgs(argv);
   if (args.help) {
-    console.log("用法：node src/engine/cli/main.ts check hygiene [--path <目录>] [--fix-eol] [--quiet]");
+    console.log("用法：node src/engine/cli/main.ts check hygiene [--path <目录>] [--quiet]");
     return 0;
   }
   const skip = skipDirs();
-  const crlf: string[] = [];
   const bomBad: string[] = [];
-  const bomMissing: string[] = [];
   const notUtf8: Array<[string, string]> = [];
-  const fixed: string[] = [];
   let total = 0;
   for (const path of walk(args.path, skip)) {
     total += 1;
-    let raw = readFileSync(path);
+    const raw = readFileSync(path);
     const rel = relative(args.path, path);
-    const ext = extname(path).toLowerCase();
-
-    if (raw.includes("\r")) {
-      crlf.push(rel);
-      if (args.fixEol) {
-        const text = raw.toString("latin1").replaceAll("\r\n", "\n").replaceAll("\r", "\n");
-        const data = Buffer.from(text, "latin1");
-        writeFileSync(path, data);
-        raw = data;
-        fixed.push(rel);
-      }
-    }
-
     const hasBom = raw.length >= 3 && raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf;
-    if (hasBom && !BOM_OK_EXT.has(ext)) bomBad.push(rel);
-    if (BOM_OK_EXT.has(ext) && !hasBom) bomMissing.push(rel);
-
-    const body = hasBom ? raw.subarray(3) : raw;
-    const error = decodeError(body);
+    if (hasBom) bomBad.push(rel);
+    const error = decodeError(hasBom ? raw.subarray(3) : raw);
     if (error !== null) notUtf8.push([rel, error]);
   }
 
   let bad = 0;
-  const fixedSet = new Set(fixed);
-  bad += show("CRLF 换行", crlf.filter((row) => !fixedSet.has(row)), (row) => `${row}  ← 应为 LF`);
-  bad += show("带 BOM（不该带）", bomBad, (row) => row);
-  bad += show("缺 BOM（csv 应带）", bomMissing, (row) => row);
+  bad += show("带 BOM（正文不应带）", bomBad, (row) => row);
   bad += show("非 UTF-8", notUtf8, ([rel, detail]) => `${rel}  ${detail}`);
-
-  if (fixed.length > 0) {
-    console.log(`\n已把 ${fixed.length} 个文件的 CRLF 改成 LF，请用 git diff 复核：`);
-    for (const row of fixed) console.log(`  ${row}`);
-  }
   if (!args.quiet) {
-    console.log(`\n扫描 ${total} 个文本文件：${bad === 0 ? "干净" : `${bad} 项待处理`}`);
+    console.log(`\n扫描 ${total} 个正文文本文件：${bad === 0 ? "干净" : `${bad} 项待处理`}`);
   }
   return bad === 0 ? 0 : 1;
 }

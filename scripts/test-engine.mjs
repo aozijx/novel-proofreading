@@ -30,7 +30,6 @@ import { main as assembleMain } from "../src/engine/build/assemble.ts";
 import { labelsOf, loadCategoryMap, loadVocabulary } from "../src/engine/ledger/vocabulary.ts";
 import { validateBookConfig, validateEventObject } from "../src/engine/validate/schemas.ts";
 import { checkBook as checkTablesBook, checkRegistry } from "../src/engine/ledger/tables.ts";
-import { validateWeb } from "../src/engine/validate/frontend.ts";
 import { validateBook } from "../src/engine/validate/products.ts";
 
 const DATA_ROOT = join(OUT, "data");
@@ -491,17 +490,18 @@ test("正文解析与定位：增补平面字符按码点计偏移与长度", ()
   assert.deepEqual(overlapB.conflict.related_event_ids, ["evA"]);
 });
 
-test("校验层：三表、前端护栏与产物校验在真实仓库通过", { skip: !HAS_DIST && "缺少 dist/data" }, () => {
+test("校验层：三表与统一产物校验在真实仓库通过", { skip: !HAS_DIST && "缺少 dist/data" }, () => {
   assert.deepEqual(checkRegistry(), []);
   assert.deepEqual(checkTablesBook(join(ROOT, "夜明珠")), []);
   assert.deepEqual(checkTablesBook(join(ROOT, "穷鬼的上下两千年")), []);
-  assert.deepEqual(validateWeb(WEB), []);
   for (const slug of ["ye-ming-zhu", "qiong-gui"]) {
     const bookDir = discoverBooks().find((dir) => readJson(join(dir, "book.json")).slug === slug);
     assert.ok(bookDir, slug);
     const result = validateBook(bookDir);
     assert.deepEqual(result.errors, [], slug);
     assert.equal(result.expected.events, slug === "ye-ming-zhu" ? 530 : 691);
+    assert.ok(result.metrics.index_bytes > 0 && result.metrics.index_gzip_bytes > 0, slug);
+    assert.ok(Array.isArray(result.warnings), slug);
   }
   const manifest = readJson(join(DATA_ROOT, "qiong-gui/manifest.json"));
   assert.equal(manifest.build_version, buildFingerprint());

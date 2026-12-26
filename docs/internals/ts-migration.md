@@ -34,10 +34,8 @@ src/engine/
 ├── validate/
 │   ├── json-schema.ts   # Draft 2020-12 子集校验器，报错文案对齐 Python
 │   ├── schemas.ts       # book.json / 事件对象的运行时校验入口
-│   ├── products.ts      # 产物校验：manifest/索引/分片/事件/定位/前端
-│   ├── invariants.ts    # 产物不变量与体积预算
-│   ├── hygiene.ts       # 编码、BOM、换行检查
-│   └── frontend.ts      # 前端护栏：CSS 变量、裸色值、px 字号、import
+│   ├── products.ts      # 统一产物校验：manifest/索引/分片/事件/定位/统计与体积告警
+│   └── hygiene.ts       # 正文 .txt 编码检查（BOM、UTF-8）
 ├── io/
 │   ├── json.ts          # 紧凑 JSON、规范化 JSON、哈希
 │   ├── csv.ts           # 带 BOM CSV 读写与表头检查
@@ -82,7 +80,7 @@ src/engine/
 ## 入口与命令
 
 - `npm run build:data` → `node src/engine/cli/main.ts build`：全量数据构建，支持 `[书]`、`-o/--out`、`--only-with-events`。
-- `npm run check` → `node src/engine/cli/main.ts check all`：三表 + 编码换行 + 产物 + 前端 + 不变量；也可单跑 `check tables|products|invariants|hygiene` 或 `check pre`。
+- `npm run check` → `node src/engine/cli/main.ts check all`：三表 + 正文编码 + 统一产物校验；也可单跑 `check tables|products|hygiene` 或 `check pre`。
 - `npm run baseline:capture` / `baseline:verify` / `baseline:snapshot` 与 `node src/engine/cli/baseline.ts compare <a> <b>`：产物回归基线。
 - `python engine/cli.py page|locate|review|scan|trim|event`：单页导出与交互命令保留在 Python；`scripts/cover_webp.py` 负责封面转码（需要 Pillow，缺失时构建退回直接复制）。
 

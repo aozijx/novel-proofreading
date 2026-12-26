@@ -6,7 +6,7 @@
 
 ```bash
 node src/engine/cli/main.ts <命令> [...参数]        # build / check
-node src/engine/cli/main.ts check <阶段> --help     # 查看 check 用法
+node src/engine/cli/main.ts check --help              # 查看 check 阶段
 python3 engine/cli.py <命令> [...参数]              # page / locate / review / scan / trim / event
 python3 engine/cli.py <命令> --help                 # 单个命令的 argparse 帮助
 ```
@@ -43,9 +43,8 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `check pre` | `node src/engine/cli/main.ts` | 构建前检查＝三表 + 编码换行 | `ledger/`、`review/`、全仓库文本 | 无 |
 | `check all` | `node src/engine/cli/main.ts` | 构建后检查＝三表 + 编码换行 + 产物 + 前端 + 不变量 | 上述 + `dist/data/` | 无 |
 | `check tables` | `node src/engine/cli/main.ts` | 只查三表 | `ledger/`、`review/` | 无 |
-| `check products [书]` | `node src/engine/cli/main.ts` | 只查产物与前端 | `dist/data/`、`book.json` | 无 |
-| `check invariants` | `node src/engine/cli/main.ts` | 只查产物不变量 | `dist/data/` | 无 |
-| `check hygiene` | `node src/engine/cli/main.ts` | 只查编码与换行 | 全仓库文本 | `--fix-eol` 时改换行 |
+| `check products [书]` | `node src/engine/cli/main.ts` | 统一产物校验：manifest/索引/分片/事件/定位/统计 | `dist/data/`、`book.json` | 无 |
+| `check hygiene` | `node src/engine/cli/main.ts` | 只查正文 `.txt` 的 BOM 与 UTF-8 编码 | 正文文本 | 无 |
 | `page` | `python3 engine/cli.py` | 导出单页 HTML（需 Node.js，经 Vite 打包审阅页脚本） | `web/`、`dist/data/` | `dist/reviewer.html` |
 | `locate 书 事件` | `python3 engine/cli.py` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
 | `review 书` | `python3 engine/cli.py` | 句级复核 | 三表 + 正文 | `-o` 时写 CSV |
@@ -70,29 +69,26 @@ node src/engine/cli/main.ts build --out public          # 数据输出到 public
 
 TS 引擎只管数据：前端源码 `web/` 由 Vite 构建到 `dist/`（`npm run build:web`，会先清空 `dist/`）；`npm run build` 依次执行 TypeScript 类型检查、前端与数据构建。数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
 
-用 `--out` 换数据目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`、`check invariants --out public`（`invariants --build` 会把 `--out` 传给构建）。
+用 `--out` 换数据目录后，检查也要带同一个 `--out`：`check all --out public`、`check products --out public`。
 
 ## `check`
 
 ```bash
 node src/engine/cli/main.ts check pre        # 构建前：tables + hygiene
-node src/engine/cli/main.ts check all        # 构建后：tables + hygiene + products + invariants
+node src/engine/cli/main.ts check all        # 构建后：tables + hygiene + products
 node src/engine/cli/main.ts check tables     # 单独执行某一项
 node src/engine/cli/main.ts check products 夜明珠
-node src/engine/cli/main.ts check invariants --build
-node src/engine/cli/main.ts check hygiene --path 夜明珠 --fix-eol
+node src/engine/cli/main.ts check hygiene --path 夜明珠
 ```
 
 | 参数 | 命令 | 默认 | 说明 |
 |---|---|---|---|
 | `book` | `products` | 空＝全部 | 只查一本 |
-| `-o, --out <目录>` | `products` / `invariants` | `config.paths.out`（`dist`） | 校验哪个输出根下的产物 |
-| `--build` | `invariants` | 关 | 先重建再查 |
-| `--path <目录>` | `hygiene` | 仓库根 | 只查某个目录 |
-| `--fix-eol` | `hygiene` | 关 | 把 CRLF 直接改成 LF，改完仍要 `git diff` 复核 |
+| `-o, --out <目录>` | `products` | `config.paths.out`（`dist`） | 校验哪个输出根下的产物 |
+| `--path <目录>` | `hygiene` | 仓库根 | 只查某个目录下的 `.txt` |
 | `--quiet` | `hygiene` | 关 | 只打印问题，不打印统计 |
 
-`pre` 与 `all` 里的子检查按顺序执行，任一失败整体返回 1，并打印失败环节名。`hygiene` 跳过的目录在 `config.hygiene.skip_dirs`。
+`pre` 与 `all` 里的子检查按顺序执行，任一失败整体返回 1，并打印失败环节名。`check products` 是产物校验的唯一入口：一次读取每本书的产物，校验 Schema、版本与源摘要、封面、事件唯一性与引用、定位区间/跨段/删字点/occurrence、统计计数与分布、`needs_review` 与失效分片；`index.json` 不再按固定字节数判失败，而是输出 `[统计]`（原始/gzip 大小、章均字节）并在超过告警线时打印 `[告警]`。`hygiene` 只扫 `.txt` 并跳过 `config.hygiene.skip_dirs` 里的生成目录（`node_modules`、`dist` 等）。
 
 ## `page`
 

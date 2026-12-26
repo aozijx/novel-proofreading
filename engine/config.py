@@ -30,7 +30,7 @@ DEFAULTS: dict[str, Any] = {
     },
     # 仓库卫生：跳过的目录
     "hygiene": {
-        "skip_dirs": [".git", "__pycache__", ".tmp-tool-results", "node_modules", "dist"],
+        "skip_dirs": [".git", "__pycache__", ".tmp-tool-results", "node_modules", "dist", "dist-ts", ".workbuddy-ai"],
     },
     # 参照来源识别：路径里出现这些词就认成对应标识；空则按 book.json 的 reference_sources 键匹配
     "reference": {

@@ -99,4 +99,4 @@ TS 引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空�
 
 ## 自测校验
 
-`node src/engine/cli/main.ts check invariants [--build]` 仅检查产物必须成立的关系（另含体积预算：`index.json` > 120 KB、封面缩略图 > 24 KB 即报错），不比对某一版的具体数字：事件不重不漏、`located / unresolved / chapter_only` 三个计数与 `stats` 一致、`span` 与删字点不越界。修改定位或收窄逻辑后优先执行此命令，比逐页检查页面更高效。
+`node src/engine/cli/main.ts check products [--out <目录>]` 是产物校验的唯一入口：一次读取每本书的 manifest、index、章节与正文分片，校验 Schema、版本与源摘要、封面、事件唯一性与引用、定位区间/跨段/删字点/occurrence、统计计数与分布、`needs_review` 与失效分片。`index.json` 不再按固定字节数一票否决，而是输出 `[统计]`（原始/gzip 大小、章均字节）并在超过告警线时给 `[告警]`；封面仍保留 24 KB 预算。修改定位或收窄逻辑后优先执行此命令，比逐页检查页面更高效。

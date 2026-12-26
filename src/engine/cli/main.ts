@@ -5,18 +5,17 @@ import { resolve } from "node:path";
 import * as assemble from "../build/assemble.ts";
 import * as tables from "../ledger/tables.ts";
 import * as products from "../validate/products.ts";
-import * as invariants from "../validate/invariants.ts";
 import * as hygiene from "../validate/hygiene.ts";
 
 const COMMANDS: Record<string, string> = {
   build: "构建：三表 + 正文 → <out>/data 分片",
-  check: "校验：pre / post / all，或单跑 tables / products / invariants / hygiene",
+  check: "校验：pre / post / all，或单跑 tables / products / hygiene",
 };
 
 const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
 
   build    构建：三表 + 正文 → <out>/data 分片
-  check    校验：pre / post / all，或单跑 tables / products / invariants / hygiene
+  check    校验：pre / post / all，或单跑 tables / products / hygiene
 
 page 单页导出与 locate / review / scan / trim / event 等交互命令仍由 python engine/cli.py 提供`;
 
@@ -42,7 +41,6 @@ function splitOut(rest: string[]): string | null {
 function runCheck(stage: string, rest: string[]): number {
   if (stage === "tables") return tables.main(rest);
   if (stage === "products") return products.main(rest);
-  if (stage === "invariants") return invariants.main(rest);
   if (stage === "hygiene") return hygiene.main(rest);
   if (stage === "pre" || stage === "post" || stage === "all") {
     const steps: Array<[string, number]> = [];
@@ -50,13 +48,11 @@ function runCheck(stage: string, rest: string[]): number {
     const outArgs = out !== null ? ["--out", out] : [];
     console.log("== 构建前：三表自身 ==");
     steps.push(["tables", tables.main([])]);
-    console.log("== 构建前：编码与换行 ==");
+    console.log("== 构建前：正文编码 ==");
     steps.push(["hygiene", hygiene.main([])]);
     if (stage === "post" || stage === "all") {
-      console.log("== 构建后：产物与前端 ==");
+      console.log("== 构建后：产物校验 ==");
       steps.push(["products", products.main(outArgs)]);
-      console.log("== 构建后：产物不变量 ==");
-      steps.push(["invariants", invariants.main(outArgs)]);
     }
     const failed = steps.filter(([, code]) => code !== 0).map(([name]) => name);
     if (failed.length > 0) {
@@ -66,7 +62,7 @@ function runCheck(stage: string, rest: string[]): number {
     console.log("[通过] 全部检查");
     return 0;
   }
-  console.log(`未知的检查阶段：${stage}（可用 tables / products / invariants / hygiene / pre / post / all）`);
+  console.log(`未知的检查阶段：${stage}（可用 tables / products / hygiene / pre / post / all）`);
   return 2;
 }
 
@@ -82,9 +78,9 @@ export function main(argv: string[] = process.argv.slice(2)): number {
     return 2;
   }
   if (name === "check") {
-    if (rest.length === 0) {
-      console.log("用法：node src/engine/cli/main.ts check <pre|post|all|tables|products|invariants|hygiene>");
-      return 2;
+    if (rest.length === 0 || rest[0] === "-h" || rest[0] === "--help") {
+      console.log("用法：node src/engine/cli/main.ts check <pre|post|all|tables|products|hygiene>");
+      return rest.length === 0 ? 2 : 0;
     }
     return runCheck(rest[0] as string, rest.slice(1));
   }

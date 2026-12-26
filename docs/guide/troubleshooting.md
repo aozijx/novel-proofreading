@@ -12,7 +12,8 @@
 | `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `engine/cli.py locate` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
 | `未配置的参照来源` | `reference_source` 未登记 | 在 `book.json` 的 `reference_sources` 中添加 |
 | `构建工具已变，需要重建` | `src/engine/` 源码、schema、类别映射或封面脚本已修改，产物仍是旧版 | 重新执行 `build` |
-| `index.json 超过体积预算` / `封面缩略图超过预算` | 产物异常膨胀 | `check invariants` 会指出具体文件，检查是否多写了正文或缩略图未缩放 |
+| `[告警] index.json ... 超过告警线` | 索引随章节数或事件字段增长 | 查看 `check products` 的 `[统计]`（原始/gzip 大小、章均字节），按需精简字段或评估加载性能；告警不阻止构建 |
+| `cover.webp ... 超出 24 KB 预算` | 封面未缩放或转码未生效 | 检查 Pillow 与 `scripts/cover_webp.py`；正常构建应生成 168px 高的 WebP |
 | 构建中途失败，目标书籍旧数据仍在 | 数据先写入临时目录并校验，通过后才同步 | 按报错修复后重新执行构建；`dist/` 不入库，不会丢失历史数据 |
 | `dist/` 只有页面没有 `data/` | `npm run build:web` 会清空 `dist/`，之后未重建数据 | 执行 `npm run build`（前端 + 数据）或单独补 `npm run build:data` |
 | `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据，或 `dist/data/` 被清空 | 先执行 `npm run build:data`，再刷新页面 |
@@ -46,5 +47,5 @@
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `check hygiene` 报 CRLF / BOM / 非 UTF-8 | 编辑器保存为 CRLF 或带 BOM | 用 `check hygiene --fix-eol` 修正换行；BOM 问题按根 README「编码与换行」处理（`*.csv` 必须带 BOM，其余不得带） |
+| `check hygiene` 报带 BOM / 非 UTF-8 | 正文 `.txt` 被保存成带 BOM 或非 UTF-8 编码 | 用编辑器另存为 UTF-8 无 BOM 后重跑；换行由 `.gitattributes`/`.editorconfig` 保证，CSV 的 BOM 由 CSV 读写层保证 |
 | 文本文件中混入 `\r` | 外部脚本或 Windows 工具写出 | 同上；脚本写出统一使用 `newline="\n"` |

@@ -550,3 +550,11 @@ test("过期请求中止：AbortSignal 取消后不污染缓存，新请求重�
     assert.equal(calls.filter((path) => path === "/fast").length, 1);
   });
 });
+
+test("页面元信息：两个入口都带 favicon 与 theme-color", () => {
+  for (const relative of ["index.html", "reader/index.html"]) {
+    const html = readFileSync(join(webRoot, relative), "utf8");
+    assert.match(html, /rel="icon"/, `${relative} 缺少 favicon`);
+    assert.match(html, /name="theme-color"/, `${relative} 缺少 theme-color`);
+  }
+});

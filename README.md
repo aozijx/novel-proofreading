@@ -96,11 +96,10 @@
 | 段首 | 两个全角空格 `　　`，章标题不缩进 | 阅读器的缩进靠它，混半角空格会时宽时窄 |
 | 空行 | 只在章标题前留一个 | 段间空行会让朗读与 diff 都变碎 |
 
-`.gitattributes` 管换行，`.editorconfig` 管编码与缩进，编辑器保存时自动照做。提交前跑一遍自检：
+`.gitattributes` 管换行，`.editorconfig` 管编码与缩进，编辑器保存时自动照做；CSV 的 BOM 由 CSV 读写层保证。提交前可对正文 `.txt` 跑一遍编码自检（跳过 `node_modules`、`dist` 等生成目录）：
 
 ```bash
-node src/engine/cli/main.ts check hygiene              # 查全仓库：CRLF、BOM、非 UTF-8
-node src/engine/cli/main.ts check hygiene --fix-eol    # 顺手把 CRLF 改成 LF，改完仍要 git diff 复核
+node src/engine/cli/main.ts check hygiene              # 查正文 .txt：BOM、非 UTF-8
 ```
 
 另外四个小工具按需用：`scripts/fetch_qidian.py`（重抓起点免费章，正文不入库）、`scripts/gbk_to_utf8.py`（GBK 文本转 UTF-8）、`scripts/merge_source.py`（逐章 txt 拼全文）、`scripts/export_crlf.py`（给阅读器导出副本，副本不入库）。参数与示例见 `docs/guide/scripts.md`。

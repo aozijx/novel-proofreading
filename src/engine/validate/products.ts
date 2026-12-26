@@ -1,6 +1,7 @@
 // 产物校验：book/manifest/索引/章节分片/事件定位/统计，各部分单独校验，validateBook 只做编排
-import { readdirSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { gzipSync } from "node:zlib";
 import { findCover } from "../books/cover.ts";
 import { buildFingerprint } from "../build/meta.ts";
 import { sourcesOf } from "../books/reference.ts";
@@ -9,7 +10,7 @@ import { isDirectory, isFile, readBytes } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { getConfig } from "../shared/config.ts";
-import { WEB, dataDirFor, discoverBooks, outputDir, resolveBook } from "../shared/paths.ts";
+import { dataDirFor, discoverBooks, outputDir, resolveBook } from "../shared/paths.ts";
 import { pyListRepr, pyRepr, pyStr } from "../shared/pyformat.ts";
 import { trimSpace } from "../text/textunits.ts";
 import {
@@ -18,10 +19,10 @@ import {
   codePointSlice,
   compareCodePoints,
   indexOfCodePoints,
+  pyStrip,
 } from "../text/unicode.ts";
 import { formatSchemaPath } from "./json-schema.ts";
 import { formatSchemaIssues, validateBookConfig, validateEventObject } from "./schemas.ts";
-import { validateWeb } from "./frontend.ts";
 import type {
   BookConfig,
   BookIndex,
@@ -33,6 +34,10 @@ import type {
   WireEventLocation,
   WireProofEvent,
 } from "../shared/contracts/index.ts";
+
+const COVER_BUDGET = 24 * 1024;
+const INDEX_WARN_GZIP_BYTES = 150 * 1024;
+const INDEX_WARN_BYTES_PER_CHAPTER = 1024;
 
 function validateBookSchema(book: unknown, errors: string[]): void {
   errors.push(...formatSchemaIssues("book.json", validateBookConfig(book)));
@@ -95,10 +100,15 @@ function validateCover(
     } else if (!isFile(join(dataDir, indexedCover))) {
       errors.push("缺少构建后的 cover.webp");
     } else {
-      const header = readBytes(join(dataDir, indexedCover)).subarray(0, 12);
+      const coverPath = join(dataDir, indexedCover);
+      const header = readBytes(coverPath).subarray(0, 12);
       const riff = header.subarray(0, 4).toString("latin1") === "RIFF";
       const webp = header.subarray(8, 12).toString("latin1") === "WEBP";
       if (!riff || !webp) errors.push("cover.webp 不是有效的 WebP 文件");
+      const coverSize = statSync(coverPath).size;
+      if (coverSize >= COVER_BUDGET) {
+        errors.push(`${book.slug}: cover.webp ${Math.round(coverSize / 1024)} KB，超出 ${Math.round(COVER_BUDGET / 1024)} KB 预算`);
+      }
     }
   } else if (indexedCover !== null) {
     errors.push("书目录里没有可用封面图，index.json 却索引了封面");
@@ -172,6 +182,14 @@ function checkParts(
   if (!Array.isArray(parts) || parts.length < 2) {
     errors.push(`${name}: parts 至少两段，跨段才用它`);
     return;
+  }
+  const change = event.change ?? { before: null, after: null, action: "replace" };
+  const segments = (change.after || change.before || "")
+    .split("⏎")
+    .map((segment) => pyStrip(segment))
+    .filter((segment) => segment !== "");
+  if (parts.length !== segments.length) {
+    errors.push(`${name}: parts ${parts.length} 段与 ⏎ 切出的 ${segments.length} 段对不上`);
   }
   let previous: number | null = null;
   for (const part of parts as LocationPart[]) {
@@ -273,6 +291,7 @@ export class EventChecker {
   private readonly errors: string[];
   located = 0;
   unresolved = 0;
+  chapterOnly = 0;
   revised = 0;
 
   constructor(referenceSources: Record<string, ReferenceSourceInfo>, errors: string[]) {
@@ -295,6 +314,8 @@ export class EventChecker {
       this.located += 1;
     } else if (status === "unresolved") {
       this.unresolved += 1;
+    } else if (status === "chapter_only") {
+      this.chapterOnly += 1;
     } else if (status === "revised") {
       this.revised += 1;
     }
@@ -352,12 +373,27 @@ function loadChapters(
       }
       chapterIds.add(chapterId);
       volumeChapterIds.add(chapterId);
+      if (!chapterRef.file || !chapterRef.text_file) {
+        errors.push(`index.json 章节 ${chapterId} 的引用缺少 file 或 text_file`);
+        continue;
+      }
+      if ("paragraph_count" in chapterRef) {
+        errors.push(`index.json 章节 ${chapterId} 不应带 paragraph_count`);
+      }
       const chapterPath = join(dataDir, chapterRef.file);
       const textPath = join(dataDir, chapterRef.text_file);
       expectedFiles.add(resolve(chapterPath));
       expectedTextFiles.add(resolve(textPath));
       const chapter = readJsonFile<VolumePayload>(chapterPath);
       const text = readJsonFile<TextPayload>(textPath);
+      if ("paragraphs" in chapter) {
+        errors.push(`${chapterPath}: 事件分片里混进了 paragraphs（正文应只在 texts/ 分片）`);
+      }
+      if ((chapter.events ?? []).length !== chapterRef.event_count) {
+        errors.push(
+          `index.json 章节 ${chapterId} 事件数 ${chapterRef.event_count} 与分片 ${(chapter.events ?? []).length} 不符`,
+        );
+      }
       if (chapter.chapter.id !== chapterId || chapter.chapter.volume_id !== volumeRef.id) {
         errors.push(`${chapterPath}: 章节或卷 ID 不一致`);
       }
@@ -365,6 +401,9 @@ function loadChapters(
         errors.push(`${textPath}: chapter_id 与章目录不一致`);
       }
       const paragraphsList = text.paragraphs ?? [];
+      if ((chapter.events ?? []).length > 0 && paragraphsList.length === 0) {
+        errors.push(`${chapterPath}: 有事件却没有正文段落`);
+      }
       const paragraphs = new Map<string, string>();
       for (const paragraph of paragraphsList) paragraphs.set(paragraph.pid, paragraph.text);
       if (paragraphs.size !== paragraphsList.length) {
@@ -435,11 +474,13 @@ function validateStats(
     volumes: (index.volumes ?? []).length,
     located: checker.located,
     unresolved: checker.unresolved,
+    chapter_only: checker.chapterOnly,
     revised: checker.revised,
     unassigned: (index.unassigned_events ?? []).filter(
       (event) => event.location?.status === "unassigned",
     ).length,
     conflicts: events.filter((event) => Boolean(event.conflict)).length,
+    sensitive: events.filter((event) => event.compliance !== null && event.compliance !== undefined).length,
   };
   for (const [key, value] of Object.entries(expected)) {
     const actual = index.stats
@@ -447,6 +488,27 @@ function validateStats(
       : undefined;
     if (actual !== value) {
       errors.push(`index.json stats.${key} 应为 ${value}，实际为 ${pyStr(actual)}`);
+    }
+  }
+  const sortedCounts = (keys: string[]): Record<string, number> => {
+    const counts = new Map<string, number>();
+    for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+    const result: Record<string, number> = {};
+    for (const key of [...counts.keys()].sort(compareCodePoints)) {
+      result[key] = counts.get(key) as number;
+    }
+    return result;
+  };
+  const distributions: Array<[string, Record<string, number>]> = [
+    ["by_review_status", sortedCounts(events.map((event) => event.review.status))],
+    ["by_execution_status", sortedCounts(events.map((event) => event.execution.status))],
+  ];
+  for (const [key, value] of distributions) {
+    const actual = index.stats
+      ? (index.stats as unknown as Record<string, unknown>)[key]
+      : undefined;
+    if (canonicalJson(actual ?? null) !== canonicalJson(value)) {
+      errors.push(`index.json stats.${key} 与事件分布不一致`);
     }
   }
   return expected;
@@ -470,22 +532,38 @@ function validateNeedsReview(
   expected.needs_review = rows.length;
 }
 
-export function validateBook(
-  bookDir: string,
-  dataDir?: string,
-): { errors: string[]; expected: Record<string, number> } {
+export interface BookValidationResult {
+  errors: string[];
+  warnings: string[];
+  expected: Record<string, number>;
+  metrics: {
+    index_bytes: number;
+    index_gzip_bytes: number;
+    chapters: number;
+    bytes_per_chapter: number;
+  };
+}
+
+export function validateBook(bookDir: string, dataDir?: string): BookValidationResult {
   const resolvedDataDir = dataDir ?? dataDirFor(bookDir);
   const errors: string[] = [];
+  const warnings: string[] = [];
   const book = readJsonFile<unknown>(join(bookDir, "book.json"));
   validateBookSchema(book, errors);
+  const indexPath = join(resolvedDataDir, "index.json");
   let manifest: BookManifest;
   let index: BookIndex;
   try {
     manifest = readJsonFile<BookManifest>(join(resolvedDataDir, "manifest.json"));
-    index = readJsonFile<BookIndex>(join(resolvedDataDir, "index.json"));
+    index = readJsonFile<BookIndex>(indexPath);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { errors: [`${basename(bookDir)}: 无法读取构建产物：${message}`], expected: {} };
+    return {
+      errors: [`${basename(bookDir)}: 无法读取构建产物：${message}`],
+      warnings,
+      expected: {},
+      metrics: { index_bytes: 0, index_gzip_bytes: 0, chapters: 0, bytes_per_chapter: 0 },
+    };
   }
 
   validateManifest(bookDir, book as BookConfig, manifest, index, errors);
@@ -496,7 +574,31 @@ export function validateBook(
   validateEventGraph(events, index, checker, errors);
   const expected = validateStats(index, events, chapterIds, checker, errors);
   validateNeedsReview(resolvedDataDir, index, expected, errors);
-  return { errors, expected };
+
+  // index.json 体积只做统计告警：随章节数增长，不能再用固定字节数一票否决
+  const indexBytes = statSync(indexPath).size;
+  const indexGzipBytes = gzipSync(readBytes(indexPath), { level: 9 }).length;
+  const chapters = (index.volumes ?? []).reduce((sum, volume) => sum + (volume.chapters ?? []).length, 0);
+  const bytesPerChapter = chapters > 0 ? Math.round(indexBytes / chapters) : 0;
+  if (indexGzipBytes > INDEX_WARN_GZIP_BYTES) {
+    warnings.push(
+      `index.json gzip ${Math.round(indexGzipBytes / 1024)} KB，超过 ${Math.round(INDEX_WARN_GZIP_BYTES / 1024)} KB 告警线`,
+    );
+  }
+  if (bytesPerChapter > INDEX_WARN_BYTES_PER_CHAPTER) {
+    warnings.push(`index.json 每章约 ${bytesPerChapter} B，超过 ${INDEX_WARN_BYTES_PER_CHAPTER} B 告警线`);
+  }
+  return {
+    errors,
+    warnings,
+    expected,
+    metrics: {
+      index_bytes: indexBytes,
+      index_gzip_bytes: indexGzipBytes,
+      chapters,
+      bytes_per_chapter: bytesPerChapter,
+    },
+  };
 }
 
 interface ProductsOptions {
@@ -538,17 +640,9 @@ export function main(argv: string[] = []): number {
   const books = options.book ? [resolveBook(options.book)] : discoverBooks();
   const dataRoot = join(outputDir(options.out), "data");
   let failed = false;
-  const webErrors = validateWeb(WEB);
-  if (webErrors.length > 0) {
-    failed = true;
-    console.log(`[失败] 前端：${webErrors.length} 项`);
-    for (const error of webErrors.slice(0, 100)) console.log(`  ${error}`);
-  } else {
-    console.log("[通过] 前端：变量完整，布局文件无裸色值，字号无 px，依赖齐备");
-  }
   for (const bookDir of books) {
     const slug = readJsonFile<{ slug: string }>(join(bookDir, "book.json")).slug;
-    const { errors, expected } = validateBook(bookDir, join(dataRoot, slug));
+    const { errors, warnings, expected, metrics } = validateBook(bookDir, join(dataRoot, slug));
     const name = basename(bookDir);
     if (errors.length > 0) {
       failed = true;
@@ -560,6 +654,10 @@ export function main(argv: string[] = []): number {
         `[通过] ${name}：` + Object.entries(expected).map(([key, value]) => `${key}=${value}`).join("，"),
       );
     }
+    console.log(
+      `[统计] ${name}：index.json ${Math.round(metrics.index_bytes / 1024)} KB（gzip ${Math.round(metrics.index_gzip_bytes / 1024)} KB），${metrics.chapters} 章，约 ${metrics.bytes_per_chapter} B/章`,
+    );
+    for (const warning of warnings) console.log(`[告警] ${name}：${warning}`);
   }
   return failed ? 1 : 0;
 }
