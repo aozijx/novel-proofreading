@@ -1,6 +1,6 @@
 // 正文解析：分卷分章分段、章内行号偏移
 import { CHAPTER_RE, PARA_BREAK, VOLUME_RE } from "../shared/constants/index.ts";
-import { compilePythonMatch, compilePythonPattern } from "../shared/regex.ts";
+import { compileConfigMatch, compileConfigPattern } from "../shared/regex.ts";
 import { codePointLength, stripUnicodeSpace, splitLines } from "../text/unicode.ts";
 import type { BookConfig, WireProofEvent } from "../shared/contracts/index.ts";
 
@@ -56,8 +56,8 @@ export function lineGaps(chapter: {
 }
 
 export function parseMainText(book: BookConfig, text: string): ParseMainTextResult {
-  const extraRe = book.extra_chapter_pattern ? compilePythonPattern(book.extra_chapter_pattern) : null;
-  const volumeRe = book.volume_pattern ? compilePythonMatch(book.volume_pattern) : VOLUME_RE;
+  const extraRe = book.extra_chapter_pattern ? compileConfigPattern(book.extra_chapter_pattern) : null;
+  const volumeRe = book.volume_pattern ? compileConfigMatch(book.volume_pattern) : VOLUME_RE;
   const virtualConfig = book.virtual_volume ?? { max_chapters: 50, max_characters: 100000 };
   const maxChapters = virtualConfig.max_chapters ?? 50;
   const maxCharacters = virtualConfig.max_characters ?? 100000;

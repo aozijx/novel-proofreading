@@ -60,7 +60,7 @@ export function collectData(outDir: string = OUT): Record<string, unknown> {
   if (!isDirectory(dataDir)) return payload;
   const files = listFilesRecursive(dataDir)
     .filter((name) => name.endsWith(".json"))
-    .sort(compareCodePoints);
+    .toSorted(compareCodePoints);
   for (const name of files) {
     const key = toPosixPath(relative(outDir, join(dataDir, name)));
     payload[key] = JSON.parse(readText(join(dataDir, name)));

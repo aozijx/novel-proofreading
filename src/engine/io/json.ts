@@ -34,7 +34,7 @@ function canonicalValue(value: unknown): string | undefined {
     const record = value as Record<string, unknown>;
     const keys = Object.keys(record)
       .filter((key) => record[key] !== undefined)
-      .sort(compareCodePoints);
+      .toSorted(compareCodePoints);
     const parts: string[] = [];
     for (const key of keys) {
       const serialized = canonicalValue(record[key]);

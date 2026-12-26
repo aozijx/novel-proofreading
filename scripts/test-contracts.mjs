@@ -85,7 +85,7 @@ test("真实产物：书目、索引、卷章与正文分片全部通过运行�
   const catalog = validate.parseCatalog(JSON.parse(readFileSync(join(dataRoot, "books.json"), "utf8")));
   assert.ok(catalog.books.length >= 2, "至少应有两本书");
 
-  const eventSchema = JSON.parse(readFileSync(join(root, "engine", "schemas", "event.schema.json"), "utf8"));
+  const eventSchema = JSON.parse(readFileSync(join(root, "src", "engine", "validate", "schemas", "event.schema.json"), "utf8"));
   const requiredEventKeys = eventSchema.required;
   const requiredLocationKeys = eventSchema.$defs.location.required;
   const kinds = new Map();
@@ -181,7 +181,7 @@ test("定位边界：单段、跨段、删除点、章级、未定位、未分�
   assert.equal(contradictory.status, "unresolved");
 });
 
-test("缺字段、错误类型与旧版产物解析", () => {
+test("缺字段与错误类型解析", () => {
   const legacy = validate.parseEvent(rawEvent({
     location: { status: "located", chapter_id: "ch1", pid: "p1", span: [0, 2], anchor: null },
     source: { row: 2 },
@@ -210,13 +210,16 @@ test("缺字段、错误类型与旧版产物解析", () => {
     location: { ...rawEvent().location, parts: [{ pid: "p1", span: [0, 1] }] },
   }), "e"), /parts.*至少需要 2 段/);
 
-  const oldChapter = validate.parseChapterData({
+  const bareChapter = validate.parseChapterData({
     chapter: { id: "ch1", title: "第一章", volume_id: "v1" },
-    paragraphs: [{ pid: "p1", text: "正文" }],
   }, "ch");
-  assert.deepEqual(oldChapter.events, []);
-  assert.equal(oldChapter.paragraphs?.length, 1);
-  assert.equal(oldChapter.text, null);
+  assert.deepEqual(bareChapter.events, []);
+  assert.equal(bareChapter.text, null);
+  assert.throws(() => validate.parseVolume({
+    id: "v1",
+    title: "卷一",
+    chapters: [{ id: "ch1", title: "第一章", file: "volumes/ch1.json", event_count: 0 }],
+  }, "v"), /text_file/);
 
   assert.throws(() => validate.parseTextPayload({ chapter_id: "ch1" }), /texts 分片\.paragraphs/);
   assert.throws(() => validate.parseCatalog({ books: {} }), /books\.json\.books/);
@@ -241,14 +244,11 @@ test("分类分组：保持相对顺序、不改动传入数组、单分类只�
   assert.equal(groupEventsByCategory([events[0]]).length, 1);
 });
 
-test("阅读设置：默认值、旧键迁移、范围收敛、非法值与持久化", () => {
+test("阅读设置：默认值、范围收敛、非法值与持久化", () => {
   const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   try {
     Object.defineProperty(globalThis, "localStorage", { value: memoryStorage(), configurable: true, writable: true });
     assert.deepEqual(settingsModel.readSettings(), config.DEFAULT_SETTINGS);
-
-    Object.defineProperty(globalThis, "localStorage", { value: memoryStorage({ [config.LEGACY_FONT_SIZE_KEY]: "24" }), configurable: true, writable: true });
-    assert.equal(settingsModel.readSettings().fontSize, 24);
 
     Object.defineProperty(globalThis, "localStorage", {
       value: memoryStorage({
@@ -306,7 +306,6 @@ test("阅读配置结构检查：缺失或类型错误会直接报出字段路�
   const valid = {
     settingsKey: "k",
     focusKey: "f",
-    legacyFontSizeKey: "l",
     defaults: {
       fontSize: 18,
       fontFamily: "serif",
@@ -387,7 +386,7 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
     data_version: "v1",
   };
   const volumes = [
-    { id: "v1", title: "卷一", chapters: [{ id: "ch0", title: "空章", file: "volumes/ch0.json", event_count: 0 }] },
+    { id: "v1", title: "卷一", chapters: [{ id: "ch0", title: "空章", file: "volumes/ch0.json", text_file: "texts/ch0.json", event_count: 0 }] },
     {
       id: "v2",
       title: "卷二",
@@ -477,7 +476,7 @@ test("阅读页加载：合并事件分片与正文分片", async () => {
   });
   assert.equal(payload.book.slug, "b");
   assert.equal(payload.event?.eid, "ev_test");
-  assert.equal(payload.chapterData.paragraphs?.length, 1);
+  assert.equal(payload.chapterData.text?.paragraphs.length, 1);
   assert.equal(payload.chapterData.events.length, 1);
 });
 

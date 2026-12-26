@@ -53,7 +53,7 @@ export function markConflicts(events: WireProofEvent[], addIssue: AddIssue): voi
     }
     for (const component of components.values()) {
       if (component.length < 2) continue;
-      const eids = component.map((event) => event.eid).sort(compareCodePoints);
+      const eids = component.map((event) => event.eid).toSorted(compareCodePoints);
       const conflictId = `conflict-${canonicalHash(eids).slice(0, 10)}`;
       for (const event of component) {
         event.conflict = {

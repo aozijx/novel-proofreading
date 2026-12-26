@@ -106,7 +106,6 @@ export function parseReaderConfig(value: unknown): ReaderConfig {
   return {
     settingsKey: asString(obj.settingsKey, "settingsKey"),
     focusKey: asString(obj.focusKey, "focusKey"),
-    legacyFontSizeKey: asString(obj.legacyFontSizeKey, "legacyFontSizeKey"),
     defaults: parseDefaults(obj.defaults),
     ranges,
     fontWeights,
@@ -119,7 +118,6 @@ export const READER_CONFIG: ReaderConfig = parseReaderConfig(rawConfig as unknow
 
 export const SETTINGS_KEY = READER_CONFIG.settingsKey;
 export const FOCUS_KEY = READER_CONFIG.focusKey;
-export const LEGACY_FONT_SIZE_KEY = READER_CONFIG.legacyFontSizeKey;
 
 export const FONT_FAMILIES: Record<FontFamilyKey, string> = READER_CONFIG.fonts;
 export const READING_PRESETS: Record<ReadingPresetKey, ReadingPreset> = READER_CONFIG.presets;

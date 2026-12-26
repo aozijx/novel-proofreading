@@ -88,7 +88,7 @@ export async function loadReviewRoute({
       const candidate = route.eventId
         ? events.find((item) => item.eid === route.eventId)
         : events[0];
-      if (candidate?.location.status === "located" && chapterLocation.chapter.text_file) {
+      if (candidate?.location.status === "located") {
         try {
           chapterData.text = parseTextPayload(await request(`${dataBase}${chapterLocation.chapter.text_file}?${cacheTag}`));
         } catch {

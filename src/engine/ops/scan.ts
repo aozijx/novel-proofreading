@@ -126,7 +126,7 @@ export function locate(
     }
   }
   if (votes.size === 0) return null;
-  const ranked = [...votes.entries()].sort((left, right) => right[1] - left[1]).slice(0, 8);
+  const ranked = [...votes.entries()].toSorted((left, right) => right[1] - left[1]).slice(0, 8);
   const best: Array<[number, number, number]> = [];
   for (const [start, hits] of ranked) {
     const from = Math.max(0, start);
@@ -134,8 +134,9 @@ export function locate(
     const ratio = new SequenceMatcher(codePointArray(ctx), codePointArray(seg)).ratio();
     best.push([ratio, start, hits]);
   }
-  best.sort((left, right) => right[0] - left[0] || right[1] - left[1] || right[2] - left[2]);
-  const [ratio, start] = best[0] as [number, number, number];
+  const [ratio, start] = best.toSorted(
+    (left, right) => right[0] - left[0] || right[1] - left[1] || right[2] - left[2],
+  )[0] as [number, number, number];
   return [start, ratio];
 }
 
@@ -298,7 +299,7 @@ export function main(argv: string[] = []): number {
   const paths = isDirectory(scanArg)
     ? readdirSync(scanArg)
       .filter((name) => name.endsWith(".txt"))
-      .sort(compareCodePoints)
+      .toSorted(compareCodePoints)
       .map((name) => join(scanArg, name))
     : [scanArg];
   const { corpus, where, raw: scanRaw, rawMap } = loadScan(paths);
@@ -372,7 +373,7 @@ export function main(argv: string[] = []): number {
   }
 
   const statLine = [...stat.entries()]
-    .sort((left, right) => right[1] - left[1])
+    .toSorted((left, right) => right[1] - left[1])
     .map(([key, value]) => `${key}=${value}`)
     .join(" ");
   console.log(`[扫描对照] ${book.title}：事件 ${events.length}，出结论 ${outRows.length}（${statLine}）`);

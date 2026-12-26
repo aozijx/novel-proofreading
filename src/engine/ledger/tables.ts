@@ -33,7 +33,7 @@ const EXEC_RULES = new Map<string, Set<string>>([
 export function checkRegistry(): string[] {
   const { primaries, secondaries, parents } = loadVocabulary();
   const errors: string[] = [];
-  for (const code of [...secondaries].sort(compareCodePoints)) {
+  for (const code of [...secondaries].toSorted(compareCodePoints)) {
     const parent = parents[code];
     if (!parent) {
       errors.push(`category_map.json: 二级分类 ${code} 没有一级归属`);
@@ -41,7 +41,7 @@ export function checkRegistry(): string[] {
       errors.push(`category_map.json: 二级分类 ${code} 归属 ${quoteText(parent)} 不在一级词表`);
     }
   }
-  for (const code of Object.keys(parents).filter((key) => !secondaries.has(key)).sort(compareCodePoints)) {
+  for (const code of Object.keys(parents).filter((key) => !secondaries.has(key)).toSorted(compareCodePoints)) {
     errors.push(`category_map.json: 归属表里的 ${code} 不在二级词表`);
   }
   return errors;
@@ -121,10 +121,10 @@ export function checkBook(bookDir: string): string[] {
       errors.push(`events.csv ${eventId}: paragraph_id 与 chapter_id 不匹配`);
     }
     if (!CATEGORY_CODES.has(row.category)) {
-      errors.push(`events.csv ${eventId}: category ${quoteText(row.category)} 未登记，请先加到 engine/category_map.json`);
+      errors.push(`events.csv ${eventId}: category ${quoteText(row.category)} 未登记，请先加到 src/engine/ledger/category_map.json`);
     }
     if (row.subcategory && !SUBCATEGORY_CODES.has(row.subcategory)) {
-      errors.push(`events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 未登记，请先加到 engine/category_map.json`);
+      errors.push(`events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 未登记，请先加到 src/engine/ledger/category_map.json`);
     } else if (row.subcategory && row.category !== PARENTS[row.subcategory]) {
       errors.push(
         `events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 归属 ` +
@@ -180,7 +180,7 @@ export function checkBook(bookDir: string): string[] {
 
   const missing = [...eventIdSet].filter((eventId) => !seen.has(eventId));
   if (missing.length > 0) {
-    const sample = missing.sort(compareCodePoints).slice(0, 3).map((eventId) => quoteText(eventId)).join(", ");
+    const sample = missing.toSorted(compareCodePoints).slice(0, 3).map((eventId) => quoteText(eventId)).join(", ");
     errors.push(`有 ${missing.length} 条事件没有决策，例如 [${sample}]`);
   }
   return errors;
@@ -211,7 +211,7 @@ export function main(argv: string[] = []): number {
     const countBy = (values: string[]): Array<[string, number]> => {
       const counts = new Map<string, number>();
       for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-      return [...counts.entries()].sort(([left], [right]) => compareCodePoints(left, right));
+      return [...counts.entries()].toSorted(([left], [right]) => compareCodePoints(left, right));
     };
     console.log(
       `[通过] ${name}：chapters=${chapters.length}，events=${events.length}，decisions=${decisions.length}，` +

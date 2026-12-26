@@ -4,6 +4,7 @@ import { displayValue, truncate } from "../shared/format.js";
 import { categoryLabel, groupEventsByCategory } from "../core/event-model.js";
 import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
 import { state, dom, chapterHash, isSensitiveHidden, reviewBadge } from "./store.js";
+import { assertNever } from "../shared/never.js";
 import type { ProofEvent } from "../types.js";
 
 // 同一章内切换事件时只切换列表项的选中态，不重建整个列表
@@ -18,12 +19,23 @@ export function updateActiveEvent(eid: string | null): void {
 
 function locationLabel(event: ProofEvent): string {
   const location = event.location;
-  if (location.kind === "single") return `${location.pid} · [${location.span.join(", ")})`;
-  if (location.kind === "multi") return `${location.parts.length} 段跨段改动`;
-  if (location.kind === "deletion") return `${location.pid} · 删除点 ${location.deletion.at}`;
-  if (location.kind === "chapter_only") return "章级记录";
-  if (location.kind === "revised") return "作者改稿后";
-  return "未定位到正文区间";
+  switch (location.kind) {
+    case "single":
+      return `${location.pid} · [${location.span.join(", ")})`;
+    case "multi":
+      return `${location.parts.length} 段跨段改动`;
+    case "deletion":
+      return `${location.pid} · 删除点 ${location.deletion.at}`;
+    case "chapter_only":
+      return "章级记录";
+    case "revised":
+      return "作者改稿后";
+    case "unresolved":
+    case "unassigned":
+      return "未定位到正文区间";
+    default:
+      return assertNever(location);
+  }
 }
 
 function createEventItem(event: ProofEvent, chapterId: string, showCategory: boolean): HTMLAnchorElement {

@@ -36,7 +36,6 @@ export interface SettingRange {
 export interface ReaderConfig {
   settingsKey: string;
   focusKey: string;
-  legacyFontSizeKey: string;
   defaults: ReaderSettings;
   ranges: Record<RangedSettingKey, SettingRange>;
   fontWeights: number[];

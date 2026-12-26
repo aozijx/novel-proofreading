@@ -56,7 +56,7 @@ export function renderDetail(): void {
     }),
     renderContextView({
       location: event.location,
-      paragraphs: state.chapterData?.text?.paragraphs || state.chapterData?.paragraphs || [],
+      paragraphs: state.chapterData?.text?.paragraphs || [],
       chapter: state.chapterData?.chapter || null,
       hidden,
     }),

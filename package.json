@@ -13,7 +13,6 @@
     "test:engine": "node scripts/test-engine.mjs",
     "baseline:capture": "node src/engine/cli/baseline.ts capture",
     "baseline:verify": "node src/engine/cli/baseline.ts verify",
-    "baseline:snapshot": "node src/engine/cli/baseline.ts snapshot",
     "check:data": "node src/engine/cli/main.ts check all",
     "check": "npm run typecheck && npm test && npm run check:data",
     "page": "node src/engine/cli/main.ts page",

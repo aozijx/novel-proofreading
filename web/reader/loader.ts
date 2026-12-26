@@ -56,20 +56,15 @@ export async function loadReaderRoute({
 
   const dataBase = book.data_path.replace(/index\.json$/, "");
   const version = encodeURIComponent(index.data_version);
-  // 方案 B：事件分片（volumes/）与正文分片（texts/）各自按需取；阅读页两样都要，并行发两个请求。
-  // text_file 由章节引用给出；缺省时退回 events 分片自带的 paragraphs（兼容旧产物）
+  // 方案 B：事件分片（volumes/）与正文分片（texts/）各自按需取；阅读页两样都要，并行发两个请求
   const eventsPath = `../${dataBase}${chapterReference.file}?v=${version}`;
-  const textPath = chapterReference.text_file
-    ? `../${dataBase}${chapterReference.text_file}?v=${version}`
-    : null;
+  const textPath = `../${dataBase}${chapterReference.text_file}?v=${version}`;
   const [eventsPayload, textPayload] = await Promise.all([
     request(eventsPath).then((value) => parseChapterData(value)),
-    textPath ? request(textPath).then((value) => parseTextPayload(value)) : Promise.resolve(null),
+    request(textPath).then((value) => parseTextPayload(value)),
   ]);
-  const paragraphs = textPayload ? textPayload.paragraphs : (eventsPayload.paragraphs ?? []);
   const chapterData: ChapterData = {
     chapter: eventsPayload.chapter,
-    paragraphs,
     events: eventsPayload.events,
     text: textPayload,
   };

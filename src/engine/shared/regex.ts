@@ -1,7 +1,7 @@
-// 配置正则兼容：把历史配置里的 Python 内联标志（如 (?i)）翻译成 JS RegExp
-// 只覆盖本仓库用到的语法（行首内联标志 (?i) / (?m) / (?s)）；其它语法按 JS 兼容写法直接编译
+// 书目配置正则：book.json 的 volume_pattern / extra_chapter_pattern 沿用行首内联标志（(?i)/(?m)/(?s)）
+// 这是配置格式约定，只翻译这三种标志；其它写法按 JS RegExp 直接编译
 
-export function compilePythonPattern(pattern: string, flags = ""): RegExp {
+export function compileConfigPattern(pattern: string, flags = ""): RegExp {
   let source = pattern;
   let resolvedFlags = flags;
   const inline = /^\(\?([aiLmsux]+)\)/.exec(source);
@@ -16,6 +16,6 @@ export function compilePythonPattern(pattern: string, flags = ""): RegExp {
 }
 
 // 只在字符串开头匹配（等价于 match 语义）
-export function compilePythonMatch(pattern: string): RegExp {
-  return compilePythonPattern(`^(?:${pattern})`);
+export function compileConfigMatch(pattern: string): RegExp {
+  return compileConfigPattern(`^(?:${pattern})`);
 }

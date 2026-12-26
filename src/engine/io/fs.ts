@@ -69,7 +69,7 @@ export function listFilesRecursive(root: string): string[] {
     }
   };
   walk(root, "");
-  return files.sort(compareCodePoints);
+  return files.toSorted(compareCodePoints);
 }
 
 function listEntriesRecursive(root: string): Array<{ path: string; relativePath: string; directory: boolean }> {
@@ -99,7 +99,7 @@ export function syncDirectory(source: string, target: string): [number, number] 
     written += 1;
   }
   let removed = 0;
-  const existing = listEntriesRecursive(target).sort((left, right) =>
+  const existing = listEntriesRecursive(target).toSorted((left, right) =>
     compareCodePoints(right.relativePath, left.relativePath),
   );
   for (const entry of existing) {

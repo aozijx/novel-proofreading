@@ -1,28 +1,26 @@
-// 构建版本：工具指纹，构建代码或 schema 一改，产物版本就变
-// 输入为 TS 引擎源码、schema 与类别映射，按仓库相对路径排序后逐文件计入内容哈希
+// 构建版本：工具指纹，覆盖 src/engine 下全部 TS 源码与 JSON 数据（Schema、分类词表等配置）
+// 按仓库相对路径排序后逐文件计入内容哈希；任一输入变化都会改变 build_version
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { extname, join, relative } from "node:path";
 import { sha256Hex } from "../io/hash.ts";
 import { toPosixPath } from "../io/fs.ts";
-import { ENGINE, ROOT, SCHEMA_DIR } from "../shared/paths.ts";
+import { ROOT } from "../shared/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 
-function listFiles(dir: string, extension?: string): string[] {
+const INPUT_EXTENSIONS = new Set([".ts", ".json"]);
+
+function listInputs(dir: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...listFiles(full, extension));
-    else if (entry.isFile() && (extension === undefined || entry.name.endsWith(extension))) files.push(full);
+    if (entry.isDirectory()) files.push(...listInputs(full));
+    else if (entry.isFile() && INPUT_EXTENSIONS.has(extname(entry.name))) files.push(full);
   }
   return files;
 }
 
 export function buildFingerprint(): string {
-  const inputs = [
-    join(ENGINE, "category_map.json"),
-    ...listFiles(SCHEMA_DIR, ".json"),
-    ...listFiles(join(ROOT, "src", "engine"), ".ts"),
-  ].sort((left, right) =>
+  const inputs = listInputs(join(ROOT, "src", "engine")).toSorted((left, right) =>
     compareCodePoints(toPosixPath(relative(ROOT, left)), toPosixPath(relative(ROOT, right))),
   );
   const chunks: Buffer[] = [];

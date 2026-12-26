@@ -25,7 +25,7 @@ interface RenderContext {
 // 后续纠错覆写只替换这里的显示层；原始 paragraphs、pid 与事件 span 保持只读。
 function chapterView(chapterData: ChapterData): { paragraphs: ParagraphView[]; events: ProofEvent[] } {
   return {
-    paragraphs: (chapterData.paragraphs ?? []).map((paragraph) => ({ ...paragraph, displayText: paragraph.text })),
+    paragraphs: (chapterData.text?.paragraphs ?? []).map((paragraph) => ({ ...paragraph, displayText: paragraph.text })),
     events: chapterData.events,
   };
 }

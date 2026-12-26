@@ -22,7 +22,7 @@ export interface ProofConfig {
   };
 }
 
-export const DEFAULTS: ProofConfig = {
+export const DEFAULTS = {
   paths: {
     web: "web",
     out: "dist",
@@ -42,7 +42,7 @@ export const DEFAULTS: ProofConfig = {
   reference: {
     source_hints: {},
   },
-};
+} satisfies ProofConfig;
 
 export type ConfigObject = Record<string, unknown>;
 

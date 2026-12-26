@@ -32,7 +32,7 @@ function walk(root: string, skip: Set<string>): string[] {
     }
   };
   visit(root);
-  return files.sort(compareCodePoints);
+  return files.toSorted(compareCodePoints);
 }
 
 interface CliArgs {

@@ -94,12 +94,14 @@ export class SequenceMatcher {
         }
       }
     }
-    found.sort((left, right) => left.a - right.a || left.b - right.b || left.size - right.size);
+    const ordered = found.toSorted(
+      (left, right) => left.a - right.a || left.b - right.b || left.size - right.size,
+    );
     const blocks: MatchBlock[] = [];
     let i1 = 0;
     let j1 = 0;
     let k1 = 0;
-    for (const block of found) {
+    for (const block of ordered) {
       if (i1 + k1 === block.a && j1 + k1 === block.b) {
         k1 += block.size;
       } else {

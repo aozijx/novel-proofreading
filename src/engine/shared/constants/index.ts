@@ -1,4 +1,5 @@
 // 构建与校验共用的常量
+import type { ProblemBasis } from "../contracts/index.ts";
 export const SCHEMA_VERSION = "3.1.0";
 
 export const NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两";
@@ -20,13 +21,17 @@ export const REQUIRED_FIELDS = {
   ],
 } as const;
 
-export const BASIS_BY_STATUS: Readonly<Record<string, string>> = {
+export const BASIS_BY_STATUS = {
   matched: "matched_source",
   also_wrong: "also_wrong",
   unavailable: "no_source",
   none: "uncertain",
   editorial: "editorial",
-};
+} as const satisfies Readonly<Record<string, ProblemBasis>>;
+
+export function basisForStatus(status: string): ProblemBasis {
+  return (BASIS_BY_STATUS as Readonly<Record<string, ProblemBasis>>)[status] ?? "uncertain";
+}
 
 // 跨段事件里拼接多段用的分隔符（不会出现在正文里）
 export const PARA_BREAK = "⏎";

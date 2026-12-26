@@ -114,8 +114,8 @@ export function writeBooksIndex(outDir: string = OUT): void {
     }
     books.push(entry);
   }
-  books.sort((left, right) => compareCodePoints(left.title, right.title));
-  writeJson(join(dataRoot, "books.json"), { books });
+  const sortedBooks = books.toSorted((left, right) => compareCodePoints(left.title, right.title));
+  writeJson(join(dataRoot, "books.json"), { books: sortedBooks });
   console.log(`[书目] ${displayPath(join(dataRoot, "books.json"))}：收录 ${books.length} 本`);
 }
 
@@ -126,7 +126,7 @@ export function pruneStaleBooks(dataRoot: string, validSlugs: Set<string>): stri
   const names = readdirSync(dataRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .sort(compareCodePoints);
+    .toSorted(compareCodePoints);
   for (const name of names) {
     if (validSlugs.has(name)) continue;
     rmSync(join(dataRoot, name), { recursive: true, force: true });

@@ -9,9 +9,6 @@ import { compareCodePoints } from "../text/unicode.ts";
 
 // src/engine/shared/paths.ts → 仓库根
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-// schema 与类别映射作为共享数据放在 engine/ 下
-export const ENGINE = join(ROOT, "engine");
-export const SCHEMA_DIR = join(ENGINE, "schemas");
 export const WEB = resolve(ROOT, CONFIG.paths.web);
 export const OUT = resolve(ROOT, CONFIG.paths.out);
 export const DATA = join(OUT, "data");
@@ -64,7 +61,7 @@ export function discoverBooks(): string[] {
     const bookDir = join(ROOT, entry.name);
     if (isFile(join(bookDir, "book.json"))) books.push(bookDir);
   }
-  return books.sort((left, right) => compareCodePoints(basename(left), basename(right)));
+  return books.toSorted((left, right) => compareCodePoints(basename(left), basename(right)));
 }
 
 export function resolveBook(value: string): string {

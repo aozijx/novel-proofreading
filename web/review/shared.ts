@@ -1,5 +1,6 @@
 // 审阅页公共小件：建节点/格式化工具有 shared，依赖审阅状态的部分留在这里
-import { state, REVIEW_LABELS } from "./state.js";
+import { state } from "./state.js";
+import { reviewLabel } from "../shared/labels.js";
 import { applyHangingIndent, clear, element, sectionHeading } from "../shared/dom.js";
 import { formatNumber, truncate, displayValue } from "../shared/format.js";
 import { isEventSensitiveHidden } from "../core/event-model.js";
@@ -8,7 +9,7 @@ import type { ProofEvent } from "../types.js";
 export { applyHangingIndent, element, clear, formatNumber, truncate, displayValue, sectionHeading };
 
 export function reviewBadge(status: string): HTMLElement {
-  return element("span", `status-badge status-${status}`, REVIEW_LABELS[status] || status);
+  return element("span", `status-badge status-${status}`, reviewLabel(status));
 }
 
 export function isSensitiveHidden(event: ProofEvent): boolean {

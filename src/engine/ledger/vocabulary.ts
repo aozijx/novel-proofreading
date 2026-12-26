@@ -1,7 +1,7 @@
 // 校对类型词表 category_map.json：构建取显示名，校验检查归属自洽
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readJsonFile } from "../io/json.ts";
-import { ENGINE } from "../shared/paths.ts";
 
 export interface CategoryMap {
   version?: number;
@@ -25,7 +25,7 @@ export interface Vocabulary {
   parents: Record<string, string>;
 }
 
-export const CATEGORY_MAP_PATH = join(ENGINE, "category_map.json");
+export const CATEGORY_MAP_PATH = join(dirname(fileURLToPath(import.meta.url)), "category_map.json");
 
 export function loadCategoryMap(): CategoryMap {
   return readJsonFile<CategoryMap>(CATEGORY_MAP_PATH);

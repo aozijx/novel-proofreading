@@ -37,7 +37,7 @@ export function buildStats(
     const counts = new Map<string, number>();
     for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
     const result: Record<string, number> = {};
-    for (const key of [...counts.keys()].sort(compareCodePoints)) {
+    for (const key of [...counts.keys()].toSorted(compareCodePoints)) {
       result[key] = counts.get(key) as number;
     }
     return result;
@@ -72,7 +72,7 @@ export function writeVolumes(
     for (const chapter of volume.chapters) {
       const eventsFile = `volumes/${volume.id}/${chapter.id}.json`;
       const textFile = `texts/${volume.id}/${chapter.id}.json`;
-      const sortedEvents = [...chapter.events].sort((left, right) => {
+      const sortedEvents = chapter.events.toSorted((left, right) => {
         const leftSpan = left.location.span;
         const rightSpan = right.location.span;
         const leftStart = leftSpan ? leftSpan[0] : 1e9;
@@ -142,7 +142,7 @@ export function writeIndex(
     reference_sources: sourcesOf(book),
     volumes: volumeRefs,
     stats,
-    unassigned_events: [...unassigned].sort((left, right) => compareCodePoints(left.eid, right.eid)),
+    unassigned_events: unassigned.toSorted((left, right) => compareCodePoints(left.eid, right.eid)),
   };
   writeJson(join(tempDir, "index.json"), index);
   return index;

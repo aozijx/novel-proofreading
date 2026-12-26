@@ -1,7 +1,18 @@
 // 文案词表：审阅页与阅读页共用，不依赖页面状态
-import type { ProofEvent, ReferenceSource } from "../types.js";
+import type {
+  ApprovalStatus,
+  ComplianceAction,
+  ComplianceVisibility,
+  EventAction,
+  ExecutionStatus,
+  LocationStatus,
+  ProofEvent,
+  ReferenceSource,
+  ReviewStatus,
+  RiskLevel,
+} from "../types.js";
 
-export const REVIEW_LABELS: Record<string, string> = {
+export const REVIEW_LABELS = {
   pending: "待审阅",
   approved: "已通过",
   rejected: "已驳回",
@@ -9,33 +20,38 @@ export const REVIEW_LABELS: Record<string, string> = {
   needs_author: "待作者确认",
   false_positive: "误报",
   retained: "保留",
-};
+} as const satisfies Record<ReviewStatus, string>;
 
-export const EXECUTION_LABELS: Record<string, string> = {
+// 审阅状态可能来自旧数据或未知值：查不到词表时回退原值
+export function reviewLabel(status: string): string {
+  return (REVIEW_LABELS as Readonly<Record<string, string>>)[status] ?? status;
+}
+
+export const EXECUTION_LABELS = {
   not_applied: "未执行",
   applied: "已执行",
   verified: "已核验",
   failed: "执行失败",
   rolled_back: "已回滚",
-};
+} as const satisfies Record<ExecutionStatus, string>;
 
-export const ACTION_LABELS: Record<string, string> = {
+export const ACTION_LABELS = {
   replace: "替换",
   retain: "保留",
   insert: "补入",
   delete: "删除",
   mask: "遮蔽",
   blank: "留白",
-};
+} as const satisfies Record<EventAction | ComplianceAction, string>;
 
-export const LOCATION_LABELS: Record<string, string> = {
+export const LOCATION_LABELS = {
   located: "已定位",
   unresolved: "定位待确认",
   chapter_only: "按章级记录",
   revised: "作者改稿后",
   not_applicable: "不适用",
   unassigned: "未定位",
-};
+} as const satisfies Record<LocationStatus, string>;
 
 export const BASIS_LABELS: Record<string, string> = {
   source_conflict: "来源冲突",
@@ -72,24 +88,24 @@ export const RULE_SOURCE_LABELS: Record<string, string> = {
   uncertain: "待确认",
 };
 
-export const RISK_LABELS: Record<string, string> = {
+export const RISK_LABELS = {
   low: "低",
   medium: "中",
   high: "高",
   critical: "严重",
-};
+} as const satisfies Record<RiskLevel, string>;
 
-export const VISIBILITY_LABELS: Record<string, string> = {
+export const VISIBILITY_LABELS = {
   public: "公开",
   internal: "仅内部",
   restricted: "受限",
-};
+} as const satisfies Record<ComplianceVisibility, string>;
 
-export const APPROVAL_LABELS: Record<string, string> = {
+export const APPROVAL_LABELS = {
   pending: "待审批",
   approved: "已批准",
   rejected: "已拒绝",
-};
+} as const satisfies Record<ApprovalStatus, string>;
 
 export const PLATFORM_LABELS: Record<string, string> = {
   original: "原始版本",

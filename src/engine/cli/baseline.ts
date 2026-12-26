@@ -130,7 +130,7 @@ function captureBook(bookDir: string): BookSnapshot {
 
   const unassigned = index.unassigned_events ?? [];
   for (const event of unassigned) locations.push({ eid: event.eid, location: event.location });
-  locations.sort((left, right) => compareCodePoints(left.eid, right.eid)
+  const sortedLocations = locations.toSorted((left, right) => compareCodePoints(left.eid, right.eid)
     || compareCodePoints(canonicalJson(left.location), canonicalJson(right.location)));
 
   const chapterEventCount = chapterEvents.reduce((total, entry) => total + entry.events.length, 0);
@@ -148,7 +148,7 @@ function captureBook(bookDir: string): BookSnapshot {
     tree_sha256: sha256Hex(treeEntries.join("\n")),
     digests: {
       events: canonicalHash({ chapters: chapterEvents, unassigned_events: unassigned }),
-      locations: canonicalHash(locations),
+      locations: canonicalHash(sortedLocations),
       texts: canonicalHash(texts),
       chapters: canonicalHash(chapterMeta),
       index: canonicalHash(index),
@@ -168,7 +168,7 @@ export function captureSnapshot(outDir: string): ArtifactSnapshot {
   const entries = booksFile.books
     .map((entry) => entry.slug)
     .filter((slug): slug is string => typeof slug === "string")
-    .sort(compareCodePoints);
+    .toSorted(compareCodePoints);
   for (const slug of entries) {
     books[slug] = captureBook(join(dataRoot, slug));
   }
@@ -194,7 +194,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 function diffValue(path: string, left: unknown, right: unknown, diffs: SnapshotDiff[]): void {
   if (isPlainObject(left) && isPlainObject(right)) {
-    const keys = Array.from(new Set([...Object.keys(left), ...Object.keys(right)])).sort(compareCodePoints);
+    const keys = Array.from(new Set([...Object.keys(left), ...Object.keys(right)])).toSorted(compareCodePoints);
     for (const key of keys) {
       const hasLeft = Object.hasOwn(left, key);
       const hasRight = Object.hasOwn(right, key);
@@ -224,7 +224,7 @@ export function compareSnapshots(left: ArtifactSnapshot, right: ArtifactSnapshot
   diffValue("overall", left.overall, right.overall, diffs);
   const leftBooks = left.books ?? {};
   const rightBooks = right.books ?? {};
-  const slugs = Array.from(new Set([...Object.keys(leftBooks), ...Object.keys(rightBooks)])).sort(compareCodePoints);
+  const slugs = Array.from(new Set([...Object.keys(leftBooks), ...Object.keys(rightBooks)])).toSorted(compareCodePoints);
   for (const slug of slugs) {
     const a = leftBooks[slug];
     const b = rightBooks[slug];
@@ -263,12 +263,11 @@ function writeSnapshot(path: string, snapshot: ArtifactSnapshot): void {
 interface CliOptions {
   out?: string;
   file?: string;
-  positional: string[];
   help: boolean;
 }
 
 function parseOptions(args: string[]): CliOptions {
-  const options: CliOptions = { positional: [], help: false };
+  const options: CliOptions = { help: false };
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index] as string;
     if (arg === "-h" || arg === "--help") {
@@ -283,21 +282,17 @@ function parseOptions(args: string[]): CliOptions {
       options.out = arg.slice("--out=".length);
     } else if (arg.startsWith("--file=")) {
       options.file = arg.slice("--file=".length);
-    } else if (arg.startsWith("-")) {
-      throw new Error(`未知选项：${arg}`);
     } else {
-      options.positional.push(arg);
+      throw new Error(`未知参数：${arg}`);
     }
   }
   return options;
 }
 
-const USAGE = `用法：node src/engine/cli/baseline.ts <命令> [选项]
+const USAGE = `用法：node src/engine/cli/baseline.ts <capture|verify> [选项]
 
   capture   从当前产物生成基线文件（默认 baseline/artifacts.json）
   verify    对照基线校验当前产物
-  snapshot  输出当前产物快照（--file 写文件，否则打印到标准输出）
-  compare   比较两份快照文件：compare <左.json> <右.json>
 
 选项：
   --out <目录>       数据输出根（默认 config.paths.out，即 dist）
@@ -347,27 +342,6 @@ export function main(argv: string[] = process.argv.slice(2)): number {
     const diffs = compareSnapshots(baseline, current);
     if (diffs.length === 0) {
       console.log(`[基线] 一致：${summarize(current)}`);
-      return 0;
-    }
-    printDiffs(diffs);
-    return 1;
-  }
-  if (command === "snapshot") {
-    const snapshot = captureSnapshot(outDir);
-    if (options.file) {
-      writeSnapshot(options.file, snapshot);
-      console.log(`[快照] 写入 ${displayPath(options.file)}：${summarize(snapshot)}`);
-    } else {
-      console.log(JSON.stringify(snapshot, null, 2));
-    }
-    return 0;
-  }
-  if (command === "compare") {
-    const [leftPath, rightPath] = options.positional;
-    if (!leftPath || !rightPath) throw new Error("compare 需要两份快照文件：compare <左.json> <右.json>");
-    const diffs = compareSnapshots(readSnapshot(resolve(leftPath)), readSnapshot(resolve(rightPath)));
-    if (diffs.length === 0) {
-      console.log("[基线] 两份快照一致");
       return 0;
     }
     printDiffs(diffs);

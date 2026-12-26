@@ -21,7 +21,6 @@ import {
   indexOfCodePoints,
   stripUnicodeSpace,
 } from "../text/unicode.ts";
-import { formatSchemaPath } from "./json-schema.ts";
 import { formatSchemaIssues, validateBookConfig, validateEventObject } from "./schemas.ts";
 import type {
   BookConfig,
@@ -305,9 +304,7 @@ export class EventChecker {
     locationName: string,
     order?: Map<string, number>,
   ): void {
-    for (const issue of validateEventObject(event)) {
-      this.errors.push(`${locationName} ${formatSchemaPath(issue.path)}: ${issue.message}`);
-    }
+    this.errors.push(...formatSchemaIssues(locationName, validateEventObject(event)));
     checkReference(event, locationName, this.referenceSources, this.errors);
     const status = event.location?.status;
     if (status === "located") {
@@ -423,11 +420,11 @@ function loadChapters(
     }
   }
   const actualFiles = new Set(globChapterFiles(dataDir, "volumes"));
-  for (const path of [...actualFiles].filter((item) => !expectedFiles.has(item)).sort(compareCodePoints)) {
+  for (const path of [...actualFiles].filter((item) => !expectedFiles.has(item)).toSorted(compareCodePoints)) {
     errors.push(`失效或未被索引的章节产物：${path}`);
   }
   const actualTexts = new Set(globChapterFiles(dataDir, "texts"));
-  for (const path of [...actualTexts].filter((item) => !expectedTextFiles.has(item)).sort(compareCodePoints)) {
+  for (const path of [...actualTexts].filter((item) => !expectedTextFiles.has(item)).toSorted(compareCodePoints)) {
     errors.push(`失效或未被索引的正文分片：${path}`);
   }
   return { events, chapterIds };
@@ -494,7 +491,7 @@ function validateStats(
     const counts = new Map<string, number>();
     for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
     const result: Record<string, number> = {};
-    for (const key of [...counts.keys()].sort(compareCodePoints)) {
+    for (const key of [...counts.keys()].toSorted(compareCodePoints)) {
       result[key] = counts.get(key) as number;
     }
     return result;

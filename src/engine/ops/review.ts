@@ -61,7 +61,7 @@ export function loadReference(bookDir: string): string {
     const names = readdirSync(dir, { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith(".txt"))
       .map((entry) => entry.name)
-      .sort(compareCodePoints);
+      .toSorted(compareCodePoints);
     for (const name of names) parts.push(readText(join(dir, name)));
   }
   const merged = join(dir, "merged.txt");

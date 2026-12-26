@@ -1,6 +1,6 @@
 // 事件铸造：category_map 词表展开、决策合并、合规标注
 // 字段写入顺序固定（产物按紧凑 JSON 落盘，键序影响字节）
-import { BASIS_BY_STATUS } from "../shared/constants/index.ts";
+import { basisForStatus } from "../shared/constants/index.ts";
 import { quoteText } from "../shared/display.ts";
 import { compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import type { RawCsvRow } from "../ledger/rows.ts";
@@ -15,7 +15,6 @@ import type {
   EventExecution,
   EventReview,
   ExecutionStatus,
-  ProblemBasis,
   ReviewPriority,
   ReviewStatus,
   RiskLevel,
@@ -47,7 +46,7 @@ export function makeEvent(row: RawCsvRow, decision: RawCsvRow, labels: CategoryL
         .filter((tag) => tag !== ""),
     ),
   ];
-  const basis = (BASIS_BY_STATUS[rowValue(row, "reference_status") ?? ""] ?? "uncertain") as ProblemBasis;
+  const basis = basisForStatus(rowValue(row, "reference_status") ?? "");
   // 缺省语义：pid/span/occurrence 缺省即 null；offset_unit 缺省即 unicode_codepoint
   const location: WireEventLocation = {
     chapter_id: rowValue(row, "chapter_id"),
@@ -153,7 +152,7 @@ export function assembleEvents(
   const known = new Set(events.map((event) => event.eid));
   const orphans = [...decisions.keys()].filter((eid) => !known.has(eid));
   if (orphans.length > 0) {
-    const sorted = orphans.sort(compareCodePoints);
+    const sorted = orphans.toSorted(compareCodePoints);
     const listed = sorted.slice(0, 5).map((eid) => quoteText(eid)).join(", ");
     throw new Error(`review_decisions.csv 有 ${orphans.length} 条决策找不到事件：[${listed}]`);
   }

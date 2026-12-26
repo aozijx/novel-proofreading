@@ -19,7 +19,7 @@ export interface ChapterRef {
   id: string;
   title: string;
   file: string;
-  text_file?: string;
+  text_file: string;
   event_count: number;
 }
 
@@ -40,7 +40,6 @@ export interface TextPayload {
 export interface ChapterData {
   chapter: ChapterInfo;
   events: ProofEvent[];
-  paragraphs?: Paragraph[];
   text: TextPayload | null;
 }
 
@@ -52,9 +51,7 @@ export interface WireChapterInfo extends ChapterInfo {
   line_gaps: [number, number][];
 }
 
-export interface WireChapterRef extends ChapterRef {
-  text_file: string;
-}
+export type WireChapterRef = ChapterRef;
 
 export interface WireVolumeRef extends VolumeRef {
   chapters: WireChapterRef[];

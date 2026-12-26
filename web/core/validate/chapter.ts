@@ -13,22 +13,19 @@ import {
   asNumber,
   asObject,
   asOptionalNumber,
-  asOptionalString,
   asString,
   fail,
 } from "./shared.js";
 
 function parseChapterRef(value: unknown, path: string): ChapterRef {
   const obj = asObject(value, path);
-  const ref: ChapterRef = {
+  return {
     id: asString(obj.id, `${path}.id`),
     title: asString(obj.title, `${path}.title`),
     file: asString(obj.file, `${path}.file`),
+    text_file: asString(obj.text_file, `${path}.text_file`),
     event_count: asNumber(obj.event_count, `${path}.event_count`),
   };
-  const textFile = asOptionalString(obj.text_file, `${path}.text_file`);
-  if (textFile !== undefined) ref.text_file = textFile;
-  return ref;
 }
 
 export function parseVolume(value: unknown, path: string): VolumeRef {
@@ -93,13 +90,9 @@ export function parseTextPayload(value: unknown, path = "texts 分片"): TextPay
 
 export function parseChapterData(value: unknown, path = "volumes 分片"): ChapterData {
   const obj = asObject(value, path);
-  const data: ChapterData = {
+  return {
     chapter: parseChapterInfo(obj.chapter, `${path}.chapter`),
     events: obj.events === undefined || obj.events === null ? [] : parseEvents(obj.events, `${path}.events`),
     text: obj.text === undefined || obj.text === null ? null : parseTextPayload(obj.text, `${path}.text`),
   };
-  if (obj.paragraphs !== undefined && obj.paragraphs !== null) {
-    data.paragraphs = parseParagraphs(obj.paragraphs, `${path}.paragraphs`);
-  }
-  return data;
 }

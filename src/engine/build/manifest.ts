@@ -19,7 +19,7 @@ export function sourceManifest(
   onlyWithEvents = false,
 ): SourceManifestResult {
   const sources: Record<string, SourceManifestEntry> = {};
-  const entries = Object.entries(book.sources).sort(([left], [right]) => compareCodePoints(left, right));
+  const entries = Object.entries(book.sources).toSorted(([left], [right]) => compareCodePoints(left, right));
   for (const [logicalName, relativePath] of entries) {
     const path = join(bookDir, relativePath);
     if (!isFile(path)) continue;

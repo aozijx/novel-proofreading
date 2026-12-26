@@ -14,7 +14,7 @@ import * as trim from "../ops/trim.ts";
 import * as event from "../ops/event.ts";
 import { UsageError } from "../ops/args.ts";
 
-const COMMANDS: Record<string, string> = {
+const COMMANDS = {
   build: "构建：三表 + 正文 → <out>/data 分片",
   check: "校验：pre / post / all，或单跑 tables / products / hygiene",
   page: "导出单页：把 web/ 打成自包含 HTML",
@@ -23,7 +23,7 @@ const COMMANDS: Record<string, string> = {
   scan: "扫描对照：对 OCR 文本回填 reference_status",
   trim: "收敛核对：列出被词切断的改动区间",
   event: "铸事件 ID / 加一条事件 / 整表重铸",
-};
+} as const satisfies Record<string, string>;
 
 const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
 
