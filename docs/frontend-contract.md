@@ -2,18 +2,21 @@
 
 `web/` 是纯静态站源码，只读 JSON，不写任何文件。构建时源码复制到输出根（默认 `dist/`），数据生成在 `dist/data/`，每次构建先清空整个输出目录，**手改产物会被下次构建覆盖**；`build --out <目录>` 可换输出根。
 
-前端按「页面入口 + HTML 自定义元素 + 共享模块」组织：`index.html`（审阅）与 `reader/index.html`（阅读）各有一个入口，页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素；导航模板在 `components/navigation/nav.html`，元素实现与样式在 `components/navigation/nav.js` / `components/navigation/nav.css`；敏感确认弹窗在 `components/sensitive-gate/`。共享展示组件在 `components/`：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）。基础能力在 `shared/`：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表）、`diff.js`（逐字 diff）、`theme.js`（主题）、`templates.js`（组件模板加载）。数据与通用业务能力在 `core/`：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询）。审阅侧在 `review/`：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.js`、`shared.js`、`api.js`。阅读侧在 `reader/`：`app.js`（只启动）、`controller.js`（路由加载与交互）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`。样式在 `styles/`：`tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏与纠错栏）。
+前端按「页面入口 + HTML 自定义元素 + 共享模块」组织：`index.html`（审阅）与 `reader/index.html`（阅读）各有一个入口，页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素；导航模板在 `components/navigation/nav.html`，元素实现与样式在 `components/navigation/nav.js` / `components/navigation/nav.css`；敏感确认弹窗在 `components/sensitive-gate/`。共享展示组件在 `components/`：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）。基础能力在 `shared/`：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.js`（逐字 diff）、`theme.js`（主题）、`templates.js`（组件模板加载）。数据与通用业务能力在 `core/`：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询）。审阅侧在 `review/`：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.js`、`shared.js`、`api.js`。阅读侧在 `reader/`：`app.js`（只启动）、`controller.js`（路由加载与交互）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`。样式在 `styles/`：`tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏与纠错栏）。
 
 ```
 dist/data/
 ├── books.json                            # 书目列表（前端入口）
 ├── qiong-gui/
 │   ├── manifest.json                     # 版本、源摘要、统计
-│   ├── index.json                        # 卷目录（内联章节引用）、统计、未定位事件
+│   ├── index.json                        # 卷目录（内联章节引用）、统计、未定位事件、来源字典
 │   ├── cover.webp                        # 封面缩略图（高度 ≤168px，3 倍屏够用）
 │   ├── needs_review.csv                  # 待人工确认清单
-│   └── volumes/vol01/ch_e5d3aa0e.json    # 章分片：段落 + 事件
+│   ├── volumes/vol01/ch_e5d3aa0e.json    # 事件分片：章元数据 + 事件
+│   └── texts/vol01/ch_e5d3aa0e.json      # 正文分片：段落正文
 ```
+
+每章拆两份：`volumes/` 放章元数据与事件，`texts/` 放正文段落。审阅页只需要事件（只请求 `file`），阅读页才要正文（并行请求 `file` 与 `text_file`）；审阅页展开正文上下文时才按需请求 `text_file`。
 
 ## books.json
 
@@ -46,9 +49,10 @@ dist/data/
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `schema_version` | string | 产物结构版本，当前 `3.0.0` |
+| `schema_version` | string | 产物结构版本，当前 `3.1.0` |
 | `data_version` | string | 源摘要前 20 位，前端后续请求的缓存键 |
 | `book` | object | `slug` / `title` / `author` / `visibility` / `cover` / `cover_text` |
+| `reference_sources` | object | 书级来源字典：`{来源 ID: {source_id, label, official}}`，事件只留 `reference_source_id`，显示名与「正版」标记由前端查这张表 |
 | `volumes` | array | 卷目录，卷内章节全部内联 |
 | `stats` | object | 统计，见下 |
 | `unassigned_events` | array | 没有章节归属的事件（全书级规则），结构与章内事件相同 |
@@ -63,6 +67,7 @@ dist/data/
     "id": "ch_e5d3aa0e",
     "title": "第一章：并不是所有老人家都是手脚不灵便的",
     "file": "volumes/vol01/ch_e5d3aa0e.json",
+    "text_file": "texts/vol01/ch_e5d3aa0e.json",
     "event_count": 12
   }]
 }]
@@ -77,10 +82,11 @@ dist/data/
 | 卷 | `event_count` | 本卷事件数 |
 | 卷 | `chapters` | 章引用数组 |
 | 章 | `id` / `title` | 章 ID（`ch_d3aa0e` 类短哈希）与章标题 |
-| 章 | `file` | 分片相对路径，前端直接拼 `data/<slug>/` 请求 |
+| 章 | `file` | 事件分片相对路径，前端直接拼 `data/<slug>/` 请求 |
+| 章 | `text_file` | 正文分片相对路径；审阅页只在展开上下文时按需请求，阅读页并行请求 |
 | 章 | `event_count` | 本章事件数 |
 
-卷索引只出在 `index.json` 的 `volumes[].chapters` 里，`volumes/<id>/` 下只有章节分片，没有卷级索引文件。
+卷索引只出在 `index.json` 的 `volumes[].chapters` 里，`volumes/<id>/` 与 `texts/<id>/` 下只有章节分片，没有卷级索引文件。
 
 ### stats
 
@@ -114,13 +120,23 @@ dist/data/
 
 ## 章分片
 
+每章两份文件，由 `index.json` 的章引用分别指向 `file` 与 `text_file`：
+
+**事件分片** `volumes/<vol>/<ch>.json`：
+
 | 字段 | 说明 |
 |---|---|
-| `schema_version` | 与 index 相同 |
-| `book_slug` | 书目短名 |
 | `chapter` | `id` / `title` / `volume_id` / `source_line`（章标题在正文里的行号）/ `paragraph_count` / `line_gaps` |
-| `paragraphs` | 段落数组：只有 `pid` / `text`，`pid` 形如 `<chapter_id>-p001` |
 | `events` | 本章事件，按 `span` 起点排序，无区间者排在后面 |
+
+**正文分片** `texts/<vol>/<ch>.json`：
+
+| 字段 | 说明 |
+|---|---|
+| `chapter_id` | 与章引用 `id` 相同，用于对账 |
+| `paragraphs` | 段落数组：只有 `pid` / `text`，`pid` 形如 `<chapter_id>-p001`；没有事件且 `--only-with-events` 构建时为空数组 |
+
+两份文件都不再带 `schema_version`、`book_slug`；段落正文只出现在 `texts/`，事件分片里没有 `paragraphs` 键。
 
 ## 事件对象
 
@@ -129,18 +145,18 @@ dist/data/
 | 字段 | 说明 |
 |---|---|
 | `eid` | 事件 ID，深链与决策对齐用 |
-| `source` | `origin`（出自哪张表，目前只有 `events.csv`；决策表将来也能单独成条）/ `row`（该表里的行号，含表头从 2 起）/ `chapter`（记录时写的章名，章节拆并后可与当前不同）/ `raw_type`（类别原样拼法「一级·二级」，映射表改了也能追回原始标注） |
+| `source` | `row`（该表里的行号，含表头从 2 起）/ `chapter`（记录时写的章名，章节拆并后可与当前不同）；`origin` 缺省不写，缺省即 `events.csv`（将来决策表单独成条时才写别的值）；`raw_type` 已不再输出，分类看 `problem.category` |
 | `location` | 定位块，见下 |
 | `problem` | 问题块，见下 |
-| `change` | `action` / `before` / `after` / `origin`（`proofread` 本次校对；`author_revision` 作者改稿，前端在「来源与判断依据」显示「改动来源：作者改稿」） |
+| `change` | `action` / `before` / `after`；`origin` 缺省不写，缺省即 `proofread`（本次校对），仅 `author_revision` 作者改稿时写出，前端在「来源与判断依据」显示「改动来源：作者改稿」 |
 | `review` | `status` / `priority` |
 | `execution` | `status` |
 | `compliance` | 敏感事件才有，见下；其余为 `null` |
 | `conflict` | `id` / `status` / `related_event_ids`；无重叠为 `null` |
 | `reference_source_id` | 参照来源 ID，如 `qidian` |
-| `reference_label` | 参照来源显示名，如 `起点` |
-| `reference_official` | 布尔，该来源是否为正版平台/正版出版物；为 `true` 时来源名旁标「正版」 |
 | `reference_text` | 可直接比对的参照原文，可空 |
+
+参照来源的显示名与「正版」标记不写在事件里：查 `index.json` 的 `reference_sources[reference_source_id]`（`label` / `official`）。`local_manuscript` 在历史数据里有两种 label，字典取首见值，事件里不再保留逐条差异。
 
 ### location
 
@@ -148,11 +164,11 @@ dist/data/
 |---|---|
 | `volume_id` | 记录时所在卷；章节改挂卷后仍能追回当时的归属 |
 | `chapter_id` | 章 ID；全书级事件为 `null`，是定位链的键 |
-| `offset_unit` | `span` 的单位，现为 `unicode_codepoint`；将来换 UTF-16 或字节偏移时，读的人不用猜 |
+| `offset_unit` | `span` 的单位，**缺省不写，缺省即 `unicode_codepoint`**；将来换 UTF-16 或字节偏移时才写出别的值 |
 | `pid` | 段落 ID；无区间时为 `null` |
 | `span` | `[start, end)`，单位 Unicode 码点；无区间为 `null` |
 | `status` | `located` 区间成立 / `unresolved` 区间取字不符 / `chapter_only` 挂章但无区间 / `revised` 作者改稿后旧句不在正文 / `unassigned` 无章节 / `not_applicable` |
-| `occurrence` | 该片段在段落里第几次出现，1 起；无区间为 `null` |
+| `occurrence` | 该片段在段落里第几次出现，1 起；**仅非空时输出**（无区间或首次出现不写该键，读方按 `1` 处理） |
 | `parts` | 跨段改动才有：`[{pid, span}]`，按正文顺序每段一条、段落编号递增，`change` 文本按 `⏎` 切出的第 i 段对应 `parts[i]`。`pid`/`span` 仍是 `parts[0]`，老代码不用改 |
 | `anchor` | 定位片段原文；跨段事件是各段之间用 `\n` 连起来的整段 |
 
@@ -168,14 +184,14 @@ dist/data/
 
 段落没有自己的 `source_line`：行号＝`chapter.source_line + 段落序号 + 1`，段间夹了空行才偏。偏掉的段落在 `chapter.line_gaps` 里记成 `[段落下标, 累计偏移]`，前端照这张稀疏表加回去。一本书五十多万字，逐段存行号要占全文一成的体积，而它只有一个用途——详情里那行「第 37 行」。
 
-没有事件的章节默认不写正文段落（`--only-with-events` 构建），`paragraph_count` 仍如实给出，页头照旧显示「43 段正文」，列表显示「本章没有校对事件」。
+没有事件的章节在 `--only-with-events` 构建下 `texts/` 分片的 `paragraphs` 为空数组（`paragraph_count` 仍如实给出），页头照旧显示「43 段正文」，列表显示「本章没有校对事件」。
 
 ### problem
 
 | 字段 | 说明 |
 |---|---|
 | `category` | `primary` / `secondary` 中文显示名，由分类码查注册表得到 |
-| `tags` | 标签数组 |
+| `tags` | 标签数组；**空数组省略**（读方按 `[]` 处理） |
 | `description` | 审阅说明；为空时退用 `reason` |
 | `basis` | 证据标签：`matched_source` / `also_wrong` / `no_source` / `uncertain` / `editorial` / `source_conflict` |
 | `rule_source` | 规则来源：`qidian` / `editorial` / `uncertain` |
@@ -193,7 +209,23 @@ dist/data/
 | `approval_status` | `pending` / `approved` / `rejected` |
 | `approval_by` | 审批人，可空 |
 | `approval_at` | 审批时间，可空 |
-| `compliance_note` | 合规处理策略，由该条自己的 `visibility`／`target_platform`／`risk_level` 拼成（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」）；事件本身的说明在 `problem.description`，两处不重复 |
+
+`compliance_note` 已不再随事件输出：前端按该条自己的 `visibility`／`target_platform`／`risk_level` 现拼（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」），口径与旧字段一致；事件本身的说明在 `problem.description`，两处不重复。
+
+### 缺省字段（读方必须自己补）
+
+JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在产物里补值**。以下字段缺省时由读方显式兜底：
+
+| 字段 | 缺省值 | 前端兜底 |
+|---|---|---|
+| `source.origin` | `events.csv` | `event.source.origin || "events.csv"` |
+| `location.offset_unit` | `unicode_codepoint` | 不读该字段（固定按码点） |
+| `location.occurrence` | `1` | 不读该字段 |
+| `change.origin` | `proofread` | `event.change?.origin === "author_revision"` 才当作者改稿 |
+| `problem.tags` | `[]` | `(event.problem.tags || [])` |
+| `reference_sources[id].label` / `official` | 来源 ID / `false` | `referenceSourceOf()` 返回 `{id, label, official}` |
+
+旧版产物里的 `schema_version`、`book_slug`（章分片顶层）、`source.raw_type`、`source.origin`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit` 均已停止输出，新前端不再读它们。
 
 正文高亮只画 `location.span`，而 `span` 在构建时已收窄到改动的字，所以高亮不会跨过未改动的标点；整句范围要靠「正文上下文」的上下文读，不靠高亮长度。
 「修改前后」只摆一个最小可读单位（字词优先，收不到词就留字），整段正文由下方的「正文上下文」负责，两处不要重复；该口径由 `engine/cli.py trim` 报告、人工定稿后写进 events.csv，前端不再二次截断。
@@ -235,7 +267,8 @@ dist/data/
 
 ## 缓存与路由
 
-- 前端先取 `data/books.json`，用 `book.data_version` 请求 `index.json`，再用 `index.data_version` 作后续所有分片请求的 `?v=` 标签；构建后版本变化，浏览器自动失效旧分片。
+- 前端先取 `data/books.json`，用 `book.data_version` 请求 `index.json`，再用 `index.data_version` 作后续所有分片请求的 `?v=` 标签；构建后版本变化，浏览器自动失效旧分片。`volumes/` 与 `texts/` 两类分片都用同一个 `?v=` 标签。
+- **按需取分片**：审阅页只请求事件分片（`volumes/…`）；展开正文上下文时才按需请求对应章的 `texts/…`（仅 `located` 事件且 `text_file` 存在时，失败不阻塞事件区）。阅读页并行请求 `file` 与 `text_file`，合并为 `{chapter, paragraphs, events}`。
 - **自动更新**：书目入口 `data/books.json` 用 `no-store` 取，不受缓存影响；页面每 60 秒（切回标签页、窗口重新聚焦时也各查一次）取一次它，比对 `data_version`；书名旁的封面图（无封面时为书名首字占位）可点，随时手动触发一次检查，不必等轮询。变了就清掉内存分片缓存、原地重载当前路由，不停在旧数据上：章节、事件、滚动位置都不跳走。自动轮询与聚焦检查不播报，避免打扰读屏；手动点封面触发时才播一句「校对数据已更新到最新构建，共 N 条事件」，不覆盖路由自身的播报。封面缺失、或图片加载失败（`onerror`）的书都落到同一个占位：书名首字，字由构建按书名自动算（`books[].cover_text`），前端不写死；图片 `alt` 只说「封面」，不带书名。两种情况下按钮都照常可点，手动入口不会消失。若原事件在新的构建里已被删除，退到它所属章节。
 - 路由：`#/book/<slug>/chapter/<chapter_id>/event/<event_id>`；未分章事件走 `#/book/<slug>/unassigned`（带事件时为 `#/book/<slug>/unassigned/event/<event_id>`）。
 - 敏感事件：带 `compliance` 时默认折叠原文、上下文与合规说明，列表只显示占位文案。

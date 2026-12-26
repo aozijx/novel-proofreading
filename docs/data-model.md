@@ -147,7 +147,7 @@ review/review_decisions.csv          # 人工决策
 
 **来源登记**：`book.json` 的 `reference_sources` 一条一来源，值固定为 `{"label": 显示名, "official": 布尔}`。
 
-- `official: true` 表示正版平台或正版出版物（穷鬼是起点，夜明珠是珠海版出版扫描）。**允许同时标多个**：一本书可能既有网文正版又有实体出版版，两条都标 `true`，各自按来源名区分，不做唯一性约束。构建把它写进事件的 `reference_official`，页面在来源名旁标「正版」。
+- `official: true` 表示正版平台或正版出版物（穷鬼是起点，夜明珠是珠海版出版扫描）。**允许同时标多个**：一本书可能既有网文正版又有实体出版版，两条都标 `true`，各自按来源名区分，不做唯一性约束。构建把它收进 `index.json` 的 `reference_sources` 字典（事件只留 `reference_source_id`），页面查字典后在来源名旁标「正版」。
 - `local_manuscript` 也是登记在册的来源，`label` 是「本地原稿」、`official` 为 `false`，只给纯删字的删前整句用——它不是第三方版本，不参与「有来源 / 无来源」的统计。
 
 ### 规则与合规

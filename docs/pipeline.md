@@ -69,11 +69,11 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 | `start_offset` / `end_offset` | `location.span` + `location.status` | 区间内文字与 `anchor_text` 相同 → `located`；不同 → `unresolved`；有章无区间 → `chapter_only`；无章 → `unassigned`；`change_origin=author_revision` 且无区间 → `revised` |
 | `occurrence` | `location.occurrence` | 直接取表值；`cli.py check products` 拿正文数一遍，不符就报「occurrence 应为 N」，构建不替你改 |
 
-`reference_label` 与 `reference_official` 取自 `book.json` 的 `reference_sources`（如 `qidian → 起点、official: true`），不写在表里。
+`reference_label` 与 `reference_official` 不再写进事件：构建把 `book.json` 的 `reference_sources`（如 `qidian → 起点、official: true`）收进 `index.json` 的 `reference_sources` 字典，事件只留 `reference_source_id`，前端查字典取显示名与「正版」标记。
 
 ## ④ 组装
 
-- **章分片**：每章一个 `volumes/<vol>/<chapter_id>.json`，段落原样带 `pid` / `source_line`，事件按 `span` 起点排序。
+- **章分片**：每章拆两份——`volumes/<vol>/<chapter_id>.json` 放章元数据 + 事件（`{chapter, events}`），`texts/<vol>/<chapter_id>.json` 放正文（`{chapter_id, paragraphs}`）；`index.json` 的章引用同时给 `file` 与 `text_file`。段落只有 `pid` / `text`，事件按 `span` 起点排序。审阅页只读 `volumes/`，阅读页并行读两份。
 - **同段冲突**：同一段落内事件区间重叠即归为一组，生成 `conflict-xxxx`，组内事件互指 `related_event_ids`，并各写一条 `needs_review`。当前 0 处（整段标点事件已收窄到改动点，不再压盖段内字词事件）。
 - **统计**：全部由事件现算，不读历史数字。
 
@@ -99,15 +99,15 @@ python3 engine/cli.py page                 # 导出 dist/reviewer.html
 
 1. 清空输出根（默认 `dist/`），把 `web/` 的静态源码复制过去；`dist/` 因此永远只含本次构建结果，可直接作为静态站点根发布。
 2. 在书目录下建临时目录 `.data-build-xxxx/`，先在里头写全。
-3. 跑 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键就报错，所以给事件加字段必须同步 `event.schema.json`）、`reference_source` 配置、span 与正文一致性、`occurrence` 重算、stats 自洽。有一条不过就抛错；输出目录在构建开始时已清空，中途失败会留下半成品，重跑即可。
+3. 跑 `validate_book()`：schema（对象一律 `additionalProperties: false`，多一个键就报错，所以给事件加字段必须同步 `event.schema.json`）、`reference_source` 是否在书级来源字典里、span 与正文一致性（正文从 `texts/` 读、与 `volumes/` 的 `chapter_id` 对账）、`occurrence` 重算、stats 自洽。有一条不过就抛错；输出目录在构建开始时已清空，中途失败会留下半成品，重跑即可。
 4. 逐文件比对后同步到 `<out>/data/<slug>/`：内容相同不重写，源里没有的删掉。
 5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version`。
-6. `--only-with-events`：没有事件的章节只写章节信息（`paragraph_count`、`line_gaps`），不写正文段落。校对台从不在这些章里展示正文，留着就是白流量——穷鬼一本 8.5 MB → 5.3 MB（JSON 实测）。默认仍出全量。
+6. `--only-with-events`：没有事件的章节 `texts/` 分片的 `paragraphs` 写成空数组（`chapter.paragraph_count`、`line_gaps` 仍如实给出）。校对台从不在这些章里展示正文，留着就是白流量。默认仍出全量。
 7. 落盘的 JSON 一律紧凑（`separators=(",", ":")`，不缩进）：产物只给浏览器读、不进 git，缩进纯属浪费带宽和 dumps 时间。封面同理——`data/<slug>/cover.webp` 是缩到 168px 高的缩略图（页面按 56px 显示，3 倍屏够用），书目录里的原图不动。
 
 三个版本各管一件事，别混：
 
-- `schema_version`（`3.0.0`）：载荷**契约**的人为语义版本，字段增删改、含义变了才动它。
+- `schema_version`（`3.1.0`）：载荷**契约**的人为语义版本，字段增删改、含义变了才动它。
 - `build_version`：**构建工具**的指纹，`engine/lib/*.py`、`engine/build/*.py`、`engine/schemas/*.json`、`engine/category_map.json` 的内容一起哈希取前 8 位。改工具就自动变，不需要手记「提到几了」；`cli.py check products` 拿它跟产物比，脚本改了没重建会直接报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下。
 
