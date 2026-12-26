@@ -2,6 +2,17 @@
 import { loadTemplates } from "../../shared/templates.js";
 import { bindThemeToggle } from "../../shared/theme.js";
 
+// 主题图标不放进模板 HTML：部分开发服务器（如 VS Code Live Server）会向含内联 <svg> 的 HTML 片段注入脚本，
+// 导致模板被截断；图标在这里按 DOM 插入，模板保持纯结构。
+// 图标取自 Primer Octicons（MIT）：moon-16 / sun-16
+const THEME_ICONS = `
+  <svg class="icon icon-moon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+    <path fill="currentColor" d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 0 1-7.678 7.678Z"/>
+  </svg>
+  <svg class="icon icon-sun" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+    <path fill="currentColor" d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.75.75 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.061 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 0 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"/>
+  </svg>`;
+
 const templates = await loadTemplates(
   ["app-header-template", "reader-toolbar-template"],
   new URL("./index.html", import.meta.url),
@@ -19,6 +30,7 @@ class AppHeaderElement extends HTMLElement {
     fragment.querySelector("[data-brand-seal]").textContent = reader ? "阅" : "校";
     fragment.querySelector("[data-brand-name]").textContent = reader ? "小说校对 · 阅读" : "小说校对";
     fragment.querySelector("#book-title").textContent = reader ? "小说阅读" : "小说校对审阅台";
+    fragment.querySelector("#theme-toggle").innerHTML = THEME_ICONS;
 
     if (reader) {
       header.classList.add("reader-header");
