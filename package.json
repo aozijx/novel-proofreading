@@ -9,6 +9,7 @@
     "build:data": "python engine/cli.py build",
     "build": "npm run typecheck && npm run build:web && npm run build:data",
     "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-contracts.mjs",
     "check": "python engine/cli.py check all",
     "preview": "vite preview"
   },

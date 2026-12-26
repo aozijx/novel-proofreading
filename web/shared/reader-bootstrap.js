@@ -26,7 +26,7 @@
     var paragraphGap = clampNumber(saved.paragraphGap, ranges.paragraphGap, defaults.paragraphGap);
     var readingWidth = Math.round(clampNumber(saved.readingWidth, ranges.readingWidth, defaults.readingWidth));
     var fontWeight = Number(saved.fontWeight);
-    if (!fontWeight) fontWeight = defaults.fontWeight;
+    if (!config.fontWeights || config.fontWeights.indexOf(fontWeight) < 0) fontWeight = defaults.fontWeight;
 
     root.style.setProperty("--reader-font-size", fontSize / 16 + "rem");
     root.style.setProperty("--reader-font-family", fonts[saved.fontFamily] || fonts[defaults.fontFamily]);
@@ -51,9 +51,11 @@
     root.dataset.readingPreset = presetName;
 
     if (presetName === "custom") {
-      if (saved.color) root.style.setProperty("--reader-ink", saved.color);
-      if (saved.backgroundColor) root.style.setProperty("--reader-bg", saved.backgroundColor);
-      var background = String(saved.backgroundColor || "").trim();
+      var color = typeof saved.color === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(saved.color) ? saved.color : "";
+      var backgroundColor = typeof saved.backgroundColor === "string" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(saved.backgroundColor) ? saved.backgroundColor : "";
+      if (color) root.style.setProperty("--reader-ink", color);
+      if (backgroundColor) root.style.setProperty("--reader-bg", backgroundColor);
+      var background = backgroundColor.trim();
       var dark = root.dataset.theme === "dark";
       var hex = background.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
       if (hex) {

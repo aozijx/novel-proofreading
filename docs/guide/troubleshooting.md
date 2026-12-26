@@ -17,7 +17,9 @@
 | `dist/` 只有页面没有 `data/` | `npm run build:web` 会清空 `dist/`，之后未重建数据 | 执行 `npm run build`（前端 + 数据）或单独补 `npm run build:data` |
 | `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据，或 `dist/data/` 被清空 | 先执行 `npm run build:data`，再刷新页面 |
 | `npm run build:data` 报 `No module named jsonschema` | 当前 `python` 未安装构建依赖 | 执行 `python -m pip install jsonschema Pillow`，或确认 npm 脚本使用的 Python 环境 |
-| `npm run build` 在 `tsc --noEmit` 阶段报类型错误 | 前端模块与 `web/types.ts` 或 DOM 类型不符 | 按报错文件修正；可单独执行 `npm run typecheck` 复现 |
+| `npm run build` 在 `tsc --noEmit` 阶段报类型错误 | 前端模块与 `web/types/` 或 DOM 类型不符 | 按报错文件修正；可单独执行 `npm run typecheck` 复现 |
+| `npm test` 失败，报产物字段缺失或定位形态不符 | 真实产物与 JSON Schema、TS 类型或运行时解析不同步 | 先跑 `npm run build:data` 确保 `dist/data` 为最新产物；若仍失败，按报错检查对应校验模块（`web/core/validate/`）与 schema |
+| `npm test` 报找不到 `dist/data` | 尚未构建数据 | 先执行 `npm run build:data` 再跑 `npm test` |
 | 编辑器提示 `tsconfig.json` 无法从 `schemastore.org` 加载架构（json 65541） | 离线或网络受限，VS Code 尝试下载在线 JSON Schema | 仓库 `.vscode/settings.json` 已关闭 schema 下载并为 `tsconfig.json` 指定本地内联 schema；若仍显示旧提示，重开窗口或执行「Developer: Reload Window」 |
 | `engine/cli.py page` 报找不到 `node` 或打包失败 | 单页导出经 Vite 打包审阅页脚本 | 确认 Node.js 24+ 已安装且在 PATH 上，并先执行 `npm install` |
 

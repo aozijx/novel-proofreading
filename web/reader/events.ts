@@ -3,7 +3,7 @@ import { element } from "../shared/dom.js";
 import { displayValue, truncate } from "../shared/format.js";
 import { categoryLabel, groupEventsByCategory } from "../core/event-model.js";
 import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
-import { state, dom, chapterHash, isSensitiveHidden, isLocated, reviewBadge } from "./store.js";
+import { state, dom, chapterHash, isSensitiveHidden, reviewBadge } from "./store.js";
 import type { ProofEvent } from "../types.js";
 
 // 同一章内切换事件时只切换列表项的选中态，不重建整个列表
@@ -14,6 +14,16 @@ export function updateActiveEvent(eid: string | null): void {
     if (active) item.setAttribute("aria-current", "true");
     else item.removeAttribute("aria-current");
   }
+}
+
+function locationLabel(event: ProofEvent): string {
+  const location = event.location;
+  if (location.kind === "single") return `${location.pid} · [${location.span.join(", ")})`;
+  if (location.kind === "multi") return `${location.parts.length} 段跨段改动`;
+  if (location.kind === "deletion") return `${location.pid} · 删除点 ${location.deletion.at}`;
+  if (location.kind === "chapter_only") return "章级记录";
+  if (location.kind === "revised") return "作者改稿后";
+  return "未定位到正文区间";
 }
 
 function createEventItem(event: ProofEvent, chapterId: string, showCategory: boolean): HTMLAnchorElement {
@@ -43,14 +53,7 @@ function createEventItem(event: ProofEvent, chapterId: string, showCategory: boo
     link.append(element("p", "reader-event-description", truncate(event.problem.description || "查看审阅详情", 76)));
   }
 
-  const location = isLocated(event)
-    ? `${event.location.pid} · [${event.location.span.join(", ")})`
-    : event.location.status === "chapter_only"
-      ? "章级记录"
-      : event.location.status === "revised"
-        ? "作者改稿后"
-        : "未定位到正文区间";
-  link.append(element("div", "reader-event-location", location));
+  link.append(element("div", "reader-event-location", locationLabel(event)));
   return link;
 }
 

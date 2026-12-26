@@ -4,25 +4,15 @@ import {
   DEFAULT_SETTINGS,
   FONT_FAMILIES,
   READING_PRESETS,
-  isFontFamilyKey,
   isPresetKey,
 } from "../shared/reader-config.js";
-import { clampSettings, persistSettings } from "./settings-model.js";
+import {
+  applySetting,
+  clampSettings,
+  isEditableSettingKey,
+  persistSettings,
+} from "./settings-model.js";
 import type { ReaderSettings, ReadingPresetName } from "../types.js";
-
-const NUMERIC_SETTINGS = new Set<keyof ReaderSettings>([
-  "fontSize",
-  "fontWeight",
-  "lineHeight",
-  "letterSpacing",
-  "paragraphGap",
-  "readingWidth",
-]);
-const SETTING_KEYS = new Set<string>(Object.keys(DEFAULT_SETTINGS));
-
-function isSettingKey(key: string): key is keyof ReaderSettings {
-  return SETTING_KEYS.has(key);
-}
 
 const root = document.documentElement;
 // 缓存 DOM 引用与已写入的 CSS 变量，避免每次交互重复查询和写入
@@ -100,7 +90,7 @@ function formatOutput(key: string, value: string | number): string {
 function syncOutput(key: string): void {
   const output = outputMap.get(key);
   if (!output) return;
-  const value = isSettingKey(key) ? state.settings[key] : "";
+  const value = isEditableSettingKey(key) ? state.settings[key] : "";
   output.textContent = formatOutput(key, value);
 }
 
@@ -111,7 +101,7 @@ export function syncSettingsControls(): void {
     if (!key) continue;
     if (key === "color") input.value = settings.color || currentInk();
     else if (key === "backgroundColor") input.value = settings.backgroundColor || currentBackground();
-    else if (isSettingKey(key)) input.value = String(settings[key] ?? DEFAULT_SETTINGS[key]);
+    else if (isEditableSettingKey(key)) input.value = String(settings[key] ?? DEFAULT_SETTINGS[key]);
   }
   for (const key of outputMap.keys()) syncOutput(key);
   syncPresets();
@@ -168,27 +158,13 @@ export function applyReaderSettings(): void {
   }
 }
 
-function assignSetting(key: keyof ReaderSettings, raw: string | number): void {
-  const settings = state.settings;
-  if (key === "fontFamily") {
-    const value = String(raw);
-    if (isFontFamilyKey(value)) settings.fontFamily = value;
-  } else if (key === "textAlign") {
-    settings.textAlign = raw === "left" ? "left" : "justify";
-  } else if (key === "color" || key === "backgroundColor") {
-    settings[key] = String(raw);
-  } else if (key !== "preset" && NUMERIC_SETTINGS.has(key)) {
-    const numeric = Number(raw);
-    if (Number.isFinite(numeric)) settings[key] = numeric;
-  }
-}
-
 export function applyPreset(name?: string): void {
   if (!name || !isPresetKey(name)) return;
   const preset = READING_PRESETS[name];
   state.settings.preset = name;
   state.settings.color = preset.color;
   state.settings.backgroundColor = preset.backgroundColor;
+  clampSettings(state.settings);
   persistSettings(state.settings);
   applyReaderSettings();
   syncSettingsControls();
@@ -200,9 +176,10 @@ export function updateSetting(
   value: string | number,
   { persist = true, notify = true }: { persist?: boolean; notify?: boolean } = {},
 ): void {
-  if (!key || key === "preset" || !isSettingKey(key)) return;
-  assignSetting(key, value);
+  if (!key || !isEditableSettingKey(key)) return;
+  applySetting(state.settings, key, value);
   if (key === "color" || key === "backgroundColor") state.settings.preset = "custom";
+  clampSettings(state.settings);
   if (persist) persistSettings(state.settings);
   applyReaderSettings();
   syncOutput(key);

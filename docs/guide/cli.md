@@ -2,7 +2,7 @@
 
 所有动仓库内数据的命令都从 `engine/cli.py` 进。`scripts/` 下的外部脚本另见 [scripts.md](scripts.md)。
 
-整站流程由根目录 npm scripts 编排：`npm run build`（TypeScript 类型检查 + Vite 前端 + Python 数据）、`npm run typecheck`（只做类型检查）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）、`npm run check`（等价 `check all`）。本文件记录 `engine/cli.py` 各子命令与参数。
+整站流程由根目录 npm scripts 编排：`npm run build`（TypeScript 类型检查 + Vite 前端 + Python 数据）、`npm run typecheck`（只做类型检查）、`npm test`（契约与边界测试）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）、`npm run check`（等价 `check all`）。本文件记录 `engine/cli.py` 各子命令与参数。
 
 ```bash
 python3 engine/cli.py <命令> [...参数]

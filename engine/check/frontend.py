@@ -12,6 +12,7 @@ VAR_DEF = re.compile(r"^\s*(--[\w-]+):", re.M)
 VAR_USE = re.compile(r"var\(\s*(--[\w-]+)")
 
 JS_IMPORT = re.compile(r"import\s*(?:\{([^}]*)\}|(\w+))?\s*from\s*\"[^\"]+\"", re.S)
+JS_REEXPORT = re.compile(r"export\s*(?:type\s*)?\{[^}]*\}\s*from\s*\"[^\"]+\"", re.S)
 JS_EXPORT_LIST = re.compile(r"export\s*\{([^}]*)\}", re.S)
 JS_EXPORT_DEF = re.compile(r"export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)")
 JS_LOCAL_DEF = re.compile(r"^(?:export\s+)?(?:async\s+)?(?:function|const|let|class)\s+(\w+)", re.M)
@@ -34,8 +35,9 @@ def validate_js_imports(web_dir: Path) -> list[str]:
     """
     errors: list[str] = []
     module_paths = []
-    for folder in ("review", "reader", "shared", "core", "components"):
+    for folder in ("review", "reader", "shared", "core", "components", "types"):
         module_paths.extend((web_dir / folder).rglob("*.ts"))
+    module_paths.append(web_dir / "types.ts")
     modules = {path.relative_to(web_dir).as_posix(): path.read_text(encoding="utf-8") for path in sorted(module_paths)}
     if not modules:
         return ["web 下没有脚本"]
@@ -57,7 +59,7 @@ def validate_js_imports(web_dir: Path) -> list[str]:
             if default:
                 imported.add(default)
         local = set(JS_LOCAL_DEF.findall(text))
-        body = JS_IMPORT.sub("", text)
+        body = JS_REEXPORT.sub("", JS_IMPORT.sub("", text))
         for token in sorted(owner):
             if token in imported or token in local or owner[token] == name:
                 continue
@@ -114,9 +116,11 @@ def validate_web(web_dir: Path) -> list[str]:
 
     for required in (
         "types.ts",
+        "types/catalog.ts", "types/chapter.ts", "types/components.ts", "types/event.ts",
+        "types/route.ts", "types/settings.ts",
         "review/app.ts", "review/render.ts", "review/shared.ts", "review/state.ts", "review/api.ts",
-        "review/controller.ts", "review/detail/index.ts", "review/detail/panels.ts",
-        "reader/app.ts", "reader/controller.ts", "reader/store.ts", "reader/settings-model.ts",
+        "review/controller.ts", "review/loader.ts", "review/detail/index.ts", "review/detail/panels.ts",
+        "reader/app.ts", "reader/controller.ts", "reader/loader.ts", "reader/store.ts", "reader/settings-model.ts",
         "reader/settings-view.ts", "reader/focus.ts", "reader/panels.ts", "reader/sensitive.ts",
         "reader/chapter.ts", "reader/content.ts", "reader/events.ts", "reader/inspector.ts",
         "styles/tokens.css", "styles/base.css",
@@ -126,7 +130,8 @@ def validate_web(web_dir: Path) -> list[str]:
         "shared/diff.ts", "shared/theme.ts", "shared/theme-bootstrap.js", "shared/reader-bootstrap.js", "shared/format.ts", "shared/templates.ts",
         "components/app-header/index.ts", "components/app-header/index.html",
         "core/data-client.ts", "core/route.ts", "core/event-model.ts", "core/catalog.ts", "core/book-model.ts",
-        "core/validate.ts",
+        "core/request-gate.ts",
+        "core/validate.ts", "core/validate/shared.ts", "core/validate/catalog.ts", "core/validate/event.ts", "core/validate/chapter.ts",
         "components/navigation/nav.ts", "components/navigation/nav.html", "components/navigation/nav.css",
         "components/sensitive-gate/index.ts", "components/sensitive-gate/index.html",
         "components/diff-view/index.ts", "components/context-view/index.ts", "components/reference-view/index.ts",

@@ -17,7 +17,7 @@ import {
   beginReaderRequest,
   isCurrentReaderRequest,
 } from "./store.js";
-import { parseCatalog, parseIndex, parseChapterData, parseTextPayload } from "../core/validate.js";
+import { loadReaderRoute } from "./loader.js";
 import { categoryLabel } from "../core/event-model.js";
 import { renderBook, renderVolumes, renderChapter, renderHeaderTitle } from "./chapter.js";
 import { renderContent, updateActiveMark } from "./content.js";
@@ -27,7 +27,6 @@ import { applyReaderSettings, resetSettings } from "./settings-view.js";
 import { closePanels, closeSettings, togglePanel, toggleSettings, syncPanels } from "./panels.js";
 import { toggleFocus, restoreFocus } from "./focus.js";
 import { requestSensitive } from "./sensitive.js";
-import type { ChapterData } from "../types.js";
 
 // 滚进正文（章头滚出视口）后，页头书名换成当前章节标题；回到章头恢复书目信息
 let headerTitleFrame = 0;
@@ -80,52 +79,17 @@ async function loadRoute(): Promise<void> {
   const requestId = beginReaderRequest();
   setLoading(true);
   try {
-    if (state.books.length === 0) {
-      const catalog = parseCatalog(await fetchJSON("../data/books.json", true));
-      setReaderCatalog(catalog.books);
-    }
-    if (state.books.length === 0) throw new Error("books.json 中没有可阅读的书籍。");
-
-    const route = parseRoute();
-    const slug = route.slug || state.book?.slug || state.books[0]?.slug;
-    if (!slug) throw new Error("books.json 中没有可阅读的书籍。");
-    const book = state.books.find((candidate) => candidate.slug === slug);
-    if (!book) throw new Error(`找不到书目：${slug}`);
-
-    const indexPath = `../${book.data_path}?v=${encodeURIComponent(book.data_version)}`;
-    const index = parseIndex(await fetchJSON(indexPath));
-    const volumes = index.volumes;
-    const chapters = volumes.flatMap((volume) => volume.chapters);
-    if (chapters.length === 0) throw new Error("本书没有可阅读的章节。");
-    const chapterReference = route.chapterId
-      ? chapters.find((chapter) => chapter.id === route.chapterId)
-      : chapters[0];
-    if (!chapterReference) throw new Error(`找不到章节：${route.chapterId}`);
-
-    const dataBase = book.data_path.replace(/index\.json$/, "");
-    const version = encodeURIComponent(index.data_version);
-    // 方案 B：事件分片（volumes/）与正文分片（texts/）各自按需取；阅读页两样都要，并行发两个请求。
-    // text_file 由章节引用给出；缺省时退回 events 分片自带的 paragraphs（兼容旧产物）
-    const eventsPath = `../${dataBase}${chapterReference.file}?v=${version}`;
-    const textPath = chapterReference.text_file
-      ? `../${dataBase}${chapterReference.text_file}?v=${version}`
-      : null;
-    const [eventsPayload, textPayload] = await Promise.all([
-      fetchJSON(eventsPath).then((value) => parseChapterData(value)),
-      textPath ? fetchJSON(textPath).then((value) => parseTextPayload(value)) : Promise.resolve(null),
-    ]);
-    const paragraphs = textPayload ? textPayload.paragraphs : (eventsPayload.paragraphs ?? []);
-    const chapterData: ChapterData = {
-      chapter: eventsPayload.chapter,
-      paragraphs,
-      events: eventsPayload.events,
-      text: textPayload,
-    };
-    const events = chapterData.events;
-    const event = route.eventId ? events.find((candidate) => candidate.eid === route.eventId) || null : null;
-    if (route.eventId && !event) throw new Error(`当前章节中找不到校对事件：${route.eventId}`);
+    const payload = await loadReaderRoute({
+      request: fetchJSON,
+      existingBooks: state.books,
+      currentBook: state.book,
+      route: parseRoute(),
+    });
     if (!isCurrentReaderRequest(requestId)) return;
 
+    const { books, book, index, volumes, chapterData, chapterReference, event } = payload;
+    if (state.books.length === 0) setReaderCatalog(books);
+    const events = chapterData.events;
     const sameChapter = state.book?.slug === book.slug
       && state.index?.data_version === index.data_version
       && state.chapterReference?.id === chapterReference.id;
@@ -162,8 +126,8 @@ document.addEventListener("click", (event) => {
   const actionNode = (event.target as Element | null)?.closest<HTMLElement>("[data-action]");
   if (!actionNode) return;
   const action = actionNode.dataset.action;
-  if (action === "toggle-toc") togglePanel("toc-open", actionNode);
-  if (action === "toggle-issues") togglePanel("issues-open", actionNode);
+  if (action === "toggle-toc") togglePanel("toc", actionNode);
+  if (action === "toggle-issues") togglePanel("issues", actionNode);
   if (action === "toggle-settings") toggleSettings(undefined, actionNode);
   if (action === "close-settings") closeSettings();
   if (action === "toggle-focus") toggleFocus();
@@ -195,7 +159,7 @@ dom.content.addEventListener("keydown", (event) => {
 });
 
 dom.volumeList.addEventListener("click", (event) => {
-  if ((event.target as Element | null)?.closest("a")) closePanels();
+  if ((event.target as Element | null)?.closest("a")) closePanels({ returnFocus: false });
 });
 
 dom.bookList.addEventListener("click", (event) => {
@@ -206,7 +170,7 @@ dom.bookList.addEventListener("click", (event) => {
     return;
   }
   clearReaderCache();
-  closePanels();
+  closePanels({ returnFocus: false });
 });
 
 dom.sensitiveDialog.addEventListener("close", () => {
@@ -220,15 +184,12 @@ dom.sensitiveDialog.addEventListener("close", () => {
 });
 
 window.addEventListener("hashchange", () => {
-  closePanels();
+  closePanels({ returnFocus: false });
   loadRoute();
 });
 
 window.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !dom.sensitiveDialog.open) {
-    closePanels();
-    closeSettings();
-  }
+  if (event.key === "Escape" && !dom.sensitiveDialog.open) closePanels();
 });
 
 export function startReader(): void {

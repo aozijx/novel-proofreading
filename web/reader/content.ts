@@ -30,22 +30,27 @@ function chapterView(chapterData: ChapterData): { paragraphs: ParagraphView[]; e
   };
 }
 
-function appendParagraphText(container: Element, paragraph: ParagraphView, events: LocatedEvent[], context: RenderContext): void {
+interface SpanRange {
+  event: LocatedEvent;
+  span: [number, number];
+}
+
+function appendParagraphText(container: Element, paragraph: ParagraphView, ranges: SpanRange[], context: RenderContext): void {
   const characters = Array.from(paragraph.displayText);
-  const ranges: EventRange[] = events.map((event) => ({
-    event,
-    start: event.location.span[0],
-    end: event.location.span[1],
+  const eventRanges: EventRange[] = ranges.map((range) => ({
+    event: range.event,
+    start: range.span[0],
+    end: range.span[1],
   })).filter((range) => range.start < range.end && range.end <= characters.length)
     .toSorted((left, right) => left.start - right.start || left.end - right.end);
 
-  if (ranges.length === 0) {
+  if (eventRanges.length === 0) {
     container.append(document.createTextNode(paragraph.displayText));
     return;
   }
 
   const points = new Set([0, characters.length]);
-  for (const range of ranges) {
+  for (const range of eventRanges) {
     points.add(range.start);
     points.add(range.end);
   }
@@ -54,7 +59,7 @@ function appendParagraphText(container: Element, paragraph: ParagraphView, event
     const start = boundaries[index];
     const end = boundaries[index + 1];
     if (start === undefined || end === undefined || start === end) continue;
-    const active = ranges.filter((range) => range.start <= start && range.end >= end);
+    const active = eventRanges.filter((range) => range.start <= start && range.end >= end);
     if (active.length === 0) {
       container.append(document.createTextNode(characters.slice(start, end).join("")));
       continue;
@@ -124,12 +129,21 @@ export function renderContent(): void {
     return;
   }
 
-  const byParagraph = new Map<string, LocatedEvent[]>();
+  const byParagraph = new Map<string, SpanRange[]>();
   for (const event of view.events) {
     if (!isLocated(event)) continue;
-    const list = byParagraph.get(event.location.pid) || [];
-    list.push(event);
-    byParagraph.set(event.location.pid, list);
+    const location = event.location;
+    if (location.kind === "multi") {
+      for (const part of location.parts) {
+        const list = byParagraph.get(part.pid) ?? [];
+        list.push({ event, span: part.span });
+        byParagraph.set(part.pid, list);
+      }
+      continue;
+    }
+    const list = byParagraph.get(location.pid) ?? [];
+    list.push({ event, span: location.span });
+    byParagraph.set(location.pid, list);
   }
 
   const container = element("div", "reader-content-inner");

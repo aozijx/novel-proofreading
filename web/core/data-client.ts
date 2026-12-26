@@ -4,21 +4,35 @@ export interface DataClient {
   fresh(path: string): Promise<unknown>;
 }
 
-export function createDataClient(cache: Map<string, Promise<unknown>> = new Map()): DataClient {
+const DEFAULT_CACHE_LIMIT = 32;
+
+// 缓存按最近使用排序并限制容量，长时间阅读不会一直保留所有章节分片
+export function createDataClient(
+  cache: Map<string, Promise<unknown>> = new Map(),
+  limit = DEFAULT_CACHE_LIMIT,
+): DataClient {
   async function get(path: string): Promise<unknown> {
     let request = cache.get(path);
-    if (!request) {
-      request = fetch(path)
-        .then((response) => {
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          return response.json() as Promise<unknown>;
-        })
-        .catch((error: unknown) => {
-          cache.delete(path);
-          const message = error instanceof Error ? error.message : String(error);
-          throw new Error(`无法读取 ${path}：${message}`);
-        });
+    if (request) {
+      cache.delete(path);
       cache.set(path, request);
+      return request;
+    }
+    request = fetch(path)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json() as Promise<unknown>;
+      })
+      .catch((error: unknown) => {
+        cache.delete(path);
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error(`无法读取 ${path}：${message}`);
+      });
+    cache.set(path, request);
+    while (limit > 0 && cache.size > limit) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined) break;
+      cache.delete(oldest);
     }
     return request;
   }

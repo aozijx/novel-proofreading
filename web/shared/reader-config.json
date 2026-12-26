@@ -22,6 +22,7 @@
     "paragraphGap": { "min": 0.8, "max": 2.4 },
     "readingWidth": { "min": 28, "max": 56 }
   },
+  "fontWeights": [400, 500, 600],
   "fonts": {
     "serif": "var(--font-serif)",
     "kai": "var(--font-kai)",

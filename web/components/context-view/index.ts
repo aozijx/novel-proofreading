@@ -21,19 +21,20 @@ function appendDeletionText(container: Element, text: string, deletion: EventDel
   container.append(document.createTextNode(characters.slice(at).join("")));
 }
 
-function appendHighlightedText(container: Element, text: string, span: [number, number]): void {
+function appendHighlightedText(container: Element, text: string, span: [number, number]): HTMLElement | null {
   const characters = Array.from(text);
   const [start, end] = span;
   let lead = 0;
   while (lead < characters.length && /\s/.test(characters[lead] ?? "")) lead += 1;
   const markStart = Math.max(start, Math.min(lead, end));
   container.append(document.createTextNode(characters.slice(0, markStart).join("")));
+  let mark: HTMLElement | null = null;
   if (markStart < end) {
-    const mark = element("mark", "", characters.slice(markStart, end).join(""));
-    mark.id = "active-fragment";
+    mark = element("mark", "", characters.slice(markStart, end).join(""));
     container.append(mark);
   }
   container.append(document.createTextNode(characters.slice(end).join("")));
+  return mark;
 }
 
 export function renderContextView({
@@ -49,15 +50,21 @@ export function renderContextView({
     return section;
   }
 
-  if (location.status === "located" && location.parts.length) {
+  if (location.kind === "multi") {
     const indexes: number[] = [];
+    let activeAssigned = false;
     for (const part of location.parts) {
       const index = paragraphs.findIndex((candidate) => candidate.pid === part.pid);
       const paragraph = paragraphs[index];
       if (index < 0 || !paragraph) continue;
       indexes.push(index);
       const block = element("blockquote", "context-block");
-      appendHighlightedText(block, paragraph.text, part.span);
+      const mark = appendHighlightedText(block, paragraph.text, part.span);
+      // 跨段事件的多个片段只让第一个持 active-fragment，避免重复 id
+      if (mark && !activeAssigned) {
+        mark.id = "active-fragment";
+        activeAssigned = true;
+      }
       section.append(block);
     }
     if (indexes.length) {
@@ -77,12 +84,13 @@ export function renderContextView({
   }
   const paragraphIndex = paragraphs.findIndex((candidate) => candidate.pid === location.pid);
   const paragraph = paragraphIndex >= 0 ? paragraphs[paragraphIndex] ?? null : null;
-  if (location.status === "located" && paragraph) {
+  if ((location.kind === "single" || location.kind === "deletion") && paragraph) {
     const block = element("blockquote", "context-block");
-    if (location.deletion) {
+    if (location.kind === "deletion") {
       appendDeletionText(block, paragraph.text, location.deletion);
     } else {
-      appendHighlightedText(block, paragraph.text, location.span);
+      const mark = appendHighlightedText(block, paragraph.text, location.span);
+      if (mark) mark.id = "active-fragment";
     }
     section.append(block);
     const [start, end] = location.span;
@@ -92,9 +100,9 @@ export function renderContextView({
     section.append(caption);
   } else {
     const notice = element("div", "notice");
-    const message = location.status === "revised"
+    const message = location.kind === "revised"
       ? "作者改稿：正文已按改稿定稿，改前旧句不在正文，没有区间可定位；旧句见上方「修改前」。"
-      : location.chapter_id
+      : location.kind === "chapter_only"
         ? "本条没有落到具体段落，按章级记录，可在来源清单里核对。"
         : "全书级记录，不绑定具体段落，改前文字见上方「修改前」。";
     notice.append(element("p", "", message));

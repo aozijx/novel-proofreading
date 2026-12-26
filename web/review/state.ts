@@ -1,6 +1,7 @@
 // 审阅页状态与 DOM 引用：文案词表从 shared/labels.js 统一取
 import { requireElements } from "../shared/dom.js";
 import { whenHeaderReady } from "../components/app-header/index.js";
+import { createRequestGate } from "../core/request-gate.js";
 import {
   REVIEW_LABELS,
   EXECUTION_LABELS,
@@ -21,12 +22,13 @@ import type {
   ChapterData,
   IndexData,
   ProofEvent,
+  ReviewScope,
   SensitiveGateElement,
   VolumeRef,
   VolumeTreeElement,
 } from "../types.js";
 
-export type ReviewScope = "chapter" | "unassigned";
+export type { ReviewScope };
 
 export interface ReviewState {
   books: BookEntry[];
@@ -40,7 +42,6 @@ export interface ReviewState {
   currentVolumeId: string | null;
   cache: Map<string, Promise<unknown>>;
   revealed: Set<string>;
-  requestId: number;
   pendingSensitive: string | null;
 }
 
@@ -79,7 +80,6 @@ const state: ReviewState = {
   currentVolumeId: null,
   cache: new Map(),
   revealed: new Set(),
-  requestId: 0,
   pendingSensitive: null,
 };
 
@@ -158,12 +158,14 @@ function hideReviewSensitive(eid: string): void {
   state.revealed.delete(eid);
 }
 
+const requests = createRequestGate();
+
 function beginReviewRequest(): number {
-  return ++state.requestId;
+  return requests.begin();
 }
 
 function isCurrentReviewRequest(requestId: number): boolean {
-  return requestId === state.requestId;
+  return requests.isCurrent(requestId);
 }
 
 export {

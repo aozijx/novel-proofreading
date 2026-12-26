@@ -16,8 +16,8 @@ import {
 } from "./state.js";
 import { parseRoute, fetchJSON, fetchJSONFresh } from "./api.js";
 import { formatNumber } from "./shared.js";
-import { parseCatalog, parseChapterData, parseIndex, parseTextPayload } from "../core/validate.js";
-import type { ChapterData, ChapterRef, ProofEvent, VolumeRef } from "../types.js";
+import { parseCatalog } from "../core/validate.js";
+import { loadReviewRoute } from "./loader.js";
 import {
   chapterHash,
   unassignedHash,
@@ -35,89 +35,24 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
   const cameFromNav = Boolean(document.activeElement?.closest("#volume-list, #chapter-pager, #unassigned-link"));
   setLoading(true);
   try {
-    if (state.books.length === 0) {
-      const catalog = parseCatalog(await fetchJSONFresh("data/books.json"));
-      setReviewCatalog(catalog.books);
-    }
-    if (state.books.length === 0) throw new Error("books.json 中没有可展示的书籍。");
-
     const route = parseRoute();
-    const slug = route.slug || state.books[0]?.slug;
-    if (!slug) throw new Error("books.json 中没有可展示的书籍。");
-    const book = state.books.find((candidate) => candidate.slug === slug);
-    if (!book) throw new Error(`找不到书目：${slug}`);
-
-    const index = parseIndex(await fetchJSON(`${book.data_path}?v=${encodeURIComponent(book.data_version)}`));
-    const dataBase = book.data_path.replace(/index\.json$/, "");
-    const cacheTag = `v=${encodeURIComponent(index.data_version)}`;
-    // 卷目录已内联在 index.json，省掉 5 个卷索引请求
-    const volumes = index.volumes;
-
-    let currentVolume: VolumeRef | null = null;
-    let chapterReference: ChapterRef | null = null;
-    if (!route.unassigned) {
-      if (route.chapterId) {
-        for (const volume of volumes) {
-          const match = volume.chapters.find((chapter) => chapter.id === route.chapterId);
-          if (match) {
-            currentVolume = volume;
-            chapterReference = match;
-            break;
-          }
-        }
-        if (!chapterReference) throw new Error(`找不到章节：${route.chapterId}`);
-      } else {
-        currentVolume = volumes.find((volume) => volume.chapters.some((chapter) => chapter.event_count > 0)) || volumes[0] || null;
-        chapterReference = currentVolume?.chapters.find((chapter) => chapter.event_count > 0) || currentVolume?.chapters[0] || null;
-      }
-    }
-
-    let chapterData: ChapterData | null = null;
-    let events: ProofEvent[] = [];
-    if (route.unassigned) {
-      events = index.unassigned_events;
-    } else if (chapterReference) {
-      // 审阅页只取事件分片（volumes/），正文分片（texts/）不再随章下载
-      chapterData = parseChapterData(await fetchJSON(`${dataBase}${chapterReference.file}?${cacheTag}`));
-      events = chapterData.events;
-      // 正文上下文按需取：选中的事件有定位（located）才去拿本段正文，没事件或全未定位就不取
-      const candidate = route.eventId
-        ? events.find((item) => item.eid === route.eventId)
-        : events[0];
-      if (candidate?.location.status === "located" && chapterReference.text_file) {
-        try {
-          chapterData.text = parseTextPayload(await fetchJSON(`${dataBase}${chapterReference.text_file}?${cacheTag}`));
-        } catch {
-          // 正文只是上下文展示：拿不到就按无段落渲染，不影响事件列表与审阅
-          chapterData.text = null;
-        }
-      }
-    }
-
-    const event = route.eventId
-      ? events.find((candidate) => candidate.eid === route.eventId) || null
-      : events[0] || null;
-    if (route.eventId && !event) throw new Error(`当前章节中找不到事件：${route.eventId}`);
-
+    const payload = await loadReviewRoute({
+      request: fetchJSON,
+      freshRequest: fetchJSONFresh,
+      existingBooks: state.books,
+      route,
+    });
     if (!isCurrentReviewRequest(requestId)) return;
 
-    const scope = route.unassigned ? "unassigned" : "chapter";
+    const { books, book, index, volumes, chapterData, events, event, scope, currentVolumeId } = payload;
+    if (state.books.length === 0) setReviewCatalog(books);
     const sameView = !full
       && state.book?.slug === book.slug
       && state.index?.data_version === index.data_version
       && state.scope === scope
       && (state.chapterData?.chapter.id || null) === (chapterData?.chapter.id || null)
       && state.index?.unassigned_events.length === index.unassigned_events.length;
-    applyReviewRoute({
-      book,
-      index,
-      volumes,
-      chapterData,
-      events,
-      event,
-      scope,
-      currentVolumeId: currentVolume?.id || null,
-    });
+    applyReviewRoute({ book, index, volumes, chapterData, events, event, scope, currentVolumeId });
 
     if (sameView) renderSelection();
     else renderAll();
@@ -127,7 +62,7 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
         ? unassignedHash()
         : chapterData
           ? chapterHash(chapterData.chapter.id)
-          : `#/book/${encodeURIComponent(slug)}`;
+          : `#/book/${encodeURIComponent(book.slug)}`;
     if (window.location.hash !== canonicalHash) history.replaceState(null, "", canonicalHash);
     const scopeLabel = route.unassigned ? "未分章事件" : chapterData?.chapter.title || "章节";
     document.title = `${scopeLabel} · ${book.title}`;

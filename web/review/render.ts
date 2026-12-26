@@ -246,7 +246,7 @@ function createEventItem(event: ProofEvent, showCategory: boolean): HTMLAnchorEl
   const action = event.change.action || "";
   const markerText = event.compliance
     ? "敏感内容"
-    : event.location.status === "unresolved"
+    : event.location.kind === "unresolved"
       ? "定位待确认"
       : ACTION_LABELS[action] || action;
   footer.append(source, element("span", event.compliance ? "sensitive-mini-label" : "", markerText));

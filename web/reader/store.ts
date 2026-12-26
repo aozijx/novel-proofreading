@@ -3,6 +3,7 @@ import { REVIEW_LABELS } from "../shared/labels.js";
 import { element, requireElements } from "../shared/dom.js";
 import { createDataClient } from "../core/data-client.js";
 import { parseRoute, makeChapterHash } from "../core/route.js";
+import { createRequestGate } from "../core/request-gate.js";
 import { allChapters as coreAllChapters } from "../core/book-model.js";
 import { isLocated, isEventSensitiveHidden } from "../core/event-model.js";
 import { whenHeaderReady } from "../components/app-header/index.js";
@@ -31,7 +32,6 @@ export interface ReaderState {
   cache: Map<string, Promise<unknown>>;
   revealed: Set<string>;
   pendingSensitive: string | null;
-  requestId: number;
   settings: ReaderSettings;
 }
 
@@ -75,7 +75,6 @@ export const state: ReaderState = {
   cache: new Map(),
   revealed: new Set(),
   pendingSensitive: null,
-  requestId: 0,
   settings: readSettings(),
 };
 
@@ -183,12 +182,14 @@ function hideReaderSensitive(eid: string): void {
   state.revealed.delete(eid);
 }
 
+const requests = createRequestGate();
+
 function beginReaderRequest(): number {
-  return ++state.requestId;
+  return requests.begin();
 }
 
 function isCurrentReaderRequest(requestId: number): boolean {
-  return requestId === state.requestId;
+  return requests.isCurrent(requestId);
 }
 
 export {
