@@ -3,7 +3,7 @@ import { loadTemplates } from "../../shared/templates.js";
 import { bindThemeToggle } from "../../shared/theme.js";
 
 const templates = await loadTemplates(
-  ["app-header-template"],
+  ["app-header-template", "reader-toolbar-template"],
   new URL("./index.html", import.meta.url),
 );
 
@@ -33,6 +33,10 @@ class AppHeaderElement extends HTMLElement {
       modeLink.id = "review-link";
       modeLink.href = "../index.html";
       modeLink.textContent = "审阅台";
+      // 阅读工具放在书头右侧（.book-heading 之后），随页头常驻，不再随正文滚动
+      const tools = fragment.querySelector("[data-header-tools]");
+      tools.append(templates["reader-toolbar-template"].content.cloneNode(true));
+      tools.hidden = false;
     } else {
       brand.removeAttribute("href");
       modeLink.id = "reader-link";

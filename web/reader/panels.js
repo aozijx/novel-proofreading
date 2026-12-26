@@ -98,28 +98,44 @@ export function resetSettings() {
 let settingsTrigger = null;
 let panelTrigger = null;
 
-export function toggleSettings(force, trigger = null) {
+// 排版设置占用右侧栏：打开后替换「随章校记」内容；窄屏时随纠错抽屉一起滑出
+function setSettingsOpen(open, { restoreFocus = true } = {}) {
   const panel = dom.settingsPanel;
   if (!panel) return;
-  const open = force ?? !panel.classList.contains("open");
-  if (open) settingsTrigger = trigger || document.activeElement;
-  panel.classList.toggle("open", open);
-  panel.setAttribute("aria-hidden", String(!open));
+  const wasOpen = dom.workspace.classList.contains("settings-open");
   dom.workspace.classList.toggle("settings-open", open);
+  panel.hidden = !open;
+  if (dom.issuesView) dom.issuesView.hidden = open;
   for (const button of document.querySelectorAll('[data-action="toggle-settings"]')) {
     button.setAttribute("aria-expanded", String(open));
   }
+  syncPanels();
   if (open) {
-    syncSettingsControls();
-    // 面板打开后焦点进面板（下一帧等可见性生效）；关闭后回到触发按钮（无障碍：键盘不丢位置）
-    requestAnimationFrame(() => {
-      if (panel.classList.contains("open")) panel.querySelector("select, input, button")?.focus({ preventScroll: true });
-    });
-  } else {
+    if (!wasOpen) {
+      dom.workspace.classList.remove("toc-open", "issues-open");
+      setFocus(false, true);
+      syncPanels();
+      syncSettingsControls();
+      // 打开后焦点进面板（下一帧等显示生效）；关闭后回到触发按钮（无障碍：键盘不丢位置）
+      requestAnimationFrame(() => {
+        if (!panel.hidden) panel.querySelector("select, input, button")?.focus({ preventScroll: true });
+      });
+    }
+  } else if (restoreFocus && wasOpen) {
     const target = settingsTrigger;
     settingsTrigger = null;
     if (target && document.contains(target)) target.focus({ preventScroll: true });
+  } else {
+    settingsTrigger = null;
   }
+}
+
+export function toggleSettings(force, trigger = null) {
+  const open = force ?? !dom.workspace.classList.contains("settings-open");
+  if (open && !dom.workspace.classList.contains("settings-open")) {
+    settingsTrigger = trigger || document.activeElement;
+  }
+  setSettingsOpen(open);
 }
 
 function syncFocusButtons(active) {
@@ -148,25 +164,28 @@ export function restoreFocus() {
   syncFocusButtons(active);
 }
 
-export function closeSettings() {
-  toggleSettings(false);
+export function closeSettings(options) {
+  setSettingsOpen(false, options);
 }
 
 export function closePanels() {
   const wasOpen = dom.workspace.classList.contains("toc-open") || dom.workspace.classList.contains("issues-open");
+  const settingsWasOpen = dom.workspace.classList.contains("settings-open");
   dom.workspace.classList.remove("toc-open", "issues-open");
+  if (settingsWasOpen) closeSettings();
   syncPanels();
   if (wasOpen) {
     const target = panelTrigger;
     panelTrigger = null;
     if (target && document.contains(target)) target.focus({ preventScroll: true });
   }
-  closeSettings();
 }
 
 export function togglePanel(name, trigger = null) {
   const other = name === "toc-open" ? "issues-open" : "toc-open";
   const opening = !dom.workspace.classList.contains(name);
+  // 切到目录/纠错时若排版设置占着右栏，先换回纠错视图（不回焦，焦点留在刚点的按钮上）
+  if (dom.workspace.classList.contains("settings-open")) closeSettings({ restoreFocus: false });
   dom.workspace.classList.remove(other);
   dom.workspace.classList.toggle(name);
   if (opening) {
@@ -181,9 +200,10 @@ export function togglePanel(name, trigger = null) {
 export function syncPanels() {
   const tocOpen = dom.workspace.classList.contains("toc-open");
   const issuesOpen = dom.workspace.classList.contains("issues-open");
+  const settingsOpen = dom.workspace.classList.contains("settings-open");
   document.querySelector('[data-action="toggle-toc"]')?.setAttribute("aria-expanded", String(tocOpen));
   document.querySelector('[data-action="toggle-issues"]')?.setAttribute("aria-expanded", String(issuesOpen));
-  dom.backdrop.hidden = !tocOpen && !issuesOpen;
+  dom.backdrop.hidden = !tocOpen && !issuesOpen && !settingsOpen;
 }
 
 export function requestSensitive(eid) {
@@ -196,13 +216,4 @@ document.addEventListener("input", (event) => {
   const input = event.target.closest?.("[data-setting]");
   if (!input) return;
   updateSetting(input.dataset.setting, input.value);
-});
-
-// 点击面板外任意处收起排版面板（不抢焦点：焦点由 closeSettings 交回触发按钮）
-document.addEventListener("pointerdown", (event) => {
-  if (!dom.settingsPanel?.classList.contains("open")) return;
-  const target = event.target;
-  if (dom.settingsPanel.contains(target)) return;
-  if (target.closest?.('[data-action="toggle-settings"]')) return;
-  closeSettings();
 });

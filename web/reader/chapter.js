@@ -9,8 +9,7 @@ export function renderBook() {
     currentSlug: state.book.slug,
     hrefFor: (slug) => `#/book/${encodeURIComponent(slug)}`,
   });
-  dom.bookTitle.textContent = state.book.title;
-  dom.bookAuthor.textContent = `${state.book.author} · 数据 ${state.index.data_version.slice(0, 8)}`;
+  renderHeaderTitle();
   dom.bookProgress.textContent = `共 ${formatNumber(state.volumes.length)} 卷`;
   dom.bookEventTotal.textContent = `${formatNumber(state.index.stats.events)} 条纠错`;
   dom.chapterTotal.textContent = `${formatNumber(state.index.stats.chapters)} 章`;
@@ -47,24 +46,33 @@ export function renderVolumes() {
   });
 }
 
+// 页头书名/作者：在章节顶部显示书目信息；滚动进正文后换成当前卷名与章节标题
+export function renderHeaderTitle() {
+  if (!state.book || !state.index) return;
+  const inBody = dom.workspace.classList.contains("chapter-in-header") && state.chapterData;
+  if (inBody) {
+    const chapter = state.chapterData.chapter;
+    const volume = state.volumes.find((candidate) => (candidate.chapters || []).some((item) => item.id === chapter.id));
+    dom.bookAuthor.textContent = volume?.title || chapter.volume_id;
+    dom.bookTitle.textContent = chapter.title;
+    return;
+  }
+  dom.bookTitle.textContent = state.book.title;
+  dom.bookAuthor.textContent = `${state.book.author} · 数据 ${state.index.data_version.slice(0, 8)}`;
+}
+
 export function renderChapter() {
   const chapter = state.chapterData.chapter;
   const volume = state.volumes.find((candidate) => candidate.chapters?.some((item) => item.id === chapter.id));
   const chapters = allChapters();
   const currentIndex = chapters.findIndex((item) => item.id === chapter.id);
   const events = state.chapterData.events || [];
-  const paragraphs = state.chapterData.paragraphs || [];
 
   dom.chapterKicker.textContent = volume?.title || chapter.volume_id;
   dom.chapterTitle.textContent = chapter.title;
-  clear(dom.chapterMeta);
-  dom.chapterMeta.append(
-    element("span", "", `第 ${formatNumber(currentIndex + 1)} / ${formatNumber(chapters.length)} 章`),
-    element("span", "", `${formatNumber(paragraphs.length)} 段正文`),
-    element("span", "", `${formatNumber(events.length)} 条纠错`),
-  );
   dom.chapterEventCount.textContent = formatNumber(events.length);
   dom.reviewLink.href = `../index.html${chapterHash(chapter.id, state.event?.eid)}`;
+  renderHeaderTitle();
 
   const previous = chapters[currentIndex - 1];
   const next = chapters[currentIndex + 1];

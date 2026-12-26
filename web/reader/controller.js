@@ -9,7 +9,7 @@ import {
   fetchJSON,
   setLoading,
 } from "./store.js";
-import { renderBook, renderVolumes, renderChapter } from "./chapter.js";
+import { renderBook, renderVolumes, renderChapter, renderHeaderTitle } from "./chapter.js";
 import { renderContent } from "./content.js";
 import { renderEvents } from "./events.js";
 import { renderInspector, selectEvent, scrollToEvent } from "./inspector.js";
@@ -26,6 +26,17 @@ import {
   resetSettings,
 } from "./panels.js";
 
+// 滚进正文（章头滚出视口）后，页头书名换成当前章节标题；回到章头恢复书目信息
+let headerTitleFrame = 0;
+function syncChapterInHeader() {
+  const chapterHeader = dom.main.querySelector(".reader-chapter-header");
+  if (!chapterHeader) return;
+  const scrolled = chapterHeader.getBoundingClientRect().bottom <= dom.main.getBoundingClientRect().top;
+  if (scrolled === dom.workspace.classList.contains("chapter-in-header")) return;
+  dom.workspace.classList.toggle("chapter-in-header", scrolled);
+  renderHeaderTitle();
+}
+
 function renderAll() {
   renderBook();
   renderVolumes();
@@ -36,8 +47,7 @@ function renderAll() {
   applyReaderSettings();
 }
 
-function renderError(error) {
-  clear(dom.content);
+function renderError(error) {  clear(dom.content);
   const panel = element("section", "reader-error");
   panel.append(
     element("h2", "", "章节载入失败"),
@@ -100,6 +110,7 @@ async function loadRoute() {
     if (requestId !== state.requestId) return;
 
     Object.assign(state, { book, index, volumes, chapterData, chapterReference, event });
+    dom.workspace.classList.remove("chapter-in-header");
     renderAll();
     const canonicalHash = chapterHash(chapterReference.id, event?.eid, book.slug);
     if (window.location.hash !== canonicalHash) history.replaceState(null, "", canonicalHash);
@@ -194,5 +205,13 @@ export function startReader() {
   syncPanels();
   restoreFocus();
   applyReaderSettings();
+  dom.main.addEventListener("scroll", () => {
+    if (headerTitleFrame) return;
+    headerTitleFrame = requestAnimationFrame(() => {
+      headerTitleFrame = 0;
+      syncChapterInHeader();
+    });
+  }, { passive: true });
+  window.addEventListener("resize", syncChapterInHeader);
   loadRoute();
 }

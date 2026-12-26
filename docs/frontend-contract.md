@@ -2,7 +2,7 @@
 
 `web/` 是纯静态站源码，只读 JSON，不写任何文件。构建时源码复制到输出根（默认 `dist/`），数据生成在 `dist/data/`，每次构建先清空整个输出目录，**手改产物会被下次构建覆盖**；`build --out <目录>` 可换输出根。
 
-前端按「页面入口 + HTML 自定义元素 + 共享模块」组织：`index.html`（审阅）与 `reader/index.html`（阅读）各有一个入口，页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素；导航模板在 `components/navigation/nav.html`，元素实现与样式在 `components/navigation/nav.js` / `components/navigation/nav.css`；敏感确认弹窗在 `components/sensitive-gate/`。共享展示组件在 `components/`：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）。基础能力在 `shared/`：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.js`（逐字 diff）、`theme.js`（主题）、`templates.js`（组件模板加载）。数据与通用业务能力在 `core/`：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询）。审阅侧在 `review/`：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.js`、`shared.js`、`api.js`。阅读侧在 `reader/`：`app.js`（只启动）、`controller.js`（路由加载与交互）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`。样式在 `styles/`：`tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`toolbar.css`（共享工具栏：阅读页工具条、面板下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏与纠错栏）。
+前端按「页面入口 + HTML 自定义元素 + 共享模块」组织：`index.html`（审阅）与 `reader/index.html`（阅读）各有一个入口，页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素；导航模板在 `components/navigation/nav.html`，元素实现与样式在 `components/navigation/nav.js` / `components/navigation/nav.css`；敏感确认弹窗在 `components/sensitive-gate/`。共享展示组件在 `components/`：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文）；`app-header`（两页页头，阅读模式下把阅读工具条渲染到书头右侧）。基础能力在 `shared/`：`dom.js`（建节点、清空、公共小件）、`format.js`（计数、截断、空值）、`labels.js`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.js`（逐字 diff）、`theme.js`（主题）、`templates.js`（组件模板加载）。数据与通用业务能力在 `core/`：`data-client.js`（取数与缓存）、`route.js`（hash 路由解析）、`catalog.js`（书目入口）、`event-model.js`（事件的只读字段语义）、`book-model.js`（卷章查询）。审阅侧在 `review/`：`app.js`（只启动）、`controller.js`（路由加载、交互绑定、构建版本轮询）、`render.js`（书头、事件列表）、`detail/`（详情编排与审阅/合规/来源）、`state.js`、`shared.js`、`api.js`。阅读侧在 `reader/`：`app.js`（只启动）、`controller.js`（路由加载、交互与页头标题随滚动切换）、`store.js`（状态与公共小件）、`chapter.js`、`content.js`、`events.js`、`inspector.js`、`panels.js`（阅读侧栏、排版设置与专注模式）。样式在 `styles/`：`tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`toolbar.css`（共享工具栏：页头阅读工具条、排版设置下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏、纠错栏与排版设置视图）。
 
 ```
 dist/data/
@@ -264,6 +264,12 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 - 只有一侧为空时（保留、补入）只摆有内容的一侧，不补「（空）」占位
 - `保留`、`敏感保留` 已由审阅状态与敏感面板表达，不再作为标签重复展示
 - 分类标题只在一处出现：小字是主分类，大标题是二级分类
+
+### 阅读页页头与工具栏
+
+- 阅读工具条（目录 / 本章纠错 / 排版 / 专注）由 `app-header` 在 `mode="reader"` 下渲染到页头 `.header-actions` 内，位于书头（`.book-heading`）右侧；宽屏只显示「排版」「专注」，≤70rem 才出现「目录」「本章纠错」两个抽屉入口。工具条常驻页头，不再随正文滚动，专注模式下也始终可见。
+- 右侧栏 `#issues-panel` 有两个互斥视图：默认 `#issues-view`（随章校记），点「排版」后切换为 `#reader-settings`（排版设置），`workspace.settings-open` 标记当前态；窄屏下排版设置随纠错抽屉一起滑出。关闭或再点「排版」回到随章校记，焦点回到触发按钮。
+- 滚动 `#reader-main`：章头（`.reader-chapter-header`）滚出视口后 `workspace.chapter-in-header` 置位，页头书名换为当前章节标题、作者行换为卷名；滚回章头恢复书名与「作者 · 数据版本」。阅读页不再展示重复的 `#chapter-meta`。
 
 ## 缓存与路由
 

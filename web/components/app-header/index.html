@@ -15,6 +15,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <div class="header-tools" data-header-tools hidden></div>
       <a class="mode-link" data-mode-link></a>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色配色">
         <!-- 图标取自 Primer Octicons（MIT）：moon-16 / sun-16 -->
@@ -27,4 +28,13 @@
       </button>
     </div>
   </header>
+</template>
+
+<template id="reader-toolbar-template">
+  <div class="reader-toolbar" role="toolbar" aria-label="阅读工具">
+    <button class="reader-tool mobile-panel-tool" type="button" data-action="toggle-toc" aria-controls="toc-panel" aria-expanded="false">目录</button>
+    <button class="reader-tool mobile-panel-tool" type="button" data-action="toggle-issues" aria-controls="issues-panel" aria-expanded="false">本章纠错</button>
+    <button class="reader-tool" type="button" data-action="toggle-settings" aria-controls="reader-settings" aria-expanded="false">排版</button>
+    <button class="reader-tool" type="button" data-action="toggle-focus" aria-pressed="false">专注</button>
+  </div>
 </template>

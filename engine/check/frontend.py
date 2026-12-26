@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import re
 
-WEB_CSS_LAYOUT = ("base.css", "layout.css", "review.css", "reader.css", "reader-panels.css", "nav.css")
+WEB_CSS_LAYOUT = ("base.css", "layout.css", "review.css", "reader.css", "reader-panels.css", "nav.css", "toolbar.css")
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b")
 RGB_COLOR = re.compile(r"\b(?:rgba?|hsla?)\(")
 PX_FONT = re.compile(r"font-size:\s*[^;]*\d+px")
@@ -117,6 +117,7 @@ def validate_web(web_dir: Path) -> list[str]:
         "review/app.js", "review/controller.js", "review/detail/index.js",
         "reader/app.js", "reader/controller.js", "styles/tokens.css", "styles/base.css",
         "styles/layout.css", "styles/review.css", "styles/reader.css", "styles/reader-panels.css",
+        "styles/toolbar.css",
         "shared/dom.js", "shared/labels.js",
         "shared/diff.js", "shared/theme.js", "shared/theme-bootstrap.js", "shared/format.js", "shared/templates.js",
         "components/app-header/index.js", "components/app-header/index.html",

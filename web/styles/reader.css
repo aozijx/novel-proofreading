@@ -172,7 +172,8 @@
     transition: transform 160ms ease;
   }
 
-  .reader-workspace.issues-open .reader-issues {
+  .reader-workspace.issues-open .reader-issues,
+  .reader-workspace.settings-open .reader-issues {
     transform: translateX(0);
   }
 
@@ -225,29 +226,43 @@
     display: inline-flex;
   }
 
-  .reader-toolbar {
-    padding-inline: var(--space-5);
+  /* 窄屏页头空间有限：书头收紧、书名与作者单行省略，工具按钮收紧内边距与间距 */
+  .reader-header .book-heading {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
   }
 
-  /* 窄屏的排版面板改为底部面板：从底部升起，不盖住正文主体 */
-  .reader-settings {
-    position: fixed;
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 30;
-    width: 100%;
-    max-height: min(75dvh, 34rem);
-    border: 0;
-    border-top: 1px solid var(--line-strong);
-    border-radius: var(--radius) var(--radius) 0 0;
-    padding-block-end: env(safe-area-inset-bottom, 0);
-    transform: translateY(102%);
+  .reader-header .book-heading-copy {
+    min-width: 0;
+    overflow: hidden;
   }
 
-  .reader-settings.open {
-    transform: none;
+  .reader-header .eyebrow {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .reader-header .header-actions {
+    gap: var(--space-1);
+    margin-inline-end: var(--space-2);
+  }
+
+  .reader-header .reader-toolbar {
+    gap: 0.125rem;
+  }
+
+  .reader-header .reader-tool {
+    padding: 0 var(--space-1);
+  }
+
+  .reader-header .mode-link {
+    padding-inline: var(--space-1);
+  }
+
+  .reader-header .theme-toggle {
+    width: 2rem;
+    margin-inline-end: 0;
   }
 
   .reader-chapter-header,
@@ -269,29 +284,12 @@
 }
 
 @media (max-width: 32rem) {
-  .reader-header .book-heading {
-    padding-inline: var(--space-3);
-  }
-
-  .reader-header .book-cover {
+  .reader-header .reader-cover {
     display: none;
-  }
-
-  .reader-header .header-actions {
-    gap: var(--space-1);
-    margin-inline-end: var(--space-2);
-  }
-
-  .reader-header .mode-link {
-    padding-inline: var(--space-2);
   }
 
   .reader-chapter-header,
   .reader-content {
-    padding-inline: var(--space-4);
-  }
-
-  .reader-toolbar {
     padding-inline: var(--space-4);
   }
 
@@ -308,18 +306,7 @@
   grid-template-columns: 0 minmax(0, 1fr) 0;
 }
 
-/* 默认工具栏随内容滚动；专注模式两侧栏收起，工具条吸顶，随时可退出专注 */
-.reader-workspace.focus-mode .reader-toolbar-wrap {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  background: var(--reader-bg, var(--surface));
-  border-bottom: 1px solid var(--line);
-}
-
-.reader-workspace.focus-mode .reader-toolbar {
-  padding-block: var(--space-3);
-}
+/* 工具条已移入页头：专注模式收起两侧栏后，页头与工具条始终可见，无需吸顶 */
 
 .reader-workspace.focus-mode .reader-toc {
   transform: translateX(-102%);
@@ -352,7 +339,6 @@
   .reader-toc,
   .reader-issues,
   .reader-backdrop,
-  .reader-toolbar-wrap,
   .reader-chapter-header .chapter-pager,
   .chapter-pager-end {
     display: none !important;
