@@ -121,7 +121,7 @@ python3 engine/cli.py build
 python3 -m http.server --directory dist 8000   # http://localhost:8000/
 ```
 
-正式部署同样把 `dist/` 当站点根（nginx、对象存储、任意静态托管都行），只要**开 gzip**，构建侧不再做预压缩。nginx 最少这几行：
+正式部署同样把 `dist/` 当站点根（nginx、对象存储、任意静态托管都行），**开 gzip，最好再开 Brotli**，构建侧不做预压缩。nginx 最少这几行：
 
 ```nginx
 gzip on;
@@ -129,7 +129,18 @@ gzip_vary on;
 gzip_types application/json text/css application/javascript text/plain image/svg+xml;
 ```
 
+装了 ngx_brotli 的 nginx 再加这几行（Brotli 对 JSON 分片比 gzip 再小约 15%）：
+
+```nginx
+brotli on;
+brotli_comp_level 6;
+brotli_vary on;
+brotli_types application/json text/css application/javascript text/plain image/svg+xml;
+```
+
 `gzip_types` 一定要带 `application/json`——nginx 默认只压 `text/html`，本项目的流量几乎全是 JSON 分片，漏了这一项等于没压（`index.json` 66 KB → 17 KB，单章 18 KB → 5.9 KB）。数据分片带 `?v=<data_version>`，可以长缓存，但 `data/books.json` 要 `no-store`：前端靠轮询它发现新构建。
+
+压缩实测（2026-12-26，两本书 640 章，本地模拟部署端预压缩 gzip-9 / br-11）：全站 1,332 个文件原始 9.24 MB → gzip 3.73 MB → Brotli 3.16 MB；审阅页深链接首屏（含 CSS/JS 与选中事件的正文上下文）未压缩 170 KB → gzip 65 KB → Brotli 54 KB；阅读页夜明珠第一章 178 KB → 65 KB → 54 KB，穷鬼第一章 237 KB → 83 KB → 69 KB；单章事件分片均值 1.65 KB → gzip 0.64 KB → Brotli 0.49 KB。
 
 改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。网页上点不改任何数据。
 
