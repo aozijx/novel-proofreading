@@ -2,16 +2,18 @@
 
 `scripts/` 只放**碰仓库外世界**的小工具：抓网络、转外部文件编码、合并外部逐章文本、给阅读器导出副本。只碰仓库内台账与产物的命令在 `src/engine/cli/main.ts`，见 [cli.md](cli.md)。
 
-四个外部 Python 脚本都支持 `--help`，是仓库里仅剩的 Python 文件；构建、校验、单页导出与交互命令都不依赖 Python。脚本文件内的 docstring 仅说明用途与口径，不记录用法，也不引用文档路径；用法以本文档为准。
+外部工具现为 1 个 Python 脚本与 3 个 Node 脚本：
+
+| 脚本 | 运行环境 | 干什么 | 产物 |
+|---|---|---|---|
+| `fetch_qidian.py` | Python 3.12+ | 抓起点手机版免费章，按目录序号逐章落盘 | `reference/qidian/*.txt`（不入库）、`index.csv`（入库）、`manifest.json` |
+| `gbk_to_utf8.mjs` | Node 24+ | GBK/GB18030/Big5 的 txt 转 UTF-8 副本并核对字数 | `<原名>_utf8.txt`（不入库） |
+| `merge_source.mjs` | Node 24+ | 按目录顺序把逐章 txt 合并成全文 | `<来源目录>/merged.txt`（不入库） |
+| `export_crlf.mjs` | Node 24+ | 给阅读器导出 CRLF 副本 | `<原名>_CRLF.txt`（不入库） |
+
+三个 Node 脚本都支持 `-h/--help`，不需要安装依赖；构建、校验、单页导出与交互命令都不依赖 Python 或这些脚本。脚本文件内的注释仅说明用途与口径，不记录用法，也不引用文档路径；用法以本文档为准。
 
 `bundle_single_page.mjs` 是 `node src/engine/cli/main.ts page` 内部调用的 Node 打包脚本（用 Vite 把审阅页 TypeScript 入口打成单文件），不单独运行，也不属于外部抓取工具。
-
-| 脚本 | 干什么 | 产物 |
-|---|---|---|
-| `fetch_qidian.py` | 抓起点手机版免费章，按目录序号逐章落盘 | `reference/qidian/*.txt`（不入库）、`index.csv`（入库）、`manifest.json` |
-| `gbk_to_utf8.py` | GBK/GB18030 的 txt 转 UTF-8 副本并核对字数 | `<原名>_utf8.txt`（不入库） |
-| `merge_source.py` | 按目录顺序把逐章 txt 合并成全文 | `<来源目录>/merged.txt`（不入库） |
-| `export_crlf.py` | 给阅读器导出 CRLF 副本 | `<原名>_CRLF.txt`（不入库） |
 
 ---
 
@@ -63,16 +65,16 @@ manifest.json          书号 / 书名 / 目录章数 / 标免费 / 成功 / 失
 
 - 默认只取 `sS=1`（免费、正文完整）；VIP 章正文被截断，一律跳过，不留不完整文本。`--all` 仅用于查看截断后的内容，不得用于校勘。
 - 落盘的 `*.txt` 被 `.gitignore` 忽略（`*/reference/qidian/[0-9][0-9][0-9]_*.txt`），`index.csv` 入库。
-- 抓完可用 `merge_source.py` 拼成 `merged.txt` 供对照；`review` 命令优先读逐章 txt，其次 `merged.txt`。
+- 抓完可用 `merge_source.mjs` 拼成 `merged.txt` 供对照；`review` 命令优先读逐章 txt，其次 `merged.txt`。
 
 ---
 
-## `gbk_to_utf8.py` — GBK 转 UTF-8 副本
+## `gbk_to_utf8.mjs` — GBK 转 UTF-8 副本
 
 ```bash
-python3 scripts/gbk_to_utf8.py 原文件.txt                  # 生成 原文件_utf8.txt
-python3 scripts/gbk_to_utf8.py 原文件.txt -o 指定输出.txt
-python3 scripts/gbk_to_utf8.py 原文件.txt --force          # 输出已存在时覆盖
+node scripts/gbk_to_utf8.mjs 原文件.txt                  # 生成 原文件_utf8.txt
+node scripts/gbk_to_utf8.mjs 原文件.txt -o 指定输出.txt
+node scripts/gbk_to_utf8.mjs 原文件.txt --force          # 输出已存在时覆盖
 ```
 
 | 参数 | 默认 | 说明 |
@@ -84,18 +86,18 @@ python3 scripts/gbk_to_utf8.py 原文件.txt --force          # 输出已存在�
 约定：
 
 - 只读取原文件，绝不覆盖；输出写入新文件，核对无误后再决定是否替换。
-- 编码探测顺序：`utf-8` / `utf-8-sig` → `gb18030` / `gbk` / `big5`，都不行就报错退出，要人工确认。
+- 编码探测顺序：带 BOM 的 `utf-8-sig` / `utf-8` → `gb18030` / `gbk` / `big5`（Node `TextDecoder` 严格模式），都不行就报错退出，要人工确认。
 - 输出 UTF-8 无 BOM、LF；段首缩进不在这里补，交给排版步骤。
-- 转换后核对三项：汉字数、总字符数、行数，全部一致才返回 0；不一致返回 1，不得放入仓库。
+- 转换后读回输出文件核对三项：汉字数、总字符数、行数，全部一致才返回 0；不一致返回 1，不得放入仓库。
 
 ---
 
-## `merge_source.py` — 逐章 txt 合并全文
+## `merge_source.mjs` — 逐章 txt 合并全文
 
 ```bash
-python3 scripts/merge_source.py 穷鬼的上下两千年/reference/qidian
-python3 scripts/merge_source.py 穷鬼的上下两千年/reference/qidian -o /tmp/qd.txt
-python3 scripts/merge_source.py 某书/reference/qidian --all        # 含非免费章
+node scripts/merge_source.mjs 穷鬼的上下两千年/reference/qidian
+node scripts/merge_source.mjs 穷鬼的上下两千年/reference/qidian -o /tmp/qd.txt
+node scripts/merge_source.mjs 某书/reference/qidian --all        # 含非免费章
 ```
 
 | 参数 | 默认 | 说明 |
@@ -114,12 +116,12 @@ python3 scripts/merge_source.py 某书/reference/qidian --all        # 含非免
 
 ---
 
-## `export_crlf.py` — 导出 CRLF 副本
+## `export_crlf.mjs` — 导出 CRLF 副本
 
 ```bash
-python3 scripts/export_crlf.py 穷鬼的上下两千年/《穷鬼的上下两千年》非玩家角色.txt
+node scripts/export_crlf.mjs 穷鬼的上下两千年/《穷鬼的上下两千年》非玩家角色.txt
 # 生成 …非玩家角色_CRLF.txt
-python3 scripts/export_crlf.py <源文件> -o <输出文件>
+node scripts/export_crlf.mjs <源文件> -o <输出文件>
 ```
 
 | 参数 | 默认 | 说明 |

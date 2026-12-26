@@ -36,10 +36,10 @@
 | 根 [README.md](../README.md) | 仓库约定：目录结构、编码换行、通用校改体例、易混用字速查、许可 |
 | `<书名>/README.md` | 单书红线与进度（人名、异文、屏蔽段、补录明细） |
 | `<书名>/reference/README.md` | 该书的参照本登记与用法 |
-| [engine/README.md](../engine/README.md) | 引擎共享数据（词表与 Schema）、与 `scripts/` 的分界、命名与参数约定 |
+| [src/engine/README.md](../src/engine/README.md) | TS 引擎目录与共享数据（词表与 Schema）、与 `scripts/` 的分界、命名与参数约定 |
 
 ## 维护约定
 
 - 命令与脚本参数只写在 `guide/cli.md`、`guide/scripts.md`；代码文件的注释只说明模块职责与口径，不记录用法，也不引用文档路径。
-- 字段增删改先改 `reference/`，再改共享契约 `src/engine/shared/contracts/`、前端校验 `web/core/validate/`、引擎校验 `src/engine/validate/` 与 `engine/schemas/`。
+- 字段增删改先改 `reference/`，再改共享契约 `src/engine/shared/contracts/`、前端校验 `web/core/validate/`、引擎校验 `src/engine/validate/` 与 `src/engine/validate/schemas/`。
 - 文档之间使用相对路径互链，不写绝对路径。

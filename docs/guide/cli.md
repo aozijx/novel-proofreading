@@ -1,6 +1,6 @@
 # 命令行：统一 Node 引擎入口
 
-构建、校验、单页导出与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部采集/转码脚本仍为 Python，另见 [scripts.md](scripts.md)。
+构建、校验、单页导出与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点仍为 Python，转码、合并与 CRLF 导出为 Node）另见 [scripts.md](scripts.md)。
 
 整站流程由根目录 npm scripts 编排：`npm run build`（类型检查 + Vite 前端 + 数据构建）、`npm run typecheck`（只做类型检查）、`npm test`（契约与引擎测试）、`npm run check:data`（台账与产物业务检查）、`npm run check`（依次执行类型检查、测试与业务检查）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）。
 
@@ -45,7 +45,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建（前端 + 数据） |
 | `npm run build:web` | `vite build` | 只构建前端到 `dist/`（会先清空 `dist/`） |
 | `npm run build:data` | `node src/engine/cli/main.ts build` | 只构建数据到 `dist/data/` |
-| `npm run baseline:capture` / `verify` / `snapshot` | `node src/engine/cli/baseline.ts …` | 产物回归基线 |
+| `npm run baseline:capture` / `verify` | `node src/engine/cli/baseline.ts …` | 产物回归基线 |
 | `npm run page` / `locate` / `review` / `scan` / `trim` / `event` | `node src/engine/cli/main.ts <命令>` | 单页导出与交互命令，参数写在 `--` 之后 |
 | `npm run dev` / `preview` | `vite` / `vite preview` | 开发服务器与产物预览 |
 
@@ -208,4 +208,4 @@ npm run locate -- 夜明珠 ev_b1e83b1d --context 16
 
 ## 与 `scripts/` 的分界
 
-**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点、GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本都在 `scripts/`（仍为 Python 外部工具）；构建、校验、基线、单页导出与定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [../../engine/README.md](../../engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。
+**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点（`scripts/fetch_qidian.py`，仍为 Python）以及 GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本（三个 Node 脚本）都在 `scripts/`；构建、校验、基线、单页导出与定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [../../src/engine/README.md](../../src/engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。

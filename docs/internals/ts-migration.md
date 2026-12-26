@@ -1,14 +1,15 @@
 # TS 引擎（原 Python 引擎迁移）
 
-引擎已全部统一为 TypeScript：构建、校验与交互命令都在 `src/engine/`，前端 `web/` 与 Node 引擎直接引用同一套共享契约；`engine/` 只保留共享数据（`category_map.json`、`schemas/*.json`）与说明，Python 仅剩 `scripts/` 下的外部采集/转码脚本（`fetch_qidian.py`、`merge_source.py`、`gbk_to_utf8.py`、`export_crlf.py`），不参与构建、检查与校对操作。
+引擎与共享数据都在 `src/engine/`：构建、校验、交互命令与单页导出统一由 Node.js 24+ 直接运行 TypeScript；前端 `web/` 与 Node 引擎引用同一套共享契约。`engine/` 目录已移除，`category_map.json` 与 JSON Schema 分别归入 `src/engine/ledger/` 与 `src/engine/validate/schemas/`；Python 仅剩外部采集脚本 `scripts/fetch_qidian.py`（转码、合并与 CRLF 导出已迁为 Node 脚本），不参与构建、检查与校对操作。
 
 ## 目录结构
 
 ```
 src/engine/
+├── README.md            # 目录约定与边界
 ├── cli/
 │   ├── main.ts          # 统一入口：build / check / page / locate / review / scan / trim / event
-│   └── baseline.ts      # 产物回归基线：capture / verify / snapshot / compare
+│   └── baseline.ts      # 产物回归基线：capture / verify
 ├── ops/
 │   ├── args.ts          # 命令行参数解析（长/短选项、位置参数、--help）
 │   ├── locate.ts        # locate：按事件 ID 输出章/段/区间/上下文
@@ -24,6 +25,7 @@ src/engine/
 │   ├── textunits.ts     # 标点与空白集合、收窄用的 trim/opener 判断
 │   └── parse.ts         # 正文分卷分章分段、行号偏移、解析结果类型
 ├── ledger/
+│   ├── category_map.json # 校对类型词表（primary 9 类 / secondary 85 类）
 │   ├── rows.ts          # 三表行模型、字段读取与问题定位
 │   ├── vocabulary.ts    # category_map 词表与 labels
 │   └── tables.ts        # 三表自身校验（表头、ID、引用、状态机）
@@ -36,11 +38,12 @@ src/engine/
 │   ├── inputs.ts        # 读 book.json、正文、三表并与 chapters.csv 对齐
 │   ├── payload.ts       # 统计、章节分片、索引、清单、封面
 │   ├── manifest.ts      # 源摘要与 data_version
-│   ├── meta.ts          # build_version（TS 源码与共享数据指纹）
+│   ├── meta.ts          # build_version（src/engine 下 TS 与 JSON 指纹）
 │   ├── singlePage.ts    # 单页导出：内联 CSS/JS 与 base85+gzip 数据
 │   └── assemble.ts      # 构建编排：临时目录 → 校验 → 同步 → 书目
 ├── validate/
-│   ├── json-schema.ts   # JSON Schema Draft 2020-12 校验（Ajv）
+│   ├── schemas/         # JSON Schema（book / event）
+│   ├── json-schema.ts   # JSON Schema Draft 2020-12 校验（Ajv 薄封装）
 │   ├── schemas.ts       # book.json / 事件对象的运行时校验入口
 │   ├── products.ts      # 统一产物校验：manifest/索引/分片/事件/定位/统计与体积告警
 │   └── hygiene.ts       # 正文 .txt 编码检查（BOM、UTF-8）
@@ -55,22 +58,22 @@ src/engine/
     ├── config.ts        # 配置默认值与深合并
     ├── paths.ts         # 仓库路径与书目解析
     ├── display.ts       # 报错/展示用文本格式（quoteText/displayText/listText/dictText）
-    └── regex.ts         # 正则辅助（内联标志兼容）
+    └── regex.ts         # 书目配置正则（支持行首内联标志 (?i)/(?m)/(?s)）
 ```
 
-`web/` 仍由 Vite 以 `web/` 为根构建，位置未动；`web/types/{event,chapter,catalog}.ts` 现在直接转发 `src/engine/shared/contracts/*.ts`。`src/engine/` 不参与前端打包，由 Node.js 24+ 直接运行 TS（相对导入写 `.ts`）。
+`web/` 仍由 Vite 以 `web/` 为根构建，位置未动；`web/types/{event,chapter,catalog}.ts` 直接转发 `src/engine/shared/contracts/*.ts`。`src/engine/` 不参与前端打包，由 Node.js 24+ 直接运行 TS（相对导入写 `.ts`）。
 
 ## 共享数据契约与运行时校验
 
 - `src/engine/shared/contracts/` 是唯一类型来源：`event.ts`（事件与定位）、`chapter.ts`（卷章与正文分片）、`catalog.ts`（书目/索引/统计/清单）、`book.ts`（book.json）、`json.ts`（JSON 值）。前端 `web/types/` 只做转发，引擎与前端不再各写一份。
 - 契约同时定义两套形态：
   - **归一化形态**（`ProofEvent`、`EventLocation` 判别联合、`ChapterData` 等）：前端在载入边界校验后消费，缺省字段已补齐（`tags`、`origin`、`relocated`、`parts`、`deletion` 等）。
-  - **产物原始形态**（`WireProofEvent`、`WireEventLocation`、`BookIndex`、`BookManifest` 等）：引擎落盘与产物校验使用，保留缺省语义（空字段可省略），序列化键序与缺省字段与旧产物逐字节一致。
+  - **产物原始形态**（`WireProofEvent`、`WireEventLocation`、`BookIndex`、`BookManifest` 等）：引擎落盘与产物校验使用，保留缺省语义（空字段可省略），序列化键序与缺省字段与既有产物逐字节一致。
 - **读取边界保留运行时校验**：
-  - 引擎读 `book.json` 用 `validate/schemas.ts` 的 `assertBookConfig`（schema 单一维护在 `engine/schemas/book.schema.json`）；
-  - 产物校验用 `validate/products.ts` 与 `validate/json-schema.ts`（Ajv 按 `engine/schemas/event.schema.json` 校验每个事件对象）；
+  - 引擎读 `book.json` 用 `validate/schemas.ts` 的 `assertBookConfig`（schema 单一维护在 `validate/schemas/book.schema.json`）；
+  - 产物校验用 `validate/products.ts` 与 `validate/json-schema.ts`（Ajv 按 `validate/schemas/event.schema.json` 校验每个事件对象）；`json-schema.ts` 只负责编译缓存、路径解析与统一报错格式，Schema 加载与格式化集中在 `schemas.ts`；
   - 前端用 `web/core/validate/`（入口 `validate.ts`）校验并归一化 `books.json`、`index.json`、章节分片与正文分片，失败抛出带 JSON 路径的错误。
-- `engine/category_map.json` 与 `engine/schemas/*.json` 继续作为数据源由 TS 引擎读取；改动它们会改变 `build_version`。
+- `ledger/category_map.json` 与 `validate/schemas/*.json` 是引擎与契约测试共同读取的数据源；两者都在 `src/engine` 下，自动计入 `build_version`。
 
 ## 阶段与状态
 
@@ -83,10 +86,13 @@ src/engine/
 | 4 | 构建与检查：分片、索引、统计、清单、产物与仓库校验 | 已完成 |
 | 5 | 切换入口：npm scripts 调用 Node 引擎，退出 Python 构建/检查主流程 | 已完成 |
 | 6 | 收尾：Sharp 封面、交互命令迁移到 TS、单页导出统一入口、Ajv 校验、命令编排 | 已完成 |
+| 7 | 整理归属：词表与 Schema 迁入 `src/engine`，清理兼容层，外部脚本迁为 Node | 已完成 |
 
 切换前已用双引擎对照验证：TS 引擎产物与 Python 产物在 `baseline/artifacts.json` 上逐项一致（2 本、1287 个文件、1221 条事件，整体摘要 `1678f907c951…`）；`node src/engine/cli/main.ts check all --out dist-ts` 与 Python 检查输出一致。切换后 `build_version` 改为 TS 源码指纹并有意更新基线，此后以 TS 引擎产物为基线。
 
 阶段 6 迁移的交互命令（`locate`/`review`/`scan`/`trim`/`event`）与单页导出（`page`）均与旧 Python 版逐项对照：stdout 与写回 CSV 一致，`trim` 用 `@node-rs/jieba` 分词 + 词典判定与 Python 版输出逐行一致，`scan` 在整段 OCR 文本上对照一致；封面改由 Sharp 转码（尺寸与质量参数与原脚本一致，编码体积略有差异，基线已更新）；单页导出两次运行逐字节一致。
+
+阶段 7 把 `engine/` 下的 `category_map.json` 与 `schemas/` 移入 `src/engine/`（`ledger/category_map.json`、`validate/schemas/`），`build_version` 改为对 `src/engine/**/*.{ts,json}` 整体取指纹；外部脚本中 `merge_source.mjs`、`gbk_to_utf8.mjs`、`export_crlf.mjs` 迁为 Node 并对照旧 Python 输出验证，`fetch_qidian.py` 因涉及独立采集流程保留 Python。
 
 ## 入口与命令
 
@@ -95,12 +101,14 @@ src/engine/
 - `npm run check:data` → `node src/engine/cli/main.ts check all`：台账与产物业务检查（`pre` = 三表 + 正文编码；`post` = 统一产物校验；`all` = pre + post，不重复扫描）；也可单跑 `check tables|products|hygiene`。
 - `npm run check`：统一执行 `typecheck` + `test` + `check:data`。
 - `npm run page` / `locate` / `review` / `scan` / `trim` / `event`：面向人的单页导出与校对操作，均走 `node src/engine/cli/main.ts <命令>`，参数说明见 `docs/guide/cli.md`。
-- `npm run baseline:capture` / `baseline:verify` / `baseline:snapshot` 与 `node src/engine/cli/baseline.ts compare <a> <b>`：产物回归基线。
+- `npm run baseline:capture` / `baseline:verify` → `node src/engine/cli/baseline.ts capture|verify`：产物回归基线；迁移期用于双引擎对照的 `snapshot`/`compare` 子命令已移除（`captureSnapshot`/`compareSnapshots` 仍作为测试用导出函数保留）。
+- 外部脚本：`python3 scripts/fetch_qidian.py`（抓起点）；`node scripts/gbk_to_utf8.mjs`、`node scripts/merge_source.mjs`、`node scripts/export_crlf.mjs`，见 `docs/guide/scripts.md`。
 
 ## 依赖
 
 - 运行期（`package.json` `dependencies`）：`sharp`（封面 webp 转码）、`ajv`（JSON Schema 校验）、`@node-rs/jieba`（`trim` 分词）。
-- `engine/schemas/book.schema.json` 的 `cover.pattern` 使用字符类写法（`\.[Pp][Nn][Gg]$|...`），因为 Ajv/JS 正则不支持 Python 的内联 `(?i)`。
+- `validate/schemas/book.schema.json` 的 `cover.pattern` 使用字符类写法（`\.[Pp][Nn][Gg]$|...`），因为 Ajv/JS 正则不支持 Python 的内联 `(?i)`。
+- `scripts/gbk_to_utf8.mjs` 用 Node `TextDecoder` 的 `gb18030` / `gbk` / `big5` 严格模式解码，不引入额外依赖。
 
 ## 回归基线
 
@@ -116,11 +124,9 @@ src/engine/
 ```bash
 npm run baseline:capture                 # 从当前 dist/data 生成基线（默认 baseline/artifacts.json）
 npm run baseline:verify                  # 当前产物与基线逐项对照，不一致时列出差异路径
-npm run baseline:snapshot -- --out dist-ts -f /tmp/ts-snapshot.json
-node src/engine/cli/baseline.ts compare baseline/artifacts.json /tmp/ts-snapshot.json
 ```
 
-`snapshot` 支持 `--out <目录>` 指向另一份产物根，`compare` 比较两份快照；`verify` 默认检查 `config.paths.out`（`dist`）。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。
+`capture`/`verify` 支持 `--out <目录>` 指向另一份产物根、`-f/--file <路径>` 指定基线文件；`verify` 默认检查 `config.paths.out`（`dist`）。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。
 
 ## 运行与代码约定
 
@@ -128,6 +134,9 @@ node src/engine/cli/baseline.ts compare baseline/artifacts.json /tmp/ts-snapshot
 - 只用可擦除的 TS 语法：不用 `enum`、`namespace`、构造函数参数属性；类型导入用 `import type`（`verbatimModuleSyntax`）。
 - 命令行入口 `cli/main.ts` 的 `main` 为 async：`UsageError`（参数/用法错误）打印到 stderr 并退出 2，其余错误退出 1。
 - 运行需要 Node.js 24+；类型检查需要 `@types/node`（已在 `devDependencies`）。
+- 状态规则、配置与枚举用 `as const` / `satisfies` 约束（如 `config.ts` 的 `DEFAULTS satisfies ProofConfig`、`web/shared/labels.ts` 的状态标签表按契约联合穷尽）；适合不可变排序的代码统一用 ES2023 `toSorted()`。
+- 判别联合继续按 `kind` 穷尽处理：前端 `web/shared/never.ts` 的 `assertNever()` 用于 `location.kind` 的 switch 默认分支，新增形态时由编译器指出漏处理的分支。
+- 前端不再兼容旧分片与旧阅读设置：`ChapterRef.text_file` 必填、卷分片不再解析 `paragraphs`、阅读页始终并行读取 `volumes/` 与 `texts/`；旧版字号存储键已移除，缺失字段按默认值处理。旧产物需用当前引擎重建。
 - `scripts/test-engine.mjs` 覆盖引擎各层：真实产物 JSON 逐字节重序列化、真实台账 CSV 逐字节写回、配置合并、路径约束、行模型、Unicode 码点/行边界、共享契约 schema 校验、匹配器与样本对照、正文解析与定位（增补平面字符偏移、删字点、revised、冲突）、校验层真实仓库通过、单书构建产物与基线一致、交互命令（事件 ID、句级取句、收敛分词与扫描映射）、单页导出 base85 编码。
 
 ## Unicode 与序列化口径
@@ -139,4 +148,4 @@ Python 与 JS 的差异集中在正文偏移与序列化，TS 引擎固定如下
 - **分行**：`splitLines` 覆盖 `\r\n`、`\v`、`\f`、`\x1c`–`\x1e`、`\x85`、`\u2028`、`\u2029`，不要用 `split("\n")` 代替。
 - **JSON**：紧凑输出、不转义非 ASCII、无空格分隔、末尾 LF；`canonicalJson` 递归按码点排序键（已用真实产物逐字节验证）。
 - **CSV**：UTF-8 带 BOM、LF、最小引号策略；解析覆盖引号内换行、双引号转义、空行跳过、缺列/多列（已用真实台账逐字节验证）。
-- **build_version**：由 `engine/category_map.json`、`engine/schemas/*.json`、`src/engine/**/*.ts` 按仓库相对路径排序后逐文件计入内容哈希取前 8 位。
+- **build_version**：由 `src/engine/**/*.{ts,json}`（TS 源码、Schema 与分类词表等配置）按仓库相对路径排序后逐文件计入内容哈希取前 8 位。

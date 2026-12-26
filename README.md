@@ -21,10 +21,9 @@
 小说校对/
 ├── README.md             # 本文件：仓库约定
 ├── docs/                 # 文档：guide/（操作）、reference/（参考）、internals/（实现），地图见 docs/README.md
-├── engine/               # 引擎共享数据：category_map.json 与 schemas/（JSON Schema）
-├── scripts/              # 外部边界（Python）：fetch_qidian、gbk_to_utf8、merge_source、export_crlf；另含单页打包脚本
+├── scripts/              # 外部边界：fetch_qidian（Python）；merge_source、gbk_to_utf8、export_crlf（Node）；另含单页打包脚本
 ├── web/                  # 前端源码（Vite 根，TypeScript）：审阅页 index.html、阅读页 reader/index.html、组件与样式
-├── src/                  # TS 引擎（src/engine/）：构建、校验、基线、单页导出、交互命令、共享契约；Node 24+ 直接运行
+├── src/                  # TS 引擎（src/engine/）：构建、校验、基线、单页导出、交互命令、共享契约与共享数据（词表、Schema）；Node 24+ 直接运行
 ├── baseline/             # 产物回归基线 artifacts.json：事件、定位偏移、正文、索引与清单摘要
 ├── package.json          # npm 命令：dev / typecheck / test / check:data / check / baseline:* / build:web / build:data / build / page / locate / review / scan / trim / event / preview
 ├── tsconfig.json         # TypeScript 严格模式配置（只做类型检查，不产出文件）
@@ -100,13 +99,13 @@
 node src/engine/cli/main.ts check hygiene              # 查正文 .txt：BOM、非 UTF-8
 ```
 
-另外四个小工具按需用：`scripts/fetch_qidian.py`（重抓起点免费章，正文不入库）、`scripts/gbk_to_utf8.py`（GBK 文本转 UTF-8）、`scripts/merge_source.py`（逐章 txt 拼全文）、`scripts/export_crlf.py`（给阅读器导出副本，副本不入库）。参数与示例见 `docs/guide/scripts.md`。
+外部小工具按需用：`python3 scripts/fetch_qidian.py`（重抓起点免费章，正文不入库）、`node scripts/gbk_to_utf8.mjs`（GBK 文本转 UTF-8）、`node scripts/merge_source.mjs`（逐章 txt 拼全文）、`node scripts/export_crlf.mjs`（给阅读器导出副本，副本不入库）。参数与示例见 `docs/guide/scripts.md`。
 
 ## 数据与产物
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）。列名英文，逐列含义、状态机、ID 规则见 `docs/reference/data-model.md`。
 
-**环境要求**：构建、校验、单页导出与全部交互命令只需要 Node.js 24+（`>=24`）与 npm；`npm install` 会安装 TypeScript、Vite 以及运行期依赖 Sharp（封面转码）、Ajv（Schema 校验）、`@node-rs/jieba`（收敛核对分词）。`scripts/` 下的外部采集/转码脚本仍为 Python 3.12+，按需单独运行，不参与构建与检查。首次安装：
+**环境要求**：构建、校验、单页导出与全部交互命令只需要 Node.js 24+（`>=24`）与 npm；`npm install` 会安装 TypeScript、Vite 以及运行期依赖 Sharp（封面转码）、Ajv（Schema 校验）、`@node-rs/jieba`（收敛核对分词）。`scripts/` 下的外部工具按需单独运行，不参与构建与检查：抓取起点的 `fetch_qidian.py` 仍为 Python 3.12+，转码、合并与 CRLF 导出脚本已迁为 Node（`gbk_to_utf8.mjs`、`merge_source.mjs`、`export_crlf.mjs`）。首次安装：
 
 ```bash
 npm install
@@ -138,7 +137,7 @@ node src/engine/cli/main.ts build --out public   # 可选：换个数据输出�
 node src/engine/cli/main.ts check all --out public
 ```
 
-各命令的参数、退出码、以及「什么逻辑进 src/engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
+各命令的参数、退出码、以及「什么逻辑进 src/engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `src/engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
 
 `web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS（阅读设置脚本前置同一份 `web/shared/reader-config.json`）。前端在载入 JSON 的边界用 `web/core/validate/`（入口 `validate.ts`）校验并归一化数据，字段契约来自 `src/engine/shared/contracts/`（`web/types/` 只做转发）。`npm test` 用 `scripts/test-contracts.mjs` 对照真实产物、JSON Schema、TS 类型与运行时解析，覆盖定位边界、设置恢复、请求竞态、审阅正文按需请求与缓存淘汰；`scripts/test-engine.mjs` 覆盖引擎各层（JSON/CSV 与既有口径逐字节对照、共享契约与 Ajv Schema 校验、SequenceMatcher、Unicode 码点偏移、定位、交互命令、单页编码、构建与产物校验）。TS 引擎结构、共享契约与基线用法见 [docs/internals/ts-migration.md](docs/internals/ts-migration.md)。TS 引擎只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
 

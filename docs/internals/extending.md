@@ -2,7 +2,7 @@
 
 ## 新增校对类型
 
-一级分类已定为 9 类，新增类型通常在已有的一级分类下增加二级分类。只需修改 `engine/category_map.json`：
+一级分类已定为 9 类，新增类型通常在已有的一级分类下增加二级分类。只需修改 `src/engine/ledger/category_map.json`：
 
 ```json
 "labels": {
@@ -17,11 +17,11 @@
 
 ## 新增列
 
-向 CSV 增加列不会中断构建（表头检查只要求字段齐备，允许多出列）。若该列需要输出到 JSON，则需在 `src/engine/proofread/events.ts` 的 `makeEvent` 中添加映射，并同步 `engine/schemas/event.schema.json`（对象一律 `additionalProperties: false`，多一个键即报错）。
+向 CSV 增加列不会中断构建（表头检查只要求字段齐备，允许多出列）。若该列需要输出到 JSON，则需在 `src/engine/proofread/events.ts` 的 `makeEvent` 中添加映射，并同步 `src/engine/validate/schemas/event.schema.json`（对象一律 `additionalProperties: false`，多一个键即报错）。
 
 ## 新增书目
 
-新建 `<书名>/`，放入正文、`book.json`、`ledger/`、`review/`（有参照本时再加 `reference/`），执行 `npm run build:data`（或 `node src/engine/cli/main.ts build <书名>`）。`books.json` 会自动收录（扫描 `*/book.json`）。书目配置字段见 `engine/schemas/book.schema.json`，参照来源写在 `book.json` 的 `reference_sources`。
+新建 `<书名>/`，放入正文、`book.json`、`ledger/`、`review/`（有参照本时再加 `reference/`），执行 `npm run build:data`（或 `node src/engine/cli/main.ts build <书名>`）。`books.json` 会自动收录（扫描 `*/book.json`）。书目配置字段见 `src/engine/validate/schemas/book.schema.json`，参照来源写在 `book.json` 的 `reference_sources`。
 
 ## 新增参照来源
 

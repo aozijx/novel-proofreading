@@ -226,14 +226,14 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `problem.tags` | `[]` | `(event.problem.tags || [])` |
 | `reference_sources[id].label` / `official` | 来源 ID / `false` | `referenceSourceOf()` 返回 `{id, label, official}` |
 
-旧版产物里的 `schema_version`、`book_slug`（章分片顶层）、`source.raw_type`、`source.origin`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit` 均已停止输出，新前端不再读它们。
+旧版产物里的 `schema_version`、`book_slug`（章分片顶层）、`source.raw_type`、`source.origin`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit` 均已停止输出，新前端不再读它们。前端也不再兼容旧分片形态：章引用的 `text_file` 必填，正文段落只从 `texts/` 读取，卷分片里的 `paragraphs` 不再解析。
 
 ## manifest.json
 
 | 字段 | 说明 |
 |---|---|
 | `schema_version` | 产物结构版本 |
-| `build_version` | 构建工具的指纹（`src/engine/**/*.ts` + `engine/schemas/*.json` + `engine/category_map.json` 按相对路径排序后的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
+| `build_version` | 构建工具的指纹（`src/engine/**/*.{ts,json}`：TS 源码、Schema 与分类词表等配置，按相对路径排序后的内容哈希，8 位），工具修改后自动变化，无需人工递增 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |
