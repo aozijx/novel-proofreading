@@ -7,12 +7,13 @@ import {
   unassignedHash,
   eventHash,
   renderAll,
+  renderSelection,
   renderEventList,
   renderDetail,
   renderError,
 } from "./render.js";
 
-async function loadRoute({ silent = false } = {}) {
+async function loadRoute({ silent = false, full = false } = {}) {
   const requestId = ++state.requestId;
   // 这一帧之前焦点是否在导航里：决定渲染完把焦点交给章节标题，别让键盘用户掉回 body
   const cameFromNav = Boolean(document.activeElement?.closest("#volume-list, #chapter-pager, #unassigned-link"));
@@ -83,6 +84,13 @@ async function loadRoute({ silent = false } = {}) {
 
     if (requestId !== state.requestId) return;
 
+    const scope = route.unassigned ? "unassigned" : "chapter";
+    const sameView = !full
+      && state.book?.slug === book.slug
+      && state.index?.data_version === index.data_version
+      && state.scope === scope
+      && (state.chapterData?.chapter.id || null) === (chapterData?.chapter.id || null)
+      && (state.index?.unassigned_events?.length || 0) === (index.unassigned_events?.length || 0);
     Object.assign(state, {
       book,
       index,
@@ -90,11 +98,12 @@ async function loadRoute({ silent = false } = {}) {
       chapterData,
       events,
       event,
-      scope: route.unassigned ? "unassigned" : "chapter",
+      scope,
       currentVolumeId: currentVolume?.id || null,
     });
 
-    renderAll();
+    if (sameView) renderSelection();
+    else renderAll();
     const canonicalHash = event
       ? eventHash(event.eid)
       : route.unassigned
@@ -184,7 +193,7 @@ async function refreshIfStale(force = false) {
     // loadRoute 失败时不会覆盖 state，先清掉旧的选中项，才能判断事件是否已被删
     state.event = null;
     state.events = [];
-    await loadRoute({ silent: true });
+    await loadRoute({ silent: true, full: true });
     if (previous.eventId && !state.event) {
       const fallback = previous.unassigned
         ? unassignedHash()
@@ -193,7 +202,7 @@ async function refreshIfStale(force = false) {
           : null;
       if (fallback) {
         history.replaceState(null, "", fallback);
-        await loadRoute({ silent: true });
+        await loadRoute({ silent: true, full: true });
       }
     }
     // 自动轮询不打扰读屏；手动检查（点封面）才播一次，且不覆盖路由播报

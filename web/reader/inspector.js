@@ -15,11 +15,14 @@ import {
 } from "./store.js";
 
 export function renderInspector() {
-  clear(dom.inspector);
   const event = state.event;
   dom.inspector.hidden = !event;
-  if (!event) return;
+  if (!event) {
+    clear(dom.inspector);
+    return;
+  }
 
+  const fragment = document.createDocumentFragment();
   const hidden = isSensitiveHidden(event);
   const heading = element("div", "inspector-heading");
   const titleGroup = element("div");
@@ -28,22 +31,22 @@ export function renderInspector() {
     element("h3", "", categoryLabel(event)),
   );
   heading.append(titleGroup, reviewBadge(event.review.status));
-  dom.inspector.append(heading);
+  fragment.append(heading);
 
-  dom.inspector.append(renderDiffView({
+  fragment.append(renderDiffView({
     before: event.change.before,
     after: event.change.after,
     action: event.change.action,
     hidden,
     compact: true,
   }));
-  dom.inspector.append(element("p", "inspector-description", hidden
+  fragment.append(element("p", "inspector-description", hidden
     ? "此事件包含敏感内容，修改前后与处理说明均已隐藏。"
     : event.problem.description || "未记录修改理由。"));
 
   if (typeof event.reference_text === "string" && event.reference_text && !hidden) {
     const source = referenceSourceOf(event, state.index?.reference_sources);
-    dom.inspector.append(renderReferenceView({
+    fragment.append(renderReferenceView({
       text: event.reference_text,
       label: source?.label || "",
       sourceId: event.reference_source_id,
@@ -54,7 +57,7 @@ export function renderInspector() {
   }
 
   if (!isLocated(event)) {
-    dom.inspector.append(element("p", "inspector-notice", "本条没有可唯一定位的正文区间，请在审阅台核查来源。"));
+    fragment.append(element("p", "inspector-notice", "本条没有可唯一定位的正文区间，请在审阅台核查来源。"));
   }
 
   const actions = element("div", "inspector-actions");
@@ -75,7 +78,8 @@ export function renderInspector() {
   const review = element("a", "button secondary", "在审阅台打开");
   review.href = `../index.html${chapterHash(state.chapterData.chapter.id, event.eid)}`;
   actions.append(review);
-  dom.inspector.append(actions);
+  fragment.append(actions);
+  dom.inspector.replaceChildren(fragment);
 }
 
 export function selectEvent(eid) {

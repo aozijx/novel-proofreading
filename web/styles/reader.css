@@ -8,7 +8,7 @@
   --reader-text-align: justify;
   --reader-ink: var(--ink);
   --reader-bg: var(--surface);
-  /* 正文高亮：默认跟随站点主题；选阅读配色时由 panels.js 按浅底/深底覆写 */
+  /* 正文高亮：默认跟随站点主题；阅读配色通过 html[data-reading-preset] 与 data-reading-marks 覆写 */
   --reader-mark-bg: var(--mark-bg);
   --reader-mark-line: var(--accent-line-soft);
   --reader-mark-active: var(--accent);

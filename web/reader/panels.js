@@ -16,50 +16,32 @@ const FONT_FAMILIES = {
   system: "var(--font-system)",
 };
 
-// 正文高亮（错字标记）配色：浅底/深底各一套，换阅读底色时标记跟着走，避免字与底色撞在一起看不清
-const LIGHT_MARKS = Object.freeze({
-  markBg: "#efd2c4",
-  markLine: "#dfb9ae",
-  markActive: "#963f33",
-  markHover: "#f3e5df",
-  sensitiveBg: "#f7f2ec",
-  sensitiveInk: "#666b63",
-});
-const DARK_MARKS = Object.freeze({
-  markBg: "#4a3329",
-  markLine: "#7d5a4a",
-  markActive: "#d3a76b",
-  markHover: "#5a3f33",
-  sensitiveBg: "#2a2620",
-  sensitiveInk: "#a8a49a",
-});
-const MARK_PROPS = {
-  markBg: "--reader-mark-bg",
-  markLine: "--reader-mark-line",
-  markActive: "--reader-mark-active",
-  markHover: "--reader-mark-hover",
-  sensitiveBg: "--reader-sensitive-bg",
-  sensitiveInk: "--reader-sensitive-ink",
+// 阅读配色预设：色值与高亮配色都定义在 styles/tokens.css，JS 只切 html 上的 data-reading-preset；
+// theme 表示跟随站点主题（深浅色自动切换），自定义颜色走 preset=custom + data-reading-marks
+const READING_PRESETS = {
+  theme: { label: "跟随主题", color: "", backgroundColor: "" },
+  paper: { label: "纸白", color: "#252a27", backgroundColor: "#fbfaf7" },
+  sepia: { label: "羊皮", color: "#3b3226", backgroundColor: "#f4ecd8" },
+  green: { label: "护眼", color: "#233024", backgroundColor: "#e6f0e0" },
+  night: { label: "夜间", color: "#d8d6cf", backgroundColor: "#1c1f1e" },
 };
 
-// 阅读配色预设：色值对齐 tokens.css 的纸面/墨色；theme 表示跟随站点主题（深浅色自动切换），marks 为 null 时沿用主题变量
-const READING_PRESETS = {
-  theme: { label: "跟随主题", color: "", backgroundColor: "", marks: null },
-  paper: { label: "纸白", color: "#252a27", backgroundColor: "#fbfaf7", marks: LIGHT_MARKS },
-  sepia: {
-    label: "羊皮",
-    color: "#3b3226",
-    backgroundColor: "#f4ecd8",
-    marks: { ...LIGHT_MARKS, markBg: "#e6cfa8", markLine: "#c9a97a", markActive: "#8a5b20", markHover: "#eedcbc", sensitiveBg: "#efe5d0", sensitiveInk: "#6b5d49" },
-  },
-  green: {
-    label: "护眼",
-    color: "#233024",
-    backgroundColor: "#e6f0e0",
-    marks: { ...LIGHT_MARKS, markBg: "#cfe2c4", markLine: "#a3c093", markActive: "#3d6854", markHover: "#d9ead0", sensitiveBg: "#dfead8", sensitiveInk: "#56604f" },
-  },
-  night: { label: "夜间", color: "#d8d6cf", backgroundColor: "#1c1f1e", marks: DARK_MARKS },
-};
+const root = document.documentElement;
+
+// 缓存 DOM 引用与已写入的 CSS 变量，避免每次交互重复查询和写入
+const settingsPanel = dom.settingsPanel;
+const settingInputs = settingsPanel ? Array.from(settingsPanel.querySelectorAll("[data-setting]")) : [];
+const outputMap = new Map((settingsPanel ? Array.from(settingsPanel.querySelectorAll("[data-output]")) : [])
+  .map((output) => [output.dataset.output, output]));
+const presetButtons = settingsPanel ? Array.from(settingsPanel.querySelectorAll("[data-preset]")) : [];
+const toggleSettingsButtons = Array.from(document.querySelectorAll('[data-action="toggle-settings"]'));
+const toggleFocusButtons = Array.from(document.querySelectorAll('[data-action="toggle-focus"]'));
+const toggleTocButton = document.querySelector('[data-action="toggle-toc"]');
+const toggleIssuesButton = document.querySelector('[data-action="toggle-issues"]');
+
+const appliedVars = new Map();
+let appliedPreset = "";
+let appliedMarks = "";
 
 function parseColor(value) {
   const text = String(value || "").trim();
@@ -83,11 +65,14 @@ function isDarkColor(value) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.4;
 }
 
-function marksFor(settings) {
-  const matched = Object.values(READING_PRESETS).find((preset) => (settings.color || "") === preset.color && (settings.backgroundColor || "") === preset.backgroundColor);
-  if (matched) return matched.marks;
-  // 自定义颜色：按背景明暗挑一套标记色，保证高亮里的字仍看得清
-  return isDarkColor(settings.backgroundColor || currentBackground()) ? DARK_MARKS : LIGHT_MARKS;
+function resolvePresetName(settings) {
+  if (settings.preset === "custom" || READING_PRESETS[settings.preset]) return settings.preset;
+  const color = settings.color || "";
+  const background = settings.backgroundColor || "";
+  for (const [name, preset] of Object.entries(READING_PRESETS)) {
+    if (color === preset.color && background === preset.backgroundColor) return name;
+  }
+  return "custom";
 }
 
 function persistSettings() {
@@ -115,11 +100,11 @@ function persistFocus(active) {
 }
 
 function currentInk() {
-  return getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#252a27";
+  return getComputedStyle(root).getPropertyValue("--ink").trim() || "#252a27";
 }
 
 function currentBackground() {
-  return getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#fbfaf7";
+  return getComputedStyle(root).getPropertyValue("--surface").trim() || "#fbfaf7";
 }
 
 function clampSettings() {
@@ -134,84 +119,116 @@ function clampSettings() {
 }
 
 function syncPresets() {
-  const panel = dom.settingsPanel;
-  if (!panel) return;
-  const settings = state.settings;
-  for (const button of panel.querySelectorAll("[data-preset]")) {
-    const preset = READING_PRESETS[button.dataset.preset];
-    if (!preset) continue;
-    const active = (settings.color || "") === preset.color && (settings.backgroundColor || "") === preset.backgroundColor;
-    button.setAttribute("aria-pressed", String(active));
+  const activeName = resolvePresetName(state.settings);
+  for (const button of presetButtons) {
+    if (!READING_PRESETS[button.dataset.preset]) continue;
+    button.setAttribute("aria-pressed", String(button.dataset.preset === activeName));
   }
 }
 
+function formatOutput(key, value) {
+  if (key === "letterSpacing") return `${value}em`;
+  if (key === "readingWidth") return `${value} 字`;
+  return String(value);
+}
+
+function syncOutput(key) {
+  const output = outputMap.get(key);
+  if (output) output.textContent = formatOutput(key, state.settings[key]);
+}
+
 function syncSettingsControls() {
-  const panel = dom.settingsPanel;
-  if (!panel) return;
+  if (!settingsPanel) return;
   const settings = state.settings;
-  for (const input of panel.querySelectorAll("[data-setting]")) {
+  for (const input of settingInputs) {
     const key = input.dataset.setting;
-    if (key === "color") {
-      input.value = settings.color || currentInk();
-    } else if (key === "backgroundColor") {
-      input.value = settings.backgroundColor || currentBackground();
-    } else {
-      input.value = String(settings[key] ?? DEFAULT_SETTINGS[key]);
-    }
+    if (key === "color") input.value = settings.color || currentInk();
+    else if (key === "backgroundColor") input.value = settings.backgroundColor || currentBackground();
+    else input.value = String(settings[key] ?? DEFAULT_SETTINGS[key]);
   }
-  for (const output of panel.querySelectorAll("[data-output]")) {
-    const key = output.dataset.output;
-    if (key === "letterSpacing") output.textContent = `${settings[key]}em`;
-    else if (key === "readingWidth") output.textContent = `${settings[key]} 字`;
-    else output.textContent = String(settings[key]);
-  }
+  for (const key of outputMap.keys()) syncOutput(key);
   syncPresets();
+}
+
+function setVar(name, value) {
+  if (appliedVars.get(name) === value) return;
+  root.style.setProperty(name, value);
+  appliedVars.set(name, value);
+}
+
+function removeVar(name) {
+  if (!appliedVars.has(name)) return;
+  root.style.removeProperty(name);
+  appliedVars.delete(name);
 }
 
 export function applyReaderSettings() {
   clampSettings();
   const settings = state.settings;
-  const root = document.documentElement;
-  root.style.setProperty("--reader-font-size", `${settings.fontSize / 16}rem`);
-  root.style.setProperty("--reader-font-family", FONT_FAMILIES[settings.fontFamily] || FONT_FAMILIES.serif);
-  root.style.setProperty("--reader-font-weight", String(settings.fontWeight));
-  root.style.setProperty("--reader-line-height", String(settings.lineHeight));
-  root.style.setProperty("--reader-letter-spacing", `${settings.letterSpacing}em`);
-  root.style.setProperty("--reader-paragraph-gap", `${settings.paragraphGap}em`);
-  root.style.setProperty("--reader-measure", `${settings.readingWidth}em`);
-  root.style.setProperty("--reader-text-align", settings.textAlign === "left" ? "left" : "justify");
-  root.style.setProperty("--reader-ink", settings.color || "var(--ink)");
-  root.style.setProperty("--reader-bg", settings.backgroundColor || "var(--surface)");
-  const marks = marksFor(settings);
-  for (const [key, prop] of Object.entries(MARK_PROPS)) {
-    if (marks) root.style.setProperty(prop, marks[key]);
-    else root.style.removeProperty(prop);
+  const presetName = resolvePresetName(settings);
+  const custom = presetName === "custom";
+
+  const desired = {
+    "--reader-font-size": `${settings.fontSize / 16}rem`,
+    "--reader-font-family": FONT_FAMILIES[settings.fontFamily] || FONT_FAMILIES.serif,
+    "--reader-font-weight": String(settings.fontWeight),
+    "--reader-line-height": String(settings.lineHeight),
+    "--reader-letter-spacing": `${settings.letterSpacing}em`,
+    "--reader-paragraph-gap": `${settings.paragraphGap}em`,
+    "--reader-measure": `${settings.readingWidth}em`,
+    "--reader-text-align": settings.textAlign === "left" ? "left" : "justify",
+  };
+  // 预设配色的文字、背景与高亮全部由 tokens.css 提供；只有自定义颜色才写这两个内联变量
+  if (custom) {
+    if (settings.color) desired["--reader-ink"] = settings.color;
+    if (settings.backgroundColor) desired["--reader-bg"] = settings.backgroundColor;
   }
-  syncSettingsControls();
+  for (const [name, value] of Object.entries(desired)) setVar(name, value);
+  if (!custom || !settings.color) removeVar("--reader-ink");
+  if (!custom || !settings.backgroundColor) removeVar("--reader-bg");
+
+  if (appliedPreset !== presetName) {
+    root.dataset.readingPreset = presetName;
+    appliedPreset = presetName;
+  }
+  const marks = custom
+    ? (isDarkColor(settings.backgroundColor || currentBackground()) ? "dark" : "light")
+    : "";
+  if (appliedMarks !== marks) {
+    if (marks) root.dataset.readingMarks = marks;
+    else delete root.dataset.readingMarks;
+    appliedMarks = marks;
+  }
 }
 
 export function applyPreset(name) {
   const preset = READING_PRESETS[name];
   if (!preset) return;
+  state.settings.preset = name;
   state.settings.color = preset.color;
   state.settings.backgroundColor = preset.backgroundColor;
   persistSettings();
   applyReaderSettings();
+  syncSettingsControls();
   announce(`阅读配色已切换为${preset.label}。`);
 }
 
-export function updateSetting(key, value) {
-  if (!(key in DEFAULT_SETTINGS)) return;
+export function updateSetting(key, value, { persist = true, notify = true } = {}) {
+  if (!(key in DEFAULT_SETTINGS) || key === "preset") return;
   state.settings[key] = NUMERIC_SETTINGS.has(key) ? Number(value) : value;
-  persistSettings();
+  if (key === "color" || key === "backgroundColor") state.settings.preset = "custom";
+  if (persist) persistSettings();
   applyReaderSettings();
-  announce("阅读设置已更新。");
+  syncOutput(key);
+  if (key === "color" || key === "backgroundColor") syncPresets();
+  if (notify) announce("阅读设置已更新。");
 }
 
 export function resetSettings() {
   Object.assign(state.settings, DEFAULT_SETTINGS);
   persistSettings();
   applyReaderSettings();
+  syncSettingsControls();
   announce("已恢复默认阅读设置。");
 }
 
@@ -220,13 +237,13 @@ let panelTrigger = null;
 
 // 排版设置占用右侧栏：打开后替换「随章校记」内容；窄屏时随纠错抽屉一起滑出
 function setSettingsOpen(open, { restoreFocus = true } = {}) {
-  const panel = dom.settingsPanel;
+  const panel = settingsPanel;
   if (!panel) return;
   const wasOpen = dom.workspace.classList.contains("settings-open");
   dom.workspace.classList.toggle("settings-open", open);
   panel.hidden = !open;
   if (dom.issuesView) dom.issuesView.hidden = open;
-  for (const button of document.querySelectorAll('[data-action="toggle-settings"]')) {
+  for (const button of toggleSettingsButtons) {
     button.setAttribute("aria-expanded", String(open));
   }
   syncPanels();
@@ -259,7 +276,7 @@ export function toggleSettings(force, trigger = null) {
 }
 
 function syncFocusButtons(active) {
-  for (const button of document.querySelectorAll('[data-action="toggle-focus"]')) {
+  for (const button of toggleFocusButtons) {
     button.setAttribute("aria-pressed", String(active));
   }
 }
@@ -320,8 +337,8 @@ export function syncPanels() {
   const tocOpen = dom.workspace.classList.contains("toc-open");
   const issuesOpen = dom.workspace.classList.contains("issues-open");
   const settingsOpen = dom.workspace.classList.contains("settings-open");
-  document.querySelector('[data-action="toggle-toc"]')?.setAttribute("aria-expanded", String(tocOpen));
-  document.querySelector('[data-action="toggle-issues"]')?.setAttribute("aria-expanded", String(issuesOpen));
+  toggleTocButton?.setAttribute("aria-expanded", String(tocOpen));
+  toggleIssuesButton?.setAttribute("aria-expanded", String(issuesOpen));
   dom.backdrop.hidden = !tocOpen && !issuesOpen && !settingsOpen;
 }
 
@@ -334,6 +351,13 @@ export function requestSensitive(eid) {
 document.addEventListener("input", (event) => {
   const input = event.target.closest?.("[data-setting]");
   if (!input) return;
+  // 拖动滑块时只即时预览，不反复写 localStorage 或播报
+  updateSetting(input.dataset.setting, input.value, { persist: false, notify: false });
+});
+
+document.addEventListener("change", (event) => {
+  const input = event.target.closest?.("[data-setting]");
+  if (!input) return;
   updateSetting(input.dataset.setting, input.value);
 });
 
@@ -341,4 +365,9 @@ document.addEventListener("click", (event) => {
   const preset = event.target.closest?.("[data-preset]");
   if (!preset) return;
   applyPreset(preset.dataset.preset);
+});
+
+// 自定义配色且未指定背景色时，高亮按站点主题明暗取；主题切换后重算一次
+document.addEventListener("themechange", () => {
+  if (resolvePresetName(state.settings) === "custom") applyReaderSettings();
 });

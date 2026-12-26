@@ -13,14 +13,13 @@
   <link rel="stylesheet" href="styles/layout.css">
   <link rel="stylesheet" href="components/navigation/nav.css">
   <link rel="stylesheet" href="styles/toolbar.css">
-  <link rel="preload" as="style" href="styles/review.css" onload="this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="styles/review.css"></noscript>
+  <link rel="stylesheet" href="styles/review.css">
   <script type="module" src="review/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#event-detail">跳到事件详情</a>
 
-  <app-header></app-header>
+  <app-header data-placeholder="小说校对"></app-header>
 
   <div id="workspace" class="workspace">
     <aside class="navigation-pane" aria-label="书籍、卷和章节导航">
@@ -76,6 +75,9 @@
 
   <p id="app-status" class="visually-hidden" role="status" aria-live="polite"></p>
   <noscript>
+    <style>
+      .loading-copy { display: none; }
+    </style>
     <div class="noscript-message">此静态审阅台需要 JavaScript 读取本地 JSON 分片，请启用 JavaScript 后重试。</div>
   </noscript>
 </body>

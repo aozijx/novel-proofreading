@@ -22,6 +22,18 @@ export function eventHash(eid) {
   return `${base}/event/${encodeURIComponent(eid)}`;
 }
 
+function updateReaderLink() {
+  if (!dom.readerLink) return;
+  const hash = state.scope === "unassigned"
+    ? `#/book/${encodeURIComponent(state.book.slug)}`
+    : state.event
+      ? eventHash(state.event.eid)
+      : state.chapterData
+        ? chapterHash(state.chapterData.chapter.id)
+        : `#/book/${encodeURIComponent(state.book.slug)}`;
+  dom.readerLink.href = `reader/${hash}`;
+}
+
 export function renderAll() {
   renderBook();
   renderStats();
@@ -29,16 +41,19 @@ export function renderAll() {
   renderChapterHeader();
   renderEventList();
   renderDetail();
-  if (dom.readerLink) {
-    const hash = state.scope === "unassigned"
-      ? `#/book/${encodeURIComponent(state.book.slug)}`
-      : state.event
-        ? eventHash(state.event.eid)
-        : state.chapterData
-          ? chapterHash(state.chapterData.chapter.id)
-          : `#/book/${encodeURIComponent(state.book.slug)}`;
-    dom.readerLink.href = `reader/${hash}`;
+  updateReaderLink();
+}
+
+// 同一章节内切换事件：只更新列表选中态、详情与阅读入口，不重建书目、统计、目录与列表
+export function renderSelection() {
+  for (const item of dom.eventList.querySelectorAll(".event-item")) {
+    const active = item.dataset.eid === state.event?.eid;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
   }
+  renderDetail();
+  updateReaderLink();
 }
 
 function renderBook() {
@@ -61,13 +76,17 @@ function renderCover(book) {
   const showFallback = () => {
     dom.bookCover.hidden = true;
     dom.bookCover.removeAttribute("src");
+    delete dom.bookCover.dataset.src;
     dom.bookCoverFallback.hidden = false;
     dom.bookCoverFallback.textContent = book.cover_text || Array.from(book.title)[0] || "书";
   };
   const showImage = (src) => {
     dom.bookCover.alt = "封面";
     dom.bookCover.onerror = showFallback;
-    dom.bookCover.src = src;
+    if (dom.bookCover.dataset.src !== src) {
+      dom.bookCover.src = src;
+      dom.bookCover.dataset.src = src;
+    }
     dom.bookCover.hidden = false;
     dom.bookCoverFallback.hidden = true;
   };
@@ -76,20 +95,21 @@ function renderCover(book) {
 }
 
 function renderStats() {
-  clear(dom.bookStats);
   const entries = [
     ["校对事件", state.index.stats.events],
     ["待复核", state.index.stats.needs_review],
     ["定位待确认", state.index.stats.unresolved],
     ["敏感事件", state.index.stats.sensitive],
   ];
+  const fragment = document.createDocumentFragment();
   for (const [label, value] of entries) {
     // 0 的项不占版面，只保留事件总数，避免侧栏被一排 0 撑满
     if (label !== "校对事件" && !value) continue;
     const group = element("div", "stat-item");
     group.append(element("dt", "", label), element("dd", "", formatNumber(value)));
-    dom.bookStats.append(group);
+    fragment.append(group);
   }
+  dom.bookStats.replaceChildren(fragment);
 }
 
 function renderVolumes() {
@@ -112,8 +132,10 @@ function renderVolumes() {
 }
 
 function renderChapterHeader() {
-  clear(dom.chapterPager);
+  const pager = document.createDocumentFragment();
+  const applyPager = () => dom.chapterPager.replaceChildren(pager);
   if (state.scope === "unassigned") {
+    applyPager();
     dom.chapterKicker.textContent = "全书 · 未分配定位";
     dom.chapterTitle.textContent = "未分章事件";
     return;
@@ -121,6 +143,7 @@ function renderChapterHeader() {
   if (!state.chapterData) {
     dom.chapterKicker.textContent = "事件列表";
     dom.chapterTitle.textContent = "没有可展示的章节";
+    applyPager();
     return;
   }
 
@@ -137,23 +160,24 @@ function renderChapterHeader() {
     const link = element("a", "pager-prev", "← 上一章");
     link.href = chapterHash(previous.id);
     link.title = previous.title;
-    dom.chapterPager.append(link);
+    pager.append(link);
   }
   if (next) {
     const link = element("a", "pager-next", "下一章 →");
     link.href = chapterHash(next.id);
     link.title = next.title;
-    dom.chapterPager.append(link);
+    pager.append(link);
   }
+  applyPager();
 }
 
 export function renderEventList() {
-  clear(dom.eventList);
   if (state.events.length === 0) {
     showEmpty(dom.eventList, "本章没有校对事件", "可从左侧目录选择带事件数量的章节。", true);
     return;
   }
 
+  const fragment = document.createDocumentFragment();
   for (const event of state.events) {
     const hidden = isSensitiveHidden(event);
     const link = element("a", "event-item");
@@ -203,8 +227,9 @@ export function renderEventList() {
         : ACTION_LABELS[event.change.action] || event.change.action;
     footer.append(source, element("span", event.compliance ? "sensitive-mini-label" : "", markerText));
     link.append(footer);
-    dom.eventList.append(link);
+    fragment.append(link);
   }
+  dom.eventList.replaceChildren(fragment);
 }
 
 export function renderError(error) {

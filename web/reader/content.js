@@ -73,6 +73,21 @@ function createErrorMark(event, text, hidden, activeRanges, context) {
   return mark;
 }
 
+// 同一章内切换事件时只迁移高亮与 active-fragment，不重建整章段落
+export function updateActiveMark(eid) {
+  let assigned = false;
+  for (const mark of dom.content.querySelectorAll(".reader-error-mark")) {
+    const active = mark.dataset.eid === eid;
+    mark.classList.toggle("active", active);
+    if (active && !assigned) {
+      mark.id = "active-fragment";
+      assigned = true;
+    } else if (mark.id === "active-fragment") {
+      mark.removeAttribute("id");
+    }
+  }
+}
+
 export function renderContent() {
   clear(dom.content);
   const view = chapterView(state.chapterData);

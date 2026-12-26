@@ -9,9 +9,10 @@ import {
   fetchJSON,
   setLoading,
 } from "./store.js";
+import { categoryLabel } from "../core/event-model.js";
 import { renderBook, renderVolumes, renderChapter, renderHeaderTitle } from "./chapter.js";
-import { renderContent } from "./content.js";
-import { renderEvents } from "./events.js";
+import { renderContent, updateActiveMark } from "./content.js";
+import { renderEvents, updateActiveEvent } from "./events.js";
 import { renderInspector, selectEvent, scrollToEvent } from "./inspector.js";
 import {
   applyReaderSettings,
@@ -45,6 +46,14 @@ function renderAll() {
   renderEvents();
   renderInspector();
   applyReaderSettings();
+}
+
+// 同一章内切换事件：只更新选中高亮、纠错列表选中态与详情，不重建整章正文与目录
+function renderSelection() {
+  const eid = state.event?.eid || null;
+  updateActiveMark(eid);
+  updateActiveEvent(eid);
+  renderInspector();
 }
 
 function renderError(error) {  clear(dom.content);
@@ -109,14 +118,25 @@ async function loadRoute() {
     if (route.eventId && !event) throw new Error(`当前章节中找不到校对事件：${route.eventId}`);
     if (requestId !== state.requestId) return;
 
+    const sameChapter = state.book?.slug === book.slug
+      && state.index?.data_version === index.data_version
+      && state.chapterReference?.id === chapterReference.id;
     Object.assign(state, { book, index, volumes, chapterData, chapterReference, event });
-    dom.workspace.classList.remove("chapter-in-header");
-    renderAll();
+    if (sameChapter) {
+      renderSelection();
+    } else {
+      dom.workspace.classList.remove("chapter-in-header");
+      renderAll();
+    }
     const canonicalHash = chapterHash(chapterReference.id, event?.eid, book.slug);
     if (window.location.hash !== canonicalHash) history.replaceState(null, "", canonicalHash);
     dom.reviewLink.href = `../index.html${canonicalHash}`;
     document.title = `${chapterData.chapter.title} · ${book.title}`;
-    announce(`已载入 ${chapterData.chapter.title}，本章 ${events.length} 条纠错。`);
+    if (sameChapter && event) {
+      announce(`已选择第 ${events.indexOf(event) + 1} 条纠错：${categoryLabel(event)}。`);
+    } else if (!sameChapter) {
+      announce(`已载入 ${chapterData.chapter.title}，本章 ${events.length} 条纠错。`);
+    }
 
     if (event) {
       requestAnimationFrame(() => scrollToEvent(event.eid));

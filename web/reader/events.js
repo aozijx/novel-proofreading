@@ -1,20 +1,30 @@
 // 阅读页 · 本章纠错列表
-import { clear, element } from "../shared/dom.js";
+import { element } from "../shared/dom.js";
 import { displayValue, truncate } from "../shared/format.js";
 import { categoryLabel } from "../core/event-model.js";
 import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
 import { state, dom, chapterHash, isSensitiveHidden, isLocated, reviewBadge } from "./store.js";
 
+// 同一章内切换事件时只切换列表项的选中态，不重建整个列表
+export function updateActiveEvent(eid) {
+  for (const item of dom.chapterEvents.querySelectorAll(".reader-event-item")) {
+    const active = item.dataset.eid === eid;
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "true");
+    else item.removeAttribute("aria-current");
+  }
+}
+
 export function renderEvents() {
   const events = state.chapterData.events || [];
-  clear(dom.chapterEvents);
   if (events.length === 0) {
     const empty = element("div", "empty-state compact");
     empty.append(element("p", "", "本章没有校对事件，可继续阅读。"));
-    dom.chapterEvents.append(empty);
+    dom.chapterEvents.replaceChildren(empty);
     return;
   }
 
+  const fragment = document.createDocumentFragment();
   for (const event of events) {
     const hidden = isSensitiveHidden(event);
     const link = element("a", `reader-event-item${state.event?.eid === event.eid ? " active" : ""}`);
@@ -49,6 +59,7 @@ export function renderEvents() {
           ? "作者改稿后"
           : "未定位到正文区间";
     link.append(element("div", "reader-event-location", location));
-    dom.chapterEvents.append(link);
+    fragment.append(link);
   }
+  dom.chapterEvents.replaceChildren(fragment);
 }

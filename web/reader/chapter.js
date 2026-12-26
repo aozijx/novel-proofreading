@@ -14,21 +14,26 @@ export function renderBook() {
   dom.bookEventTotal.textContent = `${formatNumber(state.index.stats.events)} 条纠错`;
   dom.chapterTotal.textContent = `${formatNumber(state.index.stats.chapters)} 章`;
 
-  dom.bookCover.onerror = () => {
+  const fallbackText = state.book.cover_text || Array.from(state.book.title)[0] || "书";
+  const showFallback = () => {
     dom.bookCover.hidden = true;
-    dom.bookCoverFallback.textContent = state.book.cover_text || Array.from(state.book.title)[0] || "书";
+    dom.bookCover.removeAttribute("src");
+    delete dom.bookCover.dataset.src;
+    dom.bookCoverFallback.textContent = fallbackText;
     dom.bookCoverFallback.hidden = false;
   };
   if (state.book.cover) {
-    dom.bookCover.src = `../${state.book.cover}`;
+    const src = `../${state.book.cover}`;
+    dom.bookCover.onerror = showFallback;
+    if (dom.bookCover.dataset.src !== src) {
+      dom.bookCover.src = src;
+      dom.bookCover.dataset.src = src;
+    }
     dom.bookCover.alt = `${state.book.title}封面`;
     dom.bookCover.hidden = false;
     dom.bookCoverFallback.hidden = true;
   } else {
-    dom.bookCover.hidden = true;
-    dom.bookCover.removeAttribute("src");
-    dom.bookCoverFallback.textContent = state.book.cover_text || Array.from(state.book.title)[0] || "书";
-    dom.bookCoverFallback.hidden = false;
+    showFallback();
   }
 }
 

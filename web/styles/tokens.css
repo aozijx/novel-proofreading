@@ -103,6 +103,71 @@
   --shadow-dialog: 0 10px 30px rgb(0 0 0 / 50%);
 }
 
+
+/* 阅读配色预设：由 html[data-reading-preset] 选择；自定义颜色时 preset=custom，
+   文字与背景由 JS 写 --reader-ink / --reader-bg，高亮色按 data-reading-marks 取下面两套。 */
+:root[data-reading-preset="paper"] {
+  --reader-ink: #252a27;
+  --reader-bg: #fbfaf7;
+  --reader-mark-bg: #efd2c4;
+  --reader-mark-line: #dfb9ae;
+  --reader-mark-active: #963f33;
+  --reader-mark-hover: #f3e5df;
+  --reader-sensitive-bg: #f7f2ec;
+  --reader-sensitive-ink: #666b63;
+}
+
+:root[data-reading-preset="sepia"] {
+  --reader-ink: #3b3226;
+  --reader-bg: #f4ecd8;
+  --reader-mark-bg: #e6cfa8;
+  --reader-mark-line: #c9a97a;
+  --reader-mark-active: #8a5b20;
+  --reader-mark-hover: #eedcbc;
+  --reader-sensitive-bg: #efe5d0;
+  --reader-sensitive-ink: #6b5d49;
+}
+
+:root[data-reading-preset="green"] {
+  --reader-ink: #233024;
+  --reader-bg: #e6f0e0;
+  --reader-mark-bg: #cfe2c4;
+  --reader-mark-line: #a3c093;
+  --reader-mark-active: #3d6854;
+  --reader-mark-hover: #d9ead0;
+  --reader-sensitive-bg: #dfead8;
+  --reader-sensitive-ink: #56604f;
+}
+
+:root[data-reading-preset="night"] {
+  --reader-ink: #d8d6cf;
+  --reader-bg: #1c1f1e;
+  --reader-mark-bg: #4a3329;
+  --reader-mark-line: #7d5a4a;
+  --reader-mark-active: #d3a76b;
+  --reader-mark-hover: #5a3f33;
+  --reader-sensitive-bg: #2a2620;
+  --reader-sensitive-ink: #a8a49a;
+}
+
+:root[data-reading-marks="light"] {
+  --reader-mark-bg: #efd2c4;
+  --reader-mark-line: #dfb9ae;
+  --reader-mark-active: #963f33;
+  --reader-mark-hover: #f3e5df;
+  --reader-sensitive-bg: #f7f2ec;
+  --reader-sensitive-ink: #666b63;
+}
+
+:root[data-reading-marks="dark"] {
+  --reader-mark-bg: #4a3329;
+  --reader-mark-line: #7d5a4a;
+  --reader-mark-active: #d3a76b;
+  --reader-mark-hover: #5a3f33;
+  --reader-sensitive-bg: #2a2620;
+  --reader-sensitive-ink: #a8a49a;
+}
+
 @media (prefers-contrast: more) {
   :root {
     --ink-soft: #3a403a;

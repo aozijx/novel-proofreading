@@ -135,6 +135,27 @@ app-header {
   display: block;
 }
 
+/* 自定义元素尚未升级时先占住页头高度并显示品牌占位，避免模块加载完成后整页下移 */
+app-header:not(:defined) {
+  display: flex;
+  align-items: center;
+  min-height: var(--header-height);
+  padding-inline: var(--space-6);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-family: var(--font-serif);
+  font-size: 1rem;
+}
+
+app-header:not(:defined)::before {
+  content: attr(data-placeholder);
+}
+
+sensitive-gate:not(:defined) {
+  display: none;
+}
+
 .app-header {
   display: grid;
   grid-template-columns: var(--nav-width) minmax(0, 1fr) auto;

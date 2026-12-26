@@ -119,7 +119,7 @@ def validate_web(web_dir: Path) -> list[str]:
         "styles/layout.css", "styles/review.css", "styles/reader.css", "styles/reader-panels.css",
         "styles/toolbar.css",
         "shared/dom.js", "shared/labels.js",
-        "shared/diff.js", "shared/theme.js", "shared/theme-bootstrap.js", "shared/format.js", "shared/templates.js",
+        "shared/diff.js", "shared/theme.js", "shared/theme-bootstrap.js", "shared/reader-bootstrap.js", "shared/format.js", "shared/templates.js",
         "components/app-header/index.js", "components/app-header/index.html",
         "core/data-client.js", "core/route.js", "core/event-model.js", "core/catalog.js", "core/book-model.js",
         "components/navigation/nav.js", "components/navigation/nav.html", "components/navigation/nav.css",

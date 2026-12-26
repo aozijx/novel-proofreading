@@ -25,9 +25,10 @@ export function leadingIndent(value) {
   return match ? match[0].length : 0;
 }
 
+// 两个全角空格是绝大多数情况，样式里已写死 -2em；其它长度才写内联覆盖
 export function applyHangingIndent(node, value) {
   const lead = leadingIndent(value);
   if (lead === 0) return;
   node.classList.add("hanging-indent");
-  node.style.textIndent = `-${lead}em`;
+  if (lead !== 2) node.style.textIndent = `-${lead}em`;
 }

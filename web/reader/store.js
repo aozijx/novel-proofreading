@@ -22,14 +22,18 @@ export const DEFAULT_SETTINGS = Object.freeze({
   textAlign: "justify",
   color: "",
   backgroundColor: "",
+  preset: "theme",
 });
 
 function readSettings() {
   const settings = { ...DEFAULT_SETTINGS };
   try {
-    const saved = localStorage.getItem(SETTINGS_KEY);
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    const saved = raw ? JSON.parse(raw) || {} : null;
     if (saved) {
-      Object.assign(settings, JSON.parse(saved) || {});
+      Object.assign(settings, saved);
+      // 旧版设置没有 preset 字段：留空交给页面按颜色反推，避免把自定义配色误认成「跟随主题」
+      if (typeof saved.preset !== "string" || !saved.preset) settings.preset = "";
     } else {
       // 兼容旧版只存字号的键
       const oldFontSize = Number.parseInt(localStorage.getItem("proofread:reader-font-size"), 10);

@@ -1,6 +1,6 @@
 // 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
 import { state, dom, basisLabel } from "../state.js";
-import { element, clear } from "../../shared/dom.js";
+import { element } from "../../shared/dom.js";
 import { referenceSourceOf } from "../../shared/labels.js";
 import { isSensitiveHidden, showEmpty } from "../shared.js";
 import { eventTitle } from "../../core/event-model.js";
@@ -16,13 +16,13 @@ import {
 } from "./panels.js";
 
 export function renderDetail() {
-  clear(dom.eventDetail);
   const event = state.event;
   if (!event) {
     showEmpty(dom.eventDetail, "选择一条校对事件", "查看修改前后内容、正文定位与来源对照。", false);
     return;
   }
 
+  const fragment = document.createDocumentFragment();
   const hidden = isSensitiveHidden(event);
   const header = element("header", "detail-header");
   const headingLine = element("div", "detail-heading-line");
@@ -44,10 +44,10 @@ export function renderDetail() {
     for (const tag of tagsText) tags.append(element("span", "tag", tag));
     header.append(tags);
   }
-  dom.eventDetail.append(header, renderReviewStrip(event));
+  fragment.append(header, renderReviewStrip(event));
 
-  if (event.compliance) dom.eventDetail.append(renderSensitivePanel(event, hidden));
-  dom.eventDetail.append(
+  if (event.compliance) fragment.append(renderSensitivePanel(event, hidden));
+  fragment.append(
     renderDiffView({
       before: event.change.before,
       after: event.change.after,
@@ -64,7 +64,7 @@ export function renderDetail() {
   // 参照原文保持原样：段首全角缩进、开头省略号都是证据，不做 trim
   if (typeof event.reference_text === "string" && event.reference_text !== "") {
     const source = referenceSourceOf(event, state.index?.reference_sources);
-    dom.eventDetail.append(renderReferenceView({
+    fragment.append(renderReferenceView({
       text: event.reference_text,
       label: source?.label || "",
       sourceId: event.reference_source_id,
@@ -74,7 +74,8 @@ export function renderDetail() {
     }));
   }
 
-  if (event.compliance) dom.eventDetail.append(renderComplianceSection(event, hidden));
-  if (event.conflict) dom.eventDetail.append(renderConflictSection(event.conflict));
-  dom.eventDetail.append(renderSourceSection(event));
+  if (event.compliance) fragment.append(renderComplianceSection(event, hidden));
+  if (event.conflict) fragment.append(renderConflictSection(event.conflict));
+  fragment.append(renderSourceSection(event));
+  dom.eventDetail.replaceChildren(fragment);
 }

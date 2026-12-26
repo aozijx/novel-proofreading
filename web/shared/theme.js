@@ -25,8 +25,11 @@ function currentTheme() {
   return root.dataset.theme === "dark" ? "dark" : "light";
 }
 
-function syncButton(button = document.querySelector("#theme-toggle")) {
+let toggleButton = null;
+
+function syncButton(button = toggleButton || document.querySelector("#theme-toggle")) {
   if (!button) return;
+  toggleButton = button;
   const dark = currentTheme() === "dark";
   // 按钮显示的是「点下去会变成什么」：浅色时挂月亮，深色时挂太阳
   button.dataset.mode = dark ? "dark" : "light";
@@ -51,7 +54,6 @@ function applyTheme(theme, persist = false, animate = false) {
     transitionTimer = window.setTimeout(() => root.classList.remove("theme-transition"), 260);
   }
   root.dataset.theme = theme;
-  root.style.colorScheme = theme;
   if (persist) rememberTheme(theme);
   syncButton();
   syncMeta();

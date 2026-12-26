@@ -4,6 +4,8 @@
     var saved = localStorage.getItem("proofread:theme");
     var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#171814" : "#f4f2ec");
   } catch (error) {
     // 存储不可用时仍由主题模块按系统配色初始化。
   }

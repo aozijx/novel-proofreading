@@ -12,45 +12,67 @@ function cloneTemplate(id) {
   return navTemplates[id].content.firstElementChild.cloneNode(true);
 }
 
-function markCurrent(container) {
-  const current = container.dataset.currentChapter || "";
-  for (const link of container.querySelectorAll(".chapter-link")) {
-    const active = link.dataset.chapterId === current;
-    link.classList.toggle("active", active);
-    if (active) link.setAttribute("aria-current", "page");
-    else link.removeAttribute("aria-current");
-  }
-}
-
 class BookListElement extends HTMLElement {
   render({ books, currentSlug, hrefFor }) {
     const signature = books.map((book) => `${book.slug}\t${book.title}`).join("\n");
     if (this.dataset.bookSignature !== signature) {
-      this.replaceChildren();
+      const fragment = document.createDocumentFragment();
       for (const book of books) {
         const link = cloneTemplate("book-item-template");
         link.textContent = book.title;
         link.href = hrefFor(book.slug);
         link.dataset.slug = book.slug;
         link.title = book.title;
-        this.append(link);
+        fragment.append(link);
       }
+      this.replaceChildren(fragment);
       this.dataset.bookSignature = signature;
+      this.activeLink = null;
+      this.activeSlug = null;
     }
-    for (const link of this.querySelectorAll(".book-item")) {
-      if (link.dataset.slug === currentSlug) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
-    }
+    if (this.activeSlug === currentSlug) return;
+    if (this.activeLink) this.activeLink.removeAttribute("aria-current");
+    this.activeLink = Array.from(this.querySelectorAll(".book-item")).find((link) => link.dataset.slug === currentSlug) || null;
+    this.activeSlug = currentSlug;
+    if (this.activeLink) this.activeLink.setAttribute("aria-current", "page");
   }
 }
 
 class VolumeTreeElement extends HTMLElement {
+  constructor() {
+    super();
+    this.chapterLinks = new Map();
+    this.activeLink = null;
+    this.activeChapter = null;
+    this.volumeGroups = [];
+  }
+
+  markCurrent() {
+    const current = this.dataset.currentChapter || "";
+    const next = current ? this.chapterLinks.get(current) || null : null;
+    if (this.activeLink === next && this.activeChapter === current) return;
+    if (this.activeLink) {
+      this.activeLink.classList.remove("active");
+      this.activeLink.removeAttribute("aria-current");
+    }
+    this.activeLink = next;
+    this.activeChapter = current;
+    if (next) {
+      next.classList.add("active");
+      next.setAttribute("aria-current", "page");
+    }
+  }
+
   render({ volumes, currentChapterId, currentVolumeId, hrefFor, eventUnit = "条事件", signature = "" }) {
     const treeSignature = signature || volumes.map((volume) => `${volume.id}:${volume.title}`).join("|");
     if (this.dataset.treeSignature !== treeSignature) {
-      this.replaceChildren();
+      const fragment = document.createDocumentFragment();
+      this.chapterLinks = new Map();
+      this.activeLink = null;
+      this.activeChapter = null;
+      this.volumeGroups = [];
       if (volumes.length === 0) {
-        this.append(element("p", "loading-copy", "本书没有卷章目录。"));
+        fragment.append(element("p", "loading-copy", "本书没有卷章目录。"));
       }
       for (const volume of volumes) {
         const details = cloneTemplate("volume-group-template");
@@ -61,7 +83,7 @@ class VolumeTreeElement extends HTMLElement {
         const chapterList = details.querySelector(".chapter-list");
         const fill = () => {
           if (chapterList.childElementCount > 0) return;
-          const fragment = document.createDocumentFragment();
+          const listFragment = document.createDocumentFragment();
           for (const chapter of volume.chapters || []) {
             const link = cloneTemplate("chapter-link-template");
             link.href = hrefFor(chapter.id);
@@ -72,28 +94,31 @@ class VolumeTreeElement extends HTMLElement {
             count.textContent = chapter.event_count ? String(chapter.event_count) : "";
             count.classList.toggle("has-events", Boolean(chapter.event_count));
             count.setAttribute("aria-label", `${chapter.event_count} ${eventUnit}`);
-            fragment.append(link);
+            this.chapterLinks.set(chapter.id, link);
+            listFragment.append(link);
           }
-          chapterList.append(fragment);
+          chapterList.append(listFragment);
         };
         fillers.set(details, fill);
         if (details.open) fill();
         details.addEventListener("toggle", () => {
           if (!details.open) return;
           fill();
-          markCurrent(this);
+          this.markCurrent();
         });
-        this.append(details);
+        this.volumeGroups.push(details);
+        fragment.append(details);
       }
+      this.replaceChildren(fragment);
       this.dataset.treeSignature = treeSignature;
     }
 
-    for (const details of this.querySelectorAll(".volume-group")) {
+    for (const details of this.volumeGroups) {
       if (details.dataset.volumeId === currentVolumeId && !details.open) details.open = true;
       if (details.open) fillers.get(details)?.();
     }
     this.dataset.currentChapter = currentChapterId || "";
-    markCurrent(this);
+    this.markCurrent();
   }
 }
 

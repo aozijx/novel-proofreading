@@ -164,6 +164,8 @@
 /* 段首全角缩进只做视觉抵消：文本原样参与 diff，悬挂缩进把缩进推到裁剪框外 */
 .change-text.hanging-indent {
   overflow: hidden;
+  /* 绝大多数改动文本段首为两个全角空格，直接走样式；其它长度由 JS 写 text-indent 覆盖 */
+  text-indent: -2em;
 }
 
 .empty-value {
