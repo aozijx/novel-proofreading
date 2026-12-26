@@ -27,6 +27,7 @@
 - [pipeline.md](internals/pipeline.md)：构建管线五阶段、统计口径、版本号、落盘与不变量
 - [locating.md](internals/locating.md)：定位口径（仅查标注章）与句级复核口径
 - [extending.md](internals/extending.md)：扩展指南（加类型、加列、加书、加参照来源）
+- [ts-migration.md](internals/ts-migration.md)：Python 引擎迁往 TypeScript 的目标结构、阶段状态、产物回归基线与 Unicode/序列化口径
 
 ## `docs/` 之外的文档
 

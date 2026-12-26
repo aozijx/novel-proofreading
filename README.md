@@ -26,7 +26,9 @@
 │                         #   check/（校验）、ops/（定位、复核、对照）、schemas/
 ├── scripts/              # 外部边界：fetch_qidian、gbk_to_utf8、merge_source、export_crlf
 ├── web/                  # 前端源码（Vite 根，TypeScript）：审阅页 index.html、阅读页 reader/index.html、组件与样式
-├── package.json          # npm 命令：dev / typecheck / test / build:web / build:data / build / check / preview
+├── src/                  # 迁移中的 TS 引擎（src/engine/）：基础层已迁入，Python 仍是当前主流程入口
+├── baseline/             # 产物回归基线 artifacts.json：事件、定位偏移、正文、索引与清单摘要
+├── package.json          # npm 命令：dev / typecheck / test / baseline:* / build:web / build:data / build / check / preview
 ├── tsconfig.json         # TypeScript 严格模式配置（只做类型检查，不产出文件）
 ├── vite.config.js        # 前端构建配置：多页入口、输出 dist/、开发期映射 dist/data
 ├── dist/                 # 构建产物（不入库）：Vite 前端 + Python 数据
@@ -121,8 +123,10 @@ npm 脚本里调用的命令名是 `python`，需指向已安装上述依赖的�
 ```bash
 npm run build:data   # Python 生成书籍数据到 dist/data/（前端文件保持不动）
 npm run build:web    # Vite 构建前端到 dist/（会清空 dist/）
-npm run typecheck    # tsc --noEmit，按 web/types/ 校验前端类型
-npm test             # 契约与边界测试：真实产物、定位形态、设置、请求竞态、按需加载、缓存淘汰
+npm run typecheck    # tsc --noEmit，按 web/types/ 与 src/engine/ 校验类型
+npm test             # 契约测试 + 引擎基础层测试：真实产物、定位形态、设置、请求竞态、CSV/JSON/Unicode 对照
+npm run baseline:capture  # 从当前 dist/data 生成产物回归基线 baseline/artifacts.json
+npm run baseline:verify   # 当前产物与基线逐项对照（迁移期用于 Python/TS 引擎产物一致性）
 npm run build        # 依次执行 typecheck、build:web、build:data，得到完整站点
 npm run dev          # Vite 开发服务器（自动打开浏览器）；/data 由中间件映射到 dist/data
 npm run preview      # 预览 dist/ 完整产物（自动打开浏览器）
@@ -140,7 +144,7 @@ python engine/cli.py check all --out public
 
 各命令的参数、退出码、以及「什么逻辑进 engine/、什么留在 scripts/」的切分，见 `docs/guide/cli.md` 与 `engine/README.md`。开发时先跑一次 `npm run build:data` 生成数据；之后重跑 `npm run build:data`，刷新页面或等版本轮询即可看到新数据。
 
-`web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS（阅读设置脚本前置同一份 `web/shared/reader-config.json`）。前端在载入 JSON 的边界用 `web/core/validate/`（入口 `validate.ts`）校验并归一化数据，字段契约见 `web/types/`（统一入口 `web/types.ts`）。`npm test` 用 `scripts/test-contracts.mjs` 对照真实产物、JSON Schema、TS 类型与运行时解析，覆盖定位边界、设置恢复、请求竞态、审阅正文按需请求与缓存淘汰。Python 只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
+`web/` 是前端源码（HTML/CSS/TypeScript），Vite 以它为根目录，把审阅页 `web/index.html` 与阅读页 `web/reader/index.html` 两个入口构建到 `dist/`，资源路径用相对路径，可部署在任意子路径下（如 GitHub Pages 的 `/<仓库名>/`）。模块之间保留 `.js` 后缀的 import 写法，由 Vite 解析到同名 `.ts` 文件；`web/shared/theme-bootstrap.js` 与 `reader-bootstrap.js` 会被 Vite 插件按原文内联进 HTML，保持纯 JS（阅读设置脚本前置同一份 `web/shared/reader-config.json`）。前端在载入 JSON 的边界用 `web/core/validate/`（入口 `validate.ts`）校验并归一化数据，字段契约见 `web/types/`（统一入口 `web/types.ts`）。`npm test` 用 `scripts/test-contracts.mjs` 对照真实产物、JSON Schema、TS 类型与运行时解析，覆盖定位边界、设置恢复、请求竞态、审阅正文按需请求与缓存淘汰；`scripts/test-engine.mjs` 覆盖迁移中的 TS 引擎基础层（JSON/CSV 与 Python 逐字节对照、配置、路径、行模型、Unicode）。引擎按阶段从 Python 迁往 TypeScript，阶段与产物基线用法见 [docs/internals/ts-migration.md](docs/internals/ts-migration.md)。Python 只负责把数据写进 `dist/data/`，不再复制 `web/`、不再清空输出根。`--out <目录>` 只改数据输出根（相对仓库根，默认 `config.paths.out=dist`）。
 
 完整构建后把 `dist/` 当站点根就能打开审阅台：
 

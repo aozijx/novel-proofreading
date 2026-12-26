@@ -9,11 +9,16 @@
     "build:data": "python engine/cli.py build",
     "build": "npm run typecheck && npm run build:web && npm run build:data",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-contracts.mjs",
+    "test": "node scripts/test-contracts.mjs && node scripts/test-engine.mjs",
+    "test:engine": "node scripts/test-engine.mjs",
+    "baseline:capture": "node src/engine/cli/baseline.ts capture",
+    "baseline:verify": "node src/engine/cli/baseline.ts verify",
+    "baseline:snapshot": "node src/engine/cli/baseline.ts snapshot",
     "check": "python engine/cli.py check all",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },

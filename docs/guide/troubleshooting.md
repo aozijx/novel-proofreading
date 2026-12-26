@@ -20,6 +20,8 @@
 | `npm run build` 在 `tsc --noEmit` 阶段报类型错误 | 前端模块与 `web/types/` 或 DOM 类型不符 | 按报错文件修正；可单独执行 `npm run typecheck` 复现 |
 | `npm test` 失败，报产物字段缺失或定位形态不符 | 真实产物与 JSON Schema、TS 类型或运行时解析不同步 | 先跑 `npm run build:data` 确保 `dist/data` 为最新产物；若仍失败，按报错检查对应校验模块（`web/core/validate/`）与 schema |
 | `npm test` 报找不到 `dist/data` | 尚未构建数据 | 先执行 `npm run build:data` 再跑 `npm test` |
+| `npm run baseline:verify` 报差异 | 当前 `dist/data` 与 `baseline/artifacts.json` 不一致：数据/产物有意变更，或引擎实现出现回归 | 确认差异属于本次有意改动后执行 `npm run baseline:capture` 更新基线；否则按差异路径（`digests.events` / `digests.locations` / `digests.texts` / `tree_sha256` 等）排查实现 |
+| 运行 `src/engine/` 下 TS 命令报未知扩展名 `.ts` 或类型语法错误 | Node.js 版本低于 24，不支持原生类型剥离 | 升级到 Node.js 24+（`engines.node >= 24`），并确认 `node` 指向该版本 |
 | 编辑器提示 `tsconfig.json` 无法从 `schemastore.org` 加载架构（json 65541） | 离线或网络受限，VS Code 尝试下载在线 JSON Schema | 仓库 `.vscode/settings.json` 已关闭 schema 下载并为 `tsconfig.json` 指定本地内联 schema；若仍显示旧提示，重开窗口或执行「Developer: Reload Window」 |
 | `engine/cli.py page` 报找不到 `node` 或打包失败 | 单页导出经 Vite 打包审阅页脚本 | 确认 Node.js 24+ 已安装且在 PATH 上，并先执行 `npm install` |
 

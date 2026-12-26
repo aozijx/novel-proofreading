@@ -2,6 +2,8 @@
 
 本目录只存放**操作仓库内数据（三表、正文、产物）**的代码。所有命令均从 `engine/cli.py` 进入；**命令、参数、退出码与典型流程集中在 [docs/guide/cli.md](../docs/guide/cli.md)**，本文件只说明代码分层、命名与参数约定及目录结构。
 
+> 迁移说明：引擎正在按阶段迁往 TypeScript（`src/engine/`），当前 Python 仍是构建与检查的主入口；产物回归基线在 `baseline/artifacts.json`，阶段与对照方法见 [docs/internals/ts-migration.md](../docs/internals/ts-migration.md)。
+
 与 `scripts/` 的分界只有一条：**涉及仓库外部世界的操作归 `scripts/`，仅涉及仓库内台账与产物的操作归 `engine/`。** 抓取起点、GBK 转码、逐章 txt 合并、为阅读器导出 CRLF 副本均属 `scripts/`（用法见 [docs/guide/scripts.md](../docs/guide/scripts.md)）；构建、校验、定位、复核、对照、单页导出均属 `engine/`。
 
 与前端构建的分界同样清晰：**`engine/` 只把书籍数据写入 `<out>/data/`，不复制 `web/`、不清空输出根；`web/` 由根目录的 Vite 构建到 `dist/`；npm scripts 负责编排前端与数据的先后顺序。** 全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。

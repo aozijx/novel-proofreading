@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "books_json": "12bac233c9d960cd355fe7a87ef288edc024363e8414488d4504fdbfe0f60856",
+  "books": {
+    "qiong-gui": {
+      "data_version": "e226cace6156dde89b6a",
+      "build_version": "614e95bc",
+      "stats": {
+        "events": 691,
+        "chapters": 480,
+        "volumes": 5,
+        "located": 655,
+        "unresolved": 0,
+        "chapter_only": 34,
+        "revised": 1,
+        "unassigned": 1,
+        "conflicts": 0,
+        "needs_review": 0,
+        "sensitive": 10,
+        "by_review_status": {
+          "approved": 638,
+          "retained": 53
+        },
+        "by_execution_status": {
+          "applied": 638,
+          "not_applied": 53
+        }
+      },
+      "counts": {
+        "events": 691,
+        "chapters": 480,
+        "texts": 480,
+        "unassigned": 2
+      },
+      "file_count": 964,
+      "tree_sha256": "cf2e273c07ea479a383587521cd83f42e5c33e1d7a44f05c394eccb05bda798a",
+      "digests": {
+        "events": "1f93f4e440acef38670b226e7191596becdc9e81875841c53a13fa8853261ad4",
+        "locations": "6e20c2efbea1e54a8cdb02f8f977ea44fd21fc206d1fdee8db68343dbec7233e",
+        "texts": "9d21b742d33ef2f8fdb7b3630c3f6b66b703d1f175ac10bea8c458350a331d90",
+        "chapters": "8d14d613cac53b1c0e2265e97a80a564013f9d37307ccd69fda116f84a9d6d6a",
+        "index": "9effb9b4a86a5aaa0732bbc01a1e4e82dfa96ef1322d174e0845382ee0147551",
+        "manifest": "579f5cbb2d2b171097d569abb30c70d171f918fdeeb1ceb46ac8aac53c6d312a"
+      }
+    },
+    "ye-ming-zhu": {
+      "data_version": "658841a696c7988ceb75",
+      "build_version": "614e95bc",
+      "stats": {
+        "events": 530,
+        "chapters": 160,
+        "volumes": 6,
+        "located": 512,
+        "unresolved": 0,
+        "chapter_only": 15,
+        "revised": 0,
+        "unassigned": 3,
+        "conflicts": 0,
+        "needs_review": 0,
+        "sensitive": 0,
+        "by_review_status": {
+          "approved": 529,
+          "retained": 1
+        },
+        "by_execution_status": {
+          "applied": 529,
+          "not_applied": 1
+        }
+      },
+      "counts": {
+        "events": 530,
+        "chapters": 160,
+        "texts": 160,
+        "unassigned": 3
+      },
+      "file_count": 323,
+      "tree_sha256": "00f723309654394957c3ed1995559e0120e96e9a3afba2b3b53f08192bbd5d5c",
+      "digests": {
+        "events": "9977ad4633f1e9c61a86be68cc3babe2f1db225e6ea4ee2f57410c13c13c75fa",
+        "locations": "e0850bd64964d73281717d9c6accf114a0a497745a9156e5ad1175b038afb169",
+        "texts": "080e7cbb4d896d3512d55e86ec02c177ce31960b578a986ccd4f71da394af303",
+        "chapters": "921f538b756a2b5c98dd30828fbca28c55bee91a96266aafff406a82326a5add",
+        "index": "4ff8d5fd24e216f2d4a72a86e7bc0c2f638d795bf8557ec832d78d91d86143af",
+        "manifest": "c235e98794817d0b07d76f552d63e521f2a1d2f791f6628cdea5dd09318cf218"
+      }
+    }
+  },
+  "overall": "1678f907c95144e156f10e4d5193e3c4e1657b416c156e933736e5607017c6a1"
+}
