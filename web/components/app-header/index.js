@@ -28,7 +28,7 @@ class AppHeaderElement extends HTMLElement {
     const modeLink = fragment.querySelector("[data-mode-link]");
 
     fragment.querySelector("[data-brand-seal]").textContent = reader ? "阅" : "校";
-    fragment.querySelector("[data-brand-name]").textContent = reader ? "小说校对 · 阅读" : "小说校对";
+    fragment.querySelector("[data-brand-name]").textContent = reader ? "小说阅读" : "小说校对";
     fragment.querySelector("#book-title").textContent = reader ? "小说阅读" : "小说校对审阅台";
     fragment.querySelector("#theme-toggle").innerHTML = THEME_ICONS;
 
