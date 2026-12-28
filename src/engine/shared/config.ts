@@ -5,7 +5,6 @@ export interface ProofConfig {
   paths: {
     web: string;
     out: string;
-    page: string;
   };
   scan: {
     min_ratio: number;
@@ -27,7 +26,6 @@ export const DEFAULTS = {
   paths: {
     web: "web",
     out: "dist",
-    page: "dist/reviewer.html",
   },
   scan: {
     min_ratio: 0.85,
@@ -151,7 +149,7 @@ function readConfig(merged: ConfigObject, source: string): ProofConfig {
   for (const key of Object.keys(merged)) {
     if (!Object.hasOwn(DEFAULTS, key)) errors.push(`${key}：未知配置项`);
   }
-  const paths = readSection(merged, "paths", ["web", "out", "page"], errors);
+  const paths = readSection(merged, "paths", ["web", "out"], errors);
   const scan = readSection(merged, "scan", ["min_ratio", "min_ratio_fill"], errors);
   const display = readSection(merged, "display", ["context", "limit"], errors);
   const hygiene = readSection(merged, "hygiene", ["skip_dirs"], errors);
@@ -160,7 +158,6 @@ function readConfig(merged: ConfigObject, source: string): ProofConfig {
     paths: {
       web: readString(paths.web, "paths.web", DEFAULTS.paths.web, errors),
       out: readString(paths.out, "paths.out", DEFAULTS.paths.out, errors),
-      page: readString(paths.page, "paths.page", DEFAULTS.paths.page, errors),
     },
     scan: {
       min_ratio: readRatio(scan.min_ratio, "scan.min_ratio", DEFAULTS.scan.min_ratio, errors),

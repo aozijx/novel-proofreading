@@ -64,5 +64,5 @@ export function applyHangingIndent(node: HTMLElement, value: unknown): void {
   const lead = leadingIndent(value);
   if (lead === 0) return;
   node.classList.add("hanging-indent");
-  if (lead !== 2) node.style.textIndent = `-${lead}em`;
+  if (lead !== 2) node.style.setProperty("--hanging-indent", `${lead}em`);
 }

@@ -8,7 +8,6 @@ import * as build from "../../../src/engine/cli/build.ts";
 import * as products from "../../../src/engine/cli/products.ts";
 import * as hygiene from "../../../src/engine/validate/hygiene.ts";
 import * as tables from "../../../src/engine/ledger/tables.ts";
-import * as singlePage from "../../../src/engine/build/singlePage.ts";
 import * as scan from "../../../src/engine/ops/scan.ts";
 import * as event from "../../../src/engine/ops/event.ts";
 import * as baseline from "../../../src/engine/cli/baseline.ts";
@@ -18,7 +17,6 @@ test("命令行：参数解析错误统一为 UsageError", async () => {
   assert.throws(() => hygiene.main(["--bad"]), UsageError);
   assert.throws(() => hygiene.main(["extra"]), UsageError);
   assert.throws(() => tables.main(["--out", "x"]), UsageError);
-  assert.throws(() => singlePage.main(["extra"]), UsageError);
   assert.throws(() => scan.main(["夜明珠"]), UsageError);
   assert.throws(() => event.main(["id"]), UsageError);
   assert.throws(() => event.main(["id", "夜明珠", "--span", "12-14"]), UsageError);

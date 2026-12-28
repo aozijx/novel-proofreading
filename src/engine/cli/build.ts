@@ -6,7 +6,7 @@ import { CONFIG } from "../shared/config.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
 import { discoverBooks, displayPath, outputDir, resolveBook } from "../shared/paths.ts";
 import { buildBook, pruneStaleBooks, writeBooksIndex } from "../build/assemble.ts";
-import type { BookConfig, BookManifest } from "../shared/contracts/index.ts";
+import type { BookConfig, BookManifest } from "../../../shared/contracts/index.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events]";
 

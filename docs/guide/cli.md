@@ -1,11 +1,11 @@
 # 命令行：统一 Node 引擎入口
 
-构建、校验、单页导出与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点、转码、合并与 CRLF 导出，均为 Node 脚本）另见 [scripts.md](scripts.md)。
+构建、校验与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点、转码、合并与 CRLF 导出，均为 Node 脚本）另见 [scripts.md](scripts.md)。
 
 整站流程由根目录 npm scripts 编排：`npm run build`（类型检查 + Vite 前端 + 数据构建）、`npm run typecheck`（只做类型检查）、`npm test`（契约与引擎测试）、`npm run check`（依次执行类型检查、测试与 `check all`）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）。引擎各子命令统一经 `npm run engine -- <命令>` 调用。
 
 ```bash
-node src/engine/cli/main.ts <命令> [...参数]        # 全部命令：build / check / page / locate / review / scan / trim / event
+node src/engine/cli/main.ts <命令> [...参数]        # 全部命令：build / check / locate / review / scan / trim / event
 node src/engine/cli/main.ts <命令> --help           # 单个命令的帮助
 npm run engine -- locate 夜明珠 ev_b1e83b1d        # 等价的 npm 入口（engine 后面接子命令）
 ```
@@ -44,7 +44,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建（前端 + 数据） |
 | `npm run build:web` | `vite build` | 只构建前端到 `dist/`（会先清空 `dist/`） |
 | `npm run build:data` | `node src/engine/cli/main.ts build` | 只构建数据到 `dist/data/` |
-| `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口：`check all`、`page`、`locate`、`review`、`scan`、`trim`、`event` 等 |
+| `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口：`check all`、`locate`、`review`、`scan`、`trim`、`event` 等 |
 | `npm run dev` / `preview` | `vite` / `vite preview` | 开发服务器与产物预览 |
 
 产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`（用法见 [../internals/ts-migration.md](../internals/ts-migration.md) 的「回归基线」）。
@@ -60,7 +60,6 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `check tables` | 只查三表 | `ledger/`、`review/` | 无 |
 | `check products [书]` | 统一产物校验：manifest/索引/分片/事件/定位/统计 | `dist/data/`、`book.json` | 无 |
 | `check hygiene` | 只查正文 `.txt` 的 BOM 与 UTF-8 编码 | 正文文本 | 无 |
-| `page` | 导出单页 HTML（Vite 打包审阅页脚本） | `web/`、`dist/data/` | `dist/reviewer.html` |
 | `locate 书 事件` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
 | `review 书` | 句级复核 | 三表 + 正文 + `reference/qidian/` | `-o` 时写 CSV |
 | `scan 书 --path 路径` | 与 OCR 对照 | `events.csv` + OCR 文本 | `--apply` 时写 `events.csv` |
@@ -107,14 +106,6 @@ node src/engine/cli/main.ts check hygiene --path 夜明珠
 | `--quiet` | `hygiene` | 关 | 只打印问题，不打印统计 |
 
 `pre` 只跑三表与正文编码，`post` 只跑产物校验，`all` 是两者之和，不会重复扫描；子检查按顺序执行，任一失败整体返回 1，并打印失败环节名。`check products` 是产物校验的唯一入口：一次读取每本书的产物，校验 Schema、版本与源摘要、封面、事件唯一性与引用、定位区间/跨段/删字点/occurrence、统计计数与分布、`needs_review` 与失效分片；`index.json` 不再按固定字节数判失败，而是输出 `[统计]`（原始/gzip 大小、章均字节）并在超过告警线时打印 `[告警]`。`hygiene` 只扫 `.txt` 并跳过 `config.hygiene.skip_dirs` 里的生成目录（`node_modules`、`dist` 等）。
-
-## `page`
-
-| 参数 | 默认 | 说明 |
-|---|---|---|
-| `-o, --out` | `config.paths.page`（`dist/reviewer.html`） | 输出路径（相对仓库根） |
-
-数据用 gzip + base85 内嵌，可直接用浏览器打开，不依赖本地服务器。审阅页的 TypeScript 模块由 `scripts/bundle_single_page.mjs` 调用 Vite 打成单文件脚本后内联；该脚本由当前 Node 进程直接启动，不需要另找 `node`，但需要先执行 `npm install` 并已生成 `dist/data/`（`npm run build` 或 `npm run build:data`）。
 
 ## `locate`
 
@@ -208,4 +199,4 @@ npm run engine -- locate 夜明珠 ev_b1e83b1d --context 16
 
 ## 与 `scripts/` 的分界
 
-**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点（`scripts/fetch_qidian.mjs`）以及 GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本（三个 Node 脚本）都在 `scripts/`；构建、校验、基线、单页导出与定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [../../src/engine/README.md](../../src/engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。
+**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点（`scripts/fetch_qidian.mjs`）以及 GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本（三个 Node 脚本）都在 `scripts/`；构建、校验、基线、定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [../../src/engine/README.md](../../src/engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。

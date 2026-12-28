@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as contracts from "../../../src/engine/shared/contracts/event.ts";
+import * as contracts from "../../../shared/contracts/event.ts";
 import { readJson } from "../../../src/engine/io/json.ts";
 import { labelsOf, loadCategoryMap, loadVocabulary } from "../../../src/engine/ledger/vocabulary.ts";
 import { checkRegistry } from "../../../src/engine/ledger/tables.ts";
@@ -118,7 +118,7 @@ test("数据契约：偏移单位在 Schema 中固定为 Unicode 码点", () => 
 });
 
 test("共享契约：无 Node 依赖，前端类型仅转发契约", () => {
-  const contractDir = join(ROOT, "src/engine/shared/contracts");
+  const contractDir = join(ROOT, "shared/contracts");
   const files = readdirSync(contractDir).filter((name) => name.endsWith(".ts"));
   assert.ok(files.length >= 5, files.join(","));
   for (const name of files) {
@@ -129,8 +129,14 @@ test("共享契约：无 Node 依赖，前端类型仅转发契约", () => {
   for (const name of ["catalog", "chapter", "event"]) {
     const source = readFileSync(join(ROOT, "web/types", `${name}.ts`), "utf8");
     assert.ok(
-      source.includes(`export * from "../../src/engine/shared/contracts/${name}.ts";`),
+      source.includes(`export * from "../../shared/contracts/${name}.ts";`),
       `web/types/${name}.ts 应仅转发共享契约`,
     );
+  }
+  // 前端与引擎只通过仓库根 shared/contracts/ 耦合，不直接引用引擎源码
+  for (const name of readdirSync(join(ROOT, "web"), { recursive: true })) {
+    if (typeof name !== "string" || !/\.(ts|js|html)$/.test(name)) continue;
+    const source = readFileSync(join(ROOT, "web", name), "utf8");
+    assert.ok(!source.includes("src/engine"), `web/${name} 不应引用 src/engine`);
   }
 });

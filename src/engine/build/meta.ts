@@ -1,5 +1,5 @@
-// 构建版本：数据构建入口可达模块的指纹（从 build/assemble.ts 沿相对导入遍历，再计入 src/engine 下全部 JSON）
-// 只覆盖参与数据构建的代码与配置：修改 CLI 入口、交互命令、单页导出或校验工具不会改变 build_version
+// 构建版本：数据构建入口可达模块的指纹（从 build/assemble.ts 沿相对导入遍历，含 shared/contracts，再计入 src/engine 下全部 JSON）
+// 只覆盖参与数据构建的代码与配置：修改 CLI 入口、交互命令或校验工具不会改变 build_version
 // 按仓库相对路径排序后逐文件计入内容哈希；任一输入变化都会改变 build_version
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";

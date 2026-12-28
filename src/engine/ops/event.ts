@@ -16,7 +16,7 @@ import { discoverBooks, resolveBook } from "../shared/paths.ts";
 import { quoteText } from "../shared/display.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
 import type { CsvTable } from "../io/csv.ts";
-import type { BookConfig } from "../shared/contracts/index.ts";
+import type { BookConfig } from "../../../shared/contracts/index.ts";
 
 const IDENTITY_FIELDS = [
   "chapter_id", "paragraph_id", "start_offset", "end_offset",

@@ -10,7 +10,7 @@ import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
 import { codePointSlice } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs, parseIntOption } from "./args.ts";
-import type { BookConfig } from "../shared/contracts/index.ts";
+import type { BookConfig } from "../../../shared/contracts/index.ts";
 import type { ParsedChapter } from "../text/parse.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts locate <book_dir> <event_id> [--context N]";

@@ -6,7 +6,7 @@ import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash } from "../io/json.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { BUILD_VERSION } from "./meta.ts";
-import type { BookConfig, SourceManifestEntry } from "../shared/contracts/index.ts";
+import type { BookConfig, SourceManifestEntry } from "../../../shared/contracts/index.ts";
 
 export interface SourceManifestResult {
   sources: Record<string, SourceManifestEntry>;

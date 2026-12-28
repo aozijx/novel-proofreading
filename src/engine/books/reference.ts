@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
 import { CONFIG } from "../shared/config.ts";
-import type { BookConfig, ReferenceSourceInfo } from "../shared/contracts/index.ts";
+import type { BookConfig, ReferenceSourceInfo } from "../../../shared/contracts/index.ts";
 
 // 来源 ID → {source_id, label, official}，缺 label 时退回 ID
 export function sourcesOf(book: BookConfig): Record<string, ReferenceSourceInfo> {

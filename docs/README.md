@@ -10,7 +10,7 @@
 
 ## 操作层 `guide/`
 
-- [cli.md](guide/cli.md)：统一 Node 入口的全部命令（`build`/`check`/`page`/`locate`/`review`/`scan`/`trim`/`event`）与 npm 命令总表、参数、退出码、典型流程、配置覆盖
+- [cli.md](guide/cli.md)：统一 Node 入口的全部命令（`build`/`check`/`locate`/`review`/`scan`/`trim`/`event`）与 npm 命令总表、参数、退出码、典型流程、配置覆盖
 - [scripts.md](guide/scripts.md)：`scripts/` 四个外部脚本的用法（抓起点、GBK 转码、逐章合并、导出 CRLF 副本）
 - [workflow.md](guide/workflow.md)：校对与入账流程（改表、改正文、重算章节哈希、重铸事件 ID）
 - [troubleshooting.md](guide/troubleshooting.md)：常见报错与处理
@@ -41,5 +41,5 @@
 ## 维护约定
 
 - 命令与脚本参数只写在 `guide/cli.md`、`guide/scripts.md`；代码文件的注释只说明模块职责与口径，不记录用法，也不引用文档路径。
-- 字段增删改先改 `reference/`，再改共享契约 `src/engine/shared/contracts/`、前端校验 `web/core/validate/`、引擎校验 `src/engine/validate/` 与 `src/engine/validate/schemas/`。
+- 字段增删改先改 `reference/`，再改共享契约 `shared/contracts/`、前端校验 `web/core/validate/`、引擎校验 `src/engine/validate/` 与 `src/engine/validate/schemas/`。
 - 文档之间使用相对路径互链，不写绝对路径。

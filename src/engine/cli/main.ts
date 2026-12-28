@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Node 引擎统一入口：构建、校验、单页导出与面向人的校对操作
+// Node 引擎统一入口：构建、校验与面向人的校对操作
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import * as build from "./build.ts";
-import * as singlePage from "../build/singlePage.ts";
 import * as tables from "../ledger/tables.ts";
 import * as products from "./products.ts";
 import * as hygiene from "../validate/hygiene.ts";
@@ -17,7 +16,6 @@ import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/a
 const COMMANDS = {
   build: "构建：三表 + 正文 → <out>/data 分片",
   check: "校验：pre / post / all，或单跑 tables / products / hygiene",
-  page: "导出单页：把 web/ 打成自包含 HTML",
   locate: "按事件自带的章/段/区间取正文，核对锚点",
   review: "句级复核：整句摊开，与参照本对应句并排",
   scan: "扫描对照：对 OCR 文本回填 reference_status",
@@ -29,7 +27,6 @@ const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
 
   build    构建：三表 + 正文 → <out>/data 分片
   check    校验：pre / post / all，或单跑 tables / products / hygiene
-  page     导出单页：把 web/ 打成自包含 HTML
   locate   按事件自带的章/段/区间取正文，核对锚点
   review   句级复核：整句摊开，与参照本对应句并排
   scan     扫描对照：对 OCR 文本回填 reference_status
@@ -93,7 +90,6 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     return runCheck(rest[0] as string, rest.slice(1));
   }
   if (name === "build") return await build.main(rest);
-  if (name === "page") return singlePage.main(rest);
   if (name === "locate") return locate.main(rest);
   if (name === "review") return review.main(rest);
   if (name === "scan") return scan.main(rest);

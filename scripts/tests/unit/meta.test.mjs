@@ -11,6 +11,7 @@ test("构建指纹：只覆盖构建入口可达模块与全部 JSON", () => {
   assert.deepEqual(inputs, [...inputs].toSorted(compareCodePoints), "输入应按相对路径码点排序");
 
   for (const required of [
+    "shared/contracts/catalog.ts",
     "src/engine/build/assemble.ts",
     "src/engine/build/payload.ts",
     "src/engine/proofread/events.ts",
@@ -26,9 +27,9 @@ test("构建指纹：只覆盖构建入口可达模块与全部 JSON", () => {
     "src/engine/cli/baseline.ts",
     "src/engine/ops/args.ts",
     "src/engine/ops/locate.ts",
-    "src/engine/build/singlePage.ts",
     "src/engine/validate/hygiene.ts",
     "src/engine/ledger/tables.ts",
+    "web/types/catalog.ts",
   ]) {
     assert.equal(inputs.includes(excluded), false, `不应包含 ${excluded}`);
   }

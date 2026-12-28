@@ -12,7 +12,7 @@ import {
   startsWithCodePoints,
 } from "../text/unicode.ts";
 import { SequenceMatcher } from "./match.ts";
-import type { LocationPart, WireProofEvent } from "../shared/contracts/index.ts";
+import type { LocationPart, WireProofEvent } from "../../../shared/contracts/index.ts";
 import type { ParsedChapter, ParsedParagraph } from "../text/parse.ts";
 
 export type Span = [number, number];

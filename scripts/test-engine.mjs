@@ -13,7 +13,6 @@ import "./tests/unit/rows.test.mjs";
 import "./tests/unit/schemas.test.mjs";
 import "./tests/unit/locating.test.mjs";
 import "./tests/unit/ops.test.mjs";
-import "./tests/unit/single-page.test.mjs";
 import "./tests/integration/ledger.test.mjs";
 import "./tests/integration/artifacts.test.mjs";
 import "./tests/integration/build.test.mjs";

@@ -8,7 +8,7 @@ import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { displayPath, outputDir, ROOT } from "../shared/paths.ts";
 import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
 import { compareCodePoints } from "../text/unicode.ts";
-import type { JsonObject } from "../shared/contracts/index.ts";
+import type { JsonObject } from "../../../shared/contracts/index.ts";
 
 const SNAPSHOT_SCHEMA_VERSION = 1;
 

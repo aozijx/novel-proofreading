@@ -28,7 +28,7 @@ import {
   renderEventList,
   renderDetail,
   renderError,
-} from "./render.js";
+} from "./render/index.js";
 
 async function loadRoute({ silent = false, full = false }: { silent?: boolean; full?: boolean } = {}): Promise<void> {
   const requestId = beginReviewRequest();

@@ -1,6 +1,6 @@
 // 构建与校验共用的常量
-import { ARTIFACT_SCHEMA_VERSION } from "../contracts/index.ts";
-import type { ProblemBasis } from "../contracts/index.ts";
+import { ARTIFACT_SCHEMA_VERSION } from "../../../../shared/contracts/index.ts";
+import type { ProblemBasis } from "../../../../shared/contracts/index.ts";
 export const SCHEMA_VERSION = ARTIFACT_SCHEMA_VERSION;
 
 export const NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两";
