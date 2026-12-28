@@ -2,6 +2,14 @@
 
 引擎与共享数据都在 `src/engine/`：构建、校验与交互命令统一由 Node.js 24+ 直接运行 TypeScript；共享契约放在仓库根 `shared/contracts/`，由 Node 引擎与前端 `web/` 共同引用。外部脚本（抓取、转码、合并、CRLF 导出）也全部是 Node 脚本。`category_map.json` 与 JSON Schema 分别归入 `src/engine/ledger/` 与 `src/engine/validate/schemas/`，随源码计入 `build_version`。产物对照以 `baseline/artifacts.json` 为准。
 
+相关文档：命令与参数见 [../guide/cli.md](../guide/cli.md)，外部脚本见 [../guide/scripts.md](../guide/scripts.md)，构建流程见 [pipeline.md](pipeline.md)，定位口径见 [locating.md](locating.md)，扩展步骤见 [extending.md](extending.md)，测试分层见 [testing.md](testing.md)，文档与代码注释规则见 [../README.md](../README.md)。
+
+## 边界
+
+- **与 `scripts/` 的分界**：**涉及仓库外部世界的操作归 `scripts/`，仅涉及仓库内台账与产物的操作归 `src/engine/`。** 抓取起点（`scripts/fetch_qidian.mjs`）、转码、合并与 CRLF 导出（`scripts/gbk_to_utf8.mjs`、`scripts/merge_source.mjs`、`scripts/export_crlf.mjs`）归 `scripts/`；构建、校验、基线、定位、复核、扫描对照、收敛核对与事件操作全部在 `src/engine/`。
+- **与前端构建的分界**：**引擎只把书籍数据写入 `<out>/data/`，不复制 `web/`、不清空输出根；`web/` 由根目录的 Vite 构建到 `dist/`；npm scripts 负责编排前端与数据的先后顺序。** 全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。
+- **与前端源码的分界**：`src/engine/` 不参与前端打包，由 Node.js 24+ 直接运行 TS（相对导入写 `.ts`）；前端也不直接依赖 `src/engine/` 下的任何模块，两边只共享 `shared/contracts/`，契约测试会遍历 `web/` 断言这一点。
+
 ## 目录结构
 
 ```
@@ -63,6 +71,13 @@ src/engine/
 
 `web/` 仍由 Vite 以 `web/` 为根构建，位置未动；`web/types/{event,chapter,catalog}.ts` 直接转发仓库根 `shared/contracts/*.ts`。`src/engine/` 不参与前端打包，由 Node.js 24+ 直接运行 TS（相对导入写 `.ts`）；前端也不直接依赖 `src/engine/` 下的任何模块，两边只共享 `shared/contracts/`。
 
+## 共享数据文件
+
+- `ledger/category_map.json`：校对类型词表（primary 9 类 / secondary 85 类，二级归属唯一），`check tables` 与构建校验据此检查 `category` / `subcategory` 归属。
+- `validate/schemas/book.schema.json`、`validate/schemas/event.schema.json`：JSON Schema（Draft 2020-12），由 Ajv 在构建、产物校验与契约测试中加载。修改 Schema 会改变 `build_version`，需要重建产物；`build_version` 只覆盖数据构建入口可达的模块与全部 JSON，修改 CLI、交互命令或校验工具不改变该值。
+
+这两个数据源由引擎与契约测试共同读取；前端不直接读取它们，类型通过仓库根 `shared/contracts/` 共享，Schema 由 `scripts/test-contracts.mjs` 对照真实产物校验。
+
 ## 共享数据契约与运行时校验
 
 - 仓库根 `shared/contracts/` 是唯一类型来源：`event.ts`（事件与定位）、`chapter.ts`（卷章与正文分片）、`catalog.ts`（书目/索引/统计/清单）、`book.ts`（book.json）、`json.ts`（JSON 值）。前端 `web/types/` 只做转发，引擎与前端不再各写一份；契约目录不导入 Node 内置模块，也不依赖 contracts 之外的引擎模块。
@@ -74,23 +89,19 @@ src/engine/
   - 引擎读 `book.json` 用 `validate/schemas.ts` 的 `assertBookConfig`（schema 单一维护在 `validate/schemas/book.schema.json`）；
   - 产物校验用 `validate/products.ts` 与 `validate/json-schema.ts`（Ajv 按 `validate/schemas/event.schema.json` 校验每个事件对象）；`json-schema.ts` 只负责编译缓存、路径解析与统一报错格式，Schema 加载与格式化集中在 `schemas.ts`；
   - 前端用 `web/core/validate/`（入口 `validate.ts`）校验并归一化 `books.json`、`index.json`、章节分片与正文分片，失败抛出带 JSON 路径的错误。
-- `ledger/category_map.json` 与 `validate/schemas/*.json` 是引擎与契约测试共同读取的数据源；两者都在 `src/engine` 下，自动计入 `build_version`。
 
 ## 入口与命令
 
-- `npm run build`：类型检查 + 前端构建 + 数据构建（`build:web` + `build:data`）。
-- `npm run build:data` → `node src/engine/cli/main.ts build`：全量数据构建，支持 `[书]`、`-o/--out`、`--only-with-events`。
-- `npm run check`：统一执行 `typecheck` + `test` + `node src/engine/cli/main.ts check all`（`pre` = 三表 + 正文编码；`post` = 统一产物校验；`all` = pre + post，不重复扫描）；也可单跑 `check tables|products|hygiene`。
-- `npm run engine -- <命令>`：引擎子命令统一入口，等价于 `node src/engine/cli/main.ts <命令>`；`check all`、`locate`、`review`、`scan`、`trim`、`event` 都从这里走，参数说明见 `docs/guide/cli.md`。
-- 产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`。
-- 外部脚本均为 Node：`node scripts/fetch_qidian.mjs`（抓起点）；`node scripts/gbk_to_utf8.mjs`、`node scripts/merge_source.mjs`、`node scripts/export_crlf.mjs`，见 `docs/guide/scripts.md`。
+- 统一入口 `src/engine/cli/main.ts`：`build` / `check` / `locate` / `review` / `scan` / `trim` / `event`；`npm run engine -- <命令>` 等价于 `node src/engine/cli/main.ts <命令>`。命令参数、退出码、典型流程与 npm 命令总表见 [../guide/cli.md](../guide/cli.md)。
+- `npm run build` 依次执行 `typecheck`、`build:web`、`build:data`；`npm run check` 依次执行 `typecheck`、`test`、`check all`。
+- 产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`，见下文「回归基线」。
+- 外部脚本均为 Node：`node scripts/fetch_qidian.mjs`（抓起点）；`node scripts/gbk_to_utf8.mjs`、`node scripts/merge_source.mjs`、`node scripts/export_crlf.mjs`，见 [../guide/scripts.md](../guide/scripts.md)。
 
 ## 依赖
 
-- 运行期（`package.json` `dependencies`）：`sharp`（封面 webp 转码）、`ajv`（JSON Schema 校验）、`@node-rs/jieba`（`trim` 分词）。
+- 运行期依赖、Node 版本要求与安装见 [../guide/deploy.md](../guide/deploy.md) 的「环境与依赖」。
 - `validate/schemas/book.schema.json` 的 `cover.pattern` 使用字符类写法（`\.[Pp][Nn][Gg]$|...`），因为 Ajv 使用 JS 正则，不支持内联标志。
 - `scripts/gbk_to_utf8.mjs` 用 Node `TextDecoder` 的 `gb18030` / `gbk` / `big5` 严格模式解码，不引入额外依赖。
-- 外部脚本与引擎同用 Node 24+。
 
 ## 回归基线
 
@@ -108,7 +119,7 @@ node src/engine/cli/baseline.ts capture  # 从当前 dist/data 生成基线（�
 node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，不一致时列出差异路径
 ```
 
-`capture`/`verify` 支持 `--out <目录>` 指向另一份产物根、`-f/--file <路径>` 指定基线文件；`verify` 默认检查 `config.paths.out`（`dist`）。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。基线属于产物对照工具，不纳入 `npm test`；`npm test` 只验证契约与引擎功能（单书构建可重复且自洽、快照生成与差异定位），不会因全库快照变化而失败。
+`capture`/`verify` 支持 `--out <目录>` 指向另一份产物根、`-f/--file <路径>` 指定基线文件；`verify` 默认检查 `config.paths.out`（`dist`）。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。基线属于产物对照工具，不纳入 `npm test`；`npm test` 只验证契约与引擎功能（单书构建可重复且自洽、快照生成与差异定位），不会因全库快照变化而失败。测试入口与分层见 [testing.md](testing.md)。
 
 ## 运行与代码约定
 
@@ -119,9 +130,10 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 - 运行需要 Node.js 24+；类型检查需要 `@types/node`（已在 `devDependencies`）。
 - 状态规则、配置与枚举用 `as const` / `satisfies` 约束（如 `config.ts` 的 `DEFAULTS satisfies ProofConfig`、`web/shared/labels.ts` 的状态标签表按契约联合穷尽）；适合不可变排序的代码统一用 ES2023 `toSorted()`。
 - 判别联合继续按 `kind` 穷尽处理：前端 `web/shared/never.ts` 的 `assertNever()` 用于 `location.kind` 的 switch 默认分支，新增形态时由编译器指出漏处理的分支。
-- 前端只接受现行分片与阅读设置：`ChapterRef.text_file` 必填、卷分片不再解析 `paragraphs`、阅读页始终并行读取 `volumes/` 与 `texts/`；阅读设置缺失字段按默认值处理，旧字号设置由 `web/reader/settings-model.ts` 迁移。现行产物必填字段在 `web/core/validate/` 与事件 Schema 中对齐（事件含 `compliance`/`conflict`/`source.chapter`/`location.volume_id`，索引含 `schema_version`/`book`/`reference_sources`/`unassigned_events` 与完整 `stats`），`parseIndex` 只接受 `schema_version` 落在 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与 `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 之间（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建；已退役字段（`source.origin`/`raw_type`、`reference_label`/`reference_official`、`compliance_note`、`location.offset_unit`、`book_slug`）不再输出也不再读取，旧产物需用当前引擎重建；其中 `location.offset_unit` 退役后偏移单位固定为 Unicode 码点（`span`、`parts[].span`、`deletion.at`），由 `schema_version` 管理，见 `docs/reference/artifacts.md`。
+- 前端只接受现行分片与阅读设置：`ChapterRef.text_file` 必填、卷分片不再解析 `paragraphs`、阅读页始终并行读取 `volumes/` 与 `texts/`；阅读设置缺失字段按默认值处理，旧字号设置由 `web/reader/settings-model.ts` 迁移。现行产物必填字段在 `web/core/validate/` 与事件 Schema 中对齐（事件含 `compliance`/`conflict`/`source.chapter`/`location.volume_id`，索引含 `schema_version`/`book`/`reference_sources`/`unassigned_events` 与完整 `stats`），`parseIndex` 只接受 `schema_version` 落在 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与 `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 之间（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建；已退役字段（`source.origin`/`raw_type`、`reference_label`/`reference_official`、`compliance_note`、`location.offset_unit`、`book_slug`）不再输出也不再读取，旧产物需用当前引擎重建；其中 `location.offset_unit` 退役后偏移单位固定为 Unicode 码点（`span`、`parts[].span`、`deletion.at`），由 `schema_version` 管理，见 [../reference/artifacts.md](../reference/artifacts.md)。
 - 配置正则 `shared/regex.ts` 统一按 JS RegExp 语法编译：`compileConfigMatch` 包裹 `^(?:…)` 实现行首匹配；Python 风格的行首内联标志（`(?i)`、`(?m)`、`(?s)` 等）与无法编译的模式给出明确报错。
-- `scripts/test-engine.mjs` 是引擎测试入口，用例按业务拆在 `scripts/tests/`：`unit/` 为纯逻辑与固定样本（JSON、哈希、CSV 解析与固定样本写回、配置校验与配置正则、构建指纹范围、命令行参数与退出码、路径、Unicode/标点、行模型异常、Schema 与共享枚举/边界契约、定位固定样本 `fixtures/locating.json`、交互命令、起点抓取纯函数），不依赖 `dist/data`；`integration/` 读取真实仓库数据、完整产物或执行构建（真实台账 CSV 逐字节写回与三表行模型、真实产物 JSON 重序列化、产物快照与差异定位、校验层真实仓库通过、单书构建产物可重复且自洽）。`fixtures/csv-writeback.json` 固定了 BOM/引号/逗号/换行/空值的 CSV 写回样本。`scripts/test-contracts.mjs` 继续覆盖前端运行时校验、定位形态、设置、请求竞态、审阅正文按需请求与失败/取消区分、分片加载；基线 `src/engine/cli/baseline.ts` 仍作为手动验收入口，不纳入 `npm test`。
+- 测试入口与分层见 [testing.md](testing.md)：`scripts/test-contracts.mjs` 覆盖前端运行时校验、定位形态、设置、请求竞态、审阅正文按需请求与失败/取消区分、分片加载与共享契约护栏；`scripts/test-engine.mjs` 按 `scripts/tests/unit/`（纯逻辑与固定样本，不依赖 `dist/data`）与 `integration/`（真实台账/完整产物或单书构建）拆分；基线 `src/engine/cli/baseline.ts` 作为手动验收入口，不纳入 `npm test`。
+- 模块注释只说明职责与口径，不写用法、命令示例，也不引用文档路径；用法统一查阅 [../guide/cli.md](../guide/cli.md) 与 [../guide/scripts.md](../guide/scripts.md)，文档维护规则见 [../README.md](../README.md)。
 
 ## 构建写盘
 

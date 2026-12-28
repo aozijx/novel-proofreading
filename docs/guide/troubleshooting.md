@@ -47,4 +47,4 @@
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `check hygiene` 报带 BOM / 非 UTF-8 | 正文 `.txt` 被保存成带 BOM 或非 UTF-8 编码 | 用编辑器另存为 UTF-8 无 BOM 后重跑；换行由 `.gitattributes`/`.editorconfig` 保证，CSV 的 BOM 由 CSV 读写层保证 |
-| 文本文件中混入 `\r` | 外部脚本或 Windows 工具写出 | 同上；脚本写出统一使用 `newline="\n"` |
+| 文本文件中混入 `\r` | 外部脚本或 Windows 工具写出 | 同上；脚本写出统一使用 LF（`\n`），不要沿用 Windows 默认 CRLF |

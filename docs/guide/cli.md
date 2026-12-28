@@ -47,7 +47,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口：`check all`、`locate`、`review`、`scan`、`trim`、`event` 等 |
 | `npm run dev` / `preview` | `vite` / `vite preview` | 开发服务器与产物预览 |
 
-产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`（用法见 [../internals/ts-migration.md](../internals/ts-migration.md) 的「回归基线」）。
+产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`（用法见 [../internals/engine.md](../internals/engine.md) 的「回归基线」）。
 
 ## 命令总表
 
@@ -199,4 +199,4 @@ npm run engine -- locate 夜明珠 ev_b1e83b1d --context 16
 
 ## 与 `scripts/` 的分界
 
-**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点（`scripts/fetch_qidian.mjs`）以及 GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本（三个 Node 脚本）都在 `scripts/`；构建、校验、基线、定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [../../src/engine/README.md](../../src/engine/README.md) 与 [../internals/ts-migration.md](../internals/ts-migration.md)。
+**碰仓库外的世界 → `scripts/`，只碰仓库内的台账与产物 → `src/engine/`。** 抓起点（`scripts/fetch_qidian.mjs`）以及 GBK 转码、逐章 txt 合并、给阅读器导出 CRLF 副本（三个 Node 脚本）都在 `scripts/`；构建、校验、基线、定位、复核、对照、收敛、事件操作全部在 `src/engine/`。目录与命名约定见 [conventions.md](conventions.md)，引擎结构与边界见 [../internals/engine.md](../internals/engine.md) 与 [../../src/engine/README.md](../../src/engine/README.md)。

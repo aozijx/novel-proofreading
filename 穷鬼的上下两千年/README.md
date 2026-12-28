@@ -2,7 +2,7 @@
 
 作者：非玩家角色。网络原名《穷鬼的上下两千年》，实体书作《顾楠的上下两千年》（中国友谊出版公司 2023 年 9 月第 1 版，磨铁文化出品，全三册＋番外）。
 
-通用规矩（命名、编码换行、校改原则、同音错字、章号异文、核对口径、依据优先级、记录方式）见仓库根 `README.md`，这里只写这本书特有的事。
+通用规矩（命名、编码换行、校改原则、同音错字、章号异文、核对口径、依据优先级、记录方式）见 `docs/guide/editorial.md` 与 `docs/guide/conventions.md`，这里只写这本书特有的事。
 
 ## 本书红线
 
@@ -38,7 +38,7 @@
 | `ledger/chapters.csv` | 章节索引：chapter_id／卷／序号／标题／正文摘要 | 480 行 |
 | `ledger/events.csv` | 校对事件：分类、改前改后、锚点偏移、起点证据 | 691 条 |
 | `review/review_decisions.csv` | 人工决策：状态／执行结果／备注 | 691 条 |
-| `reference/qidian/` | 起点目录快照（`_目录.csv`、`_抓取说明.json`）与说明；逐章 txt 与全文都由 `scripts/fetch_qidian.mjs`、`scripts/merge_source.mjs` 现场重建，不入库 | 本书免费章 176 章 |
+| `reference/qidian/` | 起点目录快照（`index.csv`、`manifest.json`）与说明；逐章 txt 与全文都由 `scripts/fetch_qidian.mjs`、`scripts/merge_source.mjs` 现场重建，不入库 | 本书免费章 176 章 |
 
 类型码与中文名统一登记在 `src/engine/ledger/category_map.json`（primary 9 类、secondary 85 类，二级归属唯一），构建与校验都从它读；新增校对类型只改这个文件，转换程序不动。
 

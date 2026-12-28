@@ -241,7 +241,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `location.relocated` | `false` | 仅自动挪回原位时写出 |
 | `location.occurrence` | `null` | 无区间或未记录时为 `null` |
 
-**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受 `>= 3.1.0` 的产物，缺失、格式错误或更低版本会直接报错并提示重建。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象；旧产物需用当前引擎重建。其中 `location.offset_unit` 退役是因为偏移单位已提升为协议级固定约定——`span`、`parts[].span`、`deletion.at` 一律为 Unicode 码点偏移，由 `schema_version` 管理，语义见「偏移单位（Unicode 码点）」，不再逐事件重复声明。
+**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受落在支持窗口 `[MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION, MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION]` 内的产物（当前最低与最高均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象；旧产物需用当前引擎重建。其中 `location.offset_unit` 退役是因为偏移单位已提升为协议级固定约定——`span`、`parts[].span`、`deletion.at` 一律为 Unicode 码点偏移，由 `schema_version` 管理，语义见「偏移单位（Unicode 码点）」，不再逐事件重复声明。
 
 ## manifest.json
 
