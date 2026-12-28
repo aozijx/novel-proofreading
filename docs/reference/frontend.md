@@ -48,10 +48,10 @@
 
 ### 阅读页页头与工具栏
 
-- 阅读工具条（目录 / 本章纠错 / 排版 / 专注）由 `app-header` 在 `mode="reader"` 下渲染到页头 `.header-actions` 内，位于书头（`.book-heading`）右侧；宽屏只显示「排版」「专注」，≤70rem 才出现「目录」「本章纠错」两个抽屉入口。工具条常驻页头，不再随正文滚动，专注模式下也始终可见。
+- 阅读工具条（目录 / 本章纠错 / 排版 / 专注）由 `app-header` 在 `mode="reader"` 下渲染到页头 `.header-actions` 内，位于书头（`.book-heading`）右侧；宽屏显示「排版」「专注」，≤70rem 才出现「目录」「本章纠错」两个抽屉入口，≤48rem 隐藏「专注」（两侧栏已是抽屉，正文占满宽度，无需再切换）。工具条常驻页头，不再随正文滚动，专注模式下也始终可见。
 - 右侧栏 `#issues-panel` 有两个互斥视图：默认 `#issues-view`（随章校记），点击「排版」后切换为 `#reader-settings`（排版设置），`workspace.settings-open` 标记当前态；窄屏下排版设置随纠错抽屉一起滑出。关闭或再点「排版」回到随章校记，焦点回到触发按钮。焦点规则：打开设置面板后下一帧聚焦面板内首个控件；Escape、关闭按钮或点遮罩关闭时焦点归还触发按钮；从设置切到目录/纠错时焦点留在刚点的按钮上；点击章节链接切章等导航关闭面板时不抢焦点（`closePanels({ returnFocus: false })`）。
 - 跨段事件（`location.kind === "multi"`）：阅读页按 `parts` 逐段高亮，同一事件的所有片段共享 `data-eid`，仅首个片段持 `active-fragment`；审阅详情按段渲染多个上下文块，说明行号范围与「N 段改动」。
-- 专注模式（`workspace.focus-mode`）下呼出目录、本章纠错或排版设置时**不退出专注**，只展开当前那一栏（`focus-mode.toc-open` 只给左栏宽度，`focus-mode.issues-open` / `focus-mode.settings-open` 只给右栏宽度，另一栏保持收起）；关闭后回到两侧栏全收起的专注状态。
+- 专注模式（`workspace.focus-mode`）下呼出目录、本章纠错或排版设置时**不退出专注**，只展开当前那一栏（`focus-mode.toc-open` 只给左栏宽度，`focus-mode.issues-open` / `focus-mode.settings-open` 只给右栏宽度，另一栏保持收起）；关闭后回到两侧栏全收起的专注状态。≤48rem 隐藏「专注」按钮，小屏默认就是两侧栏收起的单栏排版；桌面端保存的专注状态在小屏仍按同一套抽屉规则展开。
 - 排版设置项：字号、字体（宋体 / 楷体 / 仿宋 / 黑体 / 雅黑 / 幼圆 / 等线 / 系统）、字重、行高、字间距、段间距、每行字数（`readingWidth`，写入 `--reader-measure`，28–56 字）、对齐方式（两端对齐 / 左对齐，写入 `--reader-text-align`）、阅读配色预设（跟随主题 / 纸白 / 羊皮 / 护眼 / 夜间，实质是写入 `color` 与 `backgroundColor`，并联动 `--reader-mark-*` / `--reader-sensitive-*` 高亮配色）、自定义文字/背景颜色、恢复默认。全部保存在 `localStorage` 的 `proofread:reader-settings`。
 - 滚动 `#reader-main`：章头（`.reader-chapter-header`）滚出视口后 `workspace.chapter-in-header` 置位，页头书名换为当前章节标题、作者行换为卷名；滚回章头恢复书名与「作者 · 数据版本」。两页均不再展示重复的 `#chapter-meta`。
 

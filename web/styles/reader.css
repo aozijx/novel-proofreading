@@ -234,6 +234,11 @@
     display: inline-flex;
   }
 
+  /* 小屏两侧栏已是抽屉、正文占满宽度，布局本身就是专注状态，不再需要专注按钮 */
+  .reader-tool[data-action="toggle-focus"] {
+    display: none;
+  }
+
   /* 窄屏页头空间有限：书头收紧、书名与作者单行省略，工具按钮收紧内边距与间距 */
   .reader-header .book-heading {
     gap: var(--space-2);
