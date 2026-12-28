@@ -1,4 +1,4 @@
-// Vite 只负责前端：web/ 为源码根，构建产物写入 dist/；书籍数据由 TS 引擎生成在 dist/data/。
+// Vite 只负责前端：web/ 为源码根，构建产物写入 dist/；书籍数据由引擎生成在 dist/data/。
 import { createReadStream, readFileSync, statSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,7 @@ const readerBootstrapPath = resolve(webRoot, "shared/reader-bootstrap.js");
 const readerConfigPath = resolve(webRoot, "shared/reader-config.json");
 
 // 首屏主题/阅读设置脚本必须同步执行，保持普通 <script> 并直接内联进 HTML，避免闪屏与产物 404。
-// 阅读设置预置脚本与 TS 模块共用 reader-config.json：这里把同一份配置注入内联脚本。
+// 阅读设置预置脚本与前端模块共用 reader-config.json：这里把同一份配置注入内联脚本。
 function inlineBootstraps() {
   return {
     name: "proofread-inline-bootstraps",
@@ -43,7 +43,7 @@ function inlineBootstraps() {
   };
 }
 
-// 开发服务器把 /data/* 映射到 TS 引擎生成的 dist/data/*；构建后由静态服务器直接提供同一路径
+// 开发服务器把 /data/* 映射到引擎生成的 dist/data/*；构建后由静态服务器直接提供同一路径
 function generatedData() {
   return {
     name: "proofread-generated-data",

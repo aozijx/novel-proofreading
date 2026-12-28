@@ -1,11 +1,11 @@
-// CSV 读写：UTF-8（可带 BOM）、LF、最小引号策略，与既有台账格式一致
+// CSV 读写：UTF-8（可带 BOM）、LF、最小引号策略
 import { appendFileSync, readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { readTextStripBom } from "./fs.ts";
 
 export interface CsvRowData {
-  // 与 csv.DictReader 的一行对应：缺列的字段值为 null，多出的单元格放在 extra
+  // 一行记录：缺列的字段值为 null，多出的单元格放在 extra
   values: Record<string, string | null>;
   extra: string[];
 }
@@ -82,7 +82,7 @@ export function parseCsv(text: string): string[][] {
   return records;
 }
 
-// 把原始记录转成 DictReader 风格：空行跳过，多余单元格放 extra
+// 把原始记录按表头映射成行：空行跳过，多余单元格放 extra
 export function recordsToTable(records: string[][]): CsvTable {
   const header = records[0] ?? [];
   const fields = [...header];
@@ -101,10 +101,6 @@ export function recordsToTable(records: string[][]): CsvTable {
 
 export function readCsvFields(path: string): CsvTable {
   return recordsToTable(parseCsv(readTextStripBom(path)));
-}
-
-export function readCsv(path: string): CsvRowData[] {
-  return readCsvFields(path).rows;
 }
 
 // 每行只保留字段名到值的映射
@@ -142,7 +138,7 @@ function formatCsv(fields: readonly string[], rows: ReadonlyArray<Readonly<Recor
   return `${lines.join("\n")}\n`;
 }
 
-// 整表覆写：UTF-8 BOM、LF，与台账现有格式一致
+// 整表覆写：UTF-8 BOM、LF
 export function writeCsv(path: string, fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `\uFEFF${formatCsv(fields, rows)}`, "utf8");
@@ -168,7 +164,7 @@ export function appendCsv(path: string, fields: readonly string[], rows: Readonl
 
 const NEEDS_REVIEW_FIELDS = ["eid", "章节", "问题", "说明"] as const;
 
-export function writeNeedsReview(
+export function writeNeedsReviewCsv(
   path: string,
   rows: ReadonlyArray<Readonly<Record<(typeof NEEDS_REVIEW_FIELDS)[number], string>>>,
 ): void {

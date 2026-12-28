@@ -1,4 +1,4 @@
-// JSON 读写与规范化哈希：紧凑写盘、canonical_hash、chapter_hash 沿用既有产物口径
+// JSON 读写与规范化哈希：紧凑写盘，canonical_hash / chapter_hash 按规范化 JSON 计算
 import { readFileSync } from "node:fs";
 import { compareCodePoints } from "../text/unicode.ts";
 import { writeText } from "./fs.ts";

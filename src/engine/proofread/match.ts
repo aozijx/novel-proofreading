@@ -1,5 +1,5 @@
-// difflib.SequenceMatcher（isjunk=None, autojunk=False）口径的实现：
-// 收窄区间与跨段收窄依赖 get_matching_blocks / get_opcodes 的结果保持稳定
+// 最长匹配块序列比对（不忽略任何元素、不自动降噪）：
+// 收窄区间与跨段收窄依赖 getMatchingBlocks / getOpcodes 的结果保持稳定
 // 输入为码点数组，序列下标即码点位置
 
 export interface MatchBlock {
@@ -117,7 +117,7 @@ export class SequenceMatcher {
     return blocks;
   }
 
-  // 与 difflib.SequenceMatcher.ratio() 一致：2 * 匹配字数 / 两串总长
+  // 相似度：2 * 匹配字数 / 两串总长
   ratio(): number {
     let matches = 0;
     for (const block of this.getMatchingBlocks()) matches += block.size;

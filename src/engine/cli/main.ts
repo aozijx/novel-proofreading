@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Node 引擎统一入口：构建、校验与面向人的校对操作
+// 引擎统一入口：构建、校验与面向人的校对操作
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import * as build from "./build.ts";

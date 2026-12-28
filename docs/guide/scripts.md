@@ -32,8 +32,8 @@
 **用法（按书抓，读 `book.json`）：**
 
 ```bash
-node scripts/fetch_qidian.mjs 穷鬼的上下两千年
-node scripts/fetch_qidian.mjs qiong-gui --limit 3        # 也可用 slug 或书名
+node scripts/fetch_qidian.mjs <书名>
+node scripts/fetch_qidian.mjs <slug> --limit 3        # 也可用 slug 或书名
 node scripts/fetch_qidian.mjs --all-books                # 所有配了 qidian 的书
 ```
 
@@ -53,7 +53,7 @@ node scripts/fetch_qidian.mjs 1010696881 /tmp/qd --limit 3
 | `--delay 秒` | 取 `book.json` 的 `delay`（1.2） | 每章间隔秒数 |
 | `--skip-existing` | 关 | 已存在的章文件跳过不重抓（断点续跑） |
 
-**落盘格式**（与 2026-12-19 那批逐字节一致）：
+**落盘格式**：
 
 ```
 <序号:03d>_<章名>.txt   首行章名，空一行，之后每段一行、段首两个全角空格
@@ -93,14 +93,14 @@ node scripts/gbk_to_utf8.mjs 原文件.txt --force          # 输出已存在时
 ## `merge_source.mjs` — 逐章 txt 合并全文
 
 ```bash
-node scripts/merge_source.mjs 穷鬼的上下两千年/reference/qidian
-node scripts/merge_source.mjs 穷鬼的上下两千年/reference/qidian -o /tmp/qd.txt
-node scripts/merge_source.mjs 某书/reference/qidian --all        # 含非免费章
+node scripts/merge_source.mjs <书名>/reference/qidian
+node scripts/merge_source.mjs <书名>/reference/qidian -o /tmp/qd.txt
+node scripts/merge_source.mjs <书名>/reference/qidian --all        # 含非免费章
 ```
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `src` | 必填 | 参照本目录（如 `穷鬼的上下两千年/reference/qidian`） |
+| `src` | 必填 | 参照本目录（如 `<书名>/reference/qidian`） |
 | `-o, --out` | `<来源目录>/merged.txt` | 输出路径 |
 | `--all` | 关 | 目录带「免费」列时也合非免费章 |
 
@@ -117,7 +117,7 @@ node scripts/merge_source.mjs 某书/reference/qidian --all        # 含非免�
 ## `export_crlf.mjs` — 导出 CRLF 副本
 
 ```bash
-node scripts/export_crlf.mjs 穷鬼的上下两千年/《穷鬼的上下两千年》非玩家角色.txt
+node scripts/export_crlf.mjs <书名>/《书名》作者.txt
 # 生成 …非玩家角色_CRLF.txt
 node scripts/export_crlf.mjs <源文件> -o <输出文件>
 ```

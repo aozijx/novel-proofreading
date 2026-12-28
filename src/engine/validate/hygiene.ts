@@ -82,7 +82,7 @@ function decodeError(body: Buffer): string | null {
   const position = findInvalidUtf8(body);
   if (position === null) return null;
   const byte = body[position] as number;
-  return `'utf-8' codec can't decode byte 0x${byte.toString(16).padStart(2, "0")} in position ${position}: invalid start byte`;
+  return `第 ${position} 字节 0x${byte.toString(16).padStart(2, "0")} 不是合法 UTF-8`;
 }
 
 function show<T>(title: string, rows: T[], format: (row: T) => string): number {

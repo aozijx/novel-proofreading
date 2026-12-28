@@ -194,7 +194,7 @@ ID 由统一函数计算，`npm run engine -- event id|add|regen`（即 `node sr
 
 | 对象 | 形态 | 谁生成 | 稳定性要求 |
 |---|---|---|---|
-| `chapter_id` | `ch_` + 8 hex | **数据里给定**（迁移时按章标题归一化后取 sha1 前 8 位），构建只校验形态，不重算 | 修改后等同于更换章节：事件、深链、`content_hash` 全部失效 |
+| `chapter_id` | `ch_` + 8 hex | **数据里给定**（按章标题归一化后取 sha1 前 8 位），构建只校验形态，不重算 | 修改后等同于更换章节：事件、深链、`content_hash` 全部失效 |
 | `event_id` | `ev_` + 8 hex | **数据里给定**，按事件内容取哈希（见「ID 铸造规则」）；新增事件用 `event add` 或 `regen` 铸 | 决策依赖其对齐，修改后构建报「事件没有决策」+「决策找不到事件」 |
 | `decision_id` | `dec_` + 8 hex | 与 `event_id` 用同一段哈希（约定，非校验） | 仅作表内主键，前端不读取 |
 | `paragraph_id` | `<chapter_id>-pNNN` | **构建生成**：按正文段落顺序 `p001` 起编号 | 不写进表也能用，写了必须与章匹配，否则事件降级 `unresolved` |

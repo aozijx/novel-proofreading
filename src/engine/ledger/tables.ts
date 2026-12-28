@@ -1,4 +1,4 @@
-// 校验三表（chapters / events / review_decisions）自身的一致性；与 engine/check/tables.py 对齐
+// 校验三表（chapters / events / review_decisions）自身的一致性
 // 只管 CSV，不看构建产物：表能过这里，构建才有意义
 import { basename, join } from "node:path";
 import { readJsonFile } from "../io/json.ts";

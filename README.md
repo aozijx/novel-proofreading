@@ -10,7 +10,7 @@
 ├── scripts/              # 外部脚本与引擎测试
 ├── web/                  # 前端源码
 ├── shared/               # 前后端共享契约
-├── src/                  # TS 引擎
+├── src/                  # 引擎
 ├── baseline/             # 产物回归基线
 └── <书名>/
     ├── 《书名》作者.txt    # 正文
@@ -33,7 +33,7 @@ npm run build        # 类型检查 → 前端 → 数据
 npm run check        # 类型检查 + 测试 + 三表 + 正文编码 + 产物校验
 npm run dev          # 开发服务器（先跑一次 npm run build:data）
 npm run preview      # 预览完整产物
-npm run engine -- locate 夜明珠 ev_b1e83b1d   # 交互命令统一入口
+npm run engine -- locate <书名> <事件ID>     # 交互命令统一入口
 node src/engine/cli/baseline.ts capture|verify  # 产物回归基线
 ```
 

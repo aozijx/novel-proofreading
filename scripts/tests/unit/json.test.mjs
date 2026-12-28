@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { canonicalHash, canonicalJson, chapterHash, readJson, stringifyJson, writeJson } from "../../../src/engine/io/json.ts";
 import { withTempDir } from "../helpers.mjs";
 
-test("JSON：紧凑写盘、规范化排序与哈希与 Python 一致", () => {
+test("JSON：紧凑写盘、规范化排序与哈希固定样本", () => {
   assert.equal(stringifyJson({ a: 1, b: "中文" }), '{"a":1,"b":"中文"}');
   assert.equal(
     canonicalJson({ b: 1, a: { d: "中文", c: [3, 2, 1] } }),
     '{"a":{"c":[3,2,1],"d":"中文"},"b":1}',
   );
-  // 以下两个哈希由 Python engine.lib.io.canonical_hash / chapter_hash 算出
+  // canonical_hash / chapter_hash 的固定期望值
   assert.equal(canonicalHash({ b: 1, a: { d: "中文", c: [3, 2, 1] } }), "7d46f11fa2aa2d056ced4e32b19ec1677acc2fbb6183c644cb19c7c55405956b");
   assert.equal(
     chapterHash({ paragraphs: [{ text: "第一段" }, { text: "第二段" }] }),

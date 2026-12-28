@@ -8,7 +8,7 @@
 
 ```bash
 node src/engine/cli/main.ts check pre
-node src/engine/cli/main.ts build 夜明珠  # 只重建本书数据；全量用 npm run build:data
+node src/engine/cli/main.ts build <书名>  # 只重建本书数据；全量用 npm run build:data
 npm run check
 ```
 
@@ -19,9 +19,9 @@ npm run check
 `subcategory` 参与 `event_id` 的哈希计算，修改后必须整表重铸：
 
 ```bash
-npm run engine -- event regen 夜明珠           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
-npm run engine -- event regen 夜明珠 --apply   # N 与 M 相等且无碰撞时落盘
-node src/engine/cli/main.ts build 夜明珠
+npm run engine -- event regen <书名>           # 干跑：输出「ID 变化 N 条 / 去重后 M 个」
+npm run engine -- event regen <书名> --apply   # N 与 M 相等且无碰撞时落盘
+node src/engine/cli/main.ts build <书名>
 npm run check
 ```
 
@@ -48,7 +48,7 @@ npm run check
    import { readTextStripBom } from './src/engine/io/fs.ts';
    import { parseMainText } from './src/engine/text/parse.ts';
 
-   const bookDir = '夜明珠';
+   const bookDir = '<书名>';
    const book = readJson(`${bookDir}/book.json`);
    const text = readTextStripBom(`${bookDir}/${book.sources.main_text}`);
    const path = `${bookDir}/${book.sources.chapters_csv}`;
@@ -63,14 +63,14 @@ npm run check
    ```
 
 3. **添加事件与决策**。新事件的 `start_offset`、`end_offset`、`anchor_text` 按**修改后**正文计算，`anchor_text` 须与正文 `text[start:end]` 逐字相同；`occurrence` 为该片段在段落中第几次出现（从 1 起）。以下两种方式任选其一：
-   - `npm run engine -- event add 夜明珠 --json '{...}' --apply`（自动铸造 ID 并追加决策行）；
-   - 直接向两张表各追加一行，再执行 `event regen 夜明珠 --apply` 铸造 ID；干跑时须确认已有事件的 ID 没有漂移。
-4. **核对表记录**：若该条来自 `review/夜明珠_错字核对.csv` 等核对表，入账后从核对表中删除对应行（核对表不纳入版本控制）。
+   - `npm run engine -- event add <书名> --json '{...}' --apply`（自动铸造 ID 并追加决策行）；
+   - 直接向两张表各追加一行，再执行 `event regen <书名> --apply` 铸造 ID；干跑时须确认已有事件的 ID 没有漂移。
+4. **核对表记录**：若该条来自 `review/<书名>_错字核对.csv` 等核对表，入账后从核对表中删除对应行（核对表不纳入版本控制）。
 5. 重建与校验：
 
    ```bash
    node src/engine/cli/main.ts check pre
-   node src/engine/cli/main.ts build 夜明珠
+   node src/engine/cli/main.ts build <书名>
    npm run check
    ```
 
@@ -89,7 +89,7 @@ npm run check
 ## 5. 提交
 
 - 一次提交只包含相关文件：正文、`chapters.csv`、`events.csv`、`review_decisions.csv`；核对表等未跟踪文件不得 `git add`。
-- 提交信息写明书名、轮次与处数（如「夜明珠：错字核对表确认修改条目入账（4 处），正文同步」）。
+- 提交信息写明书名、轮次与处数（如「<书名>：错字核对表确认修改条目入账（4 处），正文同步」）。
 - 提交前 `npm run check` 须全部通过；`check hygiene` 已包含在其中。
 
 完整规则见 [conventions.md](conventions.md) 的「提交与检查」。

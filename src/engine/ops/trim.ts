@@ -3,8 +3,8 @@
 // 真按它改写就会把「有种的」变成「有懂得」。所以这里只做一件事——
 // 找出区间落在词中间、读起来断成半截的条目，连同整句一起打出来；
 // 改哪几个字由人（或复核时的模型）看句子定，写完用 `--apply` 落盘。
-// 分词用 jieba（与既有实现同一套词典口径），按需加载避免拖慢其他命令。
-// 只取 HMM 关闭时的词典切分：HMM 发现的未登录词在原实现里因词频为 0 也会被跳过。
+// 分词用 jieba 词典，按需加载避免拖慢其他命令。
+// 切分时开启 HMM 识别新词，但只把词典里有的词当词：词频为 0 的未登录词跳过。
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { loadBook, loadChapters } from "../build/inputs.ts";
@@ -52,7 +52,7 @@ export interface TokenSpan {
 export function tokens(text: string): TokenSpan[] {
   const engine = jieba();
   const words = engine.cut(text, true);
-  // cutAll 只列词典里能拼出的词，用来还原原实现「词频为 0 的未登录词跳过」的判断
+  // cutAll 只列词典里能拼出的词，据此跳过词频为 0 的未登录词
   const dictionary = new Set(engine.cutAll(text));
   const spans: TokenSpan[] = [];
   let cursor = 0;

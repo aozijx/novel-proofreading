@@ -1,4 +1,4 @@
-# src/engine/：TS 引擎与共享数据
+# src/engine/：引擎与共享数据
 
 引擎代码与共享数据都在本目录，由 `node src/engine/cli/main.ts` 提供构建、校验、基线与交互命令；前端 `web/` 与引擎共用仓库根 `shared/contracts/`。
 

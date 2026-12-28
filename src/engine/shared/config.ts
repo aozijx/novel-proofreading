@@ -36,7 +36,7 @@ export const DEFAULTS = {
     limit: 8,
   },
   hygiene: {
-    skip_dirs: [".git", "__pycache__", ".tmp-tool-results", "node_modules", "dist", "dist-ts", ".workbuddy-ai"],
+    skip_dirs: [".git", ".tmp-tool-results", "node_modules", "dist", ".workbuddy-ai"],
   },
   reference: {
     source_hints: {},
@@ -214,9 +214,4 @@ export function getConfigFrom(config: unknown, dotted: string, fallback: unknown
     value = value[part];
   }
   return value;
-}
-
-// 按 `scan.min_ratio` 这种点号路径取值
-export function getConfig(dotted: string, fallback: unknown = null): unknown {
-  return getConfigFrom(CONFIG, dotted, fallback);
 }

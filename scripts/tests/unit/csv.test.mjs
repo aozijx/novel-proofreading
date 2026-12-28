@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { parseCsv, readCsvFields, recordsToTable, writeCsv } from "../../../src/engine/io/csv.ts";
 import { readFixtureJson, withTempDir } from "../helpers.mjs";
 
-test("CSV：解析边界与 Python csv 模块一致", () => {
+test("CSV：解析边界与写回格式", () => {
   const parseRows = (text) => recordsToTable(parseCsv(text));
 
   const blank = parseRows("a,b\n\nc,d\n");

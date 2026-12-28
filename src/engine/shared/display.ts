@@ -1,5 +1,5 @@
 // 终端与报错文案的展示格式：只用于错误信息、日志与对照表，不参与数据计算。
-// 字符串沿用历史单引号 repr 写法，避免已有报错与表格文案发生无意义变化。
+// 字符串用单引号转义展示（含单引号时改用双引号），非打印字符转义输出。
 
 function quoteString(text: string): string {
   const hasSingle = text.includes("'");
@@ -26,7 +26,7 @@ function quoteString(text: string): string {
   return out + quote;
 }
 
-// 标量、列表、字典的展示文本：字符串带引号，None/True/False 沿用历史写法
+// 标量、列表、字典的展示文本：字符串带引号，空值写作 None，布尔写作 True/False
 export function quoteText(value: unknown): string {
   if (value === null || value === undefined) return "None";
   if (typeof value === "string") return quoteString(value);

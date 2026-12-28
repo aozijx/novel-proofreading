@@ -13,7 +13,7 @@ npm run check   # typecheck → test → check all
 
 ## 契约测试 `scripts/test-contracts.mjs`
 
-使用 Node 内置 `node:test`，通过 Vite SSR 直接加载 `web/` 的 TypeScript 模块，对照真实产物、JSON Schema、TS 类型与运行时解析：
+使用 Node 内置 `node:test`，通过 Vite SSR 直接加载 `web/` 的 TypeScript 模块，对照真实产物、JSON Schema、共享契约与运行时解析：
 
 - 对照真实产物与事件 Schema 的必需字段、定位形态覆盖、分类分组；
 - 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、审阅正文按需请求与失败/取消区分、阅读分片合并与 LRU 缓存淘汰；
@@ -29,7 +29,7 @@ npm run check   # typecheck → test → check all
 
 | 用例 | 覆盖 |
 |---|---|
-| `json.test.mjs` / `hash.test.mjs` | 紧凑 JSON、规范化 JSON 哈希、sha256 与既有口径逐字节对照 |
+| `json.test.mjs` / `hash.test.mjs` | 紧凑 JSON、规范化 JSON 哈希、sha256 固定样本 |
 | `csv.test.mjs` | CSV 解析与写回、BOM/引号/逗号/换行/空值固定样本（`fixtures/csv-writeback.json`） |
 | `config.test.mjs` | 配置默认值、深合并、字段校验与配置正则（含内联标志报错） |
 | `meta.test.mjs` | 构建指纹范围：含 `shared/contracts/catalog.ts`，排除 `web/types/catalog.ts` 与 CLI/ops/校验工具 |
@@ -39,7 +39,7 @@ npm run check   # typecheck → test → check all
 | `unicode.test.mjs` | Unicode 码点长度/切片/比较、分行与空白裁剪、标点集合 |
 | `rows.test.mjs` | 三表行模型、字段读取与问题定位 |
 | `schemas.test.mjs` | Schema、词表与共享契约枚举对齐；契约目录与转发路径检查 |
-| `locating.test.mjs` | 定位固定样本 `fixtures/locating.json` |
+| `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |
 | `ops.test.mjs` | 交互命令（`locate` / `review` / `scan` / `trim` / `event`） |
 
 ### `integration/`：真实数据与构建
@@ -49,8 +49,8 @@ npm run check   # typecheck → test → check all
 | 用例 | 覆盖 |
 |---|---|
 | `ledger.test.mjs` | 真实台账 CSV 逐字节写回与三表行模型 |
-| `artifacts.test.mjs` | 真实产物 JSON 重序列化、产物快照与差异定位 |
-| `build.test.mjs` | 单书构建产物可重复且自洽、校验层在真实仓库通过 |
+| `artifacts.test.mjs` | 真实产物 JSON 重序列化与产物校验 |
+| `build.test.mjs` | 单书构建产物可重复且自洽 |
 
 ### 固定样本 `scripts/tests/fixtures/`
 
@@ -66,4 +66,4 @@ npm run check   # typecheck → test → check all
 
 ## 基线
 
-`baseline/artifacts.json` 记录当前 TS 引擎产物的结构化快照，用于保证重构与改动前后一致；命令、比较范围与更新时机见 [engine.md](engine.md) 的「回归基线」。日常测试不依赖基线，只有手动 `node src/engine/cli/baseline.ts verify` 才对照快照。
+`baseline/artifacts.json` 记录当前引擎产物的结构化快照，用于保证重构与改动前后一致；命令、比较范围与更新时机见 [engine.md](engine.md) 的「回归基线」。日常测试不依赖基线，只有手动 `node src/engine/cli/baseline.ts verify` 才对照快照。

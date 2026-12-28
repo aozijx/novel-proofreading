@@ -1,4 +1,4 @@
-// 两页共享页头：保留既有 DOM ID，业务控制器无需区分模板来源
+// 两页共享页头：统一 DOM ID，业务控制器无需区分模板来源
 import { templatesFromHTML } from "../../shared/templates.js";
 import { child } from "../../shared/dom.js";
 import appHeaderHtml from "./index.html?raw";

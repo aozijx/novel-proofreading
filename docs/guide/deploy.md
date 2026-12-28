@@ -11,7 +11,7 @@ npm install
 ## 职责与构建顺序
 
 - **Vite 管前端**：把 `web/` 两个页面入口构建到 `dist/`，资源用相对路径。
-- **TS 引擎管数据**：三张表 + 正文 + `book.json` → `<out>/data/`（默认 `dist/data/`），只写数据、不清空输出根。
+- **引擎管数据**：三张表 + 正文 + `book.json` → `<out>/data/`（默认 `dist/data/`），只写数据、不清空输出根。
 - **npm 只管执行顺序**：`npm run build` 依次执行 `typecheck`、`build:web`、`build:data`。
 
 命令总表见 [cli.md](cli.md)。

@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SCHEMA_VERSION } from "../shared/constants/index.ts";
-import { writeNeedsReview as writeNeedsReviewCsv } from "../io/csv.ts";
+import { writeNeedsReviewCsv } from "../io/csv.ts";
 import { stringifyJson, writeJson } from "../io/json.ts";
 import { lineGaps } from "../text/parse.ts";
 import { compareCodePoints } from "../text/unicode.ts";

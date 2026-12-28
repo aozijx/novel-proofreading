@@ -1,6 +1,6 @@
 # 产物契约（`dist/data/`）
 
-数据由 TS 引擎生成在 `dist/data/`，**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 只换数据输出根。
+数据由引擎生成在 `dist/data/`，**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 只换数据输出根。
 
 ```
 dist/data/
@@ -26,7 +26,7 @@ dist/data/
 | `location.parts[].span` | 跨段改动中每一段各自的半开区间 `[start, end)` |
 | `location.deletion.at` | 纯删字的删除点，`0` 起；等于段落码点长度时表示删在段尾 |
 
-这不是 UTF-8 字节偏移，也不是 JavaScript 的 UTF-16 码元偏移。Python 的 `str` 索引按 Unicode 码点，而 JS 的 `length` / `slice` 按 UTF-16 码元：遇到增补平面字符（如生僻字 `𠀀` 或表情 `😀`）时，一个码点在 JS 里占两个码元，直接拿偏移去 `slice` 会让高亮错位、定位漂移。前端按码点渲染与切片（`web/reader/content.ts` 用 `Array.from(text)` 拆成码点数组后再按 `span` 切片），引擎侧统一使用 `src/engine/text/unicode.ts` 的 `codePointLength` / `codePointSlice` / `codePointArray`。
+这不是 UTF-8 字节偏移，也不是 JavaScript 的 UTF-16 码元偏移。JS 的 `length` / `slice` 按 UTF-16 码元计数：遇到增补平面字符（如生僻字 `𠀀` 或表情 `😀`）时，一个码点在 JS 里占两个码元，直接拿偏移去 `slice` 会让高亮错位、定位漂移。前端按码点渲染与切片（`web/reader/content.ts` 用 `Array.from(text)` 拆成码点数组后再按 `span` 切片），引擎侧统一使用 `src/engine/text/unicode.ts` 的 `codePointLength` / `codePointSlice` / `codePointArray`。
 
 偏移单位属于**产物协议语义**，由 `index.json` 的 `schema_version` 统一管理，不再在每个事件里写 `location.offset_unit`（该字段已退役）。若未来改变偏移单位（例如改用 UTF-16 或字节）或任何字段含义，必须递增 `schema_version`、同步 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` / `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与前端版本校验，旧产物需用当前引擎重建，不能新旧混用。
 
@@ -183,7 +183,7 @@ dist/data/
 | `span` | 半开区间 `[start, end)`，单位 Unicode 码点（不是字节或 UTF-16 码元）；无区间为 `null` |
 | `status` | `located` 区间成立 / `unresolved` 区间取字不符 / `chapter_only` 挂章但无区间 / `revised` 作者改稿后旧句不在正文 / `unassigned` 无章节 / `not_applicable` |
 | `occurrence` | 该片段在段落里第几次出现，1 起；**仅非空时输出**（无区间或首次出现不写该键，读方按 `1` 处理） |
-| `parts` | 跨段改动才有：`[{pid, span}]`，按正文顺序每段一条、段落编号递增，`change` 文本按 `⏎` 切出的第 i 段对应 `parts[i]`；每段 `span` 同为 `[start, end)`、单位 Unicode 码点。`pid`/`span` 仍为 `parts[0]`，旧代码无需修改 |
+| `parts` | 跨段改动才有：`[{pid, span}]`，按正文顺序每段一条、段落编号递增，`change` 文本按 `⏎` 切出的第 i 段对应 `parts[i]`；每段 `span` 同为 `[start, end)`、单位 Unicode 码点。单段事件的 `pid`/`span` 即 `parts[0]` |
 | `deletion` | 纯删字才有：`{at, text}`；`at` 是删除点（单位 Unicode 码点，0 起，可等于段落码点长度表示删在段尾），`text` 为被删原文；无删除点时不写该键（读方按 `null` 处理） |
 | `anchor` | 定位片段原文；跨段事件是各段之间用 `\n` 连起来的整段 |
 
@@ -241,14 +241,14 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `location.relocated` | `false` | 仅自动挪回原位时写出 |
 | `location.occurrence` | `null` | 无区间或未记录时为 `null` |
 
-**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受落在支持窗口 `[MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION, MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION]` 内的产物（当前最低与最高均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象；旧产物需用当前引擎重建。其中 `location.offset_unit` 退役是因为偏移单位已提升为协议级固定约定——`span`、`parts[].span`、`deletion.at` 一律为 Unicode 码点偏移，由 `schema_version` 管理，语义见「偏移单位（Unicode 码点）」，不再逐事件重复声明。
+**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受落在支持窗口 `[MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION, MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION]` 内的产物（当前最低与最高均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象。偏移单位已提升为协议级固定约定——`span`、`parts[].span`、`deletion.at` 一律为 Unicode 码点偏移，由 `schema_version` 管理，语义见「偏移单位（Unicode 码点）」，不逐事件重复声明。
 
 ## manifest.json
 
 | 字段 | 说明 |
 |---|---|
 | `schema_version` | 产物协议版本（与 `index.json` 相同，管理字段契约与偏移单位等协议语义） |
-| `build_version` | 构建工具的指纹（数据构建入口 `build/assemble.ts` 可达的 TS 模块（含仓库根 `shared/contracts/`）与 `src/engine/**/*.json`，按相对路径排序后的内容哈希，8 位），只随参与数据构建的代码与配置变化，CLI 与交互命令等改动不影响该值 |
+| `build_version` | 构建工具的指纹（数据构建入口 `build/assemble.ts` 可达的模块（含仓库根 `shared/contracts/`）与 `src/engine/**/*.json`，按相对路径排序后的内容哈希，8 位），只随参与数据构建的代码与配置变化，CLI 与交互命令等改动不影响该值 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |

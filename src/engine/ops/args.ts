@@ -1,4 +1,4 @@
-// 交互命令的参数解析：按 argparse 习惯支持 --opt value、--opt=value、短选项与位置参数
+// 交互命令的参数解析：支持 --opt value、--opt=value、短选项与位置参数
 export interface OptionSpec {
   name: string;
   flags: readonly string[];
@@ -12,7 +12,7 @@ export interface ParsedArgs {
   help: boolean;
 }
 
-// 用法错误（缺参数、未知选项、类型不对）退出码为 2，与 argparse 一致
+// 用法错误（缺参数、未知选项、类型不对）退出码为 2
 export class UsageError extends Error {
   readonly code = 2;
 }

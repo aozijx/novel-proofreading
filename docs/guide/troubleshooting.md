@@ -11,7 +11,7 @@
 | `某事件没有对应决策` | 新增事件时未创建决策 | 补充 `pending` 决策 |
 | `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `npm run engine -- locate <书名> <事件ID>` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
 | `未配置的参照来源` | `reference_source` 未登记 | 在 `book.json` 的 `reference_sources` 中添加 |
-| `构建工具已变，需要重建` | `src/engine/` 或共享契约 `shared/contracts/` 的构建相关源码、schema 或类别映射已修改，产物仍是旧版 | 重新执行 `build` |
+| `构建工具已变，需要重建` | `src/engine/` 或共享契约 `shared/contracts/` 的构建相关源码、schema 或类别映射已修改，产物与当前构建工具不一致 | 重新执行 `build` |
 | `[告警] index.json ... 超过告警线` | 索引随章节数或事件字段增长 | 查看 `check products` 的 `[统计]`（原始/gzip 大小、章均字节），按需精简字段或评估加载性能；告警不阻止构建 |
 | `cover.webp ... 超出 24 KB 预算` | 封面未缩放或转码未生效 | 检查 Sharp 是否安装成功（`npm install`）；正常构建应生成 168px 高的 WebP |
 | 构建中途失败，目标书籍旧数据仍在 | 数据先写入临时目录并校验，通过后才同步 | 按报错修复后重新执行构建 |
@@ -39,7 +39,7 @@
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `review` 报「起点原文不在仓库里。先跑…」 | 起点逐章 txt 未抓取（被 `.gitignore` 忽略） | 先执行 `node scripts/fetch_qidian.mjs <书名>`，或将 `-o` 指向已有对照表 |
-| `review` 中大量「来源无对照」 | 来源未覆盖这些章节（起点仅收免费章；夜明珠无起点来源） | 此类条目供人工判断，不属于错误；结论写入 `review_decisions.note` |
+| `review` 中大量「来源无对照」 | 来源未覆盖这些章节（起点仅收免费章，部分书没有起点来源） | 此类条目供人工判断，不属于错误；结论写入 `review_decisions.note` |
 | `locate` 报「章节表里没有 ch_…」/「段落不在标注章」 | 事件标注的章节或段落与当前正文不一致 | 用 `locate` 核对章号，修改事件表的 `chapter_id` / `paragraph_id` |
 
 ## 仓库卫生

@@ -1,5 +1,5 @@
 // 阅读设置共享配置：默认值、范围、字体与配色预设只在此处定义，并在载入时做结构检查。
-// reader-bootstrap.js 由 Vite 插件注入同一份 JSON，TS 模块直接导入，避免两处各维护一套。
+// reader-bootstrap.js 由 Vite 插件注入同一份 JSON，前端模块直接导入，避免两处各维护一套。
 import rawConfig from "./reader-config.json";
 import type {
   FontFamilyKey,

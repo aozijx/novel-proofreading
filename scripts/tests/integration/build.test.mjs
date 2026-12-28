@@ -6,7 +6,7 @@ import { main as buildMain } from "../../../src/engine/cli/build.ts";
 import { buildFingerprint } from "../../../src/engine/build/meta.ts";
 import { withTempDirAsync } from "../helpers.mjs";
 
-test("TS 引擎：单书构建产物可重复且自洽（无封面，不依赖外部工具）", async () => {
+test("构建：单书构建产物可重复且自洽（无封面，不依赖外部工具）", async () => {
   await withTempDirAsync(async (dir) => {
     assert.equal(await buildMain(["夜明珠", "--out", dir]), 0);
     const first = captureSnapshot(dir);

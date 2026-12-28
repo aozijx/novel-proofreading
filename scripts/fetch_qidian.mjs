@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 抓起点手机版免费章，按目录序号逐章落盘。
-// 书的信息只写在 book.json 的 qidian 块里，不散落在命令行；落盘格式与既有批次逐字节一致。
+// 书的信息只写在 book.json 的 qidian 块里，不散落在命令行。
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";

@@ -13,7 +13,7 @@ import { DATA_ROOT, HAS_DIST, ROOT } from "../helpers.mjs";
 
 const NEED_DIST = { skip: !HAS_DIST && "缺少 dist/data：请先执行 npm run build 或 npm run build:data" };
 
-test("JSON：真实产物可被 TS 序列化器逐字节重写", NEED_DIST, () => {
+test("JSON：真实产物可被序列化器逐字节重写", NEED_DIST, () => {
   let checked = 0;
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

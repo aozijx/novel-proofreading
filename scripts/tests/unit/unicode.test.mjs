@@ -1,10 +1,10 @@
-// Unicode 码点与标点：按码点计数/切片、Python splitlines 边界
+// Unicode 码点与标点：按码点计数/切片、分行边界
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compareCodePoints, codePointLength, codePointSlice, splitLines } from "../../../src/engine/text/unicode.ts";
 import { isOpener, trimPunct, trimSpace } from "../../../src/engine/text/textunits.ts";
 
-test("Unicode 与标点：按码点计数/切片、Python splitlines 边界", () => {
+test("Unicode 与标点：按码点计数/切片、分行边界", () => {
   assert.equal(codePointLength("中文"), 2);
   assert.equal(codePointLength("𠀀a"), 2);
   assert.equal("𠀀a".length, 3);

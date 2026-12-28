@@ -25,7 +25,7 @@ export function findCover(book: BookConfig, bookDir: string): string | null {
   return null;
 }
 
-// round 对 .5 取偶（与历史宽度换算一致）
+// round 对 .5 取偶
 function roundHalfEven(value: number): number {
   const floor = Math.floor(value);
   const diff = value - floor;

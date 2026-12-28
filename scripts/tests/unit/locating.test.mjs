@@ -1,4 +1,4 @@
-// 定位：SequenceMatcher 对照与固定样本（单段、跨段、删除点、改稿、冲突）
+// 定位：序列比对与固定样本（单段、跨段、删除点、改稿、冲突）
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canonicalHash } from "../../../src/engine/io/json.ts";
@@ -35,7 +35,7 @@ function kindOf(location) {
   return "single";
 }
 
-test("定位：SequenceMatcher 与 Python difflib（autojunk=False）结果一致", () => {
+test("SequenceMatcher：最长匹配块与操作码固定样本", () => {
   const cases = [
     {
       a: "这句话有点长", b: "这句话短",
