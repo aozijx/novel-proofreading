@@ -1,6 +1,6 @@
 # 校对与入账流程
 
-按修改对象分为以下固定流程。通用校对体例与判断见 [editorial.md](editorial.md)，命名、编码与提交规则见 [conventions.md](conventions.md)。每条流程均以 `npm run check`（类型检查 + 测试 + 台账与产物业务检查）全部通过收尾，随后按需提交。
+按修改对象分为以下固定流程。通用校对体例与判断见 [editorial.md](editorial.md)，命名、编码与提交规则见 [conventions.md](conventions.md)。每条流程均以 `npm run check` 通过收尾，随后按需提交。
 
 ## 1. 仅修改表内文字或决策
 
@@ -38,7 +38,7 @@ npm run check
 
 **顺序：**
 
-1. **修改正文 txt**（`《书名》作者.txt`）。只修改目标位置，保持 LF、UTF-8 无 BOM。
+1. **修改正文 txt**（`《书名》作者.txt`）。只修改目标位置。
 2. **重算受影响章节的 `content_hash`** 并写回 `ledger/chapters.csv`。正文修改后若表未更新，构建会报 `content_hash 与正文不一致`：
 
    ```bash
@@ -92,14 +92,14 @@ npm run check
 - 提交信息写明书名、轮次与处数（如「夜明珠：错字核对表确认修改条目入账（4 处），正文同步」）。
 - 提交前 `npm run check` 须全部通过；`check hygiene` 已包含在其中。
 
-完整规则（中文提交信息、生成物忽略、基线更新时机）见 [conventions.md](conventions.md) 的「提交与检查」。
+完整规则见 [conventions.md](conventions.md) 的「提交与检查」。
 
 ## 6. 发布
 
 ```bash
-npm run build      # tsc 类型检查 → Vite 构建前端 → TS 引擎生成数据到 dist/data/
+npm run build      # 类型检查 → 前端 → 数据
 npm run check      # 类型检查 + 测试 + 三表 + 正文编码 + 产物校验
-npm run preview    # 本地预览完整产物
+npm run preview    # 本地预览
 ```
 
-推送到 `master` 后，GitHub Actions（`.github/workflows/pages.yml`）会执行 `npm run build`、`npm run check` 并部署 Pages。部署侧的缓存、gzip / Brotli 配置与工作流说明见 [deploy.md](deploy.md)。
+推送到 `master` 后，GitHub Actions 会执行 `npm run build`、`npm run check` 并部署 Pages。部署配置见 [deploy.md](deploy.md)。

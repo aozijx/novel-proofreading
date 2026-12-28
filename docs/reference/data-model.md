@@ -10,9 +10,9 @@ ledger/events.csv                    # 校对事件（核心表）
 review/review_decisions.csv          # 人工决策
 ```
 
-`dist/` 是构建产物（Vite 构建的前端 + 引擎生成的数据，`web/` 仅为前端源码），不入库，不手工修改。**CSV 是唯一权威**，任何修改均通过改表完成，随后重跑构建。
+`dist/` 是构建产物，不入库，不手工修改。**CSV 是唯一权威**，任何修改均通过改表完成，随后重跑构建。
 
-以上五份之外的输入均不参与构建。`ledger/` 存放校对台账（章节索引与逐条事件记录），不是「原始数据」，因此不命名为 `source`。`reference/` 是外部引入的参照本（其他平台或版本的书，一版本一子目录，只读、可删除后重建），目录名与 `reference_sources` 的键、事件的 `reference_source_id` 一致；它与 `ledger/` 性质不同，不得混用。
+以上五份之外的输入均不参与构建。`ledger/` 是校对台账，`reference/` 是外部引入的参照本（只读、可删除后重建），目录名与 `reference_sources` 的键一致；两者不得混用。
 
 写表时的引号、词表、描述口径见 [csv-conventions.md](csv-conventions.md)；本文件只讲结构。
 

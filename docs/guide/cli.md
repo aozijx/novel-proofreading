@@ -2,8 +2,6 @@
 
 构建、校验与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点、转码、合并与 CRLF 导出，均为 Node 脚本）另见 [scripts.md](scripts.md)。
 
-整站流程由根目录 npm scripts 编排：`npm run build`（类型检查 + Vite 前端 + 数据构建）、`npm run typecheck`（只做类型检查）、`npm test`（契约与引擎测试）、`npm run check`（依次执行类型检查、测试与 `check all`）、`npm run build:data`（只生成数据）、`npm run preview`（预览完整产物）、`npm run dev`（开发服务器）。引擎各子命令统一经 `npm run engine -- <命令>` 调用。
-
 ```bash
 node src/engine/cli/main.ts <命令> [...参数]        # 全部命令：build / check / locate / review / scan / trim / event
 node src/engine/cli/main.ts <命令> --help           # 单个命令的帮助
@@ -41,11 +39,11 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `npm run typecheck` | `tsc --noEmit` | 前端与引擎 TypeScript 类型检查 |
 | `npm test` | `test-contracts.mjs` + `test-engine.mjs`（用例在 `scripts/tests/{unit,integration}/`） | 契约测试、引擎回归与真实数据测试（不含基线快照对照） |
 | `npm run check` | `typecheck` → `test` → `check all` | 提交前统一检查 |
-| `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建（前端 + 数据） |
-| `npm run build:web` | `vite build` | 只构建前端到 `dist/`（会先清空 `dist/`） |
-| `npm run build:data` | `node src/engine/cli/main.ts build` | 只构建数据到 `dist/data/` |
-| `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口：`check all`、`locate`、`review`、`scan`、`trim`、`event` 等 |
-| `npm run dev` / `preview` | `vite` / `vite preview` | 开发服务器与产物预览 |
+| `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建 |
+| `npm run build:web` | `vite build` | 只构建前端 |
+| `npm run build:data` | `node src/engine/cli/main.ts build` | 只构建数据 |
+| `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口 |
+| `npm run dev` / `preview` | `vite` / `vite preview` | 开发与预览 |
 
 产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`（用法见 [../internals/engine.md](../internals/engine.md) 的「回归基线」）。
 
@@ -53,7 +51,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 
 | 命令 | 干什么 | 读 | 写 |
 |---|---|---|---|
-| `build [书]` | 构建书籍数据（前端由 Vite 另建） | 正文 + 三表 + `book.json` | 默认 `dist/data/`（只写数据，不清前端） |
+| `build [书]` | 构建书籍数据 | 正文 + 三表 + `book.json` | 默认 `dist/data/` |
 | `check pre` | 构建前检查＝三表 + 正文编码 | `ledger/`、`review/`、正文 `.txt` | 无 |
 | `check post` | 构建后检查＝产物校验 | `dist/data/`、`book.json` | 无 |
 | `check all` | 构建前 + 构建后检查（`pre` → `post`） | 上述全部 | 无 |
@@ -78,10 +76,10 @@ node src/engine/cli/main.ts build --out public          # 数据输出到 public
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `book` | 空＝全部 | 书目目录名（`夜明珠`）或 slug（`ye-ming-zhu`） |
-| `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录（相对仓库根）。只写 `<out>/data/`，不清空前端产物 |
+| `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录，只写 `<out>/data/` |
 | `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台不展示这些章节，穷鬼一书可节省约 3.8 MB |
 
-引擎只管数据：前端源码 `web/` 由 Vite 构建到 `dist/`（`npm run build:web`，会先清空 `dist/`）；`npm run build` 依次执行 TypeScript 类型检查、前端与数据构建。数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
+数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
 
 封面转码由构建进程内的 Sharp 完成（不依赖外部命令），输出 `data/<slug>/cover.webp`，高度不超过 168px。
 

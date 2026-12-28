@@ -1,6 +1,6 @@
 # 前端：结构与页面口径
 
-`web/` 是前端源码（Vite 根目录），只读 JSON，不写任何文件。Vite 负责把前端构建到 `dist/`，TS 引擎只把数据生成到 `dist/data/`，npm scripts 负责执行顺序。产物结构见 [artifacts.md](artifacts.md)。
+`web/` 是前端源码，只读 JSON，不写任何文件。产物结构见 [artifacts.md](artifacts.md)。
 
 ## 模块结构
 
@@ -21,7 +21,7 @@
 
 ## 构建与开发
 
-- **TypeScript**：`web/` 下模块统一用 `.ts`，`tsconfig.json` 开启 `strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes`、`noUnusedLocals`、`noUnusedParameters`、`verbatimModuleSyntax`、`noEmit`、`moduleResolution: "Bundler"`、`resolveJsonModule`，`target`/`lib` 为 `ES2023`，只做类型检查、不产出文件。源码里的 import 仍写 `.js` 后缀，由 Vite 解析到同名 `.ts`；类型导入一律用 `import type`（由 `verbatimModuleSyntax` 强制），数组与字典访问按可能越界处理。`web/types.ts` 是跨模块共享的数据契约入口（按主题拆分在 `web/types/`；事件、章节、书目类型来自仓库根 `shared/contracts/`，`web/types/` 只做转发），`npm run typecheck`（`tsc --noEmit`）已包含在 `npm run build` 里。首屏 bootstrap 两个文件保持纯 JS：Vite 插件按原文内联进 HTML，不经过 TS 编译。
+- **TypeScript**：源码里的 import 仍写 `.js` 后缀，由 Vite 解析到同名 `.ts`；类型导入一律用 `import type`。`web/types.ts` 是共享数据契约入口，`web/types/` 只转发仓库根 `shared/contracts/`。首屏 bootstrap 两个文件保持纯 JS，由 Vite 插件按原文内联进 HTML。
 - **类型、状态与数据校验**：
   - **显式数据契约**：`EventLocation` 按 `kind` 区分七种形态——`single`（单段）、`multi`（跨段，`parts` 至少两段）、`deletion`（删除点）、`chapter_only`（章级记录）、`unresolved`（未定位，含 `not_applicable`）、`unassigned`（未分章）、`revised`（作者改稿后）；`RouteInfo` 以 `kind` 区分根、书、章节、未分章。现行产物必填字段缺失直接报错（如事件的 `compliance` / `conflict`、`source.chapter`、`location.volume_id`，索引的 `schema_version` / `book` / `reference_sources` / `unassigned_events` 与完整 `stats`）；`problem.tags`、`change.origin`、`location.relocated`、`location.parts`、`location.deletion`、`location.occurrence` 等缺省字段由 `core/validate/` 在载入边界归一化（缺省 `tags` → `[]`，`change.origin` → `"proofread"`，`relocated` → `false`，`parts` → `[]`，`deletion` → `null`，`occurrence` → `null`）。`parseIndex` 还会校验 `schema_version` 落在支持窗口 `[MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION, MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION]` 内（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建；旧协议或已退役字段（`source.origin` / `raw_type`、`reference_label` / `reference_official`、`compliance_note`、`location.offset_unit`）不再兼容，需用当前引擎重建；偏移单位固定为 Unicode 码点（`span`、`parts[].span`、`deletion.at`），由 `schema_version` 管理，渲染时按码点切片（`Array.from`），详见 [artifacts.md](artifacts.md) 的「偏移单位（Unicode 码点）」。校验失败抛出带 JSON 路径的错误（`数据格式错误（index.json.volumes[0]…）：…`）；`located` 却缺少章/段/有效区间、`parts` 只有一段或互相矛盾的数据降级为 `unresolved`，不按已定位取区间。校验代码按 `catalog` / `event` / `chapter` 拆在 `core/validate/`，`core/validate.ts` 只做统一再导出。
   - **契约测试**：`npm test` 运行 `scripts/test-contracts.mjs`（`node:test`，零额外依赖），用 Vite SSR 直接加载 `web/` 的 TS 模块，对照 `dist/data` 真实产物与 `src/engine/validate/schemas/event.schema.json` 的必需字段、定位形态覆盖、分类分组、设置恢复与范围收敛、配置结构检查、请求闸门、审阅正文按需请求与失败/取消区分、阅读分片合并与缓存淘汰。测试入口、引擎测试分层与固定样本见 [../internals/testing.md](../internals/testing.md)。
@@ -29,11 +29,10 @@
   - **DOM 引用与初始化检查**：页面入口模块在 `await whenHeaderReady()` 之后用 `requireElements<T>(spec)` 一次收齐所有必要元素（缺失时列出全部缺项），组件模板内取子节点用 `child(root, selector, label)`，不再到处写可能为空的 `querySelector`。
   - **设置单一来源**：`shared/reader-config.json` 保存 `settingsKey`、`focusKey`、默认值、各设置项范围、字体栈、字重列表（`fontWeights`）与配色预设。TS 侧通过 `reader-config.ts` 导入并做结构检查；`reader-bootstrap.js` 由 Vite 插件在注入前拼接 `var __READER_CONFIG__ = …`，两处共用同一份数据，不再各维护一套默认值与范围。配置字段检查用 `Object.hasOwn()`。
   - **事件分类分组与不可变排序**：`core/event-model.ts` 的 `groupEventsByCategory()` 按主/二级分类分组，组与组内事件都保持原相对顺序，返回新数组、不改动传入列表。审阅与阅读的事件列表在超过一个分类时显示分类标题与条数，单分类保持平铺。排序统一用 ES2023 的 `toSorted()`（正文区间与边界排序），保留原始数组。
-- **Vite 管前端**：`vite.config.js` 以 `web/` 为根，两个 HTML 入口构建到 `dist/`，资源用相对 `base: "./"`，部署在任意子路径下都能加载。组件模板通过 `import ... from "./index.html?raw"` 内联进脚本，不依赖额外的静态 HTML 请求；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏（阅读设置脚本前置同一份 `reader-config.json`）。构建产物只含 `dist/index.html`、`dist/reader/index.html` 与 `dist/assets/`。
+- **Vite 管前端**：`vite.config.js` 以 `web/` 为根，资源用相对 `base: "./"`。组件模板通过 `?raw` 内联进脚本；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏。
 - **详情懒加载评估**：审阅页首屏 JS 为 review 分块 18.36 kB + 共享 reference-view 分块 31.85 kB（gzip 7.35 + 11.36 kB）。详情专属模块（`detail/index.ts`、`detail/panels.ts`、`context-view` 共约 13.6 kB 源码，占 review 分块源码约三分之一）拆出后最多省约 2–3 kB gzip，但首屏默认选中事件就要渲染详情，拆出会多一次异步请求与渲染竞态；共享分块还承担页头、导航、校验等两页共用代码，不能随详情一起延迟。因此保持现有页面级 JS/CSS 拆包，后续详情模块明显增大再按构建数据重评。
-- **TS 引擎管数据**：`npm run build:data` 只写 `dist/data/`，不清空前端文件；`npm run build:web` 会清空 `dist/`，因此完整构建用 `npm run build`（前端 → 数据）。
 - **数据路径**：前端用相对路径请求 `data/books.json` 与分片（阅读页在 `reader/` 下用 `../data/...`），与子路径部署兼容；`books.json` 里的 `data_path` 为 `data/<slug>/index.json`。
-- **开发服务器**：`npm run dev` 启动 Vite（默认端口 5173，自动打开浏览器，并预热两个页面入口），`/data/*` 由配置里的中间件映射到 `dist/data/*`（先执行一次 `npm run build:data`）；`npm run preview` 在 4173 端口预览完整 `dist/`，同样自动打开浏览器。
+- **开发服务器**：`/data/*` 由 Vite 中间件映射到 `dist/data/*`，开发前先执行一次 `npm run build:data`。
 
 ## 页面展示口径
 

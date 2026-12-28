@@ -397,7 +397,7 @@ ev_c7048ba0,ch_4cfad3a8,ch_4cfad3a8-p023,word_correction,wrong_character,错字�
 ev_932f4ed2,ch_4cfad3a8,ch_4cfad3a8-p025,word_correction,wrong_character,错字核对;高置信,replace,心里都用种痛快,心里都有种痛快,错字·「用」应为「有」。,错字核对表第 31 条（高置信）,心里都有种痛快,27,34,1,,,,editorial,editorial,,,,
 ev_b04ee04d,ch_4cfad3a8,ch_4cfad3a8-p026,word_correction,wrong_character,错字核对;高置信,replace,可再最亲近,可在最亲近,错字·「再」应为「在」。,错字核对表第 32 条（高置信）,可在最亲近,98,103,1,,,,editorial,editorial,,,,
 ev_2424d170,ch_4cfad3a8,ch_4cfad3a8-p030,word_correction,wrong_character,错字核对;高置信,replace,摸样,模样,错字·「摸样」应为「模样」。,错字核对表第 34 条（高置信）,模样,23,25,1,,,,editorial,editorial,,,,
-ev_741d8d3a,ch_4cfad3a8,ch_4cfad3a8-p044,word_correction,missing_character,错字核对;高置信,replace,这样林熙明有点不自在,这样让林熙明有点不自在,漏字·缺使令动词「让」。,错字核对表第 41 条（高置信）,这样让林熙明有点不自在,43,54,1,,,,editorial,editorial,,,,
+ev_99fe1198,ch_4cfad3a8,ch_4cfad3a8-p044,word_correction,wrong_character,错字核对;高置信,replace,这样林熙明有点不自在,这让林熙明有点不自在,错字·「样」应为「让」。,错字核对表第 41 条（高置信）,这让林熙明有点不自在,43,53,1,,,,editorial,editorial,,,,
 ev_d4c11440,ch_cacf60bd,ch_cacf60bd-p043,word_correction,wrong_character,错字核对;高置信,replace,胡乱的批散下,胡乱地披散下,错字·「的」应为「地」，「批散」应为「披散」。,错字核对表第 50 条（高置信）,胡乱地披散下,78,84,1,,,,editorial,editorial,,,,
 ev_b1dd878b,ch_85f7abbf,ch_85f7abbf-p016,word_correction,wrong_character,错字核对;高置信,replace,小护士一样就脸红了,小护士一下子就脸红了,错字·「一样」应为「一下子」。,错字核对表第 51 条（高置信）,小护士一下子就脸红了,59,69,1,,,,editorial,editorial,,,,
 ev_a81ea8bd,ch_85f7abbf,ch_85f7abbf-p023,word_correction,wrong_character,错字核对;高置信,replace,被抢劫一安,被抢劫一案,错字·「一安」应为「一案」。,错字核对表第 52 条（高置信）,被抢劫一案,23,28,1,,,,editorial,editorial,,,,

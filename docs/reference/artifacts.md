@@ -1,6 +1,6 @@
 # 产物契约（`dist/data/`）
 
-`web/` 是前端源码，由 Vite 构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；数据由 TS 引擎生成在 `dist/data/`，只写数据、不清空前端文件。完整构建用 `npm run build`（先前端后数据）。**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 只换数据输出根。
+数据由 TS 引擎生成在 `dist/data/`，**手工修改的产物会被下次构建覆盖**；`build --out <目录>` 只换数据输出根。
 
 ```
 dist/data/

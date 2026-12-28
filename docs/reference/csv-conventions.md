@@ -1,6 +1,6 @@
 # CSV 书写约定
 
-校验器负责「结构是否正确」（见 [data-model.md](data-model.md) 第六节），本文件规定「书写是否一致」。手工修改与脚本修改均须遵守；CSV 的 BOM 与 LF 由 CSV 读写层及 `.gitattributes`/`.editorconfig` 保证，正文 `.txt` 的编码由 `node src/engine/cli/main.ts check hygiene` 检查。
+校验器负责「结构是否正确」（见 [data-model.md](data-model.md) 第六节），本文件规定「书写是否一致」。
 
 ## 文件层
 

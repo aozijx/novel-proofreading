@@ -4,20 +4,20 @@
 
 ```bash
 npm test        # 契约测试 + 引擎测试（不依赖基线快照）
-npm run check   # typecheck → test → node src/engine/cli/main.ts check all
+npm run check   # typecheck → test → check all
 ```
 
 - `npm test` 实际执行 `node scripts/test-contracts.mjs && node scripts/test-engine.mjs`。
 - 产物回归基线 `baseline/artifacts.json` 不纳入 `npm test`，作为手动验收入口单独运行（见下文「基线」）。
-- 契约测试与集成测试读取真实 `dist/data/`：运行前先执行 `npm run build:data`；`npm run build:web` 会清空 `dist/`，之后需重新生成数据再测试。`check all` 同样需要最新产物。
+- 契约测试与集成测试读取真实 `dist/data/`，运行前先执行 `npm run build:data`。
 
 ## 契约测试 `scripts/test-contracts.mjs`
 
-使用 Node 内置 `node:test`（零额外依赖），通过 Vite SSR 直接加载 `web/` 的 TypeScript 模块，对照真实产物、JSON Schema、TS 类型与运行时解析：
+使用 Node 内置 `node:test`，通过 Vite SSR 直接加载 `web/` 的 TypeScript 模块，对照真实产物、JSON Schema、TS 类型与运行时解析：
 
-- 对照 `dist/data` 真实产物与 `src/engine/validate/schemas/event.schema.json` 的必需字段、定位形态覆盖、分类分组；
+- 对照真实产物与事件 Schema 的必需字段、定位形态覆盖、分类分组；
 - 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、审阅正文按需请求与失败/取消区分、阅读分片合并与 LRU 缓存淘汰；
-- 共享契约护栏：`web/types/{catalog,chapter,event}.ts` 必须转发仓库根 `shared/contracts/*.ts`，并遍历 `web/` 断言前端不引用 `src/engine`。
+- 共享契约护栏：`web/types/` 必须转发 `shared/contracts/`，前端不引用 `src/engine`。
 
 ## 引擎测试 `scripts/test-engine.mjs`
 

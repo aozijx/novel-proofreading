@@ -16,7 +16,7 @@
         └─ ⑤ 落盘：全量清理失效书目目录 → 临时目录校验 → 同步 <out>/data/<slug>/ → 更新 books.json
 ```
 
-命令与参数见 [../guide/cli.md](../guide/cli.md)；定位与复核口径见 [locating.md](locating.md)；扩展步骤见 [extending.md](extending.md)；报错处理见 [../guide/troubleshooting.md](../guide/troubleshooting.md)。
+命令见 [../guide/cli.md](../guide/cli.md)；定位口径见 [locating.md](locating.md)；扩展见 [extending.md](extending.md)；报错见 [../guide/troubleshooting.md](../guide/troubleshooting.md)。
 
 ## ① 读取
 
@@ -79,15 +79,15 @@
 
 ## ⑤ 落盘
 
-TS 引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空输出根。前端由 Vite 以 `web/` 为根构建到 `dist/`（`npm run build:web` 会先清空 `dist/`）；`npm run build` 按「前端 → 数据」顺序执行，因此完整产物始终是 Vite 页面加 TS 引擎数据。
+TS 引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空输出根。
 
 1. 全量构建（不带书名）先清理 `<out>/data/` 下已不在仓库里的书籍数据目录；单书构建不动其他书籍的目录。`<out>/data/books.json` 每次构建后按当前已有数据的书目重写。
 2. 在书目录下创建临时目录 `.data-build-xxxx/`，先在临时目录中完整写入。
-3. 执行统一产物校验 `validateBook()`：schema（Ajv 按 `src/engine/validate/schemas/*.json` 校验，对象一律 `additionalProperties: false`，多一个键即报错，因此为事件增加字段必须同步 `event.schema.json`）、`reference_source` 是否在书级来源字典中、span 与正文一致性（正文从 `texts/` 读取，与 `volumes/` 的 `chapter_id` 对账）、`occurrence` 重算、stats 自洽。任一项不通过即抛错并清理临时目录，目标书籍的旧数据保持不变。
+3. 执行统一产物校验 `validateBook()`：Schema（对象一律 `additionalProperties: false`，为事件增加字段必须同步 `event.schema.json`）、`reference_source` 是否在来源字典中、span 与正文一致性、`occurrence` 重算、stats 自洽。任一项不通过即抛错并清理临时目录，目标书籍的旧数据保持不变。
 4. 逐文件比对后同步到 `<out>/data/<slug>/`：内容相同不重写，源中不存在的文件删除；因此单书重建只影响该书目录。
 5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version / cover_text`，有封面时附 `cover`。
 6. `--only-with-events`：没有事件的章节在 `texts/` 分片中的 `paragraphs` 写为空数组（`chapter.paragraph_count`、`line_gaps` 仍如实给出）。校对台不会在这些章节中展示正文，保留正文只会浪费带宽。默认仍输出全量。
-7. 落盘的 JSON 一律紧凑（`separators=(",", ":")`，不缩进）：产物仅供浏览器读取，不纳入版本控制，缩进只会增加传输体积与序列化耗时。封面同理，`data/<slug>/cover.webp` 是高度缩至 168px 的缩略图（页面按 56px 显示，可满足 3 倍屏），书目录中的原图保持不变。
+7. 落盘的 JSON 一律紧凑，不缩进。封面 `data/<slug>/cover.webp` 是高度缩至 168px 的缩略图（页面按 56px 显示），书目录中的原图保持不变。
 
 ## 三个版本号
 
@@ -95,8 +95,8 @@ TS 引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空�
 - `build_version`：**构建工具**的指纹，由数据构建入口 `build/assemble.ts` 沿相对导入遍历到的 TS 模块（含仓库根 `shared/contracts/`）与 `src/engine/**/*.json`（Schema 与分类词表等配置）按仓库相对路径排序后逐文件内容哈希取前 8 位。参与数据构建的代码或配置修改后自动变化，无需人工维护版本号；修改 CLI 入口、交互命令或校验工具不会改变该值。`node src/engine/cli/main.ts check products` 将其与产物比对，构建相关源码修改后未重建时会报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下文。
 
-`data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算：同一份源以两种模式构建出的分片内容不同，版本号必须随之变化，否则浏览器会以旧分片匹配新索引。源未变化时，重建产物逐字节一致，`generated_at` 也不变，构建结果幂等（`npm run build` 会重建 `dist/`，但前后内容一致；单独 `npm run build:data` 只同步数据，不动前端文件）。
+`data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算。源未变化时，重建产物逐字节一致，`generated_at` 也不变。
 
 ## 自测校验
 
-`node src/engine/cli/main.ts check products [--out <目录>]` 是产物校验的唯一入口：一次读取每本书的 manifest、index、章节与正文分片，校验 Schema、版本与源摘要、封面、事件唯一性与引用、定位区间/跨段/删字点/occurrence、统计计数与分布、`needs_review` 与失效分片。`index.json` 不再按固定字节数一票否决，而是输出 `[统计]`（原始/gzip 大小、章均字节）并在超过告警线时给 `[告警]`；封面仍保留 24 KB 预算。修改定位或收窄逻辑后优先执行此命令，比逐页检查页面更高效。
+`node src/engine/cli/main.ts check products [--out <目录>]` 是产物校验的唯一入口，校验 Schema、版本与源摘要、封面、事件唯一性与引用、定位区间/跨段/删字点/occurrence、统计计数与分布、`needs_review` 与失效分片。`index.json` 输出 `[统计]` 并在超过告警线时给 `[告警]`；封面保留 24 KB 预算。
