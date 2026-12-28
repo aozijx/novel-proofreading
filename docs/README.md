@@ -50,3 +50,4 @@
 - 通用规则写 `docs/`，只对某一本书成立的内容写书目录 README；同一内容只留一处，其他位置链接，不复制。
 - 命令、配置、契约或测试结构变化时同步对应文档：命令 → `guide/cli.md`，脚本 → `guide/scripts.md`，产物字段 → `reference/artifacts.md`，引擎结构与构建指纹 → `internals/engine.md`，测试分层 → `internals/testing.md`，依赖与部署 → `guide/deploy.md`。
 - 文档之间使用相对路径互链，不写绝对路径。
+- 占位统一用尖括号：中文占位用统一名称（`<书名>`、`<事件ID>`、`<命令>`、`<目录>`、`<路径>`、`<OCR目录>`），路径与字段占位沿用实际标识（`<out>`、`<slug>`、`<vol>`、`<chapter_id>`、`<event_id>`、`<data_version>`）；同一含义只用一个写法，不混用大小写或简写。

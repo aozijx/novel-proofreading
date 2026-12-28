@@ -20,14 +20,14 @@ npm run engine -- locate 夜明珠 ev_b1e83b1d        # 等价的 npm 入口（e
 | 输出文件 | `-o, --out` | `review 夜明珠 -o report.csv` |
 | 写盘 | `--apply`（不给就只打印） | `scan … --apply` |
 | 条数上限 | `--limit N` | `trim 夜明珠 --limit 20` |
-| 外部输入路径 | `--path` | `scan 夜明珠 --path <ocr目录>`、`check hygiene --path <目录>` |
+| 外部输入路径 | `--path` | `scan 夜明珠 --path <OCR目录>`、`check hygiene --path <目录>` |
 
 - 书目既认目录名（`夜明珠`）也认 slug（`ye-ming-zhu`），由 `src/engine/shared/paths.ts` 的 `resolveBook()` 解析。
 - **退出码统一**：`0` 通过，`1` 有失败项，`2` 用法错误；用法错误（缺参数、未知选项、类型不对、`--json` 非法等）统一打印到 stderr，其余错误打印错误信息并返回 `1`。
 - **默认值不在命令中硬编码**，统一集中于 `src/engine/shared/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
 
 ```bash
-PROOF_CONFIG=/tmp/proof.json npm run engine -- scan 夜明珠 --path <ocr目录>
+PROOF_CONFIG=/tmp/proof.json npm run engine -- scan 夜明珠 --path <OCR目录>
 PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 # /tmp/proof.json: {"scan": {"min_ratio": 0.8}, "display": {"limit": 30}}
 ```
@@ -139,7 +139,7 @@ npm run engine -- review 夜明珠 -o dist/review-sentences.csv            # 对
 ## `scan`
 
 ```bash
-npm run engine -- scan 夜明珠 --path <ocr 目录或文件> [-o out.csv] [--min-ratio 0.85] [--apply]
+npm run engine -- scan 夜明珠 --path <OCR目录或文件> [-o out.csv] [--min-ratio 0.85] [--apply]
 ```
 
 | 参数 | 默认 | 说明 |

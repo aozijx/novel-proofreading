@@ -9,7 +9,7 @@
 | `缺列：[...]` | 表头被修改 | 补回该列（`src/engine/shared/constants/index.ts` 的 `REQUIRED_FIELDS`） |
 | `有 N 条决策找不到事件` | 删除事件时未删除对应决策 | 删除对应决策行 |
 | `某事件没有对应决策` | 新增事件时未创建决策 | 补充 `pending` 决策 |
-| `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `npm run engine -- locate <书> <事件>` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
+| `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `npm run engine -- locate <书名> <事件ID>` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
 | `未配置的参照来源` | `reference_source` 未登记 | 在 `book.json` 的 `reference_sources` 中添加 |
 | `构建工具已变，需要重建` | `src/engine/` 或共享契约 `shared/contracts/` 的构建相关源码、schema 或类别映射已修改，产物仍是旧版 | 重新执行 `build` |
 | `[告警] index.json ... 超过告警线` | 索引随章节数或事件字段增长 | 查看 `check products` 的 `[统计]`（原始/gzip 大小、章均字节），按需精简字段或评估加载性能；告警不阻止构建 |
@@ -29,7 +29,7 @@
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 修改 `subcategory` 后 `check tables` 报 ID 相关错误 / 决策对不上 | `subcategory` 参与 `event_id` 哈希，ID 已变化但未重铸 | 先执行 `event regen <书>` 干跑确认，再执行 `--apply` |
+| 修改 `subcategory` 后 `check tables` 报 ID 相关错误 / 决策对不上 | `subcategory` 参与 `event_id` 哈希，ID 已变化但未重铸 | 先执行 `event regen <书名>` 干跑确认，再执行 `--apply` |
 | `event regen` 报「有碰撞，先别写」 | 去重后条数少于总行数，存在两条 payload 完全相同 | 查找重复行（同章、同段、同改动），删除重复行或修改到可区分后再执行 regen |
 | regen 后多出若干「同子类」的 ID 变化 | 同 payload 的兄弟行 `dup_index` 前移 | 正常现象；确认两张表已同步即可 |
 | 修改 `description` 后 ID 未变化 | 描述不参与哈希 | 检查表中文字是否已写入；只有位置、改动文本、`subcategory` 会改变 ID |
@@ -38,7 +38,7 @@
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `review` 报「起点原文不在仓库里。先跑…」 | 起点逐章 txt 未抓取（被 `.gitignore` 忽略） | 先执行 `node scripts/fetch_qidian.mjs <书>`，或将 `-o` 指向已有对照表 |
+| `review` 报「起点原文不在仓库里。先跑…」 | 起点逐章 txt 未抓取（被 `.gitignore` 忽略） | 先执行 `node scripts/fetch_qidian.mjs <书名>`，或将 `-o` 指向已有对照表 |
 | `review` 中大量「来源无对照」 | 来源未覆盖这些章节（起点仅收免费章；夜明珠无起点来源） | 此类条目供人工判断，不属于错误；结论写入 `review_decisions.note` |
 | `locate` 报「章节表里没有 ch_…」/「段落不在标注章」 | 事件标注的章节或段落与当前正文不一致 | 用 `locate` 核对章号，修改事件表的 `chapter_id` / `paragraph_id` |
 

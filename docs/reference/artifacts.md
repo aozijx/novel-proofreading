@@ -101,7 +101,7 @@ dist/data/
 | 章 | `text_file` | 正文分片相对路径；审阅页只在展开上下文时按需请求，阅读页并行请求 |
 | 章 | `event_count` | 本章事件数 |
 
-卷索引只出在 `index.json` 的 `volumes[].chapters` 里，`volumes/<id>/` 与 `texts/<id>/` 下只有章节分片，没有卷级索引文件。
+卷索引只出在 `index.json` 的 `volumes[].chapters` 里，`volumes/<vol>/` 与 `texts/<vol>/` 下只有章节分片，没有卷级索引文件。
 
 ### stats
 
@@ -137,14 +137,14 @@ dist/data/
 
 每章两份文件，由 `index.json` 的章引用分别指向 `file` 与 `text_file`：
 
-**事件分片** `volumes/<vol>/<ch>.json`：
+**事件分片** `volumes/<vol>/<chapter_id>.json`：
 
 | 字段 | 说明 |
 |---|---|
 | `chapter` | `id` / `title` / `volume_id` / `source_line`（章标题在正文里的行号）/ `paragraph_count` / `line_gaps` |
 | `events` | 本章事件，按 `span` 起点排序，无区间者排在后面 |
 
-**正文分片** `texts/<vol>/<ch>.json`：
+**正文分片** `texts/<vol>/<chapter_id>.json`：
 
 | 字段 | 说明 |
 |---|---|
@@ -228,7 +228,7 @@ dist/data/
 合规处理说明由前端按该条自身的 `visibility`／`target_platform`／`risk_level` 拼接生成（如「保留原文，仅内部可见，发布口径为原始版本；风险中。」）；事件本身的说明在 `problem.description`，两处不重复。
 
 正文高亮仅绘制 `location.span`，`span` 在构建时已收窄至改动的字，因此高亮不会跨过未改动的标点；整句范围需通过「正文上下文」阅读，不能依赖高亮长度。
-「修改前后」只展示一个最小可读单位（优先取词，无法取词时保留单字），整段正文由下方「正文上下文」展示，两处不重复；该口径由 `npm run engine -- trim <书>` 报告，人工定稿后写入 `events.csv`，前端不做二次截断。
+「修改前后」只展示一个最小可读单位（优先取词，无法取词时保留单字），整段正文由下方「正文上下文」展示，两处不重复；该口径由 `npm run engine -- trim <书名>` 报告，人工定稿后写入 `events.csv`，前端不做二次截断。
 
 ### 缺省字段（读方必须自己补）
 
