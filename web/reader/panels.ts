@@ -19,6 +19,24 @@ const toggleIssuesButton = document.querySelector<HTMLElement>('[data-action="to
 
 // 每个面板记住打开它的触发按钮：关闭时把焦点还回去，键盘用户不丢位置
 const triggers: Record<SidePanel, HTMLElement | null> = { toc: null, issues: null, settings: null };
+const FOCUSABLE = "button, a[href], select, input, summary, [tabindex]:not([tabindex=\"-1\"])";
+
+// 窄屏下面板变成抽屉，打开时把焦点带进面板；宽屏常驻布局不抢焦点
+function isDrawer(panel: SidePanel): boolean {
+  if (panel === "toc") return window.matchMedia("(max-width: 48rem)").matches;
+  return window.matchMedia("(max-width: 70rem)").matches;
+}
+
+function focusPanel(panel: SidePanel): void {
+  const root = panel === "toc" ? document.querySelector<HTMLElement>("#toc-panel")
+    : panel === "settings" ? dom.settingsPanel
+      : dom.issuesView;
+  if (!root) return;
+  requestAnimationFrame(() => {
+    if (root.hidden) return;
+    root.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+  });
+}
 
 function isPanelOpen(panel: SidePanel): boolean {
   return dom.workspace.classList.contains(PANEL_CLASS[panel]);
@@ -113,8 +131,12 @@ export function togglePanel(panel: "toc" | "issues", trigger: HTMLElement | null
   setPanelOpen(other, false);
   clearTrigger(other);
   setPanelOpen(panel, opening);
-  if (opening) rememberTrigger(panel, trigger);
-  else clearTrigger(panel);
+  if (opening) {
+    rememberTrigger(panel, trigger);
+    if (isDrawer(panel)) focusPanel(panel);
+  } else {
+    clearTrigger(panel);
+  }
   syncPanels();
 }
 

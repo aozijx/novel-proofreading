@@ -1,5 +1,5 @@
 // 阅读页 · 本章纠错列表
-import { element } from "../shared/dom.js";
+import { element, emptyState, statusBadge } from "../shared/dom.js";
 import { displayValue, truncate } from "../shared/format.js";
 import { categoryLabel, groupEventsByCategory } from "../core/event-model.js";
 import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
@@ -48,7 +48,11 @@ function createEventItem(event: ProofEvent, chapterId: string, showCategory: boo
 
   const topLine = element("div", "reader-event-topline");
   if (showCategory) topLine.append(element("span", "reader-event-category", categoryLabel(event)));
-  topLine.append(reviewBadge(event.review.status));
+  const badges = element("span", "event-badges");
+  badges.append(reviewBadge(event.review.status));
+  if (event.compliance) badges.append(statusBadge("sensitive", "敏感内容"));
+  else if (event.location.kind === "unresolved") badges.append(statusBadge("unresolved", "定位待确认"));
+  topLine.append(badges);
   link.append(topLine);
 
   if (hidden) {
@@ -74,9 +78,7 @@ export function renderEvents(): void {
   if (!chapterData) return;
   const events = chapterData.events;
   if (events.length === 0) {
-    const empty = element("div", "empty-state compact");
-    empty.append(element("p", "", "本章没有校对事件，可继续阅读。"));
-    dom.chapterEvents.replaceChildren(empty);
+    dom.chapterEvents.replaceChildren(emptyState("", "本章没有校对事件，可继续阅读。", true));
     return;
   }
 

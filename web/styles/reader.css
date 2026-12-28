@@ -1,5 +1,5 @@
 :root {
-  --reader-font-size: 1.125rem;
+  --reader-font-size: var(--text-reading, 1.125rem);
   --reader-font-family: var(--font-serif);
   --reader-font-weight: 400;
   --reader-line-height: 2;
@@ -61,7 +61,7 @@
   padding-block: var(--space-3);
   color: var(--ink-soft);
   border-block: 1px solid var(--line);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
 }
 
 .reader-main {
@@ -85,7 +85,7 @@
   max-width: 34em;
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.625rem;
+  font-size: var(--text-display);
   font-weight: 600;
   line-height: 1.45;
 }
@@ -156,13 +156,6 @@
   max-width: 36em;
   margin: var(--space-8) auto;
   padding: var(--space-5);
-  border: 1px solid var(--red-line);
-  background: var(--surface-sensitive);
-}
-
-.reader-error h2 {
-  margin-block-start: 0;
-  font-family: var(--font-serif);
 }
 
 @media (max-width: 70rem) {
@@ -177,12 +170,14 @@
     width: min(var(--reader-issues-width), 88vw);
     border-inline-start: 1px solid var(--line-strong);
     transform: translateX(102%);
-    transition: transform 160ms ease;
+    visibility: hidden;
+    transition: transform 160ms ease, visibility 160ms ease;
   }
 
   .reader-workspace.issues-open .reader-issues,
   .reader-workspace.settings-open .reader-issues {
     transform: translateX(0);
+    visibility: visible;
   }
 
   .mobile-panel-tool[data-action="toggle-issues"],
@@ -219,11 +214,17 @@
     max-height: none;
     border-inline-end: 1px solid var(--line-strong);
     transform: translateX(-102%);
-    transition: transform 160ms ease;
+    visibility: hidden;
+    transition: transform 160ms ease, visibility 160ms ease;
   }
 
   .reader-workspace.toc-open .reader-toc {
     transform: translateX(0);
+    visibility: visible;
+  }
+
+  .toc-panel-head {
+    display: flex;
   }
 
   .reader-main {
@@ -274,7 +275,6 @@
   }
 
   .reader-header .theme-toggle {
-    width: 2rem;
     margin-inline-end: 0;
   }
 
@@ -288,7 +288,7 @@
   }
 
   .reader-chapter-header h2 {
-    font-size: 1.375rem;
+    font-size: var(--text-title);
   }
 
   .reader-content {

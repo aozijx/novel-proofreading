@@ -44,6 +44,34 @@ export function clear(node: Element): void {
   node.replaceChildren();
 }
 
+// 状态徽章：审阅页与阅读页共用同一结构，颜色由 .status-<语义> 决定
+export function statusBadge(tone: string, text: string): HTMLSpanElement {
+  return element("span", `status-badge status-${tone}`, text);
+}
+
+// 空状态：标题可省略（紧凑列表里只放一句说明）
+export function emptyState(title: string, copy: string, compact = false): HTMLDivElement {
+  const node = element("div", `empty-state${compact ? " compact" : ""}`);
+  if (title) node.append(element("h2", "", title));
+  if (copy) node.append(element("p", "", copy));
+  return node;
+}
+
+// 载入失败：两页共用同一结构、同一重试入口，只由 className 决定摆在哪块区域
+export function errorState(
+  title: string,
+  message: string,
+  { className = "error-state", retryLabel = "重新载入" }: { className?: string; retryLabel?: string } = {},
+): HTMLElement {
+  const panel = element("section", className === "error-state" ? className : `error-state ${className}`);
+  panel.append(element("h2", "", title), element("p", "", message));
+  const retry = element("button", "button secondary", retryLabel);
+  retry.type = "button";
+  retry.dataset.action = "retry";
+  panel.append(retry);
+  return panel;
+}
+
 export function sectionHeading(title: string, note?: string | null): HTMLDivElement {
   const heading = document.createElement("div");
   heading.className = "section-heading";

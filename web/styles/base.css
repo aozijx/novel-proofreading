@@ -10,6 +10,21 @@
   --space-10: 2.5rem;
   --radius-small: 0.125rem;
   --radius: 0.25rem;
+  /* 字号层级：标题 / 正文 / 辅助信息 */
+  --text-display: 1.5rem;
+  --text-title: 1.25rem;
+  --text-reading: 1.125rem;
+  --text-heading: 1rem;
+  --text-body: 0.875rem;
+  --text-small: 0.75rem;
+  --text-caption: 0.6875rem;
+  /* 控件规格：按钮、下拉、输入统一高度与圆角 */
+  --control-height: var(--tool-height, 2.25rem);
+  --control-height-compact: 2rem;
+  --control-height-touch: 2.75rem;
+  --control-radius: var(--tool-radius, var(--radius-small));
+  --control-border: var(--tool-border, var(--line-strong));
+  --control-padding: var(--tool-padding, var(--space-3));
   /* 骨架：栏宽、行高用同一把尺 */
   --nav-width: 16.5rem;
   --chapter-pane-min: 19.375rem;
@@ -68,7 +83,7 @@ body {
   color: var(--ink);
   background: var(--paper);
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   line-height: 1.6;
 }
 
@@ -145,7 +160,7 @@ app-header:not(:defined) {
   border-bottom: 1px solid var(--line-strong);
   background: var(--surface);
   font-family: var(--font-serif);
-  font-size: 1rem;
+  font-size: var(--text-body);
 }
 
 app-header:not(:defined)::before {
@@ -184,13 +199,13 @@ sensitive-gate:not(:defined) {
   background: var(--accent);
   border-radius: 3px 7px 3px 3px;
   font-family: var(--font-serif);
-  font-size: 1.375rem;
+  font-size: var(--text-title);
   box-shadow: inset 0 0 0 2px var(--seal-ring);
 }
 
 .brand-name {
   font-family: var(--font-serif);
-  font-size: 1rem;
+  font-size: var(--text-heading);
   white-space: nowrap;
 }
 
@@ -225,13 +240,13 @@ sensitive-gate:not(:defined) {
   place-items: center;
   color: var(--ink-faint);
   font-family: var(--font-serif);
-  font-size: 1.125rem;
+  font-size: var(--text-title);
 }
 
 .eyebrow {
   margin: 0 0 var(--space-1);
   color: var(--ink-faint);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   line-height: 1.5;
 }
 
@@ -239,7 +254,7 @@ sensitive-gate:not(:defined) {
   overflow: hidden;
   margin: 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.125rem, 1.8vw, 1.5rem);
+  font-size: var(--text-display);
   font-weight: 600;
   line-height: 1.3;
   text-overflow: ellipsis;
@@ -248,14 +263,14 @@ sensitive-gate:not(:defined) {
 
 .theme-toggle {
   display: grid;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: var(--control-height);
+  height: var(--control-height);
   margin-inline-end: var(--space-6);
   padding: 0;
   place-items: center;
   color: var(--ink-soft);
   border: 0;
-  border-radius: var(--radius-small);
+  border-radius: var(--control-radius);
   background: none;
   cursor: pointer;
 }
@@ -317,15 +332,16 @@ sensitive-gate:not(:defined) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.375rem;
-  padding: var(--space-2) var(--space-4);
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding);
   border: 1px solid transparent;
-  border-radius: var(--radius-small);
+  border-radius: var(--control-radius);
   cursor: pointer;
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
+  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease;
 }
 
 .button.danger {
@@ -335,13 +351,18 @@ sensitive-gate:not(:defined) {
 
 .button.secondary {
   color: var(--ink);
-  border-color: var(--line-strong);
+  border-color: var(--control-border);
   background: var(--surface);
 }
 
 .button.compact {
-  min-height: 2rem;
-  padding: 0.3125rem 0.625rem;
+  min-height: var(--control-height-compact);
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .sensitive-dialog {
@@ -366,7 +387,7 @@ sensitive-gate:not(:defined) {
 .sensitive-dialog h2 {
   margin: var(--space-1) 0 var(--space-3);
   font-family: var(--font-serif);
-  font-size: 1.5rem;
+  font-size: var(--text-display);
 }
 
 .sensitive-dialog p:not(.eyebrow) {
@@ -392,11 +413,18 @@ sensitive-gate:not(:defined) {
 }
 
 @media (hover: hover) {
-  .button:not(.secondary):hover {
+  .button:not(.secondary):not([aria-pressed="true"]):not([aria-expanded="true"]):hover {
     background: var(--accent-deep);
   }
 
-  .button.secondary:hover {
+  .button.secondary:not([aria-pressed="true"]):not([aria-expanded="true"]):hover {
     background: var(--wash);
   }
+}
+
+.button[aria-pressed="true"],
+.button[aria-expanded="true"] {
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+  background: var(--selected-bg);
 }

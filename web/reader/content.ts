@@ -1,5 +1,5 @@
 // 阅读页 · 正文渲染与高亮
-import { clear, element } from "../shared/dom.js";
+import { clear, element, emptyState } from "../shared/dom.js";
 import { displayValue } from "../shared/format.js";
 import { categoryLabel } from "../core/event-model.js";
 import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
@@ -124,9 +124,7 @@ export function renderContent(): void {
   if (!chapterData) return;
   const view = chapterView(chapterData);
   if (view.paragraphs.length === 0) {
-    const empty = element("div", "empty-state");
-    empty.append(element("h2", "", "本章没有正文段落"), element("p", "", "可从目录选择其他章节。"));
-    dom.content.append(empty);
+    dom.content.append(emptyState("本章没有正文段落", "可从目录选择其他章节。"));
     return;
   }
 

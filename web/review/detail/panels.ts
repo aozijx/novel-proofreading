@@ -1,7 +1,6 @@
 // 详情 · 审阅条、敏感/合规、冲突与来源
 import {
   state,
-  REVIEW_LABELS,
   EXECUTION_LABELS,
   ACTION_LABELS,
   LOCATION_LABELS,
@@ -15,7 +14,7 @@ import {
 } from "../state.js";
 import { element } from "../../shared/dom.js";
 import { referenceSourceOf } from "../../shared/labels.js";
-import { sectionHeading, chapterTitleById } from "../shared.js";
+import { sectionHeading, chapterTitleById, reviewBadge, statusBadge } from "../shared.js";
 import { officialTag } from "../../components/reference-view/index.js";
 import type { Compliance, Conflict, ProofEvent } from "../../types.js";
 
@@ -37,15 +36,19 @@ export function complianceNote(compliance: Compliance): string {
 
 export function renderReviewStrip(event: ProofEvent): HTMLElement {
   const strip = element("dl", "review-strip");
-  const fields: [string, string][] = [
-    ["审阅状态", REVIEW_LABELS[event.review.status] || event.review.status],
+  const fields: [string, string | HTMLElement][] = [
+    ["审阅状态", reviewBadge(event.review.status)],
     ["执行状态", EXECUTION_LABELS[event.execution.status] || event.execution.status],
     ["修改动作", labelOf(ACTION_LABELS, event.change.action)],
-    ["正文定位", LOCATION_LABELS[event.location.status] || event.location.status],
+    ["正文定位", event.location.kind === "unresolved"
+      ? statusBadge("unresolved", LOCATION_LABELS[event.location.status] || event.location.status)
+      : LOCATION_LABELS[event.location.status] || event.location.status],
   ];
   for (const [label, value] of fields) {
     const field = element("div", "review-field");
-    field.append(element("dt", "", label), element("dd", "", value));
+    const detail = element("dd");
+    detail.append(typeof value === "string" ? document.createTextNode(value) : value);
+    field.append(element("dt", "", label), detail);
     strip.append(field);
   }
   return strip;

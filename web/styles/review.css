@@ -14,7 +14,7 @@
 .detail-header h2 {
   margin: var(--space-1) 0 0;
   font-family: var(--font-serif);
-  font-size: clamp(1.5rem, 2.5vw, 2.125rem);
+  font-size: var(--text-display);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -23,6 +23,7 @@
   max-width: 72ch;
   margin: var(--space-4) 0 0;
   color: var(--ink-soft);
+  font-size: var(--text-body);
   line-height: 1.85;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -36,16 +37,16 @@
   padding: 2px 0.5rem;
   color: var(--ink-soft);
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   background: var(--wash-soft);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
 }
 
 .official-tag {
   margin-inline-start: var(--space-2);
-  color: var(--accent-deep);
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+  background: var(--selected-bg);
 }
 
 .review-strip {
@@ -71,12 +72,12 @@
 .review-field dt {
   margin-block-end: 2px;
   color: var(--ink-faint);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
 }
 
 .review-field dd {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -95,13 +96,13 @@
 
 .section-heading h3 {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-heading);
   font-weight: 600;
 }
 
 .section-heading .section-note {
   color: var(--ink-faint);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
   text-align: end;
 }
 
@@ -125,11 +126,11 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  min-height: 2.375rem;
+  min-height: var(--control-height);
   padding: var(--space-2) var(--space-4);
   color: var(--ink-soft);
   border-bottom: 1px solid var(--line);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 
@@ -139,7 +140,7 @@
   margin: 0;
   padding: var(--space-4);
   font-family: var(--font-serif);
-  font-size: 1rem;
+  font-size: var(--text-body);
   line-height: 2;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -171,7 +172,7 @@
 .empty-value {
   color: var(--ink-faint);
   font-family: var(--font-sans);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
 }
 
 .context-block {
@@ -180,7 +181,7 @@
   border-inline-start: 3px solid var(--line-strong);
   background: var(--surface);
   font-family: var(--font-serif);
-  font-size: 1.0625rem;
+  font-size: var(--text-reading);
   line-height: 2.15;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -209,16 +210,17 @@
 .location-caption {
   margin: var(--space-2) 0 0;
   color: var(--ink-faint);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
 
 .notice {
   padding: var(--space-4);
   color: var(--ink-soft);
-  border: 1px solid var(--line-strong);
-  border-inline-start: 3px solid var(--amber);
-  background: var(--amber-soft);
+  border: 1px solid var(--status-pending-line);
+  border-inline-start: 3px solid var(--status-pending-ink);
+  background: var(--status-pending-bg);
+  font-size: var(--text-body);
   line-height: 1.8;
 }
 
@@ -233,8 +235,8 @@
   gap: var(--space-5);
   margin-block-start: var(--space-6);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--red-line-soft);
-  background: var(--accent-soft);
+  border: 1px solid var(--status-sensitive-line);
+  background: var(--status-sensitive-bg);
 }
 
 .sensitive-panel h3,
@@ -243,14 +245,14 @@
 }
 
 .sensitive-panel h3 {
-  color: var(--accent-deep);
-  font-size: 0.8125rem;
+  color: var(--status-sensitive-ink);
+  font-size: var(--text-body);
 }
 
 .sensitive-panel p {
   margin-block-start: var(--space-1);
   color: var(--before-ink);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
 }
 
 .context-block mark.deletion-space {
@@ -261,13 +263,13 @@
   padding: 0;
   background: var(--del-bg);
   border-bottom: 2px solid var(--del-ink);
-  border-radius: 2px;
+  border-radius: var(--radius-small);
 }
 
 .diff-delete,
 .diff-insert {
   padding: 1px 0;
-  border-radius: 2px;
+  border-radius: var(--radius-small);
 }
 
 .diff-delete {
@@ -288,11 +290,11 @@
   padding: 1px 0.4375rem;
   color: var(--ink-soft);
   border: 1px dashed var(--line-strong);
-  border-radius: 3px;
+  border-radius: var(--radius-small);
   background: var(--paper);
   cursor: pointer;
   font-family: var(--font-sans);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
   line-height: 1.6;
   vertical-align: baseline;
 }
@@ -309,13 +311,13 @@
 .source-field dt,
 .compliance-field dt {
   color: var(--ink-faint);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
 }
 
 .source-field dd,
 .compliance-field dd {
   margin: 2px 0 0;
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
 
@@ -326,7 +328,7 @@
 
 .source-reference {
   font-family: var(--font-mono);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
 }
 
 .conflict-list {
@@ -334,25 +336,7 @@
   padding-inline-start: var(--space-5);
   color: var(--ink-soft);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  overflow-wrap: anywhere;
-}
-
-.error-state {
-  padding: var(--space-6);
-  border: 1px solid var(--red-line-soft);
-  background: var(--accent-soft);
-}
-
-.error-state h2 {
-  margin: 0 0 var(--space-2);
-  color: var(--accent-deep);
-  font-family: var(--font-serif);
-  font-size: 1.25rem;
-}
-
-.error-state p {
-  margin: 0 0 var(--space-4);
+  font-size: var(--text-caption);
   overflow-wrap: anywhere;
 }
 

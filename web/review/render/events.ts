@@ -1,9 +1,9 @@
 // 审阅页事件列表与错误态渲染
 import { state, dom, announce, ACTION_LABELS, SENSITIVE_PLACEHOLDER } from "../state.js";
-import { element, clear } from "../../shared/dom.js";
+import { element, clear, errorState } from "../../shared/dom.js";
 import { formatNumber, truncate, displayValue } from "../../shared/format.js";
 import { categoryLabel, groupEventsByCategory } from "../../core/event-model.js";
-import { isSensitiveHidden, previewValue, reviewBadge, showEmpty } from "../shared.js";
+import { isSensitiveHidden, previewValue, reviewBadge, showEmpty, statusBadge } from "../shared.js";
 import { eventHash } from "./shell.js";
 import type { ProofEvent } from "../../types.js";
 
@@ -74,12 +74,12 @@ function createEventItem(event: ProofEvent, showCategory: boolean): HTMLAnchorEl
   const source = element("span", "event-source", listTags.join(" · "));
   source.title = `来源：events.csv 第 ${event.source.row} 行`;
   const action = event.change.action || "";
-  const markerText = event.compliance
-    ? "敏感内容"
+  const marker = event.compliance
+    ? statusBadge("sensitive", "敏感内容")
     : event.location.kind === "unresolved"
-      ? "定位待确认"
-      : ACTION_LABELS[action] || action;
-  footer.append(source, element("span", event.compliance ? "sensitive-mini-label" : "", markerText));
+      ? statusBadge("unresolved", "定位待确认")
+      : element("span", "", ACTION_LABELS[action] || action);
+  footer.append(source, marker);
   link.append(footer);
   return link;
 }
@@ -89,10 +89,5 @@ export function renderError(error: unknown): void {
   announce(`载入失败：${message}`);
   showEmpty(dom.eventList, "暂时无法读取事件", "请检查静态服务和 JSON 分片后重试。", true);
   clear(dom.eventDetail);
-  const panel = element("section", "error-state");
-  const retry = element("button", "button danger", "重新载入");
-  retry.type = "button";
-  retry.dataset.action = "retry";
-  panel.append(element("h2", "", "数据载入失败"), element("p", "", message), retry);
-  dom.eventDetail.append(panel);
+  dom.eventDetail.append(errorState("数据载入失败", message));
 }

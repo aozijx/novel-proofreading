@@ -5,6 +5,10 @@
   --tool-radius: var(--radius-small);
   --tool-border: var(--line-strong);
   --tool-padding: var(--space-3);
+  --tool-font-size: var(--text-small);
+  --tool-selected-ink: var(--selected-ink);
+  --tool-selected-bg: var(--selected-bg);
+  --tool-selected-line: var(--selected-line);
 }
 
 .header-tools {
@@ -37,7 +41,7 @@
   background: transparent;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.75rem;
+  font-size: var(--tool-font-size);
   font-weight: 500;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -55,9 +59,9 @@
 /* 选中态：面板展开（aria-expanded）与专注开启（aria-pressed）用同一套强调 */
 .reader-tool[aria-expanded="true"],
 .reader-tool[aria-pressed="true"] {
-  color: var(--ink);
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
+  color: var(--tool-selected-ink);
+  border-color: var(--tool-selected-line);
+  background: var(--tool-selected-bg);
 }
 
 .reader-tool:focus-visible,
@@ -74,6 +78,6 @@
 @media (hover: none) {
   .reader-tool,
   .mode-link {
-    min-height: 2.75rem;
+    min-height: var(--control-height-touch);
   }
 }

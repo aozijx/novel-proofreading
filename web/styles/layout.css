@@ -38,20 +38,20 @@
 
 .stat-item dt {
   color: var(--ink-soft);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
 }
 
 .stat-item dd {
   margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.3125rem;
+  font-size: var(--text-title);
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
 }
 
 .count-badge {
   color: var(--ink-soft);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -59,13 +59,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 2.625rem;
+  min-height: var(--control-height);
   margin: 0 var(--space-5) var(--space-4);
   padding: var(--space-2) var(--space-3);
   color: var(--ink-soft);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-small);
-  font-size: 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  font-size: var(--text-small);
 }
 
 .unassigned-link[hidden] {
@@ -73,9 +73,9 @@
 }
 
 .unassigned-link.active {
-  color: var(--accent-deep);
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
+  color: var(--selected-ink);
+  border-color: var(--selected-line);
+  background: var(--selected-bg);
 }
 
 .events-pane {
@@ -96,7 +96,7 @@
   margin: 0;
   overflow: hidden;
   font-family: var(--font-serif);
-  font-size: 1.125rem;
+  font-size: var(--text-heading);
   font-weight: 600;
   line-height: 1.45;
   -webkit-box-orient: vertical;
@@ -109,7 +109,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   margin-block-start: var(--space-3);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
 }
 
 .chapter-pager:empty {
@@ -120,13 +120,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.25rem;
-  padding: var(--space-1) var(--space-3);
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding);
   color: var(--ink);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-small);
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
   background: var(--surface);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   text-decoration: none;
 }
 
@@ -153,7 +153,7 @@
   color: var(--ink-soft);
   border-bottom: 1px solid var(--line);
   background: var(--wash-soft);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -169,12 +169,12 @@
 }
 
 .event-item.active {
-  background: var(--surface-hover);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--selected-bg);
+  box-shadow: inset 2px 0 0 var(--selected-ink);
 }
 
 .event-item.sensitive:not(.active) {
-  background: var(--surface-sensitive);
+  background: var(--status-sensitive-bg);
 }
 
 .event-item-topline,
@@ -195,7 +195,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--ink-soft);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -206,39 +206,55 @@
   align-items: center;
   min-height: 1.375rem;
   padding: 1px 0.4375rem;
-  border: 1px solid transparent;
-  border-radius: 2px;
-  font-size: 0.625rem;
+  border: 1px solid var(--status-line, transparent);
+  border-radius: var(--radius-small);
+  background: var(--status-bg, transparent);
+  color: var(--status-ink, var(--ink-soft));
+  font-size: var(--text-caption);
   font-weight: 500;
   line-height: 1.4;
   white-space: nowrap;
 }
 
-.status-approved {
-  color: var(--green);
-  border-color: var(--green-line);
-  background: var(--green-soft);
-}
-
-.status-retained {
-  color: var(--blue-gray);
-  border-color: var(--blue-line);
-  background: var(--blue-gray-soft);
-}
-
+/* 语义状态：待处理（待审阅 / 待复核 / 待作者）、已处理（已通过）、
+   保留（有意保留）、驳回（已驳回 / 误报），以及列表里的定位异常与敏感内容 */
 .status-pending,
 .status-needs_review,
 .status-needs_author {
-  color: var(--amber);
-  border-color: var(--amber-line);
-  background: var(--amber-soft);
+  --status-ink: var(--status-pending-ink);
+  --status-bg: var(--status-pending-bg);
+  --status-line: var(--status-pending-line);
+}
+
+.status-approved {
+  --status-ink: var(--status-done-ink);
+  --status-bg: var(--status-done-bg);
+  --status-line: var(--status-done-line);
+}
+
+.status-retained {
+  --status-ink: var(--status-neutral-ink);
+  --status-bg: var(--status-neutral-bg);
+  --status-line: var(--status-neutral-line);
 }
 
 .status-rejected,
 .status-false_positive {
-  color: var(--danger);
-  border-color: var(--red-line);
-  background: var(--accent-soft);
+  --status-ink: var(--status-error-ink);
+  --status-bg: var(--status-error-bg);
+  --status-line: var(--status-error-line);
+}
+
+.status-unresolved {
+  --status-ink: var(--status-error-ink);
+  --status-bg: var(--status-error-bg);
+  --status-line: var(--status-error-line);
+}
+
+.status-sensitive {
+  --status-ink: var(--status-sensitive-ink);
+  --status-bg: var(--status-sensitive-bg);
+  --status-line: var(--status-sensitive-line);
 }
 
 .event-change-preview {
@@ -248,7 +264,7 @@
   gap: var(--space-2);
   color: var(--ink);
   font-family: var(--font-serif);
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   line-height: 1.7;
 }
 
@@ -271,14 +287,14 @@
   padding-block-start: 1px;
   color: var(--ink-faint);
   font-family: var(--font-sans);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
 }
 
 .event-long-preview {
   margin: 0;
   color: var(--ink);
   font-family: var(--font-serif);
-  font-size: 0.875rem;
+  font-size: var(--text-body);
   line-height: 1.7;
 }
 
@@ -286,18 +302,13 @@
   justify-content: space-between;
   margin-block-start: var(--space-3);
   color: var(--ink-faint);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
 }
 
 .event-source {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.sensitive-mini-label {
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .detail-pane {
@@ -332,7 +343,7 @@
 .empty-state h2 {
   color: var(--ink);
   font-family: var(--font-serif);
-  font-size: 1.25rem;
+  font-size: var(--text-title);
 }
 
 .empty-state p {
@@ -340,10 +351,36 @@
   margin-block-start: var(--space-2);
 }
 
+/* 载入失败：两页共用同一结构与重试按钮，阅读页只在 reader.css 里补版式位置 */
+.error-state {
+  padding: var(--space-6);
+  border: 1px solid var(--status-error-line);
+  background: var(--status-error-bg);
+}
+
+.error-state h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--status-error-ink);
+  font-family: var(--font-serif);
+  font-size: var(--text-title);
+}
+
+.error-state p {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+/* 筛选无结果：目前没有筛选入口，预留同一套空状态样式，不另造视觉 */
+.empty-state.no-results {
+  min-height: 15rem;
+  padding: var(--space-6);
+}
+
 .loading-copy {
   padding: var(--space-3);
   color: var(--ink-soft);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
 }
 
 #event-detail {
@@ -475,7 +512,7 @@
   }
 
   .book-heading h1 {
-    font-size: 1.0625rem;
+    font-size: var(--text-title);
   }
 
   .workspace {
@@ -508,7 +545,7 @@
   }
 
   .stat-item dd {
-    font-size: 1.125rem;
+    font-size: var(--text-title);
   }
 
   .unassigned-link {
@@ -533,7 +570,7 @@
   }
 
   .detail-header h2 {
-    font-size: 1.5625rem;
+    font-size: var(--text-title);
   }
 
   .sensitive-panel {
@@ -553,7 +590,7 @@
 
   .context-block {
     padding: var(--space-4);
-    font-size: 1rem;
+    font-size: var(--text-heading);
   }
 
   .sensitive-dialog form {
@@ -563,9 +600,9 @@
 
 @media (hover: hover) {
   .unassigned-link:hover:not(.active) {
-    color: var(--accent-deep);
+    color: var(--ink);
     border-color: var(--accent-line);
-    background: var(--accent-soft);
+    background: var(--surface-hover);
   }
 
   .chapter-pager a:hover {

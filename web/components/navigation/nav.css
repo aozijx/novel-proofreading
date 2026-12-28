@@ -1,4 +1,4 @@
-/* 导航组件：书目列表与卷章树。审阅页、阅读页共用，依赖 colors.css 的变量。 */
+/* 导航组件：书目列表与卷章树。审阅页、阅读页共用，依赖 tokens.css 与 base.css 的变量。 */
 book-list,
 volume-tree {
   display: block;
@@ -14,7 +14,7 @@ volume-tree {
   display: block;
   margin-block-end: var(--space-2);
   color: var(--ink-soft);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   font-weight: 500;
 }
 
@@ -27,7 +27,7 @@ volume-tree {
 
 .navigation-count {
   color: var(--ink-faint);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
@@ -50,20 +50,21 @@ volume-tree {
 .book-item {
   display: flex;
   align-items: center;
-  min-height: 2.125rem;
+  min-height: var(--control-height-compact);
   padding: 0.3125rem var(--space-2) 0.3125rem 0.625rem;
   overflow: hidden;
   color: var(--ink-soft);
   border-inline-start: 1px solid var(--line-strong);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .book-item[aria-current="page"] {
-  color: var(--ink);
-  border-inline-start: 2px solid var(--accent);
+  color: var(--selected-ink);
+  border-inline-start: 2px solid var(--selected-ink);
+  background: var(--selected-bg);
 }
 
 .volume-navigation {
@@ -96,9 +97,9 @@ volume-tree {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 2.5rem;
+  min-height: var(--control-height);
   padding: var(--space-2);
-  border-radius: var(--radius-small);
+  border-radius: var(--control-radius);
   cursor: pointer;
   list-style: none;
 }
@@ -125,7 +126,7 @@ volume-tree {
   min-width: 0;
   flex: 1;
   overflow: hidden;
-  font-size: 0.8125rem;
+  font-size: var(--text-body);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -133,7 +134,7 @@ volume-tree {
 
 .volume-count {
   color: var(--ink-soft);
-  font-size: 0.6875rem;
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
 
@@ -147,17 +148,24 @@ volume-tree {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 2.125rem;
+  min-height: var(--control-height-compact);
   padding: 0.3125rem var(--space-2) 0.3125rem 0.625rem;
   color: var(--ink-soft);
   border-inline-start: 1px solid var(--line-strong);
-  font-size: 0.75rem;
+  font-size: var(--text-small);
   line-height: 1.45;
 }
 
 .chapter-link.active {
-  color: var(--ink);
-  border-inline-start: 2px solid var(--accent);
+  color: var(--selected-ink);
+  border-inline-start: 2px solid var(--selected-ink);
+  background: var(--selected-bg);
+}
+
+/* 导航里的空目录用紧凑空状态，不占整块高度 */
+.volume-list .empty-state {
+  min-height: 0;
+  padding: var(--space-4) var(--space-3);
 }
 
 .chapter-link-title {
@@ -172,7 +180,7 @@ volume-tree {
 .chapter-event-count {
   flex: 0 0 auto;
   color: var(--ink-soft);
-  font-size: 0.625rem;
+  font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
 

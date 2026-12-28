@@ -1,5 +1,5 @@
 // 导航组件：原生自定义元素 book-list / volume-tree，模板在 nav.html 中共享
-import { child, element } from "../../shared/dom.js";
+import { child, emptyState } from "../../shared/dom.js";
 import { formatNumber } from "../../shared/format.js";
 import { templatesFromHTML } from "../../shared/templates.js";
 import type { BookListOptions, VolumeTreeOptions } from "../../types.js";
@@ -79,7 +79,7 @@ class VolumeTreeElement extends HTMLElement {
       this.activeChapter = null;
       this.volumeGroups = [];
       if (volumes.length === 0) {
-        fragment.append(element("p", "loading-copy", "本书没有卷章目录。"));
+        fragment.append(emptyState("", "本书没有卷章目录。", true));
       }
       for (const volume of volumes) {
         const details = cloneTemplate<HTMLDetailsElement>("volume-group-template");

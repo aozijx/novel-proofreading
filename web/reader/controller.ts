@@ -1,5 +1,5 @@
 // 阅读页控制器：路由加载、渲染编排与页头标题随滚动切换
-import { clear, element } from "../shared/dom.js";
+import { clear, errorState } from "../shared/dom.js";
 import {
   state,
   dom,
@@ -57,16 +57,7 @@ function renderSelection(): void {
 function renderError(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   clear(dom.content);
-  const panel = element("section", "reader-error");
-  panel.append(
-    element("h2", "", "章节载入失败"),
-    element("p", "", message),
-  );
-  const retry = element("button", "button secondary", "重新载入");
-  retry.type = "button";
-  retry.dataset.action = "retry";
-  panel.append(retry);
-  dom.content.append(panel);
+  dom.content.append(errorState("章节载入失败", message, { className: "reader-error" }));
   clear(dom.chapterEvents);
   dom.inspector.hidden = true;
   announce(message);

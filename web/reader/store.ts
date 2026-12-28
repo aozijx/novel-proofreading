@@ -1,6 +1,6 @@
 // 阅读页状态、DOM 引用与公共小件
 import { reviewLabel } from "../shared/labels.js";
-import { element, requireElements } from "../shared/dom.js";
+import { requireElements, statusBadge } from "../shared/dom.js";
 import { createDataClient } from "../core/data-client.js";
 import { parseRoute, makeChapterHash } from "../core/route.js";
 import { createRequestGate } from "../core/request-gate.js";
@@ -139,7 +139,7 @@ export function isSensitiveHidden(event: ProofEvent): boolean {
 export { parseRoute, isLocated };
 
 export function reviewBadge(status: string): HTMLElement {
-  return element("span", `status-badge status-${status}`, reviewLabel(status));
+  return statusBadge(status, reviewLabel(status));
 }
 
 export function setLoading(loading: boolean): void {

@@ -13,11 +13,11 @@
 | `components/navigation/` | 导航模板 `nav.html`、元素实现与样式 `nav.ts` / `nav.css`；页面里的 `<book-list>` / `<volume-tree>` / `<sensitive-gate>` 是原生自定义元素 |
 | `components/sensitive-gate/` | 敏感确认弹窗 |
 | `components/` | 共享展示组件：`diff-view`（修改前后，审阅与阅读共用）、`reference-view`（参照原文，两页共用）、`context-view`（审阅详情的正文上下文，跨段事件按段渲染多个块并标出行号范围；正文分片加载失败时显示原因与「重新加载」按钮）；`app-header`（两页页头，模板 `index.html` 与主题图标 `icons.html` 分离，阅读模式下把阅读工具条渲染到书头右侧） |
-| `shared/` | 基础能力：`dom.ts`（建节点、查询、`child` 取模板子节点、`requireElements` 一次性收齐必要元素、清空、公共小件）、`format.ts`（计数、截断、空值）、`labels.ts`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.ts`（逐字 diff）、`theme.ts`（主题）、`theme-bootstrap.js`（首屏主题预置）、`reader-config.json` + `reader-config.ts`（阅读设置的默认值、范围、字体栈、字重列表与配色预设，唯一配置来源；`parseReaderConfig` 做结构检查并报字段路径）、`reader-bootstrap.js`（首屏阅读设置预置，字重与自定义配色按同一配置校验）、`templates.ts`（组件模板加载：模板 HTML 用 Vite `?raw` 导入后解析，页面已内嵌时直接复用 DOM） |
+| `shared/` | 基础能力：`dom.ts`（建节点、查询、`child` 取模板子节点、`requireElements` 一次性收齐必要元素、清空、公共小件：状态徽章 `statusBadge`、空状态 `emptyState`、载入失败 `errorState`）、`format.ts`（计数、截断、空值）、`labels.ts`（文案词表，含按 `index.reference_sources` 查来源的 `referenceSourceOf` 与 `basisLabel`）、`diff.ts`（逐字 diff）、`theme.ts`（主题）、`theme-bootstrap.js`（首屏主题预置）、`reader-config.json` + `reader-config.ts`（阅读设置的默认值、范围、字体栈、字重列表与配色预设，唯一配置来源；`parseReaderConfig` 做结构检查并报字段路径）、`reader-bootstrap.js`（首屏阅读设置预置，字重与自定义配色按同一配置校验）、`templates.ts`（组件模板加载：模板 HTML 用 Vite `?raw` 导入后解析，页面已内嵌时直接复用 DOM） |
 | `core/` | 数据与通用业务能力：`data-client.ts`（取数与分片缓存，LRU 容量上限 32，超出淘汰最久未用条目）、`validate.ts` 与 `validate/{shared,catalog,event,chapter}.ts`（载入边界的数据校验与归一化：`parseCatalog` / `parseIndex` / `parseChapterData` / `parseTextPayload` / `parseEvents`）、`request-gate.ts`（`createRequestGate`：快速切章时旧请求晚到不得覆盖新状态）、`route.ts`（hash 路由解析）、`catalog.ts`（书目入口）、`event-model.ts`（事件的只读字段语义与 `groupEventsByCategory` 分类分组）、`book-model.ts`（卷章查询） |
 | `review/` | 审阅侧：`app.ts`（只启动）、`controller.ts`（请求闸门、提交状态转换与渲染绑定、构建版本轮询）、`loader.ts`（`locateReviewChapter` 章节定位与 `loadReviewRoute` 取数，正文仅在事件已定位且有 `text_file` 时按需请求；正文分片加载失败记录原因供正文上下文提示重试，请求被取消时继续向上抛）、`render/`（`index.ts` 渲染编排与列表选中态；`shell.ts` 书头、封面、统计、卷章目录与章头翻页；`events.ts` 事件列表与错误态）、`detail/`（详情编排与审阅/合规/来源）、`state.ts`（状态、DOM 引用与状态转换函数）、`shared.ts`、`api.ts` |
 | `reader/` | 阅读侧：`app.ts`（只启动）、`controller.ts`（请求闸门、状态提交与页头标题随滚动切换）、`interactions.ts`（DOM 事件绑定：面板、设置、事件定位与敏感确认）、`loader.ts`（`loadReaderRoute` 合并事件分片与正文分片，只取数解析不碰状态）、`store.ts`（状态、DOM 引用与状态转换函数）、`settings-model.ts`（设置读取/归一化/收敛/持久化与 `applySetting`，颜色只收 `#rgb/#rrggbb/rgb()/rgba()`、字重限定在配置列表内，纯数据不碰 DOM）、`settings-view.ts`（把设置写到 CSS 变量与控件、处理排版控件交互）、`focus.ts`（专注模式）、`panels.ts`（目录/纠错/排版设置侧栏开关、遮罩与焦点回收）、`sensitive.ts`（敏感内容确认弹窗入口）、`chapter.ts`、`content.ts`（单段与跨段事件逐段落高亮，仅首个片段持 `active-fragment`）、`events.ts`、`inspector.ts` |
-| `styles/` | `tokens.css`（颜色变量）、`base.css`（基础与公共控件）、`layout.css`（布局与断点）、`toolbar.css`（共享工具栏：页头阅读工具条、排版设置下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏、纠错栏与排版设置视图） |
+| `styles/` | `tokens.css`（颜色变量与语义状态色）、`base.css`（基础与公共控件；字号层级 `--text-*` 与控件规格 `--control-*`）、`layout.css`（布局、断点与状态徽章）、`toolbar.css`（共享工具栏：页头阅读工具条、排版设置下拉框与两页页头「阅读 / 审阅」按钮的统一高度、圆角、边框、间距与选中态）、`review.css`（审阅详情）、`reader.css`（阅读布局与正文）、`reader-panels.css`（阅读侧栏、纠错栏与排版设置视图） |
 
 ## 构建与开发
 
@@ -40,15 +40,18 @@
 
 - 不显示 `ev_…` 编号、`ch_…-pNNN` 段落号、`span [start, end)`、`occurrence`、CSV 行号、`data_version`；偏移与行号放在对应元素的 `title` 提示里，需要核对时悬停可查
 - 零值统计不显示（`校对事件` 除外）；列表每条事件均显示审阅状态徽章（含「已通过」）
+- 状态色按语义取 `tokens.css` 的 `--status-*`：待处理（待审阅 / 待复核 / 待作者）、已处理（已通过）、保留（`retained` 用中性蓝灰）、驳回（已驳回 / 误报）、定位异常（`unresolved`）、敏感内容。详情审阅条里的审阅状态与未定位状态同样用徽章
 - `before` 与 `after` 均为空的整段或全书级事件，列表与「修改前后」改用说明文字，不显示两个「（空）」
 - 只有一侧为空时（保留、补入），只显示有内容的一侧，不补「（空）」占位
 - `保留`、`敏感保留` 已由审阅状态与敏感面板表达，不再作为标签重复展示
 - 分类标题只在一处出现：小字是主分类，大标题是二级分类；事件列表超过一个分类时按分类分组显示，组内不再重复分类小字，单分类章节保持平铺
+- 按钮、下拉框、分页与预设按钮统一取 `--control-height` / `--control-radius` / `--control-border` / `--control-padding`；选中态统一取 `--selected-*`（工具条、预设、列表选中行、导航当前项）。标题、正文、辅助信息分别取 `--text-display` / `--text-title` / `--text-heading` / `--text-body` / `--text-small` / `--text-caption`，阅读正文基准单独用 `--text-reading`
+- 加载、空数据与载入失败共用同一套状态结构：空状态用 `emptyState()`（`.empty-state`，列表用 `.compact`），载入失败用 `errorState()`（`.error-state`，阅读页附加 `.reader-error` 定位），两者样式与重试按钮一致。筛选无结果目前没有触发路径，只预留 `.empty-state.no-results`，不另造视觉
 
 ### 阅读页页头与工具栏
 
 - 阅读工具条（目录 / 本章纠错 / 排版 / 专注）由 `app-header` 在 `mode="reader"` 下渲染到页头 `.header-actions` 内，位于书头（`.book-heading`）右侧；宽屏显示「排版」「专注」，≤70rem 才出现「目录」「本章纠错」两个抽屉入口，≤48rem 隐藏「专注」（两侧栏已是抽屉，正文占满宽度，无需再切换）。工具条常驻页头，不再随正文滚动，专注模式下也始终可见。
-- 右侧栏 `#issues-panel` 有两个互斥视图：默认 `#issues-view`（随章校记），点击「排版」后切换为 `#reader-settings`（排版设置），`workspace.settings-open` 标记当前态；窄屏下排版设置随纠错抽屉一起滑出。关闭或再点「排版」回到随章校记，焦点回到触发按钮。焦点规则：打开设置面板后下一帧聚焦面板内首个控件；Escape、关闭按钮或点遮罩关闭时焦点归还触发按钮；从设置切到目录/纠错时焦点留在刚点的按钮上；点击章节链接切章等导航关闭面板时不抢焦点（`closePanels({ returnFocus: false })`）。
+- 右侧栏 `#issues-panel` 有两个互斥视图：默认 `#issues-view`（随章校记），点击「排版」后切换为 `#reader-settings`（排版设置），`workspace.settings-open` 标记当前态；窄屏下排版设置随纠错抽屉一起滑出。关闭或再点「排版」回到随章校记，焦点回到触发按钮。焦点规则：打开设置面板后下一帧聚焦面板内首个控件；Escape、关闭按钮或点遮罩关闭时焦点归还触发按钮；从设置切到目录/纠错时焦点留在刚点的按钮上；点击章节链接切章等导航关闭面板时不抢焦点（`closePanels({ returnFocus: false })`）。窄屏抽屉（≤48rem 的目录、≤70rem 的纠错）打开后下一帧聚焦面板内首个可聚焦元素，宽屏常驻的目录与纠错栏不抢焦点；≤48rem 的目录抽屉顶部补「关闭」按钮，≤70rem 的纠错/排版栏沿用原有「关闭」按钮；收起的抽屉置 `visibility: hidden`，键盘不会落进不可见面板。
 - 跨段事件（`location.kind === "multi"`）：阅读页按 `parts` 逐段高亮，同一事件的所有片段共享 `data-eid`，仅首个片段持 `active-fragment`；审阅详情按段渲染多个上下文块，说明行号范围与「N 段改动」。
 - 专注模式（`workspace.focus-mode`）下呼出目录、本章纠错或排版设置时**不退出专注**，只展开当前那一栏（`focus-mode.toc-open` 只给左栏宽度，`focus-mode.issues-open` / `focus-mode.settings-open` 只给右栏宽度，另一栏保持收起）；关闭后回到两侧栏全收起的专注状态。≤48rem 隐藏「专注」按钮，小屏默认就是两侧栏收起的单栏排版；桌面端保存的专注状态在小屏仍按同一套抽屉规则展开。
 - 排版设置项：字号、字体（宋体 / 楷体 / 仿宋 / 黑体 / 雅黑 / 幼圆 / 等线 / 系统）、字重、行高、字间距、段间距、每行字数（`readingWidth`，写入 `--reader-measure`，28–56 字）、对齐方式（两端对齐 / 左对齐，写入 `--reader-text-align`）、阅读配色预设（跟随主题 / 纸白 / 羊皮 / 护眼 / 夜间，实质是写入 `color` 与 `backgroundColor`，并联动 `--reader-mark-*` / `--reader-sensitive-*` 高亮配色）、自定义文字/背景颜色、恢复默认。全部保存在 `localStorage` 的 `proofread:reader-settings`。

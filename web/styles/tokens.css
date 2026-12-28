@@ -11,7 +11,7 @@
   --surface-sensitive: #f7f2ec;
   --ink: #252a27;
   --ink-soft: #4f554e;
-  --ink-faint: #666b63;
+  --ink-faint: #5f645c;
   --line: #dcded6;
   --line-strong: #c8ccc2;
   --accent: #963f33;
@@ -46,6 +46,26 @@
   --after-ink: #334d40;
   --after-bg: #f1f5f0;
   --selection-bg: #e8cbbd;
+  /* 语义状态色：只引用基础色，主题切换时自动跟着变 */
+  --status-pending-ink: var(--amber);
+  --status-pending-bg: var(--amber-soft);
+  --status-pending-line: var(--amber-line);
+  --status-done-ink: var(--green);
+  --status-done-bg: var(--green-soft);
+  --status-done-line: var(--green-line);
+  --status-neutral-ink: var(--blue-gray);
+  --status-neutral-bg: var(--blue-gray-soft);
+  --status-neutral-line: var(--blue-line);
+  --status-error-ink: var(--danger);
+  --status-error-bg: var(--accent-soft);
+  --status-error-line: var(--red-line);
+  --status-sensitive-ink: var(--accent-deep);
+  --status-sensitive-bg: var(--accent-soft);
+  --status-sensitive-line: var(--accent-line-soft);
+  /* 选中态：按钮、标签页与列表行共用 */
+  --selected-ink: var(--accent-deep);
+  --selected-bg: var(--accent-soft);
+  --selected-line: var(--accent-line-soft);
   --wash: rgb(255 255 255 / 45%);
   --wash-soft: rgb(255 255 255 / 40%);
   --overlay: rgb(29 32 29 / 55%);
@@ -65,11 +85,11 @@
   --ink-faint: #888a81;
   --line: #33352e;
   --line-strong: #45473f;
-  --accent: #ca7058;
+  --accent: #d98a72;
   --accent-fill: #9e4d3c;
   --accent-deep: #e0a294;
   --accent-soft: #37251f;
-  --accent-line: rgb(202 112 88 / 40%);
+  --accent-line: rgb(217 138 114 / 40%);
   --seal-ring: rgb(255 255 255 / 18%);
   --accent-line-soft: #6d4136;
   --on-accent: #fffaf3;
@@ -122,7 +142,7 @@
   --reader-bg: #f4ecd8;
   --reader-mark-bg: #e6cfa8;
   --reader-mark-line: #c9a97a;
-  --reader-mark-active: #8a5b20;
+  --reader-mark-active: #7a4f16;
   --reader-mark-hover: #eedcbc;
   --reader-sensitive-bg: #efe5d0;
   --reader-sensitive-ink: #6b5d49;
@@ -143,7 +163,7 @@
   --reader-ink: #d8d6cf;
   --reader-bg: #1c1f1e;
   --reader-mark-bg: #4a3329;
-  --reader-mark-line: #7d5a4a;
+  --reader-mark-line: #b08a70;
   --reader-mark-active: #d3a76b;
   --reader-mark-hover: #5a3f33;
   --reader-sensitive-bg: #2a2620;
@@ -161,7 +181,7 @@
 
 :root[data-reading-marks="dark"] {
   --reader-mark-bg: #4a3329;
-  --reader-mark-line: #7d5a4a;
+  --reader-mark-line: #b08a70;
   --reader-mark-active: #d3a76b;
   --reader-mark-hover: #5a3f33;
   --reader-sensitive-bg: #2a2620;
