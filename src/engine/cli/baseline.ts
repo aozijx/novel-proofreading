@@ -54,7 +54,7 @@ interface TextPayload {
   paragraphs: JsonObject[];
 }
 
-export interface ArtifactDigests {
+interface ArtifactDigests {
   events: string;
   locations: string;
   texts: string;
@@ -63,7 +63,7 @@ export interface ArtifactDigests {
   manifest: string;
 }
 
-export interface BookSnapshot {
+interface BookSnapshot {
   data_version: string;
   build_version: string;
   stats: JsonObject;
@@ -78,14 +78,14 @@ export interface BookSnapshot {
   digests: ArtifactDigests;
 }
 
-export interface ArtifactSnapshot {
+interface ArtifactSnapshot {
   schema_version: number;
   books_json: string;
   books: Record<string, BookSnapshot>;
   overall: string;
 }
 
-export interface SnapshotDiff {
+interface SnapshotDiff {
   path: string;
   left: unknown;
   right: unknown;

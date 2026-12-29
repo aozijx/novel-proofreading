@@ -30,7 +30,7 @@ export function isFocusMode(): boolean {
   return workspaceDom().workspace.classList.contains("focus-mode");
 }
 
-export function setFocus(active: boolean, silent = false): void {
+function setFocus(active: boolean, silent = false): void {
   const workspace = workspaceDom().workspace;
   const was = workspace.classList.contains("focus-mode");
   workspace.classList.toggle("focus-mode", active);

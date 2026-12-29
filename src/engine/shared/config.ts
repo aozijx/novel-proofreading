@@ -1,7 +1,7 @@
 // 集中配置：默认值只写在这里，命令行的默认参数一律引用本文件
 import { readFileSync } from "node:fs";
 
-export interface ProofConfig {
+interface ProofConfig {
   paths: {
     web: string;
     out: string;
@@ -43,7 +43,7 @@ export const DEFAULTS = {
   },
 } satisfies ProofConfig;
 
-export type ConfigObject = Record<string, unknown>;
+type ConfigObject = Record<string, unknown>;
 
 function isPlainObject(value: unknown): value is ConfigObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);

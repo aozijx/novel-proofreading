@@ -10,7 +10,7 @@ export interface CsvRowData {
   extra: string[];
 }
 
-export interface CsvTable {
+interface CsvTable {
   fields: string[];
   rows: CsvRowData[];
 }
@@ -108,7 +108,18 @@ export function readCsvValues(path: string): Array<Record<string, string | null>
   return readCsvFields(path).rows.map((row) => row.values);
 }
 
-export function readHeader(path: string): string[] {
+// 按表头把行值补齐成字符串记录（缺列补空串）；ops 层的读改写统一走这里
+export type CsvRecord = Record<string, string>;
+
+export function rowsAsRecords(table: CsvTable): CsvRecord[] {
+  return table.rows.map((row) => {
+    const result: CsvRecord = {};
+    for (const field of table.fields) result[field] = row.values[field] ?? "";
+    return result;
+  });
+}
+
+function readHeader(path: string): string[] {
   const records = parseCsv(readTextStripBom(path));
   const header = records[0];
   if (!header) throw new Error(`CSV 为空：${basename(path)}`);

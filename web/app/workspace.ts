@@ -1,6 +1,6 @@
 // 共享书籍工作区：统一外框（页头信息、目录、统计、卷章树、遮罩与敏感弹窗）与模式切换链接
 import { whenHeaderReady } from "../components/app-header/index.js";
-import { requireElements } from "../shared/dom.js";
+import { FOCUSABLE_SELECTOR, requireElements } from "../shared/dom.js";
 import { formatNumber } from "../shared/format.js";
 import { bookHash, chapterHash, unassignedHash } from "./router.js";
 import {
@@ -16,7 +16,7 @@ import type {
   VolumeTreeElement,
 } from "../types.js";
 
-export interface WorkspaceDom {
+interface WorkspaceDom {
   workspace: HTMLElement;
   skipLink: HTMLAnchorElement;
   tocPanel: HTMLElement;
@@ -43,8 +43,6 @@ export interface WorkspaceDom {
 
 let dom: WorkspaceDom | null = null;
 let tocTrigger: HTMLElement | null = null;
-
-const FOCUSABLE = "button, a[href], select, input, summary, [tabindex]:not([tabindex=\"-1\"])";
 
 export function workspaceDom(): WorkspaceDom {
   if (!dom) throw new Error("工作区尚未初始化");
@@ -199,7 +197,7 @@ function renderCover(d: WorkspaceDom, book: BookEntry): void {
   }
 }
 
-export function renderStats(d: WorkspaceDom, index: IndexData): void {
+function renderStats(d: WorkspaceDom, index: IndexData): void {
   const stats = index.stats;
   const entries: [string, number | undefined][] = [
     ["校对事件", stats.events],
@@ -223,7 +221,7 @@ export function renderStats(d: WorkspaceDom, index: IndexData): void {
   d.bookStats.replaceChildren(fragment);
 }
 
-export function renderVolumes(d: WorkspaceDom, book: BookEntry, index: IndexData): void {
+function renderVolumes(d: WorkspaceDom, book: BookEntry, index: IndexData): void {
   d.volumeList.render({
     volumes: state.volumes,
     currentChapterId: state.chapterRef?.id || null,
@@ -270,7 +268,7 @@ export function renderModeSwitch(): void {
 }
 
 // 阅读视图滚进正文后页头换成当前章节标题与卷名；回到章头恢复书目信息
-export function renderHeaderTitle(): void {
+function renderHeaderTitle(): void {
   const d = workspaceDom();
   const book = state.book;
   const index = state.index;
@@ -297,7 +295,7 @@ export function setChapterInHeader(active: boolean): void {
 
 // —— 窄屏目录抽屉与共享遮罩 ——
 
-export function isTocOpen(): boolean {
+function isTocOpen(): boolean {
   return workspaceDom().workspace.classList.contains("toc-open");
 }
 
@@ -318,7 +316,7 @@ function openToc(trigger: HTMLElement | null): void {
   syncTocState();
   if (tocIsDrawer()) {
     requestAnimationFrame(() => {
-      if (isTocOpen()) d.tocPanel.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+      if (isTocOpen()) d.tocPanel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus({ preventScroll: true });
     });
   }
 }

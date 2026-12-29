@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJsonFile } from "../io/json.ts";
 
-export interface CategoryMap {
+interface CategoryMap {
   version?: number;
   description?: string;
   labels?: {
@@ -19,13 +19,13 @@ export interface CategoryLabels {
   secondary: Record<string, string>;
 }
 
-export interface Vocabulary {
+interface Vocabulary {
   primaries: Set<string>;
   secondaries: Set<string>;
   parents: Record<string, string>;
 }
 
-export const CATEGORY_MAP_PATH = join(dirname(fileURLToPath(import.meta.url)), "category_map.json");
+const CATEGORY_MAP_PATH = join(dirname(fileURLToPath(import.meta.url)), "category_map.json");
 
 export function loadCategoryMap(): CategoryMap {
   return readJsonFile<CategoryMap>(CATEGORY_MAP_PATH);

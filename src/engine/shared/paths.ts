@@ -11,7 +11,6 @@ import { compareCodePoints } from "../text/unicode.ts";
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const WEB = resolve(ROOT, CONFIG.paths.web);
 export const OUT = resolve(ROOT, CONFIG.paths.out);
-export const DATA = join(OUT, "data");
 
 function isStrictAncestor(ancestor: string, descendant: string): boolean {
   const rel = relative(ancestor, descendant);

@@ -1,6 +1,9 @@
 // 公共 DOM 小件：阅读视图与审阅视图共用
 import { reviewLabel } from "./labels.js";
 
+// 面板内首个可聚焦元素：目录抽屉、纠错栏与排版侧栏共用同一条规则
+export const FOCUSABLE_SELECTOR = 'button, a[href], select, input, summary, [tabindex]:not([tabindex="-1"])';
+
 export function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -10,16 +13,6 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   if (className) node.className = className;
   if (text !== undefined && text !== null) node.textContent = String(text);
   return node;
-}
-
-export function query<T extends Element>(selector: string): T {
-  const node = document.querySelector<T>(selector);
-  if (!node) throw new Error(`缺少页面元素：${selector}`);
-  return node;
-}
-
-export function queryOptional<T extends Element>(selector: string): T | null {
-  return document.querySelector<T>(selector);
 }
 
 // 组件模板内按选择器取子节点：缺失时直接报出模板名与选择器，不把 null 带到下游
@@ -87,7 +80,7 @@ export function sectionHeading(title: string, note?: string | null): HTMLDivElem
 }
 
 // 段首缩进只在显示层抵消：文本原样交出，diff 入参与构建统计口径一致
-export function leadingIndent(value: unknown): number {
+function leadingIndent(value: unknown): number {
   if (typeof value !== "string") return 0;
   const match = value.match(/^[\s\u3000]+/);
   return match ? match[0].length : 0;

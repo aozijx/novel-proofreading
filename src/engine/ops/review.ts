@@ -24,7 +24,7 @@ const VERDICT_BY_STATUS: Readonly<Record<string, string>> = {
   none: "来源无对照",
 };
 
-export function norm(text: string): string {
+function norm(text: string): string {
   return text.replace(/[\s\u3000]/gu, "");
 }
 
@@ -54,7 +54,7 @@ export function sentenceAt(text: string, at: number): string {
 // 来源原句：起点正文不入库（见 reference/qidian/README.md），按三级取。
 // ① 逐章 txt（现场抓过就有）→ ② 合成出来的 merged.txt → ③ 两者都没有就提示先抓，
 // 不静默当成「来源无对照」——那会把「没抓」误判成「起点没这句」。
-export function loadReference(bookDir: string): string {
+function loadReference(bookDir: string): string {
   const dir = join(bookDir, "reference", "qidian");
   const parts: string[] = [];
   if (isDirectory(dir)) {
@@ -78,7 +78,7 @@ export function loadReference(bookDir: string): string {
 }
 
 // 台账口径优先：reference_status 是人对照来源写下的结论，有口径就照它判
-export function verdictOf(status: string, sentence: string, reference: string): string {
+function verdictOf(status: string, sentence: string, reference: string): string {
   const mapped = VERDICT_BY_STATUS[status];
   if (mapped) return mapped;
   if (sentence && reference.includes(sentence)) return "与来源一致";

@@ -1,11 +1,12 @@
 // 阅读视图 · 右侧栏面板：随章校记与排版设置互斥切换、窄屏抽屉、遮罩与焦点回收
 import { closeToc, syncBackdrop, workspaceDom } from "../../app/workspace.js";
+import { FOCUSABLE_SELECTOR } from "../../shared/dom.js";
 import type { ReaderDom } from "./dom.js";
 import type { SettingsView } from "./settings-view.js";
 
 type Panel = "issues" | "settings";
 
-export interface ReaderPanels {
+interface ReaderPanels {
   toggleIssues(trigger: HTMLElement | null): void;
   openIssues(): void;
   toggleSettings(force?: boolean, trigger?: HTMLElement | null): void;
@@ -14,10 +15,10 @@ export interface ReaderPanels {
   sync(): void;
 }
 
-const FOCUSABLE = "button, a[href], select, input, summary, [tabindex]:not([tabindex=\"-1\"])";
-
 export function createPanels(dom: ReaderDom, settingsView: SettingsView): ReaderPanels {
   const triggers: Record<Panel, HTMLElement | null> = { issues: null, settings: null };
+  const panelClass: Record<Panel, string> = { issues: "issues-open", settings: "settings-open" };
+  const panelRoot: Record<Panel, HTMLElement> = { issues: dom.issuesView, settings: dom.settingsPanel };
 
   // 工具按钮在共享页头里，随模式切换重建，每次同步时现取
   function buttonFor(action: "toggle-issues" | "toggle-settings"): HTMLElement | null {
@@ -29,11 +30,11 @@ export function createPanels(dom: ReaderDom, settingsView: SettingsView): Reader
   }
 
   function isOpen(panel: Panel): boolean {
-    return workspace().classList.contains(panel === "issues" ? "issues-open" : "settings-open");
+    return workspace().classList.contains(panelClass[panel]);
   }
 
   function setClass(panel: Panel, open: boolean): void {
-    workspace().classList.toggle(panel === "issues" ? "issues-open" : "settings-open", open);
+    workspace().classList.toggle(panelClass[panel], open);
   }
 
   // 窄屏下面板变成抽屉，打开时把焦点带进面板；宽屏常驻布局不抢焦点
@@ -42,10 +43,10 @@ export function createPanels(dom: ReaderDom, settingsView: SettingsView): Reader
   }
 
   function focusPanel(panel: Panel): void {
-    const root = panel === "issues" ? dom.issuesView : dom.settingsPanel;
+    const root = panelRoot[panel];
     requestAnimationFrame(() => {
       if (root.hidden) return;
-      root.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
+      root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus({ preventScroll: true });
     });
   }
 

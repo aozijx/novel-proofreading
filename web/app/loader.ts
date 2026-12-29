@@ -14,14 +14,14 @@ import type {
   VolumeRef,
 } from "../types.js";
 
-export interface WorkspaceLoadOptions {
+interface WorkspaceLoadOptions {
   request: (path: string) => Promise<unknown>;
   freshRequest: (path: string) => Promise<unknown>;
   existingBooks: BookEntry[];
   route: RouteInfo;
 }
 
-export interface WorkspacePayload {
+interface WorkspacePayload {
   book: BookEntry;
   books: BookEntry[];
   index: IndexData;

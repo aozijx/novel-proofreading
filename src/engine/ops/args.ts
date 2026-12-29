@@ -1,12 +1,12 @@
 // 交互命令的参数解析：支持 --opt value、--opt=value、短选项与位置参数
-export interface OptionSpec {
+interface OptionSpec {
   name: string;
   flags: readonly string[];
   takesValue?: boolean;
   defaultValue?: string;
 }
 
-export interface ParsedArgs {
+interface ParsedArgs {
   options: Record<string, string | boolean | undefined>;
   positionals: string[];
   help: boolean;

@@ -13,7 +13,7 @@ import type {
   VolumeRef,
 } from "../types.js";
 
-export interface AppState {
+interface AppState {
   books: BookEntry[];
   book: BookEntry | null;
   index: IndexData | null;
@@ -75,7 +75,7 @@ export function requestSignal(token: number): AbortSignal | null {
   return requests.signal(token);
 }
 
-export interface RouteData {
+interface RouteData {
   mode: ViewMode;
   book: BookEntry;
   index: IndexData;

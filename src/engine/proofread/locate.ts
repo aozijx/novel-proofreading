@@ -15,13 +15,13 @@ import { SequenceMatcher } from "./match.ts";
 import type { LocationPart, WireProofEvent } from "../../../shared/contracts/index.ts";
 import type { ParsedChapter, ParsedParagraph } from "../text/parse.ts";
 
-export type Span = [number, number];
+type Span = [number, number];
 
 export type AddIssue = (event: WireProofEvent, field: string, reason: string) => void;
 
 // span 与 anchor 对不上时，只在标注段里找唯一位置，不猜、不跨段。
 // 出现多次就用事件自带的 occurrence 消歧；两样都定不下来才返回 null
-export function relocateSpan(event: WireProofEvent, text: readonly string[]): Span | null {
+function relocateSpan(event: WireProofEvent, text: readonly string[]): Span | null {
   const anchor = event.location.anchor || "";
   if (!anchor) return null;
   const anchorChars = codePointArray(anchor);
@@ -48,7 +48,7 @@ export function relocateSpan(event: WireProofEvent, text: readonly string[]): Sp
 }
 
 // 把 span 从「整段短语」收窄到真正改动的那几个字，只框改动本身
-export function narrowSpan(event: WireProofEvent, text: readonly string[], span: Span, fragment: string): void {
+function narrowSpan(event: WireProofEvent, text: readonly string[], span: Span, fragment: string): void {
   const change = event.change;
   const fragmentChars = codePointArray(fragment);
   if (change.action === "retain") {
@@ -111,7 +111,7 @@ export function narrowSpan(event: WireProofEvent, text: readonly string[], span:
 }
 
 // 纯删字：正文里那个字已经没了，记下删除点，前端在那里落一个空格子
-export function markDeletion(event: WireProofEvent, text: readonly string[], span: Span): void {
+function markDeletion(event: WireProofEvent, text: readonly string[], span: Span): void {
   const change = event.change;
   if (change.after || change.action !== "replace") return; // 保留类不算：它没删任何东西
   const deleted = change.before || "";
@@ -126,7 +126,7 @@ export function markDeletion(event: WireProofEvent, text: readonly string[], spa
 }
 
 // 跨段事件：每段在相邻段落里各命中一次才认，段落必须连号
-export function locateParts(event: WireProofEvent, paragraphs: ReadonlyArray<ParsedParagraph>): LocationPart[] | null {
+function locateParts(event: WireProofEvent, paragraphs: ReadonlyArray<ParsedParagraph>): LocationPart[] | null {
   const after = splitSegments(event.change.after);
   const before = splitSegments(event.change.before);
   const segments = after.length >= 2 ? after : before;
@@ -167,7 +167,7 @@ export function locateParts(event: WireProofEvent, paragraphs: ReadonlyArray<Par
 }
 
 // 逐段收窄：段数对得上就按各段的 before/after 差收缩，段数变了（拆分/合并）留整段
-export function narrowParts(event: WireProofEvent): void {
+function narrowParts(event: WireProofEvent): void {
   const parts = event.location.parts ?? [];
   const before = splitSegments(event.change.before);
   const after = splitSegments(event.change.after);
@@ -194,7 +194,7 @@ export function narrowParts(event: WireProofEvent): void {
 }
 
 // 章内找这条事件的文本落在哪一段：只用来抓「有正文却漏标区间」，命中多处不算数
-export function findParagraphOf(
+function findParagraphOf(
   event: WireProofEvent,
   paragraphs: ReadonlyArray<ParsedParagraph>,
 ): [number, string] | null {
@@ -218,7 +218,7 @@ export function findParagraphOf(
 }
 
 // 单条事件的区间判定：先认 span，认不出再试唯一重定位，都不行才算待确认
-export function placeOne(event: WireProofEvent, text: string, initialSpan: Span, addIssue: AddIssue): void {
+function placeOne(event: WireProofEvent, text: string, initialSpan: Span, addIssue: AddIssue): void {
   const chars = codePointArray(text);
   let span: Span = initialSpan;
   const valid = 0 <= span[0] && span[0] < span[1] && span[1] <= chars.length;

@@ -9,21 +9,19 @@
 // 所以：位置和改动不变 → ID 不变；描述改字 → ID 不变；只有增删同 payload 的兄弟行
 // 才可能让后面那条的 dup_index 挪位。
 import { basename, join } from "node:path";
-import { readCsvFields, writeCsv } from "../io/csv.ts";
+import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
 import { discoverBooks, resolveBook } from "../shared/paths.ts";
 import { quoteText } from "../shared/display.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
-import type { CsvTable } from "../io/csv.ts";
+import type { CsvRecord } from "../io/csv.ts";
 import type { BookConfig } from "../../../shared/contracts/index.ts";
 
 const IDENTITY_FIELDS = [
   "chapter_id", "paragraph_id", "start_offset", "end_offset",
   "before_text", "after_text", "subcategory",
 ] as const;
-
-export type CsvRow = Record<string, string>;
 
 const USAGE = `用法：node src/engine/cli/main.ts event <子命令> [...参数]
 
@@ -32,11 +30,11 @@ const USAGE = `用法：node src/engine/cli/main.ts event <子命令> [...参数
   add    追加一条事件和它的决策
   regen  按统一规则重铸整表 ID`;
 
-export function canonical(value: unknown): string {
+function canonical(value: unknown): string {
   return canonicalJson(value);
 }
 
-export function payloadOf(row: Record<string, unknown>, dupIndex = 0): Record<string, unknown> {
+function payloadOf(row: Record<string, unknown>, dupIndex = 0): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of IDENTITY_FIELDS) out[key] = row[key] || "";
   out.dup_index = dupIndex;
@@ -57,7 +55,7 @@ export function idsFor(rows: ReadonlyArray<Record<string, unknown>>): Array<[str
   return result;
 }
 
-export function bookPaths(book: string): { eventsPath: string; reviewPath: string } {
+function bookPaths(book: string): { eventsPath: string; reviewPath: string } {
   const bookDir = resolveBook(book);
   const meta = readJsonFile<BookConfig>(join(bookDir, "book.json"));
   return {
@@ -85,14 +83,6 @@ export function parseSpan(text: string): [number, number] {
     throw new UsageError(`区间需满足 0 <= start < end，收到 ${quoteText(text)}`);
   }
   return [start, end];
-}
-
-function tableRows(table: CsvTable): CsvRow[] {
-  return table.rows.map((row) => {
-    const result: CsvRow = {};
-    for (const field of table.fields) result[field] = row.values[field] ?? "";
-    return result;
-  });
 }
 
 function cmdId(argv: string[]): number {
@@ -160,8 +150,8 @@ function cmdAdd(argv: string[]): number {
 
   const { eventsPath, reviewPath } = bookPaths(book);
   const eventsTable = readCsvFields(eventsPath);
-  const events = tableRows(eventsTable);
-  const newRow: CsvRow = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
+  const events = rowsAsRecords(eventsTable);
+  const newRow: CsvRecord = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
   Object.assign(newRow, payload as Record<string, string>);
   newRow.event_id = "";
   events.push(newRow);
@@ -170,7 +160,7 @@ function cmdAdd(argv: string[]): number {
   newRow.event_id = eid;
 
   const decisionsTable = readCsvFields(reviewPath);
-  const decisions = tableRows(decisionsTable);
+  const decisions = rowsAsRecords(decisionsTable);
   decisions.push({
     decision_id: did,
     event_id: eid,
@@ -208,14 +198,14 @@ function cmdRegen(argv: string[]): number {
   for (const book of books) {
     const { eventsPath, reviewPath } = bookPaths(book);
     const eventsTable = readCsvFields(eventsPath);
-    const events = tableRows(eventsTable);
+    const events = rowsAsRecords(eventsTable);
     const decisionsTable = readCsvFields(reviewPath);
-    const decisions = tableRows(decisionsTable);
+    const decisions = rowsAsRecords(decisionsTable);
     const ids = idsFor(events);
     const mapping = new Map<string, [string, string]>();
     let changed = 0;
     for (let index = 0; index < events.length; index += 1) {
-      const row = events[index] as CsvRow;
+      const row = events[index] as CsvRecord;
       const [eid, did] = ids[index] as [string, string];
       if (row.event_id !== eid) changed += 1;
       mapping.set(row.event_id ?? "", [eid, did]);

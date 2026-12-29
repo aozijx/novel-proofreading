@@ -69,7 +69,7 @@ function loadTableRows(bookDir: string): { tables: LoadedTables; issues: string[
 }
 
 // 读取已经通过结构校验的三表
-export function loadTables(bookDir: string): LoadedTables {
+function loadTables(bookDir: string): LoadedTables {
   const { tables, issues } = loadTableRows(bookDir);
   if (issues.length > 0) throw new Error(issues.join("\n"));
   return tables;

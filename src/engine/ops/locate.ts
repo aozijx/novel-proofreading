@@ -16,14 +16,14 @@ import type { ParsedChapter } from "../text/parse.ts";
 const USAGE = "用法：node src/engine/cli/main.ts locate <book_dir> <event_id> [--context N]";
 
 // 按章 ID 取解析后的章节；章 ID 与正文的对应由构建输入统一维护
-export function loadChapter(bookDir: string, chapterId: string): { chapter: ParsedChapter; book: BookConfig } {
+function loadChapter(bookDir: string, chapterId: string): { chapter: ParsedChapter; book: BookConfig } {
   const book = loadBook(bookDir);
   const chapter = loadChapters(bookDir, book).chapterById.get(chapterId);
   if (chapter === undefined) throw new Error(`章节表里没有 ${chapterId}`);
   return { chapter, book };
 }
 
-export function findEvent(bookDir: string, eventId: string): Record<string, string | null> {
+function findEvent(bookDir: string, eventId: string): Record<string, string | null> {
   for (const row of readCsvValues(join(bookDir, "ledger", "events.csv"))) {
     if (row.event_id === eventId) return row;
   }

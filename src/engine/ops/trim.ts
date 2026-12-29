@@ -8,7 +8,7 @@
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { loadBook, loadChapters } from "../build/inputs.ts";
-import { readCsvFields, writeCsv } from "../io/csv.ts";
+import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
 import {
@@ -18,7 +18,6 @@ import {
   indexOfCodePoints,
 } from "../text/unicode.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, parseIntOption } from "./args.ts";
-import type { CsvRow } from "./event.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts trim <book> [--apply] [--limit N]";
 
@@ -41,7 +40,7 @@ function jieba(): JiebaInstance {
   return jiebaInstance;
 }
 
-export interface TokenSpan {
+interface TokenSpan {
   start: number;
   end: number;
   word: string;
@@ -133,14 +132,6 @@ function findInRange(haystack: readonly string[], needle: readonly string[], fro
   return -1;
 }
 
-function tableRows(table: ReturnType<typeof readCsvFields>): CsvRow[] {
-  return table.rows.map((row) => {
-    const result: CsvRow = {};
-    for (const field of table.fields) result[field] = row.values[field] ?? "";
-    return result;
-  });
-}
-
 export function main(argv: string[] = []): number {
   const parsed = parseArgs(argv, [
     { name: "apply", flags: ["--apply"] },
@@ -165,7 +156,7 @@ export function main(argv: string[] = []): number {
 
   const path = join(bookDir, book.sources.events_csv);
   const table = readCsvFields(path);
-  const events = tableRows(table);
+  const events = rowsAsRecords(table);
   let changed = 0;
   let shown = 0;
   for (const event of events) {

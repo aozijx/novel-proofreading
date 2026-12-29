@@ -22,7 +22,7 @@ export function isLocated(event: ProofEvent): event is LocatedEvent {
   return event.location.status === "located";
 }
 
-export interface EventCategoryGroup {
+interface EventCategoryGroup {
   key: string;
   label: string;
   events: ProofEvent[];

@@ -1,10 +1,10 @@
 // 标点与空白的统一口径
 // 中文标点：收窄 span 时修掉句末标点、判断删除点是否落在引号前
-export const PUNCT = "，。、；：！？…—～·“”‘’（）【】《》「」『』〈〉﹏";
+const PUNCT = "，。、；：！？…—～·“”‘’（）【】《》「」『』〈〉﹏";
 // 段首缩进：全角空格、制表、半角空格都算，比较文本时统一抹掉
-export const SPACE = " \t\u3000　";
+const SPACE = " \t\u3000　";
 // 删字点遇到这些字符要往后挪，别把空格子标在引号前面
-export const OPENERS = "“”‘’（）「」『』《》";
+const OPENERS = "“”‘’（）「」『』《》";
 
 function stripChars(text: string, chars: string): string {
   const strip = new Set(Array.from(chars));

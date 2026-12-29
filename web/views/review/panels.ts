@@ -27,7 +27,7 @@ function labelOf(map: Record<string, string>, key?: string | null): string {
   return map[value] || value;
 }
 
-export function complianceNote(compliance: Compliance): string {
+function complianceNote(compliance: Compliance): string {
   const visibility = COMPLIANCE_VISIBILITY[compliance.visibility || ""] || "仅内部可见";
   const platform = compliance.target_platform || "original";
   const risk = COMPLIANCE_RISK[compliance.risk_level || ""] || compliance.risk_level || "";

@@ -30,7 +30,7 @@ import type {
   WireProofEvent,
 } from "../../../shared/contracts/index.ts";
 
-export interface BuildBookOptions {
+interface BuildBookOptions {
   onlyWithEvents?: boolean;
   outDir?: string;
   oldManifest?: BookManifest | null;

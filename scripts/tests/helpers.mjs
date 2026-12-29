@@ -8,7 +8,7 @@ import { OUT, ROOT } from "../../src/engine/shared/paths.ts";
 export { ROOT };
 export const DATA_ROOT = join(OUT, "data");
 export const HAS_DIST = existsSync(join(DATA_ROOT, "books.json"));
-export const FIXTURES_DIR = resolve(fileURLToPath(new URL("./fixtures", import.meta.url)));
+const FIXTURES_DIR = resolve(fileURLToPath(new URL("./fixtures", import.meta.url)));
 
 export function readFixtureJson(name) {
   return JSON.parse(readFileSync(join(FIXTURES_DIR, name), "utf8"));

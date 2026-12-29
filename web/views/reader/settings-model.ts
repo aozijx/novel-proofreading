@@ -54,7 +54,7 @@ function clampNumber(value: unknown, range: { min: number; max: number }, fallba
 }
 
 // 颜色只接受空串、#rgb/#rrggbb 与 rgb()/rgba()；非法值回落空串，避免把坏值写进 CSS 变量
-export function normalizeColor(value: unknown): string {
+function normalizeColor(value: unknown): string {
   if (typeof value !== "string") return "";
   const text = value.trim();
   if (!text) return "";

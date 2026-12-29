@@ -1,13 +1,19 @@
 // 审阅视图 · 章节标题、翻章、事件列表与列表选中态
-import { element, clear, reviewBadge, statusBadge } from "../../shared/dom.js";
-import { formatNumber, truncate, displayValue } from "../../shared/format.js";
-import { ACTION_LABELS, SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
-import { categoryLabel, groupEventsByCategory } from "../../core/event-model.js";
+import { element, clear } from "../../shared/dom.js";
+import { ACTION_LABELS } from "../../shared/labels.js";
 import { renderChapterPager } from "../../components/chapter-pager/index.js";
+import {
+  appendEventPreview,
+  createEventLink,
+  createEventTopLine,
+  eventStatusBadge,
+  renderGroupedEvents,
+  syncEventSelection,
+} from "../../components/event-item/index.js";
 import { allChapters } from "../../core/book-model.js";
 import { chapterHash, unassignedHash } from "../../app/router.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
-import { previewValue, showEmpty } from "./shared.js";
+import { showEmpty } from "./shared.js";
 import type { ProofEvent } from "../../types.js";
 import type { ReviewDom } from "./dom.js";
 
@@ -52,61 +58,40 @@ export function renderEventList(dom: ReviewDom): void {
     showEmpty(dom.eventList, title, "可从左侧目录选择带事件数量的章节。", true);
     return;
   }
-
-  const fragment = document.createDocumentFragment();
-  const groups = groupEventsByCategory(state.events);
-  const grouped = groups.length > 1;
-  for (const group of groups) {
-    if (grouped) {
-      const heading = element("div", "event-group-title");
-      heading.setAttribute("role", "presentation");
-      heading.append(
-        element("span", "", group.label),
-        element("span", "event-group-count", formatNumber(group.events.length)),
-      );
-      fragment.append(heading);
-    }
-    for (const event of group.events) fragment.append(createEventItem(event, !grouped));
-  }
-  dom.eventList.replaceChildren(fragment);
+  renderGroupedEvents(dom.eventList, state.events, {
+    groupClass: "event-group-title",
+    countClass: "event-group-count",
+    item: createEventItem,
+  });
 }
 
 function createEventItem(event: ProofEvent, showCategory: boolean): HTMLAnchorElement {
   const hidden = isSensitiveHidden(event);
-  const link = element("a", "event-item");
-  link.href = eventHref(event.eid);
-  link.setAttribute("role", "listitem");
-  link.dataset.eid = event.eid;
-  if (event.compliance) link.classList.add("sensitive");
-  if (state.event?.eid === event.eid) {
-    link.classList.add("active");
-    link.setAttribute("aria-current", "page");
-  }
-
-  const topLine = element("div", "event-item-topline");
-  if (showCategory) topLine.append(element("span", "category-label", categoryLabel(event)));
-  topLine.append(reviewBadge(event.review.status));
-  link.append(topLine);
-
-  if (hidden) {
-    link.append(element("p", "event-long-preview", SENSITIVE_PLACEHOLDER));
-  } else {
-    const before = previewValue(event.change.before);
-    const after = previewValue(event.change.after);
-    if (!before && !after) {
-      link.append(element("p", "event-long-preview", truncate(event.problem.description || "整段调整，无对应正文片段", 60)));
-    } else if (!before || !after) {
-      link.append(element("p", "event-long-preview", truncate(displayValue(before || after), 60)));
-    } else {
-      const preview = element("div", "event-change-preview");
-      preview.append(
-        element("span", "preview-text preview-old", truncate(displayValue(before), 60)),
-        element("span", "preview-arrow", "→"),
-        element("span", "preview-text", truncate(displayValue(after), 60)),
-      );
-      link.append(preview);
-    }
-  }
+  const link = createEventLink(event, {
+    href: eventHref(event.eid),
+    className: "event-item",
+    selected: state.event?.eid === event.eid,
+    ariaCurrent: "page",
+    sensitiveClass: "sensitive",
+  });
+  link.append(createEventTopLine(event, {
+    topLineClass: "event-item-topline",
+    categoryClass: "category-label",
+    showCategory,
+  }));
+  appendEventPreview(link, event, {
+    hidden,
+    descriptionClass: "event-long-preview",
+    descriptionLimit: 60,
+    descriptionFallback: "整段调整，无对应正文片段",
+    previewClass: "event-change-preview",
+    previewLimit: 60,
+    oldClass: "preview-text preview-old",
+    arrowClass: "preview-arrow",
+    textClass: "preview-text",
+    trimEdge: true,
+    oneSidedPreview: false,
+  });
 
   const footer = element("div", "event-item-footer");
   // 缺省语义：problem.tags 已在载入边界归一化为数组（缺失即空数组）
@@ -114,11 +99,7 @@ function createEventItem(event: ProofEvent, showCategory: boolean): HTMLAnchorEl
   const source = element("span", "event-source", listTags.join(" · "));
   source.title = `来源：events.csv 第 ${event.source.row} 行`;
   const action = event.change.action || "";
-  const marker = event.compliance
-    ? statusBadge("sensitive", "敏感内容")
-    : event.location.kind === "unresolved"
-      ? statusBadge("unresolved", "定位待确认")
-      : element("span", "", ACTION_LABELS[action] || action);
+  const marker = eventStatusBadge(event) ?? element("span", "", ACTION_LABELS[action] || action);
   footer.append(source, marker);
   link.append(footer);
   return link;
@@ -126,10 +107,5 @@ function createEventItem(event: ProofEvent, showCategory: boolean): HTMLAnchorEl
 
 // 同一章节内切换事件：只更新列表选中态，不重建整个列表
 export function updateEventSelection(dom: ReviewDom): void {
-  for (const item of dom.eventList.querySelectorAll<HTMLElement>(".event-item")) {
-    const active = item.dataset.eid === state.event?.eid;
-    item.classList.toggle("active", active);
-    if (active) item.setAttribute("aria-current", "page");
-    else item.removeAttribute("aria-current");
-  }
+  syncEventSelection(dom.eventList, ".event-item", state.event?.eid ?? null, "page");
 }

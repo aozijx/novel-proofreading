@@ -12,7 +12,7 @@ import type {
   RiskLevel,
 } from "../types.js";
 
-export const REVIEW_LABELS = {
+const REVIEW_LABELS = {
   pending: "待审阅",
   approved: "已通过",
   rejected: "已驳回",
@@ -53,7 +53,7 @@ export const LOCATION_LABELS = {
   unassigned: "未定位",
 } as const satisfies Record<LocationStatus, string>;
 
-export const BASIS_LABELS: Record<string, string> = {
+const BASIS_LABELS: Record<string, string> = {
   source_conflict: "来源冲突",
   uncertain: "尚不确定",
   editorial: "编辑规范",

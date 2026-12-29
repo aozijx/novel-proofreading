@@ -5,7 +5,7 @@ export function allChapters(volumes: VolumeRef[]): ChapterRef[] {
   return volumes.flatMap((volume) => volume.chapters || []);
 }
 
-export function findChapterLocation(
+function findChapterLocation(
   volumes: VolumeRef[],
   chapterId: string | null | undefined,
 ): { volume: VolumeRef; chapter: ChapterRef } | null {

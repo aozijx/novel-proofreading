@@ -3,7 +3,7 @@ import { clear, element } from "../../shared/dom.js";
 import { chapterHash } from "../../app/router.js";
 import type { ChapterRef, ViewMode } from "../../types.js";
 
-export interface ChapterPagerOptions {
+interface ChapterPagerOptions {
   chapters: ChapterRef[];
   currentChapterId: string | null;
   slug: string;

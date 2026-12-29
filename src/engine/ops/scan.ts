@@ -11,7 +11,7 @@
 import { readdirSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { loadBook, loadChapters } from "../build/inputs.ts";
-import { readCsvFields, readCsvValues, writeCsv } from "../io/csv.ts";
+import { readCsvFields, readCsvValues, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
 import { SequenceMatcher } from "../proofread/match.ts";
@@ -33,7 +33,6 @@ import {
   UsageError,
   parseFloatOption,
 } from "./args.ts";
-import type { CsvRow } from "./event.ts";
 
 const USAGE =
   "用法：node src/engine/cli/main.ts scan <book> --path <OCR 目录或 .txt> [-o out.csv] " +
@@ -50,7 +49,7 @@ export function han(text: string): string {
   return text.replace(/[^\u4e00-\u9fa5]/gu, "");
 }
 
-export interface ScanCorpus {
+interface ScanCorpus {
   corpus: string;
   where: string[];
   raw: string;
@@ -58,7 +57,7 @@ export interface ScanCorpus {
 }
 
 // 返回 (纯汉字长串, 每字所在「册 页」, 原文, 每字在原文里的下标)
-export function loadScan(paths: readonly string[]): ScanCorpus {
+function loadScan(paths: readonly string[]): ScanCorpus {
   const chars: string[] = [];
   const where: string[] = [];
   const raws: string[] = [];
@@ -99,7 +98,7 @@ export function rawMapOf(raws: readonly string[]): number[] {
   return out;
 }
 
-export function buildIndex(corpus: string, n = 5): Map<string, number[]> {
+function buildIndex(corpus: string, n = 5): Map<string, number[]> {
   const index = new Map<string, number[]>();
   for (let i = 0; i <= corpus.length - n; i += 1) {
     const gram = corpus.slice(i, i + n);
@@ -144,7 +143,7 @@ export function locate(
 // 逐字把 ctx 的 [change] 区间映射到 window 上。
 // 改动常常横跨 equal 与 replace 两块（如「好象→好像」只有第二个字不同），
 // 所以按字取，不按块取。
-export function mappedChar(ctx: string, window: string, change: [number, number]): [string, number] {
+function mappedChar(ctx: string, window: string, change: [number, number]): [string, number] {
   const ops = new SequenceMatcher(codePointArray(ctx), codePointArray(window)).getOpcodes();
   const out: string[] = [];
   const windowChars = codePointArray(window);
@@ -209,23 +208,15 @@ function formatRatio(value: number): string {
   return Number.isInteger(rounded) ? `${rounded}.0` : String(rounded);
 }
 
-function tableRows(table: ReturnType<typeof readCsvFields>): CsvRow[] {
-  return table.rows.map((row) => {
-    const result: CsvRow = {};
-    for (const field of table.fields) result[field] = row.values[field] ?? "";
-    return result;
-  });
-}
-
 // 把高置信结论写回 events.csv 的 reference_* 四列，其余保持 none
-export function fillEvents(
+function fillEvents(
   path: string,
   rows: ReadonlyArray<Record<string, string>>,
   minRatio: number,
   onlyMissing = false,
 ): number {
   const table = readCsvFields(path);
-  const events = tableRows(table);
+  const events = rowsAsRecords(table);
   const byId = new Map(rows.map((row) => [row.event_id ?? "", row]));
   let count = 0;
   for (const row of events) {

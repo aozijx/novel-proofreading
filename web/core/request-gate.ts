@@ -1,5 +1,5 @@
 // 异步请求竞态闸门：每次加载领一个递增编号并持有 AbortController，只有最新编号允许提交状态与渲染
-export interface RequestGate {
+interface RequestGate {
   begin(): number;
   isCurrent(token: number): boolean;
   signal(token: number): AbortSignal | null;

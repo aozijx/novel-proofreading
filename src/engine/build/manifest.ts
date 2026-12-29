@@ -8,7 +8,7 @@ import { compareCodePoints } from "../text/unicode.ts";
 import { BUILD_VERSION } from "./meta.ts";
 import type { BookConfig, SourceManifestEntry } from "../../../shared/contracts/index.ts";
 
-export interface SourceManifestResult {
+interface SourceManifestResult {
   sources: Record<string, SourceManifestEntry>;
   dataVersion: string;
 }

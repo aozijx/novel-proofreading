@@ -1,9 +1,9 @@
 // 数据访问：统一处理 JSON 分片的缓存、版本标签、无缓存刷新与过期请求中止
-export interface DataRequestOptions {
+interface DataRequestOptions {
   signal?: AbortSignal;
 }
 
-export interface DataClient {
+interface DataClient {
   get(path: string, options?: DataRequestOptions): Promise<unknown>;
   fresh(path: string, options?: DataRequestOptions): Promise<unknown>;
 }

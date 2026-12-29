@@ -3,7 +3,7 @@ import { ARTIFACT_SCHEMA_VERSION } from "../../../../shared/contracts/index.ts";
 import type { ProblemBasis } from "../../../../shared/contracts/index.ts";
 export const SCHEMA_VERSION = ARTIFACT_SCHEMA_VERSION;
 
-export const NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两";
+const NUMBER_CHARS = "0-9〇零一二三四五六七八九十百千万两";
 export const CHAPTER_RE = new RegExp(`^(?:第[${NUMBER_CHARS}]+章|[${NUMBER_CHARS}]+章)(?:$|[：: 　])`);
 export const VOLUME_RE = new RegExp(`^第[${NUMBER_CHARS}]+卷(?:$|[　 ])`);
 
@@ -22,7 +22,7 @@ export const REQUIRED_FIELDS = {
   ],
 } as const;
 
-export const BASIS_BY_STATUS = {
+const BASIS_BY_STATUS = {
   matched: "matched_source",
   also_wrong: "also_wrong",
   unavailable: "no_source",

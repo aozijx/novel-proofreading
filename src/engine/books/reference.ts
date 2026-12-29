@@ -22,11 +22,6 @@ export function labelOf(book: BookConfig, sourceId: string): string {
   return config?.label ?? sourceId;
 }
 
-export function officialOf(book: BookConfig, sourceId: string): boolean {
-  const config = (book.reference_sources ?? {})[sourceId];
-  return Boolean(config?.official);
-}
-
 // 从路径猜参照来源：先按 reference_sources 键匹配，再看配置里的提示
 export function guessSource(bookDir: string, path: string): string {
   const haystack = path;

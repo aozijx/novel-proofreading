@@ -29,7 +29,7 @@ export interface ParsedVolume {
   explicit: boolean;
 }
 
-export interface ParseMainTextResult {
+interface ParseMainTextResult {
   volumes: ParsedVolume[];
   chapters: ParsedChapter[];
 }

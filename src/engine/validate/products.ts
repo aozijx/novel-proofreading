@@ -284,7 +284,7 @@ function checkDeletion(event: WireProofEvent, name: string, text: string, errors
 }
 
 // 逐事件校验：schema、参照一致性、定位区间与统计计数
-export class EventChecker {
+class EventChecker {
   private readonly referenceSources: Record<string, ReferenceSourceInfo>;
   private readonly errors: string[];
   located = 0;
@@ -528,7 +528,7 @@ function validateNeedsReview(
   expected.needs_review = rows.length;
 }
 
-export interface BookValidationResult {
+interface BookValidationResult {
   errors: string[];
   warnings: string[];
   expected: Record<string, number>;

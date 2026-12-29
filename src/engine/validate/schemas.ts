@@ -21,7 +21,7 @@ export function validateEventObject(event: unknown): SchemaIssue[] {
   return validateSchema(eventSchema, event);
 }
 
-export function formatSchemaIssue(issue: SchemaIssue): string {
+function formatSchemaIssue(issue: SchemaIssue): string {
   return `${formatSchemaPath(issue.path)}: ${issue.message}`;
 }
 

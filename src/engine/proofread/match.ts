@@ -2,15 +2,15 @@
 // 收窄区间与跨段收窄依赖 getMatchingBlocks / getOpcodes 的结果保持稳定
 // 输入为码点数组，序列下标即码点位置
 
-export interface MatchBlock {
+interface MatchBlock {
   a: number;
   b: number;
   size: number;
 }
 
-export type OpcodeTag = "replace" | "delete" | "insert" | "equal";
+type OpcodeTag = "replace" | "delete" | "insert" | "equal";
 
-export interface Opcode {
+interface Opcode {
   tag: OpcodeTag;
   i1: number;
   i2: number;

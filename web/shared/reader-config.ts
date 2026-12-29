@@ -1,6 +1,7 @@
 // 阅读设置共享配置：默认值、范围、字体与配色预设只在此处定义，并在载入时做结构检查。
 // reader-bootstrap.js 由 Vite 插件注入同一份 JSON，前端模块直接导入，避免两处各维护一套。
 import rawConfig from "./reader-config.json";
+import { createValidators } from "../core/validate/shared.js";
 import type {
   FontFamilyKey,
   ReaderConfig,
@@ -15,23 +16,13 @@ const FONT_KEYS: readonly FontFamilyKey[] = ["serif", "kai", "fangsong", "sans",
 const PRESET_KEYS: readonly ReadingPresetKey[] = ["theme", "paper", "sepia", "green", "night"];
 const RANGE_KEYS: readonly RangedSettingKey[] = ["fontSize", "lineHeight", "letterSpacing", "paragraphGap", "readingWidth"];
 
+// 阅读配置的报错前缀固定，类型断言复用数据校验的同一套实现
+const { asObject: asRecord, asString, asNumber } = createValidators((path, message) => {
+  throw new Error(`阅读配置格式错误（reader-config.json）：${path} ${message}`);
+});
+
 function failConfig(message: string): never {
   throw new Error(`阅读配置格式错误（reader-config.json）：${message}`);
-}
-
-function asRecord(value: unknown, path: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) failConfig(`${path} 应为对象`);
-  return value as Record<string, unknown>;
-}
-
-function asString(value: unknown, path: string): string {
-  if (typeof value !== "string") failConfig(`${path} 应为字符串`);
-  return value;
-}
-
-function asNumber(value: unknown, path: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) failConfig(`${path} 应为数字`);
-  return value;
 }
 
 function parseRange(value: unknown, path: string): SettingRange {
@@ -114,7 +105,7 @@ export function parseReaderConfig(value: unknown): ReaderConfig {
   };
 }
 
-export const READER_CONFIG: ReaderConfig = parseReaderConfig(rawConfig as unknown);
+const READER_CONFIG: ReaderConfig = parseReaderConfig(rawConfig as unknown);
 
 export const SETTINGS_KEY = READER_CONFIG.settingsKey;
 export const FOCUS_KEY = READER_CONFIG.focusKey;
@@ -123,11 +114,6 @@ export const FONT_FAMILIES: Record<FontFamilyKey, string> = READER_CONFIG.fonts;
 export const READING_PRESETS: Record<ReadingPresetKey, ReadingPreset> = READER_CONFIG.presets;
 export const RANGES = READER_CONFIG.ranges;
 export const FONT_WEIGHTS: readonly number[] = READER_CONFIG.fontWeights;
-
-export const FONT_MIN = RANGES.fontSize.min;
-export const FONT_MAX = RANGES.fontSize.max;
-export const WIDTH_MIN = RANGES.readingWidth.min;
-export const WIDTH_MAX = RANGES.readingWidth.max;
 
 export const DEFAULT_SETTINGS: ReaderSettings = READER_CONFIG.defaults;
 

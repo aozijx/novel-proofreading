@@ -97,11 +97,11 @@ function readOptionalInt(raw: CsvRowData, field: string, reader: RowReader): num
   return Number.parseInt(value.trim(), 10);
 }
 
-export const CHAPTER_FIELDS = [
+const CHAPTER_FIELDS = [
   "chapter_id", "volume_id", "chapter_no", "title", "content_hash",
 ] as const;
 
-export const EVENT_FIELDS = [
+const EVENT_FIELDS = [
   "event_id", "chapter_id", "paragraph_id", "category", "subcategory",
   "tags", "action", "before_text", "after_text", "description", "reason",
   "anchor_text", "start_offset", "end_offset", "occurrence", "reference_text",
@@ -109,17 +109,17 @@ export const EVENT_FIELDS = [
   "risk_level", "visibility", "target_platform", "change_origin",
 ] as const;
 
-export const DECISION_FIELDS = [
+const DECISION_FIELDS = [
   "decision_id", "event_id", "status", "action_override", "final_text", "reviewer",
   "decided_at", "note", "priority", "execution_status", "applied_at",
 ] as const;
 
-export interface RowParseResult<T> {
+interface RowParseResult<T> {
   row: T;
   issues: RowIssue[];
 }
 
-export function parseChapterRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<ChapterRow> {
+function parseChapterRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<ChapterRow> {
   const reader: RowReader = { table, rowNumber, issues: [] };
   const row: ChapterRow = {
     chapter_id: readValue(raw, "chapter_id", reader),
@@ -131,7 +131,7 @@ export function parseChapterRow(raw: CsvRowData, table: string, rowNumber: numbe
   return { row, issues: reader.issues };
 }
 
-export function parseEventRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<EventRow> {
+function parseEventRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<EventRow> {
   const reader: RowReader = { table, rowNumber, issues: [] };
   const value = (field: string): string => readValue(raw, field, reader);
   const row: EventRow = {
@@ -163,7 +163,7 @@ export function parseEventRow(raw: CsvRowData, table: string, rowNumber: number)
   return { row, issues: reader.issues };
 }
 
-export function parseDecisionRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<DecisionRow> {
+function parseDecisionRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<DecisionRow> {
   const reader: RowReader = { table, rowNumber, issues: [] };
   const value = (field: string): string => readValue(raw, field, reader);
   const row: DecisionRow = {
@@ -182,7 +182,7 @@ export function parseDecisionRow(raw: CsvRowData, table: string, rowNumber: numb
   return { row, issues: reader.issues };
 }
 
-export interface RowModel<T> {
+interface RowModel<T> {
   fields: readonly string[];
   parse(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<T>;
 }

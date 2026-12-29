@@ -1,7 +1,6 @@
 // 文件基础读写：UTF-8 文本、BOM 处理、目录枚举、增量同步
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -34,10 +33,6 @@ export function readTextStripBom(path: string): string {
 export function writeText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text, "utf8");
-}
-
-export function pathExists(path: string): boolean {
-  return existsSync(path);
 }
 
 export function isFile(path: string): boolean {

@@ -62,14 +62,6 @@ function applyTheme(theme: Theme, persist = false, animate = false): void {
   document.dispatchEvent(new CustomEvent("themechange", { detail: { theme } }));
 }
 
-export function setTheme(theme: string, persist = true): void {
-  applyTheme(theme === "dark" ? "dark" : "light", persist, true);
-}
-
-export function getTheme(): Theme {
-  return currentTheme();
-}
-
 applyTheme(savedTheme() || (media?.matches ? "dark" : "light"));
 
 media?.addEventListener?.("change", (event: MediaQueryListEvent) => {
