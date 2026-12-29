@@ -166,20 +166,20 @@
   cursor: pointer;
 }
 
-.theme-toggle .icon {
+/* 图标是独立 SVG 文件，用遮罩取色，颜色仍跟随 currentColor，不经过 JS 拼接 */
+.theme-toggle::before {
+  content: "";
   display: block;
+  width: 1rem;
+  height: 1rem;
+  background-color: currentColor;
+  -webkit-mask: url("../components/app-header/icons/moon.svg") center / contain no-repeat;
+  mask: url("../components/app-header/icons/moon.svg") center / contain no-repeat;
 }
 
-.theme-toggle .icon-sun {
-  display: none;
-}
-
-.theme-toggle[data-mode="dark"] .icon-sun {
-  display: block;
-}
-
-.theme-toggle[data-mode="dark"] .icon-moon {
-  display: none;
+.theme-toggle[data-mode="dark"]::before {
+  -webkit-mask-image: url("../components/app-header/icons/sun.svg");
+  mask-image: url("../components/app-header/icons/sun.svg");
 }
 
 .mode-switch {

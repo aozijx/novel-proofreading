@@ -2,7 +2,6 @@
 import { templatesFromHTML } from "../../shared/templates.js";
 import { child } from "../../shared/dom.js";
 import appHeaderHtml from "./index.html?raw";
-import themeIconsHtml from "./icons.html?raw";
 import { bindThemeToggle } from "../../shared/theme.js";
 
 const templates = templatesFromHTML(["app-header-template"], appHeaderHtml);
@@ -11,7 +10,6 @@ class AppHeaderElement extends HTMLElement {
   connectedCallback(): void {
     if (this.querySelector(".app-header")) return;
     const fragment = templates["app-header-template"].content.cloneNode(true) as DocumentFragment;
-    child(fragment, "#theme-toggle", "页头模板").innerHTML = themeIconsHtml;
     this.append(fragment);
     bindThemeToggle(child(this, "#theme-toggle", "页头"));
   }
