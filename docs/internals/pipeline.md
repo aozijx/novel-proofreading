@@ -57,7 +57,7 @@
 
 ## ④ 组装
 
-- **章分片**：每章拆为两份，`volumes/<vol>/<chapter_id>.json` 存放章元数据与事件（`{chapter, events}`），`texts/<vol>/<chapter_id>.json` 存放正文（`{chapter_id, paragraphs}`）；`index.json` 的章引用同时给出 `file` 与 `text_file`。段落仅含 `pid` / `text`，事件按 `span` 起点排序。审阅页只读 `volumes/`，阅读页并行读取两份。
+- **章分片**：每章拆为两份，`volumes/<vol>/<chapter_id>.json` 存放章元数据与事件（`{chapter, events}`），`texts/<vol>/<chapter_id>.json` 存放正文（`{chapter_id, paragraphs}`）；`index.json` 的章引用同时给出 `file` 与 `text_file`。段落仅含 `pid` / `text`，事件按 `span` 起点排序。审阅视图只读 `volumes/`，阅读视图并行读取两份。
 - **同段冲突**：同一段落内事件区间重叠即归为一组，生成 `conflict-xxxx`，组内事件互指 `related_event_ids`，并各写一条 `needs_review`。当前为 0 处（整段标点事件已收窄到改动点，不再覆盖段内字词事件）。
 - **统计**：全部由事件实时计算，不读取历史数字。
 

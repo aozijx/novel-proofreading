@@ -1,0 +1,83 @@
+// 审阅视图 · 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
+import { isSensitiveHidden, state } from "../../app/store.js";
+import { element } from "../../shared/dom.js";
+import { basisLabel, referenceSourceOf } from "../../shared/labels.js";
+import { showEmpty } from "./shared.js";
+import { eventTitle } from "../../core/event-model.js";
+import { renderDiffView } from "../../components/diff-view/index.js";
+import { renderContextView } from "../../components/context-view/index.js";
+import { renderReferenceView } from "../../components/reference-view/index.js";
+import {
+  renderReviewStrip,
+  renderSensitivePanel,
+  renderComplianceSection,
+  renderConflictSection,
+  renderSourceSection,
+} from "./panels.js";
+import type { ReviewDom } from "./dom.js";
+
+export function renderDetail(dom: ReviewDom): void {
+  const event = state.event;
+  if (!event) {
+    showEmpty(dom.eventDetail, "选择一条校对事件", "查看修改前后内容、正文定位与来源对照。", false);
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  const hidden = isSensitiveHidden(event);
+  const header = element("header", "detail-header");
+  const headingLine = element("div", "detail-heading-line");
+  const headingGroup = element("div");
+  headingGroup.append(
+    element("p", "eyebrow", event.problem.category.primary || "未分类"),
+    element("h2", "", eventTitle(event)),
+  );
+  header.dataset.eid = event.eid;
+  headingLine.append(headingGroup);
+  header.append(headingLine);
+  header.append(element("p", "detail-description", hidden
+    ? "此事件包含敏感内容，原文、上下文与处理说明已默认隐藏。"
+    : event.problem.description || "未记录修改理由。"));
+  // 缺省语义：tags 已在载入边界归一化为数组（缺失即空数组）
+  const tagsText = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
+  if (tagsText.length) {
+    const tags = element("div", "detail-tags");
+    for (const tag of tagsText) tags.append(element("span", "tag", tag));
+    header.append(tags);
+  }
+  fragment.append(header, renderReviewStrip(event));
+
+  if (event.compliance) fragment.append(renderSensitivePanel(event.compliance, hidden));
+  fragment.append(
+    renderDiffView({
+      before: event.change.before,
+      after: event.change.after,
+      action: event.change.action,
+      hidden,
+    }),
+    renderContextView({
+      location: event.location,
+      paragraphs: state.chapterData?.text?.paragraphs || [],
+      chapter: state.chapterData?.chapter || null,
+      textError: state.textError,
+      hidden,
+    }),
+  );
+  // 参照原文保持原样：段首全角缩进、开头省略号都是证据，不做 trim
+  if (typeof event.reference_text === "string" && event.reference_text !== "") {
+    const source = referenceSourceOf(event, state.index?.reference_sources);
+    fragment.append(renderReferenceView({
+      text: event.reference_text,
+      label: source?.label || "",
+      sourceId: event.reference_source_id || "",
+      official: source?.official || false,
+      basis: basisLabel(event, state.index?.reference_sources),
+      hidden,
+    }));
+  }
+
+  if (event.compliance) fragment.append(renderComplianceSection(event.compliance, hidden));
+  if (event.conflict) fragment.append(renderConflictSection(event.conflict));
+  fragment.append(renderSourceSection(event));
+  dom.eventDetail.replaceChildren(fragment);
+}

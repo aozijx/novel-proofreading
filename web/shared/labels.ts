@@ -1,4 +1,4 @@
-// 文案词表：审阅页与阅读页共用，不依赖页面状态
+// 文案词表：审阅视图与阅读视图共用，不依赖页面状态
 import type {
   ApprovalStatus,
   ComplianceAction,

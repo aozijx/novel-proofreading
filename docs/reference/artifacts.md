@@ -26,7 +26,7 @@ dist/data/
 | `location.parts[].span` | 跨段改动中每一段各自的半开区间 `[start, end)` |
 | `location.deletion.at` | 纯删字的删除点，`0` 起；等于段落码点长度时表示删在段尾 |
 
-这不是 UTF-8 字节偏移，也不是 JavaScript 的 UTF-16 码元偏移。JS 的 `length` / `slice` 按 UTF-16 码元计数：遇到增补平面字符（如生僻字 `𠀀` 或表情 `😀`）时，一个码点在 JS 里占两个码元，直接拿偏移去 `slice` 会让高亮错位、定位漂移。前端按码点渲染与切片（`web/reader/content.ts` 用 `Array.from(text)` 拆成码点数组后再按 `span` 切片），引擎侧统一使用 `src/engine/text/unicode.ts` 的 `codePointLength` / `codePointSlice` / `codePointArray`。
+这不是 UTF-8 字节偏移，也不是 JavaScript 的 UTF-16 码元偏移。JS 的 `length` / `slice` 按 UTF-16 码元计数：遇到增补平面字符（如生僻字 `𠀀` 或表情 `😀`）时，一个码点在 JS 里占两个码元，直接拿偏移去 `slice` 会让高亮错位、定位漂移。前端按码点渲染与切片（`web/views/reader/content.ts` 用 `Array.from(text)` 拆成码点数组后再按 `span` 切片），引擎侧统一使用 `src/engine/text/unicode.ts` 的 `codePointLength` / `codePointSlice` / `codePointArray`。
 
 偏移单位属于**产物协议语义**，由 `index.json` 的 `schema_version` 统一管理，不再在每个事件里写 `location.offset_unit`（该字段已退役）。若未来改变偏移单位（例如改用 UTF-16 或字节）或任何字段含义，必须递增 `schema_version`、同步 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` / `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与前端版本校验，旧产物需用当前引擎重建，不能新旧混用。
 

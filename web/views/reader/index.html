@@ -1,0 +1,128 @@
+<div class="reader-view">
+  <main id="reader-main" class="reader-main" tabindex="-1">
+    <header class="reader-chapter-header">
+      <div class="chapter-heading">
+        <div class="chapter-heading-copy">
+          <p id="chapter-kicker" class="eyebrow">连续阅读</p>
+          <h2 id="chapter-title" tabindex="-1">正在载入章节</h2>
+        </div>
+        <div class="reader-tools" role="toolbar" aria-label="阅读工具">
+          <button class="reader-tool" type="button" data-action="toggle-issues" aria-controls="issues-panel" aria-expanded="false">本章纠错</button>
+          <button class="reader-tool" type="button" data-action="toggle-settings" aria-controls="reader-settings" aria-expanded="false">排版</button>
+          <button class="reader-tool" type="button" data-action="toggle-focus" aria-pressed="false">专注</button>
+        </div>
+      </div>
+      <nav id="chapter-pager" class="chapter-pager" aria-label="切换章节"></nav>
+    </header>
+
+    <article id="reader-content" class="reader-content" tabindex="-1" aria-label="章节正文">
+      <div class="empty-state">
+        <h2>正在展开正文</h2>
+        <p>章节与校对定位载入后，可从这里直接跳到错误位置。</p>
+      </div>
+    </article>
+    <div class="reader-content reader-content-end">
+      <nav id="chapter-pager-end" class="chapter-pager chapter-pager-end" aria-label="章节结尾翻页"></nav>
+    </div>
+  </main>
+
+  <aside id="issues-panel" class="reader-issues" aria-label="随章校记">
+    <div id="issues-view" class="issues-view">
+      <header class="reader-issues-header">
+        <div>
+          <p class="eyebrow">随章校记</p>
+          <h2>本章纠错 <span id="chapter-event-count" class="count-badge">0</span></h2>
+        </div>
+        <button class="reader-tool panel-close" type="button" data-action="close-panels" aria-label="关闭纠错栏">关闭</button>
+      </header>
+      <section id="event-inspector" class="event-inspector" hidden></section>
+      <div id="chapter-events" class="reader-event-list" role="list" aria-label="本章校对事件">
+        <p class="loading-copy">正在载入纠错记录…</p>
+      </div>
+    </div>
+
+    <div id="reader-settings" class="reader-settings" role="region" aria-label="排版设置" hidden>
+      <header class="reader-issues-header">
+        <div>
+          <p class="eyebrow">阅读体验</p>
+          <h2>排版设置</h2>
+        </div>
+        <button class="reader-tool" type="button" data-action="close-settings" aria-label="关闭排版设置">关闭</button>
+      </header>
+      <div class="reader-settings-body">
+        <label class="reader-setting">
+          <span>字号 <output data-output="fontSize"></output></span>
+          <input type="range" data-setting="fontSize" min="15" max="28" step="1">
+        </label>
+        <label class="reader-setting">
+          <span>字体</span>
+          <select data-setting="fontFamily">
+            <option value="serif">宋体</option>
+            <option value="kai">楷体</option>
+            <option value="fangsong">仿宋</option>
+            <option value="sans">黑体</option>
+            <option value="yahei">雅黑</option>
+            <option value="youyuan">幼圆</option>
+            <option value="dengxian">等线</option>
+            <option value="system">系统</option>
+          </select>
+        </label>
+        <label class="reader-setting">
+          <span>字重</span>
+          <select data-setting="fontWeight">
+            <option value="400">常规</option>
+            <option value="500">中等</option>
+            <option value="600">加粗</option>
+          </select>
+        </label>
+        <label class="reader-setting">
+          <span>行高 <output data-output="lineHeight"></output></span>
+          <input type="range" data-setting="lineHeight" min="1.6" max="2.4" step="0.05">
+        </label>
+        <label class="reader-setting">
+          <span>字间距 <output data-output="letterSpacing"></output></span>
+          <input type="range" data-setting="letterSpacing" min="-0.02" max="0.08" step="0.005">
+        </label>
+        <label class="reader-setting">
+          <span>段间距 <output data-output="paragraphGap"></output></span>
+          <input type="range" data-setting="paragraphGap" min="0.8" max="2.4" step="0.1">
+        </label>
+        <label class="reader-setting">
+          <span>每行字数 <output data-output="readingWidth"></output></span>
+          <input type="range" data-setting="readingWidth" min="28" max="56" step="2">
+        </label>
+        <label class="reader-setting">
+          <span>对齐方式</span>
+          <select data-setting="textAlign">
+            <option value="justify">两端对齐</option>
+            <option value="left">左对齐</option>
+          </select>
+        </label>
+        <div class="reader-setting">
+          <span>阅读配色</span>
+          <div class="reader-presets" role="group" aria-label="阅读配色">
+            <button class="reader-preset" type="button" data-preset="theme" aria-pressed="false">跟随主题</button>
+            <button class="reader-preset" type="button" data-preset="paper" aria-pressed="false">纸白</button>
+            <button class="reader-preset" type="button" data-preset="sepia" aria-pressed="false">羊皮</button>
+            <button class="reader-preset" type="button" data-preset="green" aria-pressed="false">护眼</button>
+            <button class="reader-preset" type="button" data-preset="night" aria-pressed="false">夜间</button>
+          </div>
+        </div>
+        <div class="reader-setting">
+          <span>自定义颜色</span>
+          <div class="reader-color-controls">
+            <label class="reader-color-field">
+              <span>文字</span>
+              <input type="color" data-setting="color" aria-label="文字颜色">
+            </label>
+            <label class="reader-color-field">
+              <span>背景</span>
+              <input type="color" data-setting="backgroundColor" aria-label="背景颜色">
+            </label>
+          </div>
+        </div>
+        <button class="button secondary compact" type="button" data-action="reset-settings">恢复默认</button>
+      </div>
+    </div>
+  </aside>
+</div>

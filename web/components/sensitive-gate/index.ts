@@ -1,4 +1,4 @@
-// 敏感内容确认：审阅页与阅读页共用的原生自定义元素
+// 敏感内容确认：审阅视图与阅读视图共用的原生自定义元素
 import { templatesFromHTML } from "../../shared/templates.js";
 import sensitiveGateHtml from "./index.html?raw";
 

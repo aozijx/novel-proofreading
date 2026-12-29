@@ -22,12 +22,13 @@ after(() => server.close());
 
 const validate = await server.ssrLoadModule("/core/validate.ts");
 const config = await server.ssrLoadModule("/shared/reader-config.ts");
-const settingsModel = await server.ssrLoadModule("/reader/settings-model.ts");
+const settingsModel = await server.ssrLoadModule("/views/reader/settings-model.ts");
 const { createRequestGate } = await server.ssrLoadModule("/core/request-gate.ts");
 const { createDataClient } = await server.ssrLoadModule("/core/data-client.ts");
 const { groupEventsByCategory, isLocated } = await server.ssrLoadModule("/core/event-model.ts");
-const { locateReviewChapter, loadReviewRoute } = await server.ssrLoadModule("/review/loader.ts");
-const { loadReaderRoute } = await server.ssrLoadModule("/reader/loader.ts");
+const { locateChapter } = await server.ssrLoadModule("/core/book-model.ts");
+const { loadWorkspaceRoute } = await server.ssrLoadModule("/app/loader.ts");
+const { parseRoute, bookHash, chapterHash, unassignedHash } = await server.ssrLoadModule("/app/router.ts");
 
 function rawEvent(overrides = {}) {
   return {
@@ -426,6 +427,53 @@ test("请求闸门：快速切章时旧请求晚到不能覆盖新页面，并�
   assert.equal(committed, "chapter-B");
 });
 
+test("路由解析：新路由、旧链接映射与链接生成", () => {
+  const read = parseRoute("#/book/b/chapter/ch1/read");
+  assert.equal(read.kind, "chapter");
+  assert.equal(read.mode, "read");
+  assert.equal(read.chapterId, "ch1");
+  assert.equal(read.eventId, null);
+
+  const reviewEvent = parseRoute("#/book/b/chapter/ch1/review/event/ev1");
+  assert.equal(reviewEvent.mode, "review");
+  assert.equal(reviewEvent.eventId, "ev1");
+
+  const legacyChapter = parseRoute("#/book/b/chapter/ch1/event/ev2");
+  assert.equal(legacyChapter.kind, "chapter");
+  assert.equal(legacyChapter.mode, "review");
+  assert.equal(legacyChapter.eventId, "ev2");
+
+  const bookRead = parseRoute("#/book/b/read");
+  assert.equal(bookRead.kind, "book");
+  assert.equal(bookRead.mode, "read");
+
+  const legacyBook = parseRoute("#/book/b");
+  assert.equal(legacyBook.kind, "book");
+  assert.equal(legacyBook.mode, "review");
+
+  const unassigned = parseRoute("#/book/b/unassigned/review/event/ev3");
+  assert.equal(unassigned.kind, "unassigned");
+  assert.equal(unassigned.mode, "review");
+  assert.equal(unassigned.eventId, "ev3");
+
+  const legacyUnassigned = parseRoute("#/book/b/unassigned/event/ev4");
+  assert.equal(legacyUnassigned.kind, "unassigned");
+  assert.equal(legacyUnassigned.eventId, "ev4");
+
+  const root = parseRoute("#/");
+  assert.equal(root.kind, "root");
+  assert.equal(root.mode, "review");
+
+  const decoded = parseRoute("#/book/%E4%B9%A6/chapter/c%201/read");
+  assert.equal(decoded.slug, "书");
+  assert.equal(decoded.chapterId, "c 1");
+
+  assert.equal(bookHash("书", "read"), "#/book/%E4%B9%A6/read");
+  assert.equal(chapterHash("b", "c 1", "review", "ev/1"), "#/book/b/chapter/c%201/review/event/ev%2F1");
+  assert.equal(unassignedHash("b"), "#/book/b/unassigned/review");
+  assert.equal(unassignedHash("b", "ev1"), "#/book/b/unassigned/review/event/ev1");
+});
+
 test("审阅页加载：章节定位与正文按需请求", async () => {
   const book = {
     slug: "b",
@@ -454,18 +502,19 @@ test("审阅页加载：章节定位与正文按需请求", async () => {
       ],
     },
   ];
-  assert.equal(locateReviewChapter(volumes, "ch1")?.volume.id, "v2");
-  assert.equal(locateReviewChapter(volumes, "missing"), null);
-  assert.equal(locateReviewChapter(volumes, null)?.chapter.id, "ch1");
+  assert.equal(locateChapter(volumes, "ch1", true)?.volume.id, "v2");
+  assert.equal(locateChapter(volumes, "missing", true), null);
+  assert.equal(locateChapter(volumes, null, true)?.chapter.id, "ch1");
+  assert.equal(locateChapter(volumes, null, false)?.chapter.id, "ch0");
 
   const index = rawIndex({ volumes });
   const textPayload = { chapter_id: "ch1", paragraphs: [{ pid: "p1", text: "正文" }] };
 
   const run = async (event, { text = "ok" } = {}) => {
     const requested = [];
-    const payload = await loadReviewRoute({
+    const payload = await loadWorkspaceRoute({
       existingBooks: [book],
-      route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: null },
+      route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: null, mode: "review" },
       request: async (path) => {
         requested.push(path);
         if (path.startsWith("data/b/index.json")) return index;
@@ -520,12 +569,11 @@ test("阅读页加载：合并事件分片与正文分片", async () => {
     data_version: "v1",
     cover_text: "书",
   };
-  const payload = await loadReaderRoute({
+  const payload = await loadWorkspaceRoute({
     existingBooks: [book],
-    currentBook: null,
-    route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: "ev_test" },
+    route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: "ev_test", mode: "read" },
     request: async (path) => {
-      if (path.startsWith("../data/b/index.json")) {
+      if (path.startsWith("data/b/index.json")) {
         return rawIndex({
           volumes: [{
             id: "v1",
@@ -536,17 +584,70 @@ test("阅读页加载：合并事件分片与正文分片", async () => {
           }],
         });
       }
-      if (path.startsWith("../data/b/volumes/ch1.json")) return rawChapterData();
-      if (path.startsWith("../data/b/texts/ch1.json")) {
+      if (path.startsWith("data/b/volumes/ch1.json")) return rawChapterData();
+      if (path.startsWith("data/b/texts/ch1.json")) {
         return { chapter_id: "ch1", paragraphs: [{ pid: "p1", text: "正文" }] };
       }
       throw new Error(`unexpected ${path}`);
+    },
+    freshRequest: async () => {
+      throw new Error("已有书目时不应重新取 books.json");
     },
   });
   assert.equal(payload.book.slug, "b");
   assert.equal(payload.event?.eid, "ev_test");
   assert.equal(payload.chapterData.text?.paragraphs.length, 1);
   assert.equal(payload.chapterData.events.length, 1);
+});
+
+test("跨视图请求复用：同一章节在阅读与审阅间切换不重复取分片", async () => {
+  const book = {
+    slug: "b",
+    title: "书",
+    author: "人",
+    visibility: "public",
+    data_path: "data/b/index.json",
+    data_version: "v1",
+    cover_text: "书",
+  };
+  const calls = [];
+  await withFetch(async (path) => {
+    calls.push(path);
+    if (path.startsWith("data/b/index.json")) {
+      return {
+        ok: true,
+        json: async () => rawIndex({
+          volumes: [{
+            id: "v1",
+            title: "卷",
+            chapter_count: 1,
+            event_count: 1,
+            chapters: [{ id: "ch1", title: "章", file: "volumes/ch1.json", text_file: "texts/ch1.json", event_count: 1 }],
+          }],
+        }),
+      };
+    }
+    if (path.startsWith("data/b/volumes/ch1.json")) return { ok: true, json: async () => rawChapterData() };
+    if (path.startsWith("data/b/texts/ch1.json")) {
+      return { ok: true, json: async () => ({ chapter_id: "ch1", paragraphs: [{ pid: "p1", text: "正文" }] }) };
+    }
+    throw new Error(`unexpected ${path}`);
+  }, async () => {
+    const client = createDataClient(new Map());
+    const request = (path) => client.get(path);
+    const base = { existingBooks: [book], request, freshRequest: async () => { throw new Error("不应重新取书目"); } };
+    await loadWorkspaceRoute({
+      ...base,
+      route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: null, mode: "read" },
+    });
+    await loadWorkspaceRoute({
+      ...base,
+      route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: "ev_test", mode: "review" },
+    });
+    assert.equal(calls.filter((path) => path.includes("index.json")).length, 1);
+    assert.equal(calls.filter((path) => path.includes("volumes/ch1.json")).length, 1);
+    assert.equal(calls.filter((path) => path.includes("texts/ch1.json")).length, 1);
+  });
 });
 
 test("分片缓存：超出容量淘汰最久未用条目", async () => {
@@ -619,10 +720,17 @@ test("过期请求中止：AbortSignal 取消后不污染缓存，新请求重�
   });
 });
 
-test("页面元信息：两个入口都带 favicon 与 theme-color", () => {
-  for (const relative of ["index.html", "reader/index.html"]) {
-    const html = readFileSync(join(webRoot, relative), "utf8");
-    assert.match(html, /rel="icon"/, `${relative} 缺少 favicon`);
-    assert.match(html, /name="theme-color"/, `${relative} 缺少 theme-color`);
-  }
+test("页面元信息：单入口带 favicon、theme-color 与共享外框资源", () => {
+  const html = readFileSync(join(webRoot, "index.html"), "utf8");
+  assert.match(html, /rel="icon"/, "index.html 缺少 favicon");
+  assert.match(html, /name="theme-color"/, "index.html 缺少 theme-color");
+  assert.match(html, /shared\/theme-bootstrap\.js/, "index.html 缺少主题预置脚本");
+  assert.match(html, /shared\/reader-bootstrap\.js/, "index.html 缺少阅读设置预置脚本");
+  assert.match(html, /styles\/workspace\.css/, "index.html 缺少共享工作区样式");
+  assert.match(html, /<script type="module" src="app\.ts"><\/script>/, "index.html 应只加载应用入口");
+  assert.equal(existsSync(join(webRoot, "reader", "index.html")), false, "阅读页不应再有独立入口");
+  const readerView = readFileSync(join(webRoot, "views", "reader", "index.ts"), "utf8");
+  const reviewView = readFileSync(join(webRoot, "views", "review", "index.ts"), "utf8");
+  assert.match(readerView, /styles\/reader\.css/, "阅读视图应动态加载自身样式");
+  assert.match(reviewView, /styles\/review\.css/, "审阅视图应动态加载自身样式");
 });

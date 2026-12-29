@@ -91,7 +91,7 @@ export default defineConfig({
   root: webRoot,
   base: "./",
   publicDir: false,
-  appType: "mpa",
+  appType: "spa",
   plugins: [inlineBootstraps(), generatedData()],
   server: {
     open: true,
@@ -99,11 +99,12 @@ export default defineConfig({
     fs: {
       allow: [projectRoot],
     },
-    // 启动时预热两个页面入口，首次打开少等模块转换
+    // 启动时预热应用入口与两个按需加载的视图，首次打开少等模块转换
     warmup: {
       clientFiles: [
-        resolve(webRoot, "review/app.ts"),
-        resolve(webRoot, "reader/app.ts"),
+        resolve(webRoot, "app.ts"),
+        resolve(webRoot, "views/reader/index.ts"),
+        resolve(webRoot, "views/review/index.ts"),
         resolve(webRoot, "shared/templates.ts"),
       ],
     },
@@ -120,10 +121,7 @@ export default defineConfig({
     // 页面只有图标与封面，小资源内联成 data URI，减少首屏请求
     assetsInlineLimit: 4096,
     rollupOptions: {
-      input: {
-        review: resolve(webRoot, "index.html"),
-        reader: resolve(webRoot, "reader/index.html"),
-      },
+      input: resolve(webRoot, "index.html"),
     },
   },
 });

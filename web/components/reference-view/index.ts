@@ -1,4 +1,4 @@
-// 参照原文展示组件：审阅页用完整区块，阅读页用紧凑详情
+// 参照原文展示组件：审阅视图用完整区块，阅读视图用紧凑详情
 import { element, sectionHeading } from "../../shared/dom.js";
 import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
 

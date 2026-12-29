@@ -1,6 +1,6 @@
 /* 颜色层：只有变量，没有选择器逻辑。
    浅色在 :root，深色在 [data-theme="dark"]——属性由 js/theme.js 与首页内联脚本写入。
-   布局文件（base.css / detail.css）不出现任何具体色值。 */
+   布局文件（base.css / workspace.css / reader.css / review.css）不出现任何具体色值。 */
 :root {
   color-scheme: light;
 

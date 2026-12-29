@@ -16,7 +16,7 @@ npm run check   # typecheck → test → check all
 使用 Node 内置 `node:test`，通过 Vite SSR 直接加载 `web/` 的 TypeScript 模块，对照真实产物、JSON Schema、共享契约与运行时解析：
 
 - 对照真实产物与事件 Schema 的必需字段、定位形态覆盖、分类分组；
-- 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、审阅正文按需请求与失败/取消区分、阅读分片合并与 LRU 缓存淘汰；
+- 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析与旧链接映射、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用、单入口页面元信息与 LRU 缓存淘汰；
 - 共享契约护栏：`web/types/` 必须转发 `shared/contracts/`，前端不引用 `src/engine`。
 
 ## 引擎测试 `scripts/test-engine.mjs`

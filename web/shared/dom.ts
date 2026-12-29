@@ -1,4 +1,6 @@
-// 公共 DOM 小件：审阅页与阅读页共用
+// 公共 DOM 小件：阅读视图与审阅视图共用
+import { reviewLabel } from "./labels.js";
+
 export function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
@@ -44,9 +46,13 @@ export function clear(node: Element): void {
   node.replaceChildren();
 }
 
-// 状态徽章：审阅页与阅读页共用同一结构，颜色由 .status-<语义> 决定
+// 状态徽章：两个视图共用同一结构，颜色由 .status-<语义> 决定
 export function statusBadge(tone: string, text: string): HTMLSpanElement {
   return element("span", `status-badge status-${tone}`, text);
+}
+
+export function reviewBadge(status: string): HTMLElement {
+  return statusBadge(status, reviewLabel(status));
 }
 
 // 空状态：标题可省略（紧凑列表里只放一句说明）
@@ -57,7 +63,7 @@ export function emptyState(title: string, copy: string, compact = false): HTMLDi
   return node;
 }
 
-// 载入失败：两页共用同一结构、同一重试入口，只由 className 决定摆在哪块区域
+// 载入失败：两个视图共用同一结构、同一重试入口，只由 className 决定摆在哪块区域
 export function errorState(
   title: string,
   message: string,

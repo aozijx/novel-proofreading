@@ -70,8 +70,19 @@ class VolumeTreeElement extends HTMLElement {
     }
   }
 
-  render({ volumes, currentChapterId, currentVolumeId, hrefFor, eventUnit = "条事件", signature = "" }: VolumeTreeOptions): void {
+  render({
+    volumes,
+    currentChapterId,
+    currentVolumeId,
+    expandedVolumeIds,
+    hrefFor,
+    eventUnit = "条事件",
+    signature = "",
+  }: VolumeTreeOptions): void {
     const treeSignature = signature || volumes.map((volume) => `${volume.id}:${volume.title}`).join("|");
+    const isExpanded = (volumeId: string): boolean => (
+      expandedVolumeIds ? expandedVolumeIds.has(volumeId) : volumeId === currentVolumeId
+    );
     if (this.dataset.treeSignature !== treeSignature) {
       const fragment = document.createDocumentFragment();
       this.chapterLinks = new Map();
@@ -84,7 +95,7 @@ class VolumeTreeElement extends HTMLElement {
       for (const volume of volumes) {
         const details = cloneTemplate<HTMLDetailsElement>("volume-group-template");
         details.dataset.volumeId = volume.id;
-        details.open = volume.id === currentVolumeId;
+        details.open = isExpanded(volume.id);
         child(details, ".volume-title", "卷模板").textContent = volume.title;
         child(details, ".volume-count", "卷模板").textContent = `${formatNumber((volume.chapters || []).length)} 章`;
         const chapterList = child(details, ".chapter-list", "卷模板");
@@ -109,6 +120,10 @@ class VolumeTreeElement extends HTMLElement {
         fillers.set(details, fill);
         if (details.open) fill();
         details.addEventListener("toggle", () => {
+          this.dispatchEvent(new CustomEvent("volume-toggle", {
+            bubbles: true,
+            detail: { volumeId: volume.id, open: details.open },
+          }));
           if (!details.open) return;
           fill();
           this.markCurrent();
@@ -121,7 +136,9 @@ class VolumeTreeElement extends HTMLElement {
     }
 
     for (const details of this.volumeGroups) {
-      if (details.dataset.volumeId === currentVolumeId && !details.open) details.open = true;
+      const volumeId = details.dataset.volumeId || "";
+      const open = isExpanded(volumeId);
+      if (details.open !== open) details.open = open;
       if (details.open) fillers.get(details)?.();
     }
     this.dataset.currentChapter = currentChapterId || "";

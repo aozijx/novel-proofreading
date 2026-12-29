@@ -6,23 +6,25 @@
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f4f2ec">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23963f33'/%3E%3Ctext x='16' y='23' text-anchor='middle' font-family='Songti SC,SimSun,serif' font-size='19' fill='%23fffaf3'%3E%E6%A0%A1%3C/text%3E%3C/svg%3E">
-  <title>小说校对 · 审阅台</title>
+  <title>小说校对</title>
   <script src="shared/theme-bootstrap.js"></script>
+  <script src="shared/reader-bootstrap.js"></script>
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
-  <link rel="stylesheet" href="styles/layout.css">
-  <link rel="stylesheet" href="components/navigation/nav.css">
-  <link rel="stylesheet" href="styles/toolbar.css">
-  <link rel="stylesheet" href="styles/review.css">
-  <script type="module" src="review/app.ts"></script>
+  <link rel="stylesheet" href="styles/workspace.css">
+  <script type="module" src="app.ts"></script>
 </head>
 <body>
-  <a class="skip-link" href="#event-detail">跳到事件详情</a>
+  <a id="skip-link" class="skip-link" href="#view-root">跳到主要内容</a>
 
   <app-header data-placeholder="小说校对"></app-header>
 
   <div id="workspace" class="workspace">
-    <aside class="navigation-pane" aria-label="书籍、卷和章节导航">
+    <aside id="toc-panel" class="navigation-pane" aria-label="书籍、卷和章节导航">
+      <div class="toc-panel-head">
+        <span class="navigation-label">目录</span>
+        <button class="reader-tool" type="button" data-action="close-panels" aria-label="关闭目录">关闭</button>
+      </div>
       <div class="book-control">
         <div class="book-control-label">当前书目</div>
         <book-list id="book-list" class="book-list" role="list" aria-label="当前书目">
@@ -48,28 +50,10 @@
       </a>
     </aside>
 
-    <section class="events-pane" aria-labelledby="chapter-title">
-      <header class="events-header">
-        <p id="chapter-kicker" class="eyebrow">事件列表</p>
-        <h2 id="chapter-title" tabindex="-1">请选择章节</h2>
-        <nav id="chapter-pager" class="chapter-pager" aria-label="切换章节"></nav>
-      </header>
-      <div id="event-list" class="event-list" role="list" aria-label="当前章节校对事件">
-        <div class="empty-state compact">
-          <p>目录载入后，可从左侧选择章节。</p>
-        </div>
-      </div>
-    </section>
-
-    <main class="detail-pane" aria-label="事件详情">
-      <article id="event-detail" tabindex="-1">
-        <div class="empty-state">
-          <h2>选择一条校对事件</h2>
-          <p>查看修改前后内容、正文定位与来源对照。</p>
-        </div>
-      </article>
-    </main>
+    <div id="view-root" class="view-root"></div>
   </div>
+
+  <button id="workspace-backdrop" class="workspace-backdrop" type="button" data-action="close-panels" aria-label="关闭侧栏" hidden></button>
 
   <sensitive-gate id="sensitive-dialog"></sensitive-gate>
 
@@ -78,7 +62,7 @@
     <style>
       .loading-copy { display: none; }
     </style>
-    <div class="noscript-message">此静态审阅台需要 JavaScript 读取本地 JSON 分片，请启用 JavaScript 后重试。</div>
+    <div class="noscript-message">此静态页面需要 JavaScript 读取本地 JSON 分片，请启用 JavaScript 后重试。</div>
   </noscript>
 </body>
 </html>

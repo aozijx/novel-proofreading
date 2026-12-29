@@ -16,6 +16,24 @@ export function findChapterLocation(
   return null;
 }
 
+// 章节定位：显式 chapterId 必须命中；未指定时审阅优先带事件的章节，阅读取第一章
+export function locateChapter(
+  volumes: VolumeRef[],
+  chapterId: string | null,
+  preferEvents = false,
+): { volume: VolumeRef; chapter: ChapterRef } | null {
+  if (chapterId) return findChapterLocation(volumes, chapterId);
+  if (preferEvents) {
+    const volume = volumes.find((item) => item.chapters.some((chapter) => chapter.event_count > 0)) || volumes[0];
+    if (!volume) return null;
+    const chapter = volume.chapters.find((item) => item.event_count > 0) || volume.chapters[0];
+    return chapter ? { volume, chapter } : null;
+  }
+  const volume = volumes[0];
+  const chapter = volume?.chapters[0];
+  return volume && chapter ? { volume, chapter } : null;
+}
+
 // 段落行号＝章起始行 + 段落序号 + 章内的稀疏偏移；偏移只在段间夹了空行时才有
 export function paragraphLineNumber(chapter: ChapterInfo | null | undefined, index: number): number | null {
   if (!chapter || typeof chapter.source_line !== "number") return null;

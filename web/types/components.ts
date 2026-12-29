@@ -17,6 +17,7 @@ export interface VolumeTreeOptions {
   volumes: VolumeRef[];
   currentChapterId?: string | null;
   currentVolumeId?: string | null;
+  expandedVolumeIds?: ReadonlySet<string>;
   hrefFor: (chapterId: string) => string;
   eventUnit?: string;
   signature?: string;

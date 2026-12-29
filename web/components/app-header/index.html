@@ -1,32 +1,28 @@
 <template id="app-header-template">
   <header class="app-header">
-    <a class="brand" data-brand>
-      <span class="brand-seal" aria-hidden="true" data-brand-seal></span>
-      <span class="brand-name" data-brand-name></span>
-    </a>
+    <div class="header-start">
+      <button id="toc-toggle" class="reader-tool toc-toggle" type="button" data-action="toggle-toc" aria-controls="toc-panel" aria-expanded="false" aria-label="打开目录">目录</button>
+      <a class="brand" href="#/">
+        <span class="brand-seal" aria-hidden="true">校</span>
+        <span class="brand-name">小说校对</span>
+      </a>
+    </div>
     <div class="book-heading">
-      <button id="book-cover-button" class="book-cover-button" type="button" aria-label="检查更新" title="检查更新：数据重建后点封面同步，不必刷新整页" hidden>
+      <button id="book-cover-button" class="book-cover-button" type="button" aria-label="检查更新" title="检查更新：数据重建后点封面同步，不必刷新整页">
         <img id="book-cover" class="book-cover" alt="" width="600" height="800" decoding="async" fetchpriority="high">
         <span id="book-cover-fallback" class="book-cover book-cover-fallback" aria-hidden="true" hidden></span>
       </button>
       <div class="book-heading-copy">
         <p id="book-author" class="eyebrow">正在读取书目</p>
-        <h1 id="book-title"></h1>
+        <h1 id="book-title">小说校对</h1>
       </div>
     </div>
     <div class="header-actions">
-      <div class="header-tools" data-header-tools hidden></div>
-      <a class="mode-link" data-mode-link></a>
+      <nav class="mode-switch" aria-label="视图切换">
+        <a id="mode-read" class="mode-option" data-mode="read" href="#/">阅读</a>
+        <a id="mode-review" class="mode-option" data-mode="review" href="#/">审阅</a>
+      </nav>
       <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="切换到深色配色"></button>
     </div>
   </header>
-</template>
-
-<template id="reader-toolbar-template">
-  <div class="reader-toolbar" role="toolbar" aria-label="阅读工具">
-    <button class="reader-tool mobile-panel-tool" type="button" data-action="toggle-toc" aria-controls="toc-panel" aria-expanded="false">目录</button>
-    <button class="reader-tool mobile-panel-tool" type="button" data-action="toggle-issues" aria-controls="issues-panel" aria-expanded="false">本章纠错</button>
-    <button class="reader-tool" type="button" data-action="toggle-settings" aria-controls="reader-settings" aria-expanded="false">排版</button>
-    <button class="reader-tool" type="button" data-action="toggle-focus" aria-pressed="false">专注</button>
-  </div>
 </template>
