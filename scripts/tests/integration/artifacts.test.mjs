@@ -33,7 +33,7 @@ test("JSON：真实产物可被序列化器逐字节重写", NEED_DIST, () => {
 test("产物快照：当前 dist/data 可生成快照且差异定位有效", NEED_DIST, () => {
   const current = captureSnapshot(OUT);
   assert.equal(current.schema_version, 1);
-  assert.equal(current.books["ye-ming-zhu"].counts.events, 530);
+  assert.equal(current.books["ye-ming-zhu"].counts.events, 694);
   assert.equal(current.books["qiong-gui"].counts.events, 691);
   assert.equal(current.books["ye-ming-zhu"].digests.locations.length, 64);
   assert.equal(current.books["qiong-gui"].digests.texts.length, 64);
@@ -54,7 +54,7 @@ test("校验层：三表与统一产物校验在真实仓库通过", NEED_DIST, 
     assert.ok(bookDir, slug);
     const result = validateBook(bookDir);
     assert.deepEqual(result.errors, [], slug);
-    assert.equal(result.expected.events, slug === "ye-ming-zhu" ? 530 : 691);
+    assert.equal(result.expected.events, slug === "ye-ming-zhu" ? 694 : 691);
     assert.ok(result.metrics.index_bytes > 0 && result.metrics.index_gzip_bytes > 0, slug);
     assert.ok(Array.isArray(result.warnings), slug);
   }

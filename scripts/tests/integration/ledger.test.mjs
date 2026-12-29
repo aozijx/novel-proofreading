@@ -15,8 +15,8 @@ import { ROOT, withTempDir } from "../helpers.mjs";
 test("CSV：真实台账读写逐字节一致且行数正确", () => {
   const tables = [
     ["夜明珠/ledger/chapters.csv", 160],
-    ["夜明珠/ledger/events.csv", 530],
-    ["夜明珠/review/review_decisions.csv", 530],
+    ["夜明珠/ledger/events.csv", 694],
+    ["夜明珠/review/review_decisions.csv", 694],
     ["穷鬼的上下两千年/ledger/chapters.csv", 480],
     ["穷鬼的上下两千年/ledger/events.csv", 691],
     ["穷鬼的上下两千年/review/review_decisions.csv", 691],
@@ -57,7 +57,7 @@ test("行模型：真实三表解析无问题", () => {
   assert.equal(typeof chapters.rows[0].chapter_no, "number");
 
   const events = loadCsvRows(join(ROOT, "夜明珠/ledger/events.csv"), eventRowModel, "events");
-  assert.equal(events.rows.length, 530);
+  assert.equal(events.rows.length, 694);
   assert.deepEqual(events.issues, []);
   assert.ok(events.rows.some((row) => row.start_offset === null));
   assert.ok(events.rows.some((row) => typeof row.start_offset === "number"));
