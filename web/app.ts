@@ -31,7 +31,7 @@ import {
   setPendingSensitive,
   state,
 } from "./app/store.js";
-import { parseCatalog } from "./core/validate.js";
+import { fetchCatalog, findBook } from "./core/catalog.js";
 import { element, errorState } from "./shared/dom.js";
 import type { AppView, ViewMode } from "./types.js";
 
@@ -208,9 +208,8 @@ async function refreshIfStale(force = false): Promise<void> {
   const d = workspaceDom();
   d.bookCoverButton.setAttribute("aria-busy", "true");
   try {
-    const catalog = parseCatalog(await fetchJSONFresh("data/books.json"));
-    const nextBooks = catalog.books;
-    const next = nextBooks.find((candidate) => candidate.slug === currentBook.slug);
+    const nextBooks = await fetchCatalog((path) => fetchJSONFresh(path));
+    const next = findBook(nextBooks, currentBook.slug);
     if (!next) return;
     if (next.data_version === state.index?.data_version) {
       if (force) announce("已是最新构建。");

@@ -1,7 +1,8 @@
 // 工作区路由加载：书目、索引、章节事件与正文分片按需取数，阅读/审阅共用同一份缓存与请求
 import { isAbortError } from "../core/data-client.js";
 import { locateChapter } from "../core/book-model.js";
-import { parseCatalog, parseChapterData, parseIndex, parseTextPayload } from "../core/validate.js";
+import { fetchCatalog, findBook } from "../core/catalog.js";
+import { parseChapterData, parseIndex, parseTextPayload } from "../core/validate.js";
 import type {
   BookEntry,
   ChapterData,
@@ -53,13 +54,13 @@ export async function loadWorkspaceRoute({
 }: WorkspaceLoadOptions): Promise<WorkspacePayload> {
   let books = existingBooks;
   if (books.length === 0) {
-    books = parseCatalog(await freshRequest("data/books.json")).books;
+    books = await fetchCatalog(freshRequest);
   }
   if (books.length === 0) throw new Error("books.json 中没有可展示的书籍。");
 
   const slug = route.slug || books[0]?.slug;
   if (!slug) throw new Error("books.json 中没有可展示的书籍。");
-  const book = books.find((candidate) => candidate.slug === slug);
+  const book = findBook(books, slug);
   if (!book) throw new Error(`找不到书目：${slug}`);
 
   const index = parseIndex(await request(`${book.data_path}?v=${encodeURIComponent(book.data_version)}`));

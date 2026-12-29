@@ -53,26 +53,6 @@
   border-bottom: 1px solid var(--line);
 }
 
-.chapter-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-4);
-}
-
-.chapter-heading-copy {
-  min-width: 0;
-  flex: 1 1 18rem;
-}
-
-.reader-tools {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .reader-chapter-header h2 {
   max-width: 34em;
   margin: 0;
@@ -682,16 +662,7 @@
   }
 }
 
-/* —— 专注模式：收起目录与侧栏，呼出时只展开当前一栏 —— */
-.workspace.focus-mode {
-  grid-template-columns: 0 minmax(0, 1fr);
-}
-
-.workspace.focus-mode .navigation-pane {
-  transform: translateX(-102%);
-  visibility: hidden;
-}
-
+/* —— 专注模式：收起侧栏，呼出时只展开当前那一栏 —— */
 .workspace.focus-mode .reader-view {
   grid-template-columns: minmax(0, 1fr) 0;
 }
@@ -701,12 +672,6 @@
   visibility: hidden;
 }
 
-@media (min-width: 48.001rem) {
-  .workspace.focus-mode.toc-open {
-    grid-template-columns: var(--nav-width) minmax(0, 1fr);
-  }
-}
-
 @media (min-width: 70.001rem) {
   .workspace.focus-mode.issues-open .reader-view,
   .workspace.focus-mode.settings-open .reader-view {
@@ -714,11 +679,11 @@
   }
 }
 
-.workspace.focus-mode.toc-open .navigation-pane,
 .workspace.focus-mode.issues-open .reader-issues,
 .workspace.focus-mode.settings-open .reader-issues {
   transform: none;
   visibility: visible;
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

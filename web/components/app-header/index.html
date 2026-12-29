@@ -1,7 +1,6 @@
 <template id="app-header-template">
   <header class="app-header">
     <div class="header-start">
-      <button id="toc-toggle" class="reader-tool toc-toggle" type="button" data-action="toggle-toc" aria-controls="toc-panel" aria-expanded="false" aria-label="打开目录">目录</button>
       <a class="brand" href="#/">
         <span class="brand-seal" aria-hidden="true">校</span>
         <span class="brand-name">小说校对</span>
@@ -18,6 +17,8 @@
       </div>
     </div>
     <div class="header-actions">
+      <button id="toc-toggle" class="reader-tool toc-toggle" type="button" data-action="toggle-toc" aria-controls="toc-panel" aria-expanded="false" aria-label="打开目录">目录</button>
+      <div id="header-tools" class="header-tools"></div>
       <nav class="mode-switch" aria-label="视图切换">
         <a id="mode-read" class="mode-option" data-mode="read" href="#/">阅读</a>
         <a id="mode-review" class="mode-option" data-mode="review" href="#/">审阅</a>

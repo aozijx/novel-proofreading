@@ -18,8 +18,11 @@ const FOCUSABLE = "button, a[href], select, input, summary, [tabindex]:not([tabi
 
 export function createPanels(dom: ReaderDom, settingsView: SettingsView): ReaderPanels {
   const triggers: Record<Panel, HTMLElement | null> = { issues: null, settings: null };
-  const issuesButton = dom.view.querySelector<HTMLElement>('[data-action="toggle-issues"]');
-  const settingsButton = dom.view.querySelector<HTMLElement>('[data-action="toggle-settings"]');
+
+  // 工具按钮在共享页头里，随模式切换重建，每次同步时现取
+  function buttonFor(action: "toggle-issues" | "toggle-settings"): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`#header-tools [data-action="${action}"]`);
+  }
 
   function workspace(): HTMLElement {
     return workspaceDom().workspace;
@@ -57,8 +60,8 @@ export function createPanels(dom: ReaderDom, settingsView: SettingsView): Reader
   }
 
   function sync(): void {
-    issuesButton?.setAttribute("aria-expanded", String(isOpen("issues")));
-    settingsButton?.setAttribute("aria-expanded", String(isOpen("settings")));
+    buttonFor("toggle-issues")?.setAttribute("aria-expanded", String(isOpen("issues")));
+    buttonFor("toggle-settings")?.setAttribute("aria-expanded", String(isOpen("settings")));
     syncBackdrop();
   }
 
