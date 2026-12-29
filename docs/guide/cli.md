@@ -36,7 +36,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 
 | 命令 | 实际执行 | 用途 |
 |---|---|---|
-| `npm run typecheck` | `tsc --noEmit` | 前端与引擎 TypeScript 类型检查 |
+| `npm run typecheck` | `tsc -b` | 引擎与前端两个 TS 复合工程分别做类型检查（先引擎后前端） |
 | `npm test` | `test-contracts.mjs` + `test-engine.mjs`（用例在 `scripts/tests/{unit,integration}/`） | 契约测试、引擎回归与真实数据测试（不含基线快照对照） |
 | `npm run check` | `typecheck` → `test` → `check all` | 提交前统一检查 |
 | `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建 |

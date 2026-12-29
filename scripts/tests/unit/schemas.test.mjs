@@ -1,7 +1,7 @@
 // 数据契约：book/event schema 校验真实配置与事件对象，拒绝退役字段与非法字段
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as contracts from "../../../shared/contracts/event.ts";
 import { readJson } from "../../../src/engine/io/json.ts";
@@ -117,26 +117,14 @@ test("数据契约：偏移单位在 Schema 中固定为 Unicode 码点", () => 
   assert.equal(location.offset_unit, undefined);
 });
 
-test("共享契约：无 Node 依赖，前端类型仅转发契约", () => {
-  const contractDir = join(ROOT, "shared/contracts");
-  const files = readdirSync(contractDir).filter((name) => name.endsWith(".ts"));
-  assert.ok(files.length >= 5, files.join(","));
-  for (const name of files) {
-    const source = readFileSync(join(contractDir, name), "utf8");
-    assert.ok(!/from\s+["']node:/.test(source), `${name} 不应导入 Node 内置模块`);
-    assert.ok(!/from\s+["']\.\.\//.test(source), `${name} 不应依赖 contracts 之外的引擎模块`);
-  }
+// 契约目录的运行环境隔离（不得引入 Node 内置模块、前端不得引用引擎）由 tsc -b 的两个复合工程在类型检查阶段强制；
+// 这里只保留一条类型检查到不了的约定：web/types 必须原样转发共享契约
+test("共享契约：web/types 仅转发契约", () => {
   for (const name of ["catalog", "chapter", "event"]) {
     const source = readFileSync(join(ROOT, "web/types", `${name}.ts`), "utf8");
     assert.ok(
       source.includes(`export * from "../../shared/contracts/${name}.ts";`),
       `web/types/${name}.ts 应仅转发共享契约`,
     );
-  }
-  // 前端与引擎只通过仓库根 shared/contracts/ 耦合，不直接引用引擎源码
-  for (const name of readdirSync(join(ROOT, "web"), { recursive: true })) {
-    if (typeof name !== "string" || !/\.(ts|js|html)$/.test(name)) continue;
-    const source = readFileSync(join(ROOT, "web", name), "utf8");
-    assert.ok(!source.includes("src/engine"), `web/${name} 不应引用 src/engine`);
   }
 });

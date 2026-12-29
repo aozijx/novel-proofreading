@@ -29,7 +29,7 @@ node src/engine/cli/main.ts check hygiene              # 查正文 .txt：BOM、
 
 ## 工具链与编辑器
 
-- 不引入 ESLint、Stylelint、Prettier：格式由编辑器配置、`tsc --noEmit` 严格模式与现有代码风格约束。
+- 不引入 ESLint、Stylelint、Prettier：格式由编辑器配置、`tsc -b` 严格模式与现有代码风格约束。
 - 外部小工具见 [scripts.md](scripts.md)。
 
 ## 生成物与忽略规则

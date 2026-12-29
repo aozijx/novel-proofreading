@@ -17,7 +17,7 @@ npm run check   # typecheck → test → check all
 
 - 对照真实产物与事件 Schema 的必需字段、定位形态覆盖、分类分组；
 - 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析与旧链接映射、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用、单入口页面元信息与 LRU 缓存淘汰；
-- 共享契约护栏：`web/types/` 必须转发 `shared/contracts/`，前端不引用 `src/engine`。
+- 共享契约转发检查：`web/types/` 必须原样转发 `shared/contracts/`；前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证。
 
 ## 引擎测试 `scripts/test-engine.mjs`
 
@@ -38,7 +38,7 @@ npm run check   # typecheck → test → check all
 | `paths.test.mjs` | 仓库路径与书目解析（目录名/slug） |
 | `unicode.test.mjs` | Unicode 码点长度/切片/比较、分行与空白裁剪、标点集合 |
 | `rows.test.mjs` | 三表行模型、字段读取与问题定位 |
-| `schemas.test.mjs` | Schema、词表与共享契约枚举对齐；契约目录与转发路径检查 |
+| `schemas.test.mjs` | Schema、词表与共享契约枚举对齐；`web/types` 转发检查 |
 | `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |
 | `ops.test.mjs` | 交互命令（`locate` / `review` / `scan` / `trim` / `event`） |
 

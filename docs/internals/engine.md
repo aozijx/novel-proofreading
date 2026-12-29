@@ -8,7 +8,7 @@
 
 - **与 `scripts/` 的分界**：涉及仓库外部世界的操作归 `scripts/`，仅涉及仓库内台账与产物的操作归 `src/engine/`。
 - **与前端构建的分界**：引擎只把书籍数据写入 `<out>/data/`，不复制 `web/`、不清空输出根。全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。
-- **与前端源码的分界**：`src/engine/` 不参与前端打包，前端也不直接依赖 `src/engine/` 下的任何模块，两边只共享 `shared/contracts/`，契约测试会遍历 `web/` 断言这一点。
+- **与前端源码的分界**：`src/engine/` 不参与前端打包，前端也不直接依赖 `src/engine/` 下的任何模块，两边只共享 `shared/contracts/`；`tsc -b` 的引擎/前端两个复合工程会把前端对引擎源码的引用直接报错。
 
 ## 目录结构
 
@@ -117,7 +117,7 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 
 ## 运行与代码约定
 
-- `src/engine/` 内相对导入写 `.ts` 后缀；`web/` 仍写 `.js` 后缀由 Vite 解析。
+- `src/engine/` 内相对导入写 `.ts` 后缀；`web/` 仍写 `.js` 后缀由 Vite 解析。引擎与前端各自在独立的 TS 复合工程里检查（`tsconfig.engine.json` 带 `node` 类型、`tsconfig.web.json` 带 `DOM` 与 `vite/client` 类型，共享 `tsconfig.base.json`），根 `tsconfig.json` 仅引用两者，`npm run typecheck` 即 `tsc -b`。
 - 只用可擦除的 TS 语法：不用 `enum`、`namespace`、构造函数参数属性；类型导入用 `import type`（`verbatimModuleSyntax`）。
 - 命令行参数统一由 `ops/args.ts` 解析：用法错误退出 `2`，业务失败退出 `1`，成功退出 `0`。
 - 配置（`shared/config.ts`）在加载时整体校验，未知键、类型或范围不符都报错；错误信息带键路径并一次性列出。

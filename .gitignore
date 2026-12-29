@@ -6,6 +6,9 @@ desktop.ini
 # Node
 node_modules/
 
+# TypeScript 增量构建缓存（tsc -b 产生，不入库）
+*.tsbuildinfo
+
 # 打包件与临时产物
 *.zip
 *.bak
