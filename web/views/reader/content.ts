@@ -152,7 +152,7 @@ export function renderContent(dom: ReaderDom): void {
         location,
         paragraphText,
       });
-      const spans = derived.status === "derived" && derived.spans.length > 0 ? derived.spans : [location.span];
+      const spans = derived.status === "derived" ? derived.spans : [location.span];
       const list = byParagraph.get(location.pid) ?? [];
       for (const span of spans) list.push({ event, span });
       byParagraph.set(location.pid, list);

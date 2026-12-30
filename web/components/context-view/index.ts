@@ -127,9 +127,7 @@ export function renderContextView({
             paragraphText: paragraph.text,
           })
         : null;
-      const spans = derived?.status === "derived" && derived.spans.length > 0
-        ? derived.spans
-        : [location.span];
+      const spans = derived?.status === "derived" ? derived.spans : [location.span];
       const mark = appendHighlightedSpans(block, paragraph.text, spans);
       if (mark) mark.id = "active-fragment";
     }

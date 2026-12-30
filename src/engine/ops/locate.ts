@@ -8,6 +8,7 @@ import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvValues } from "../io/csv.ts";
 import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
+import { resolveBook } from "../shared/paths.ts";
 import { codePointSlice } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs, parseIntOption } from "./args.ts";
 import type { BookConfig } from "../../../shared/contracts/index.ts";
@@ -23,8 +24,8 @@ function loadChapter(bookDir: string, chapterId: string): { chapter: ParsedChapt
   return { chapter, book };
 }
 
-function findEvent(bookDir: string, eventId: string): Record<string, string | null> {
-  for (const row of readCsvValues(join(bookDir, "ledger", "events.csv"))) {
+function findEvent(bookDir: string, book: BookConfig, eventId: string): Record<string, string | null> {
+  for (const row of readCsvValues(join(bookDir, book.sources.events_csv))) {
     if (row.event_id === eventId) return row;
   }
   throw new Error(`events.csv 里没有 ${eventId}`);
@@ -43,10 +44,12 @@ export function main(argv: string[] = []): number {
     console.log(USAGE);
     return 0;
   }
-  const [bookDir, eventId] = expectPositionals(parsed, 2, 2, USAGE) as [string, string];
+  const [bookArg, eventId] = expectPositionals(parsed, 2, 2, USAGE) as [string, string];
+  const bookDir = resolveBook(bookArg);
   const context = parseIntOption(optionString(parsed, "context"), "--context");
 
-  const event = findEvent(bookDir, eventId);
+  const book = loadBook(bookDir);
+  const event = findEvent(bookDir, book, eventId);
   const { chapter } = loadChapter(bookDir, event.chapter_id ?? "");
   console.log(`章  ${chapter.chapter_no} · ${chapter.title}（源文件第 ${chapter.source_line} 行）`);
 

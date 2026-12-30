@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { request as httpRequest } from "node:http";
 import { loadServerConfig } from "../../../src/server/config.ts";
 import { capabilitiesFor } from "../../../src/server/edit-api.ts";
 import { createServerFor } from "../../../src/server/main.ts";
@@ -184,5 +185,32 @@ test("鉴权：none 不能绑定非 loopback；token 与 basic 要求凭据", as
       Authorization: `Basic ${Buffer.from("u:p").toString("base64")}`,
     });
     assert.notEqual(authorized.status, 401);
+  });
+});
+
+test("none 模式：非 loopback Host 拒绝，请求体过大回 413 而非重置连接", async () => {
+  const config = loadServerConfig({ EDIT_ROOT: ROOT }, ROOT);
+  await withServer(config, async (base) => {
+    const url = new URL(base);
+    const hostStatus = await new Promise((resolve, reject) => {
+      const req = httpRequest({
+        host: "127.0.0.1",
+        port: Number(url.port),
+        path: "/api/edit/capabilities",
+        headers: { Host: "evil.example:4174" },
+      }, (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(hostStatus, 403);
+
+    const big = "x".repeat(1024 * 1024 + 16);
+    const response = await postJson(base, "/api/edit/apply", { book: "x", edit: big });
+    assert.equal(response.status, 413);
+    const body = await response.json();
+    assert.equal(body.ok, false);
   });
 });

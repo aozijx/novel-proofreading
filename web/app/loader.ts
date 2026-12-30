@@ -103,9 +103,7 @@ export async function loadWorkspaceRoute({
   } else {
     // 审阅只取事件分片；选中事件有正文定位时才按需取正文，失败记入 textError 供正文上下文提示
     chapterData = parseChapterData(await request(eventsPath));
-    const candidate = route.eventId
-      ? chapterData.events.find((item) => item.eid === route.eventId)
-      : chapterData.events[0];
+    const candidate = selectEvent(chapterData.events, route.eventId, route.mode);
     if (candidate?.location.status === "located") {
       try {
         chapterData.text = parseTextPayload(await request(textPath));

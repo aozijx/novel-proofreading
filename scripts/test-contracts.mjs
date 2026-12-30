@@ -434,7 +434,7 @@ test("请求闸门：快速切章时旧请求晚到不能覆盖新页面，并�
   assert.equal(committed, "chapter-B");
 });
 
-test("路由解析：新路由、旧链接映射与链接生成", () => {
+test("路由解析：新路由与链接生成", () => {
   const read = parseRoute("#/book/b/chapter/ch1/read");
   assert.equal(read.kind, "chapter");
   assert.equal(read.mode, "read");
@@ -445,27 +445,22 @@ test("路由解析：新路由、旧链接映射与链接生成", () => {
   assert.equal(reviewEvent.mode, "review");
   assert.equal(reviewEvent.eventId, "ev1");
 
-  const legacyChapter = parseRoute("#/book/b/chapter/ch1/event/ev2");
-  assert.equal(legacyChapter.kind, "chapter");
-  assert.equal(legacyChapter.mode, "review");
-  assert.equal(legacyChapter.eventId, "ev2");
-
   const bookRead = parseRoute("#/book/b/read");
   assert.equal(bookRead.kind, "book");
   assert.equal(bookRead.mode, "read");
-
-  const legacyBook = parseRoute("#/book/b");
-  assert.equal(legacyBook.kind, "book");
-  assert.equal(legacyBook.mode, "review");
 
   const unassigned = parseRoute("#/book/b/unassigned/review/event/ev3");
   assert.equal(unassigned.kind, "unassigned");
   assert.equal(unassigned.mode, "review");
   assert.equal(unassigned.eventId, "ev3");
 
-  const legacyUnassigned = parseRoute("#/book/b/unassigned/event/ev4");
-  assert.equal(legacyUnassigned.kind, "unassigned");
-  assert.equal(legacyUnassigned.eventId, "ev4");
+  for (const old of [
+    "#/book/b/chapter/ch1/event/ev2",
+    "#/book/b/unassigned/event/ev4",
+    "#/book/b",
+  ]) {
+    assert.equal(parseRoute(old).kind, "root", old);
+  }
 
   const root = parseRoute("#/");
   assert.equal(root.kind, "root");
@@ -605,6 +600,39 @@ test("阅读页加载：合并事件分片与正文分片", async () => {
   assert.equal(payload.event?.eid, "ev_test");
   assert.equal(payload.chapterData.text?.paragraphs.length, 1);
   assert.equal(payload.chapterData.events.length, 1);
+});
+
+test("审阅页加载：路由事件已失效时回退首条事件，并按其定位请求正文", async () => {
+  const book = {
+    slug: "b", title: "书", author: "人", visibility: "public",
+    data_path: "data/b/index.json", data_version: "v1", cover_text: "书",
+  };
+  const requested = [];
+  const payload = await loadWorkspaceRoute({
+    existingBooks: [book],
+    route: { kind: "chapter", slug: "b", chapterId: "ch1", unassigned: false, eventId: "ev_deleted", mode: "review" },
+    request: async (path) => {
+      requested.push(path);
+      if (path.startsWith("data/b/index.json")) {
+        return rawIndex({
+          volumes: [{
+            id: "v1", title: "卷", chapter_count: 1, event_count: 1,
+            chapters: [{ id: "ch1", title: "章", file: "volumes/ch1.json", text_file: "texts/ch1.json", event_count: 1 }],
+          }],
+        });
+      }
+      if (path.startsWith("data/b/volumes/ch1.json")) return rawChapterData();
+      if (path.startsWith("data/b/texts/ch1.json")) {
+        return { chapter_id: "ch1", paragraphs: [{ pid: "p1", text: "正文" }] };
+      }
+      throw new Error(`unexpected ${path}`);
+    },
+    freshRequest: async () => { throw new Error("已有书目时不应重新取 books.json"); },
+  });
+  assert.equal(payload.event?.eid, "ev_test");
+  assert.ok(requested.some((path) => path.includes("texts/ch1.json")));
+  assert.equal(payload.chapterData.text?.paragraphs.length, 1);
+  assert.equal(payload.textError, null);
 });
 
 test("跨视图请求复用：同一章节在阅读与审阅间切换不重复取分片", async () => {

@@ -81,7 +81,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   }
   const name = argv[0] as string;
   const rest = argv.slice(1);
-  if (!(name in COMMANDS)) {
+  if (!Object.hasOwn(COMMANDS, name)) {
     console.log(`未知命令：${name}\n可用：${Object.keys(COMMANDS).join("、")}`);
     return 2;
   }

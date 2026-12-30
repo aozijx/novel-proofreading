@@ -128,6 +128,7 @@ export async function openPatchDialog(): Promise<void> {
   } catch {
     // 样式加载失败不影响功能
   }
+  if (dialog.open) return;
   dialog.showModal();
   await renderList();
 }

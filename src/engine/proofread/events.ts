@@ -2,7 +2,8 @@
 // 字段写入顺序固定（产物按紧凑 JSON 落盘，键序影响字节）
 import { basisForStatus } from "../shared/constants/index.ts";
 import { quoteText } from "../shared/display.ts";
-import { compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
+import { compareCodePoints } from "../text/unicode.ts";
+import { splitTags } from "../ledger/rows.ts";
 import type { RawCsvRow } from "../ledger/rows.ts";
 import type { CategoryLabels } from "../ledger/vocabulary.ts";
 import type { ParsedChapter } from "../text/parse.ts";
@@ -37,15 +38,8 @@ export function makeEvent(row: RawCsvRow, decision: RawCsvRow, labels: CategoryL
   if (!before && !hasSpan) before = rowValue(row, "anchor_text");
   const referenceText = rowValue(row, "reference_text");
   const referenceNote = rowValue(row, "reference_note");
-  // 标签只在非空时输出（缺省语义：空数组省略）；表里分隔符不统一（; / 、），统一拆开去重
-  const tags = [
-    ...new Set(
-      (rowValue(row, "tags") || "")
-        .split(/[;；、]/)
-        .map((tag) => stripUnicodeSpace(tag))
-        .filter((tag) => tag !== ""),
-    ),
-  ];
+  // 标签只在非空时输出（缺省语义：空数组省略）；按 ASCII 分号拆开去重
+  const tags = splitTags(rowValue(row, "tags"));
   const basis = basisForStatus(rowValue(row, "reference_status") ?? "");
   // 缺省语义：pid/span/occurrence 缺省即 null；span 固定按 Unicode 码点
   const location: WireEventLocation = {

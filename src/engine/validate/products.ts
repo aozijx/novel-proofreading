@@ -17,7 +17,7 @@ import {
   codePointLength,
   codePointSlice,
   compareCodePoints,
-  indexOfCodePoints,
+  countCodePoints,
   stripUnicodeSpace,
 } from "../text/unicode.ts";
 import { formatSchemaIssues, validateBookConfig, validateEventObject } from "./schemas.ts";
@@ -250,16 +250,9 @@ function checkContext(
     }
   }
   if (location.occurrence !== null && location.occurrence !== undefined && fragment) {
-    let occurrence = 0;
-    let cursor = 0;
     const textChars = codePointArray(text);
     const fragmentChars = codePointArray(fragment);
-    while (true) {
-      const found = indexOfCodePoints(textChars, fragmentChars, cursor);
-      if (found < 0 || found > start) break;
-      occurrence += 1;
-      cursor = found + 1;
-    }
+    const occurrence = countCodePoints(textChars, fragmentChars, start) + 1;
     if (occurrence !== location.occurrence) {
       errors.push(`${name}: occurrence 应为 ${occurrence}，实际为 ${location.occurrence}`);
     }

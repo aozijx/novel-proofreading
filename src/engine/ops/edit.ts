@@ -6,6 +6,7 @@ import { loadBook, loadChapters } from "../build/inputs.ts";
 import { sourceManifest } from "../build/manifest.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { readJsonFile } from "../io/json.ts";
+import { splitTags } from "../ledger/rows.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { OUT } from "../shared/paths.ts";
 import { changeCore } from "../../../shared/contracts/edit.ts";
@@ -19,7 +20,7 @@ import { trimAscii, normalizeSentence, defaultDescription, nowIsoUtcSeconds, del
 export { EditError } from "../edit/errors.ts";
 export { parseReaderEdit, parseRevertInput } from "../edit/input.ts";
 import type { CsvRecord } from "../io/csv.ts";
-import type { BookIndex, VolumePayload } from "../../../shared/contracts/index.ts";
+import type { BookConfig, BookIndex, BookManifest, VolumePayload } from "../../../shared/contracts/index.ts";
 import type { EditResult, EditStats, ReaderEdit } from "../../../shared/contracts/edit.ts";
 
 export interface ApplyEditOptions {
@@ -54,6 +55,24 @@ function overlapsCore(spans: readonly Span[], oldStart: number, oldEnd: number):
   return spans.some((span) => span.start < oldStart && oldStart < span.end);
 }
 
+// 阅读页改写只在全量构建产物上工作；瘦身构建里章节/正文分片不完整，直接给出准确提示
+function editableIndex(dataDir: string, bookDir: string, book: BookConfig): BookIndex {
+  const indexPath = join(dataDir, "index.json");
+  if (!existsSync(indexPath)) throw new EditError("state", "缺少构建数据，请先执行 npm run build:data");
+  const manifestPath = join(dataDir, "manifest.json");
+  if (existsSync(manifestPath)) {
+    const manifest = readJsonFile<BookManifest>(manifestPath);
+    if (manifest.build_flags?.only_with_events) {
+      throw new EditError("state", "当前产物是 --only-with-events 瘦身构建，阅读页改写需要全量构建：请先执行 npm run build:data");
+    }
+  }
+  const currentIndex = readJsonFile<BookIndex>(indexPath);
+  if (currentIndex.data_version !== sourceManifest(bookDir, book, false).dataVersion) {
+    throw new EditError("state", "当前数据不是最新构建，请先执行 npm run build:data");
+  }
+  return currentIndex;
+}
+
 export async function applyEdit(
   bookDir: string,
   input: ReaderEdit,
@@ -74,13 +93,7 @@ export async function applyEdit(
 
   // 当前构建数据必须与源一致，否则前后统计与重叠判断都不可信
   const dataDir = join(outDir, "data", book.slug);
-  const indexPath = join(dataDir, "index.json");
-  if (!existsSync(indexPath)) throw new EditError("state", "缺少构建数据，请先执行 npm run build:data");
-  const currentIndex = readJsonFile<BookIndex>(indexPath);
-  const currentVersion = sourceManifest(bookDir, book, false).dataVersion;
-  if (currentIndex.data_version !== currentVersion) {
-    throw new EditError("state", "当前数据不是最新构建，请先执行 npm run build:data");
-  }
+  const currentIndex = editableIndex(dataDir, bookDir, book);
 
   if (edit.paragraph_text !== paragraph.text) throw new EditError("stale", "正文已变化，请重新选择");
   const chars = codePointArray(paragraph.text);
@@ -270,12 +283,7 @@ export async function revertEdit(
   const book = loadBook(bookDir);
   const { chapters, chapterById } = loadChapters(bookDir, book);
   const dataDir = join(outDir, "data", book.slug);
-  const indexPath = join(dataDir, "index.json");
-  if (!existsSync(indexPath)) throw new EditError("state", "缺少构建数据，请先执行 npm run build:data");
-  const currentIndex = readJsonFile<BookIndex>(indexPath);
-  if (currentIndex.data_version !== sourceManifest(bookDir, book, false).dataVersion) {
-    throw new EditError("state", "当前数据不是最新构建，请先执行 npm run build:data");
-  }
+  const currentIndex = editableIndex(dataDir, bookDir, book);
 
   const eventsPath = join(bookDir, book.sources.events_csv);
   const reviewPath = join(bookDir, book.sources.review_csv);
@@ -284,7 +292,7 @@ export async function revertEdit(
   const rowIndex = events.findIndex((row) => row.event_id === eventId);
   if (rowIndex < 0) throw new EditError("invalid", "找不到要撤销的事件");
   const row = events[rowIndex] as CsvRecord;
-  if (!String(row.tags ?? "").split(";").includes("阅读页改写")) {
+  if (!splitTags(row.tags).includes("阅读页改写")) {
     throw new EditError("invalid", "只有阅读页改写写入的记录可以撤销");
   }
   if (!row.chapter_id || !row.paragraph_id) throw new EditError("state", "该事件没有段落信息，无法撤销");

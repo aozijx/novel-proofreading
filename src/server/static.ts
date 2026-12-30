@@ -31,8 +31,9 @@ function sendText(res: ServerResponse, status: number, text: string): void {
 }
 
 function cacheControlFor(pathname: string): string {
-  if (pathname === "/data/books.json") return "no-store";
-  if (pathname.startsWith("/data/") || pathname.startsWith("/assets/")) {
+  const normalized = pathname.replace(/\/+/g, "/").toLowerCase();
+  if (normalized === "/data/books.json") return "no-store";
+  if (normalized.startsWith("/data/") || normalized.startsWith("/assets/")) {
     return "public, max-age=31536000, immutable";
   }
   return "no-cache";

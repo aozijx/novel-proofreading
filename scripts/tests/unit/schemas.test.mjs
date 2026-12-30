@@ -34,7 +34,7 @@ test("数据契约：book/event schema 校验真实数据并拒绝非法字段",
   const sample = makeEvent(
     {
       event_id: "ev1", chapter_id: "ch_00000001", paragraph_id: "ch_00000001-p001",
-      category: "word_correction", subcategory: "wrong_character", tags: " 甲;乙；甲、",
+      category: "word_correction", subcategory: "wrong_character", tags: " 甲;乙;甲",
       action: "replace", before_text: "错字", after_text: "正字", description: "说明", reason: "",
       anchor_text: "错字", start_offset: "0", end_offset: "2", occurrence: "",
       reference_text: "", reference_source: "local_manuscript", reference_note: "",

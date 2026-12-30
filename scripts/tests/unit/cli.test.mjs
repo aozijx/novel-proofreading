@@ -23,6 +23,7 @@ test("命令行：参数解析错误统一为 UsageError", async () => {
   assert.throws(() => event.main(["id", "夜明珠", "--span", "12-14"]), UsageError);
   assert.throws(() => event.main(["add", "夜明珠", "--json", "{bad"]), UsageError);
   assert.throws(() => event.main(["add", "夜明珠", "--json", "[]"]), UsageError);
+  assert.throws(() => event.main(["add", "夜明珠", "--json", "{}", "--status", "bad"]), UsageError);
   assert.throws(() => baseline.main(["verify", "--bad"]), UsageError);
   assert.throws(() => baseline.main(["capture", "--out"]), UsageError);
   await assert.rejects(() => build.main(["--bad"]), UsageError);

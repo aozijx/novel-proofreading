@@ -9,7 +9,6 @@ import {
   countCodePoints,
   includesCodePoints,
   indexOfCodePoints,
-  startsWithCodePoints,
 } from "../text/unicode.ts";
 import { SequenceMatcher } from "./match.ts";
 import type { LocationPart, WireProofEvent } from "../../../shared/contracts/index.ts";
@@ -26,8 +25,12 @@ function relocateSpan(event: WireProofEvent, text: readonly string[]): Span | nu
   if (!anchor) return null;
   const anchorChars = codePointArray(anchor);
   const hits: number[] = [];
-  for (let index = 0; index < text.length; index += 1) {
-    if (startsWithCodePoints(text, anchorChars, index)) hits.push(index);
+  let cursor = 0;
+  while (cursor <= text.length - anchorChars.length) {
+    const index = indexOfCodePoints(text, anchorChars, cursor);
+    if (index < 0) break;
+    hits.push(index);
+    cursor = index + anchorChars.length;
   }
   if (hits.length === 1) {
     const at = hits[0] as number;

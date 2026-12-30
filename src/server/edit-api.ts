@@ -13,6 +13,19 @@ import type { ServerConfig } from "./config.ts";
 const MAX_BODY = 1024 * 1024;
 const EDIT_HEADER = "x-proofread-edit";
 
+class BodyTooLarge extends Error {}
+
+function isLoopbackHost(host: string | undefined): boolean {
+  if (!host) return false;
+  const value = host.trim().toLowerCase();
+  if (value.startsWith("[")) {
+    const end = value.indexOf("]");
+    return end > 0 && value.slice(1, end) === "::1";
+  }
+  const hostname = value.includes(":") ? value.slice(0, value.lastIndexOf(":")) : value;
+  return hostname === "localhost" || /^127(?:\.\d{1,3}){3}$/.test(hostname);
+}
+
 export function sendJson(res: ServerResponse, status: number, value: unknown): void {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -24,16 +37,21 @@ function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolvePromise, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
+    let tooLarge = false;
     req.on("data", (chunk: Buffer) => {
+      if (tooLarge) return;
       size += chunk.length;
       if (size > MAX_BODY) {
-        reject(new Error("请求体过大"));
-        req.destroy();
+        tooLarge = true;
+        chunks.length = 0;
         return;
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolvePromise(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => {
+      if (tooLarge) reject(new BodyTooLarge("请求体过大"));
+      else resolvePromise(Buffer.concat(chunks).toString("utf8"));
+    });
     req.on("error", reject);
   });
 }
@@ -145,6 +163,11 @@ async function readPostBody(
   try {
     payload = JSON.parse(await readBody(req));
   } catch (error) {
+    if (error instanceof BodyTooLarge) {
+      res.setHeader("Connection", "close");
+      sendJson(res, 413, { ok: false, error: "请求体过大" });
+      return null;
+    }
     sendJson(res, 400, {
       ok: false,
       error: `请求解析失败：${error instanceof Error ? error.message : String(error)}`,
@@ -191,6 +214,10 @@ export async function handleEditApi(
 ): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname !== "/api/edit" && !url.pathname.startsWith("/api/edit/")) return false;
+  if (config.authMode === "none" && !isLoopbackHost(req.headers.host)) {
+    sendJson(res, 403, { ok: false, error: "Host 不允许：none 模式只接受 loopback 直连" });
+    return true;
+  }
 
   if (url.pathname === "/api/edit/capabilities") {
     if (req.method !== "GET") {
@@ -198,14 +225,6 @@ export async function handleEditApi(
       return true;
     }
     sendJson(res, 200, capabilitiesFor(config));
-    return true;
-  }
-  if (url.pathname === "/api/edit/status") {
-    if (req.method !== "GET") {
-      sendJson(res, 405, { ok: false, error: "只支持 GET" });
-      return true;
-    }
-    sendJson(res, 200, { ok: true, version: EDIT_API_VERSION });
     return true;
   }
   if (url.pathname === "/api/edit/vocabulary") {

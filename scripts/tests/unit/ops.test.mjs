@@ -15,10 +15,21 @@ import { han, rawMapOf, scanSentence } from "../../../src/engine/ops/scan.ts";
 test("交互命令：事件 ID、句级取句、收敛分词与扫描映射", () => {
   assert.deepEqual(
     idsFor([{
-      chapter_id: "ch012", paragraph_id: "ch012-p003", start_offset: 10, end_offset: 12,
+      chapter_id: "ch012", paragraph_id: "ch012-p003", start_offset: "10", end_offset: "12",
       before_text: "良久", after_text: "好久", subcategory: "",
     }])[0],
-    ["ev_c6febb5f", "dec_c6febb5f"],
+    ["ev_4a981e21", "dec_4a981e21"],
+  );
+  // 数字 0 不能按空串处理；身份字段统一转字符串
+  assert.deepEqual(
+    idsFor([{
+      chapter_id: "ch012", paragraph_id: "ch012-p003", start_offset: 0, end_offset: 1,
+      before_text: "甲", after_text: "乙", subcategory: "",
+    }])[0],
+    idsFor([{
+      chapter_id: "ch012", paragraph_id: "ch012-p003", start_offset: "0", end_offset: "1",
+      before_text: "甲", after_text: "乙", subcategory: "",
+    }])[0],
   );
   assert.deepEqual(parseSpan("10:12"), [10, 12]);
   assert.throws(() => parseSpan("10-12"), /区间写成 开始:结束/);
@@ -85,6 +96,7 @@ test("trim：只报告候选，写回只动定位白名单，阅读页记录受�
   assert.equal(row.description, "原说明");
 
   assert.equal(isProtectedTrimRow({ ...row, tags: "阅读页改写;待核对" }), true);
+  assert.equal(isProtectedTrimRow({ ...row, tags: "阅读页改写；待核对" }), false);
   assert.equal(isProtectedTrimRow(row), false);
 
   const duplicate = planEventTrim({ ...row, anchor_text: "脱", end_offset: "1", occurrence: "1" }, "脱掉鞋脱掉鞋", []);

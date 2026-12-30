@@ -23,7 +23,7 @@ class BookListElement extends HTMLElement {
   private activeSlug: string | null = null;
 
   render({ books, currentSlug, hrefFor }: BookListOptions): void {
-    const signature = books.map((book) => `${book.slug}\t${book.title}`).join("\n");
+    const signature = books.map((book) => `${book.slug}\t${book.title}\t${hrefFor(book.slug)}`).join("\n");
     if (this.dataset.bookSignature !== signature) {
       const fragment = document.createDocumentFragment();
       for (const book of books) {

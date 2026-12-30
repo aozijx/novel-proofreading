@@ -132,6 +132,19 @@ async function loadRoute({ silent = false, full = false }: { silent?: boolean; f
 function bindGlobalEvents(): void {
   document.addEventListener("click", (event) => {
     const target = event.target as Element | null;
+    const skipLink = target?.closest<HTMLAnchorElement>("#skip-link");
+    if (skipLink) {
+      event.preventDefault();
+      const href = skipLink.getAttribute("href") ?? "";
+      if (href.startsWith("#")) {
+        const destination = document.getElementById(href.slice(1));
+        if (destination) {
+          if (!destination.hasAttribute("tabindex")) destination.setAttribute("tabindex", "-1");
+          destination.focus();
+        }
+      }
+      return;
+    }
     if (target?.closest("#toc-panel a")) {
       closeToc({ returnFocus: false });
       currentView?.closePanels?.();
@@ -225,8 +238,15 @@ async function refreshIfStale(force = false, silent = false): Promise<void> {
     const nextBooks = await fetchCatalog((path) => fetchJSONFresh(path));
     const next = findBook(nextBooks, currentBook.slug);
     if (!next) return;
+    const catalogChanged = JSON.stringify(nextBooks) !== JSON.stringify(state.books);
     if (next.data_version === state.index?.data_version) {
-      if (force && !silent) announce("已是最新构建。");
+      if (catalogChanged) {
+        setCatalog(nextBooks);
+        renderShell();
+        if (force && !silent) announce("书目已更新。");
+      } else if (force && !silent) {
+        announce("已是最新构建。");
+      }
       return;
     }
 

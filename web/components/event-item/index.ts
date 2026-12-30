@@ -34,7 +34,6 @@ interface EventLinkOptions {
 export function createEventLink(event: ProofEvent, options: EventLinkOptions): HTMLAnchorElement {
   const link = element("a", options.className);
   link.href = options.href;
-  link.setAttribute("role", "listitem");
   link.dataset.eid = event.eid;
   if (options.sensitiveClass && event.compliance) link.classList.add(options.sensitiveClass);
   if (options.selected) {

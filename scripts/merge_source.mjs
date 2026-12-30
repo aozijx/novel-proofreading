@@ -15,22 +15,19 @@ const numberFormat = new Intl.NumberFormat("en-US");
 
 function chapterFilesIn(dir) {
   return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".txt") && !entry.name.startsWith("_"))
+    .filter((entry) => entry.isFile() && /^\d{3,}_/.test(entry.name) && entry.name.endsWith(".txt"))
     .map((entry) => join(dir, entry.name))
     .toSorted(compareCodePoints);
 }
 
 function listChapterFiles(src) {
   let files = chapterFilesIn(src);
-  if (files.length === 0) {
-    // 章文件收在子目录里（如 章原文/）时向下找一层
-    for (const entry of readdirSync(src, { withFileTypes: true }).toSorted((left, right) => compareCodePoints(left.name, right.name))) {
-      if (!entry.isDirectory()) continue;
-      files.push(...chapterFilesIn(join(src, entry.name)));
-    }
-    files = files.toSorted(compareCodePoints);
+  // 章文件收在子目录里（如 章原文/）时向下找一层；顶层与子目录都只认数字前缀的章文件
+  for (const entry of readdirSync(src, { withFileTypes: true }).toSorted((left, right) => compareCodePoints(left.name, right.name))) {
+    if (!entry.isDirectory()) continue;
+    files.push(...chapterFilesIn(join(src, entry.name)));
   }
-  return files;
+  return files.toSorted(compareCodePoints);
 }
 
 function chapterFile(seq, files) {

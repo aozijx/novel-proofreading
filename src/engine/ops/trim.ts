@@ -9,8 +9,10 @@
 import { join } from "node:path";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
+import { splitTags } from "../ledger/rows.ts";
 import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
+import { resolveBook } from "../shared/paths.ts";
 import {
   codePointArray,
   codePointLength,
@@ -39,7 +41,7 @@ export type TrimPlan =
 
 // 阅读页改写记录的选区证据与撤销坐标不能动
 export function isProtectedTrimRow(row: Record<string, string>): boolean {
-  return String(row.tags ?? "").split(";").includes("阅读页改写");
+  return splitTags(row.tags).includes("阅读页改写");
 }
 
 // 去掉首尾相同部分，返回改动核（改前、改后）；任一侧为空说明是纯增删，不算替换核
@@ -58,21 +60,6 @@ export function coreDiff(before: string, after: string): [string, string] | null
   const beforeCore = left.slice(head, left.length - tail).join("");
   const afterCore = right.slice(head, right.length - tail).join("");
   return beforeCore && afterCore ? [beforeCore, afterCore] : null;
-}
-
-function findInRange(haystack: readonly string[], needle: readonly string[], from: number, to: number): number {
-  const last = to - needle.length;
-  for (let index = Math.max(0, from); index <= last; index += 1) {
-    let matched = true;
-    for (let offset = 0; offset < needle.length; offset += 1) {
-      if (haystack[index + offset] !== needle[offset]) {
-        matched = false;
-        break;
-      }
-    }
-    if (matched) return index;
-  }
-  return -1;
 }
 
 // 只报告候选词范围与句子；不修改 row
@@ -95,29 +82,18 @@ export function planEventTrim(
   }
   const chars = codePointArray(paragraphText);
   const start = Number.parseInt(row.start_offset ?? "", 10);
-  let end = Number.parseInt(row.end_offset ?? "", 10);
+  const end = Number.parseInt(row.end_offset ?? "", 10);
   const originalEnd = end;
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > chars.length) {
     return { status: "skip", reason: "事件区间无效，无法核对" };
   }
   const afterChars = codePointArray(pair[1]);
   const sliceChars = chars.slice(start, end);
-  let at = indexOfCodePoints(sliceChars, afterChars);
-  let spanStart = start;
-  if (at < 0) {
-    // 老记录的 span 只框了半个改动（「模」而改前改后是「摸做／模作」），
-    // 在区间前后一个字内把改动核找回来，别再整条跳过
-    const from = Math.max(0, start - afterChars.length);
-    const to = Math.min(chars.length, end + afterChars.length);
-    const position = findInRange(chars, afterChars, from, to);
-    if (position < 0) return { status: "skip", reason: "正文与事件区间不一致，无法核对" };
-    spanStart = position;
-    end = position + afterChars.length;
-    at = 0;
-  }
-  const coreStart = spanStart + at;
+  const at = indexOfCodePoints(sliceChars, afterChars);
+  if (at < 0) return { status: "skip", reason: "正文与事件区间不一致，无法核对" };
+  const coreStart = start + at;
   const coreEnd = coreStart + afterChars.length;
-  const snapped = grow(paragraphText, [spanStart, end], [coreStart, coreEnd]);
+  const snapped = grow(paragraphText, [start, end], [coreStart, coreEnd]);
   if (snapped === null) return { status: "none" };
   const [newStart, newEnd] = snapped;
   const word = chars.slice(newStart, newEnd).join("");
@@ -160,7 +136,7 @@ export function applyTrimCandidate(row: Record<string, string>, candidate: TrimC
   row.occurrence = String(candidate.occurrence);
 }
 
-export function main(argv: string[] = []): number {
+export function main(argv: string[] = [], root?: string): number {
   const parsed = parseArgs(argv, [
     { name: "apply", flags: ["--apply"] },
     {
@@ -178,7 +154,7 @@ export function main(argv: string[] = []): number {
   const limit = parseIntOption(optionString(parsed, "limit"), "--limit");
   const apply = optionFlag(parsed, "apply");
 
-  const bookDir = bookArg;
+  const bookDir = resolveBook(bookArg, root);
   const book = loadBook(bookDir);
   const byId = loadChapters(bookDir, book).chapterById;
 

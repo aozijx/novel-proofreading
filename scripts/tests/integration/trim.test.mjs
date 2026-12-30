@@ -3,11 +3,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
 import { chapterHash } from "../../../src/engine/io/json.ts";
 import { parseMainText } from "../../../src/engine/text/parse.ts";
-import { ROOT, withTempDirAsync } from "../helpers.mjs";
+import { main as trimMain } from "../../../src/engine/ops/trim.ts";
+import { withTempDirAsync } from "../helpers.mjs";
 
 const CHAPTER_FIELDS = ["chapter_id", "volume_id", "chapter_no", "title", "content_hash"];
 const EVENT_FIELDS = [
@@ -83,10 +83,15 @@ function createBook(dir) {
   return { bookDir };
 }
 
-function runTrim(bookDir, extra = []) {
-  return spawnSync(process.execPath, [join(ROOT, "src/engine/cli/main.ts"), "trim", bookDir, ...extra], {
-    encoding: "utf8",
-  });
+function runTrim(root, extra = []) {
+  const lines = [];
+  const original = console.log;
+  console.log = (...args) => lines.push(args.join(" "));
+  try {
+    return { status: trimMain(["test-book", ...extra], root), stdout: lines.join("\n") };
+  } finally {
+    console.log = original;
+  }
 }
 
 function readEvents(bookDir) {
@@ -97,7 +102,7 @@ test("trim：默认只报告不写回，阅读页改写记录受保护", async (
   await withTempDirAsync(async (dir) => {
     const { bookDir } = createBook(dir);
     const before = readFileSync(join(bookDir, "ledger/events.csv"));
-    const result = runTrim(bookDir);
+    const result = runTrim(dir);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /原区间 \[2,3\)/);
     assert.match(result.stdout, /候选（待人工判断） \[2,4\)/);
@@ -110,7 +115,7 @@ test("trim：默认只报告不写回，阅读页改写记录受保护", async (
 test("trim --apply：只写定位白名单字段，保护原始证据并提示 regen", async () => {
   await withTempDirAsync(async (dir) => {
     const { bookDir } = createBook(dir);
-    const result = runTrim(bookDir, ["--apply"]);
+    const result = runTrim(dir, ["--apply"]);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /已写回：仅更新 anchor_text \/ start_offset \/ end_offset \/ occurrence/);
     assert.match(result.stdout, /event regen/);

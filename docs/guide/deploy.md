@@ -129,7 +129,7 @@ EDIT_BASIC_PASSWORD=
 EDIT_PATCH_HTTP=off    # 补丁 HTTP 导入默认关
 ```
 
-- `none` 只能绑定 loopback，绑定非 loopback 地址会拒绝启动；`token` 与 `basic` 必须提供凭据。
+- `none` 只能绑定 loopback，绑定非 loopback 地址会拒绝启动，且非 loopback `Host` 的请求会回 403；`token` 与 `basic` 必须提供凭据。
 - 启动时打印实际监听地址、鉴权模式与静态目录。
 - 静态缓存口径与 nginx 一节一致：`/data/books.json` 为 `no-store`，`/data/*`、`/assets/*` 长缓存，`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表。
 - 同一仓库只允许一个写进程（dev 与 serve 同时指向同一根会互相覆盖）；写队列只在进程内串行。
@@ -143,7 +143,7 @@ EDIT_PATCH_HTTP=off    # 补丁 HTTP 导入默认关
 | `token` | `EDIT_TOKEN` | 反向代理后的自托管写服务 | 首次写入时弹窗输入令牌，存 `localStorage` 的 `proofread:edit-token`；请求带 `Authorization: Bearer <EDIT_TOKEN>` |
 | `basic` | `EDIT_BASIC_USER`、`EDIT_BASIC_PASSWORD` | 浏览器直接登录 | 401 返回 `WWW-Authenticate: Basic`，按浏览器提示登录 |
 
-- `none` 绑定非 loopback 地址会直接拒绝启动；把 `serve` 暴露到公网前必须改用 `token` 或 `basic`，并在反向代理上启用 TLS。反向代理只转发到 `127.0.0.1` 时，`serve` 自身仍可保持 `none`，但代理入口必须另加鉴权（如 nginx auth 或访问控制），否则等于开放写接口。
+- `none` 绑定非 loopback 地址会直接拒绝启动，且只接受 loopback `Host` 直连（非 loopback Host 回 403）；把 `serve` 暴露到公网前必须改用 `token` 或 `basic`，并在反向代理上启用 TLS。反向代理层鉴权不能替代 `serve` 鉴权。
 - 令牌/密码只放 `.env` 或进程环境，不写进前端、不提交；泄露后更换并重启 `serve`，已保存旧令牌的浏览器会收到 401 并重新提示。
 - `EDIT_PATCH_HTTP` 默认 `off`：补丁导入走仓库内 CLI；确需 HTTP 导入时设 `on`，`POST /api/edit/patches` 仍需同源、`X-Proofread-Edit: 1` 与鉴权。
 

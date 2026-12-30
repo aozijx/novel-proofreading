@@ -123,6 +123,7 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
 
   function loadVocabulary(): void {
     if (vocabulary || vocabularyPromise) return;
+    vocabularyError = null;
     vocabularyPromise = fetchCategoryVocabulary();
     void vocabularyPromise.then((value) => {
       vocabulary = value;
@@ -167,6 +168,8 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
   function openDialog(range: EditRange): void {
     if (dom.editDialog.open) return;
     current = range;
+    // 上次词表加载失败时，打开对话框即重试一次
+    if (!vocabulary) loadVocabulary();
     dom.editTitle.textContent = range.scope === "paragraph" ? "编辑整段" : "改写选区";
     if (mode === "patch") {
       dom.editScopeHint.textContent = range.scope === "paragraph"

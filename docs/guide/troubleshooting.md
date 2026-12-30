@@ -21,6 +21,7 @@
 | `npm run serve` 启动失败，报 `EDIT_DIST_DIR 必须落在 EDIT_ROOT 内` | 静态目录越出仓库根 | 把 `EDIT_DIST_DIR` 改成 `EDIT_ROOT` 内的相对路径（默认 `dist`），不要指向根目录或外部目录 |
 | `npm run serve` 页面 404 / 无 `index.html` | 启动前没有构建，或 `EDIT_DIST_DIR` 指错 | 先执行 `npm run build`，确认 `dist/index.html` 存在 |
 | `npm run serve` 写入一直 401 | `token` / `basic` 模式凭据不匹配，或浏览器保存了旧令牌 | 核对 `.env` 的 `EDIT_TOKEN` / `EDIT_BASIC_*`；`token` 模式清掉 `localStorage` 的 `proofread:edit-token` 后重试 |
+| `npm run serve` 写接口回 403 `Host 不允许` | `none` 模式只接受 loopback 直连，反向代理转发了公网 `Host` | 改用 `EDIT_AUTH_MODE=token` / `basic`，或直接访问 `127.0.0.1` / `localhost` |
 | 封面转码失败（`封面转码失败：…`） | 源图损坏、格式不支持，或 Sharp 未正确安装 | 先执行 `npm install` 确认 Sharp 可用；仍失败时检查书目录里的封面源文件，必要时换成标准 PNG/WebP/JPG |
 | `npm run build` 在 `tsc -b` 阶段报类型错误 | 前端模块与共享契约（`shared/contracts/`）、`web/types/` 或 DOM 类型不符；引擎侧则可能误用了前端/Node 之外的类型 | 按报错文件与所属工程（`tsconfig.engine.json` / `tsconfig.web.json`）修正；可单独执行 `npm run typecheck` 复现 |
 | `npm test` 失败，报产物字段缺失或定位形态不符 | 真实产物与 Schema、类型或解析不同步 | 先跑 `npm run build:data`；仍失败时按报错检查 `web/core/validate/`、`src/engine/validate/` 与 schema |

@@ -4,10 +4,11 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-const USAGE = `用法：node scripts/gbk_to_utf8.mjs <源文件> [-o <输出文件>] [--force]
+const USAGE = `用法：node scripts/gbk_to_utf8.mjs <源文件> [-o <输出文件>] [--force] [--encoding gb18030|gbk|big5]
 
   -o, --out <路径>   输出路径，默认 <原名>_utf8.txt
-  --force            输出已存在时覆盖`;
+  --force            输出已存在时覆盖
+  --encoding 编码    非 UTF-8 时显式指定原编码（gb18030 / gbk / big5）；不指定则拒绝自动猜`;
 
 const numberFormat = new Intl.NumberFormat("en-US");
 
@@ -20,10 +21,17 @@ function hanCount(text) {
   return count;
 }
 
-function decode(raw) {
+const ENCODINGS = new Set(["gb18030", "gbk", "big5"]);
+
+function decode(raw, requested) {
   const hasBom = raw.length >= 3 && raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf;
+  if (requested !== undefined) {
+    if (!ENCODINGS.has(requested)) {
+      throw new Error(`--encoding 只支持 ${[...ENCODINGS].join(" / ")}，收到：${requested}`);
+    }
+    return { text: new TextDecoder(requested, { fatal: true }).decode(raw), encoding: requested };
+  }
   const attempts = hasBom ? [["utf-8-sig", "utf-8"]] : [["utf-8", "utf-8"]];
-  attempts.push(["gb18030", "gb18030"], ["gbk", "gbk"], ["big5", "big5"]);
   for (const [label, encoding] of attempts) {
     try {
       return { text: new TextDecoder(encoding, { fatal: true }).decode(raw), encoding: label };
@@ -31,7 +39,7 @@ function decode(raw) {
       // 继续尝试下一种编码
     }
   }
-  throw new Error("无法识别编码，请人工确认（试过 utf-8 / gb18030 / gbk / big5）");
+  throw new Error("不是有效的 UTF-8；请用 --encoding 显式指定 gb18030 / gbk / big5（不会自动猜 Big5，避免静默乱码）");
 }
 
 function main(argv) {
@@ -43,6 +51,7 @@ function main(argv) {
       options: {
         out: { type: "string", short: "o" },
         force: { type: "boolean" },
+        encoding: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -76,7 +85,7 @@ function main(argv) {
   const raw = readFileSync(src);
   let decoded;
   try {
-    decoded = decode(raw);
+    decoded = decode(raw, parsed.values.encoding);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     return 1;
@@ -98,7 +107,7 @@ function main(argv) {
     console.error("字数对不上，转换有问题，勿入库");
     return 1;
   }
-  console.log("三项一致，可入库（入库前记得跑 npm run check）");
+  console.log("读回三项一致；编码是否正确需人工抽查，入库前记得跑 npm run check");
   return 0;
 }
 

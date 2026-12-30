@@ -103,7 +103,11 @@ function editApi() {
         try {
           const { handleEditApi } = await import(apiEntry);
           const { loadServerConfig } = await import(configEntry);
-          const config = loadServerConfig({ EDIT_ROOT: projectRoot }, projectRoot);
+          const config = loadServerConfig({
+            ...process.env,
+            EDIT_ROOT: projectRoot,
+            EDIT_HOST: "127.0.0.1",
+          }, projectRoot);
           const handled = await handleEditApi(req, res, config);
           if (!handled) next();
         } catch (error) {

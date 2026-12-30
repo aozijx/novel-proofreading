@@ -14,6 +14,7 @@ import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
 import { discoverBooks, resolveBook } from "../shared/paths.ts";
 import { quoteText } from "../shared/display.ts";
+import { REVIEW_STATUSES } from "../../../shared/contracts/event.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { BookConfig } from "../../../shared/contracts/index.ts";
@@ -36,7 +37,7 @@ function canonical(value: unknown): string {
 
 function payloadOf(row: Record<string, unknown>, dupIndex = 0): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const key of IDENTITY_FIELDS) out[key] = row[key] || "";
+  for (const key of IDENTITY_FIELDS) out[key] = String(row[key] ?? "");
   out.dup_index = dupIndex;
   return out;
 }
@@ -138,6 +139,9 @@ function cmdAdd(argv: string[]): number {
   const json = optionString(parsed, "json");
   if (!json) throw new UsageError(`${usage}\n缺少必填参数：--json`);
   const status = optionString(parsed, "status") || "approved";
+  if (!(REVIEW_STATUSES as readonly string[]).includes(status)) {
+    throw new UsageError(`--status 不合法：${status}（可用：${REVIEW_STATUSES.join(" / ")}）`);
+  }
   let payload: unknown;
   try {
     payload = JSON.parse(json);
@@ -152,7 +156,14 @@ function cmdAdd(argv: string[]): number {
   const eventsTable = readCsvFields(eventsPath);
   const events = rowsAsRecords(eventsTable);
   const newRow: CsvRecord = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
-  Object.assign(newRow, payload as Record<string, string>);
+  for (const [key, value] of Object.entries(payload)) {
+    if (value === null || value === undefined) newRow[key] = "";
+    else if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      newRow[key] = String(value);
+    } else {
+      throw new UsageError(`--json 字段 ${key} 需为字符串、数字或布尔值`);
+    }
+  }
   newRow.event_id = "";
   events.push(newRow);
   const ids = idsFor(events);
@@ -171,7 +182,7 @@ function cmdAdd(argv: string[]): number {
     decided_at: "",
     note: "",
     priority: "normal",
-    execution_status: status === "approved" ? "applied" : "pending",
+    execution_status: status === "approved" ? "applied" : "not_applied",
     applied_at: "",
   });
   if (optionFlag(parsed, "apply")) {
@@ -195,6 +206,7 @@ function cmdRegen(argv: string[]): number {
   const books = positionals.length > 0
     ? [positionals[0] as string]
     : discoverBooks().map((path) => basename(path));
+  let failed = false;
   for (const book of books) {
     const { eventsPath, reviewPath } = bookPaths(book);
     const eventsTable = readCsvFields(eventsPath);
@@ -221,13 +233,17 @@ function cmdRegen(argv: string[]): number {
     const unique = new Set(events.map((row) => row.event_id)).size;
     const warning = unique === events.length ? "" : "  ← 有碰撞，先别写";
     console.log(`[${book}] ${events.length} 条，ID 变化 ${changed} 条，去重后 ${unique} 个${warning}`);
+    if (unique !== events.length) {
+      failed = true;
+      continue;
+    }
     if (optionFlag(parsed, "apply")) {
       writeCsv(eventsPath, eventsTable.fields, events);
       writeCsv(reviewPath, decisionsTable.fields, decisions);
       console.log(`[${book}] 已重写两表`);
     }
   }
-  return 0;
+  return failed ? 1 : 0;
 }
 
 export function main(argv: string[] = []): number {

@@ -95,11 +95,12 @@ export function main(argv: string[] = []): number {
   const out = optionString(parsed, "out");
 
   const bookDir = resolveBook(bookArg);
+  const book = loadBook(bookDir);
   const chapters = new Map(
-    loadChapters(bookDir, loadBook(bookDir)).chapters.map((chapter) => [chapter.id, chapter]),
+    loadChapters(bookDir, book).chapters.map((chapter) => [chapter.id, chapter]),
   );
   const reference = loadReference(bookDir);
-  const events = readCsvValues(join(bookDir, "ledger", "events.csv"));
+  const events = readCsvValues(join(bookDir, book.sources.events_csv));
 
   const rows: Array<Record<string, string>> = [];
   const counts = new Map<string, number>();
