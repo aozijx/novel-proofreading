@@ -143,7 +143,13 @@ function editApi() {
           }
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json; charset=utf-8");
-          res.end(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));
+          res.setHeader("Cache-Control", "no-store");
+          // JSend error 封套：服务端异常用 message 说明，code 与 HTTP 状态码一致
+          res.end(JSON.stringify({
+            status: "error",
+            message: error instanceof Error ? error.message : String(error),
+            code: 500,
+          }));
         }
       });
     },

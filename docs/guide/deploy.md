@@ -231,13 +231,14 @@ location ~* \.map$ { return 404; }
 - **`serve` 的网络边界**：`none` 只接受 loopback 绑定、loopback `Host` 直连，并拒绝带 `X-Forwarded-*` / `Forwarded` / `X-Real-IP` 的请求；反向代理对外提供服务时必须用 `token` 或 `basic`，`Host` 保留原始域名，`Origin` 原样透传。代理层鉴权不能替代 `serve` 鉴权；`none` 一旦被代理改写透传就失去“只允许本机”的语义。
 - **凭据与 TLS**：`token` / `basic` 本身不提供加密，非 loopback 监听或公网访问必须放在 TLS 反向代理后；`serve` 启动时会对非 loopback 明文监听打印警告。`.env` 设 `600` 权限且不入库；令牌存于浏览器 `localStorage`，换令牌后旧浏览器会重新提示。认证失败按来源限速（每分钟 20 次，超限 429）。
 - **补丁 HTTP 导入**：`EDIT_PATCH_HTTP` 默认 `off`；开启后 `POST /api/edit/patches` 与 apply/revert 一样需要鉴权、同源和 `X-Proofread-Edit: 1`，单批最多 50 条，写队列深度 8（超限 429）。
+- **接口响应格式**：`/api/edit/*` 与自托管入口的 JSON 响应统一为 JSend 封套：成功 `{ status: "success", data }`，前置条件失败 `{ status: "fail", data: { message, reason? } }`，服务端异常 `{ status: "error", message, code }`（详见 [../internals/engine.md](../internals/engine.md) 的「写接口」）。自写脚本读取错误文案时，`fail` 取 `data.message`，`error` 取 `message`。
 - **静态缓存与压缩**：直接托管 `dist/` 时仍要保留 `/data/books.json` 的 `no-store` 与 `/data/`、`/assets/` 的长缓存；压缩在部署侧开启（见上文）。
 
 #### 上线前检查
 
 ```bash
 curl -s http://127.0.0.1:4174/api/edit/capabilities
-# 期望：{"mode":"server","api_version":1,"apply":true,"revert":true,"patches":false,"vocabulary":true}
+# 期望：{"status":"success","data":{"mode":"server","api_version":1,"apply":true,"revert":true,"patches":false,"vocabulary":true}}
 
 curl -sI http://127.0.0.1:4174/data/books.json | grep -i cache-control   # no-store
 curl -sI http://127.0.0.1:4174/ | grep -i cache-control                  # no-cache

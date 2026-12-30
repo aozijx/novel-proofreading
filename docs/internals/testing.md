@@ -57,7 +57,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `ledger.test.mjs` | 真实台账 CSV 逐字节写回与三表行模型 |
 | `artifacts.test.mjs` | 真实产物 JSON 重序列化与产物校验 |
 | `build.test.mjs` | 单书构建产物可重复且自洽 |
-| `server.test.mjs` | 自托管写服务：dev / serve capabilities 一致、API 未知子路径 JSON 404、静态缓存头与 SPA fallback、路径越界 400、符号链接与 `book.json` sources/cover 越界拒绝、静态内部文件与 dotfile 404、`none` 非 loopback Host / 非法 loopback Host 403、请求体过大 413、token / basic 鉴权 |
+| `server.test.mjs` | 自托管写服务：dev / serve capabilities 一致、JSend 封套（`success` / `fail`）、API 未知子路径 JSON 404、静态缓存头与 SPA fallback、路径越界 400、符号链接与 `book.json` sources/cover 越界拒绝、静态内部文件与 dotfile 404、`none` 非 loopback Host / 非法 loopback Host 403、请求体过大 413、token / basic 鉴权 |
 | `patch.test.mjs` | 补丁导入：整段导入成功、重复导入与旧 `data_version` 409、结构非法 400、正文不符 409、干跑不改文件 |
 | `trim.test.mjs` | 临时书验证 trim 默认只报告不写回、阅读页改写记录受保护、`--apply` 只写定位白名单字段并保护原始证据 |
 | `edit.test.mjs` | 阅读页改写：临时目录建最小书后整段/段内改写、纯删窗口、干跑、拒绝场景与回滚（断言只改目标行、行尾与 BOM 保持、`content_hash` 更新、两张表追加且既有 ID 不漂移、既有行 ID 与现规则不一致时仍可追加、`unresolved` 增加时整体回滚）；撤销后正文还原、追加的两行被删除、重复撤销被拒 |

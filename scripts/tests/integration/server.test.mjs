@@ -54,7 +54,8 @@ test("能力探测：dev 与 serve 两个入口的 capabilities 字段一致", a
     assert.match(response.headers.get("content-type"), /application\/json/);
     assert.equal(response.headers.get("cache-control"), "no-store");
     const body = await response.json();
-    assert.deepEqual(body, {
+    assert.equal(body.status, "success");
+    assert.deepEqual(body.data, {
       mode: "server",
       api_version: 1,
       apply: true,
@@ -62,7 +63,31 @@ test("能力探测：dev 与 serve 两个入口的 capabilities 字段一致", a
       patches: false,
       vocabulary: true,
     });
-    assert.deepEqual(body, capabilitiesFor(devConfig));
+    assert.deepEqual(body.data, capabilitiesFor(devConfig));
+  });
+});
+
+test("JSend 封套：成功带 data，前置条件失败带 data.message，静态入口 405 同样是 fail", async () => {
+  const config = loadServerConfig({ EDIT_ROOT: ROOT }, ROOT);
+  await withServer(config, async (base) => {
+    const vocabulary = await fetch(`${base}/api/edit/vocabulary`);
+    assert.equal(vocabulary.status, 200);
+    const vocabularyBody = await vocabulary.json();
+    assert.equal(vocabularyBody.status, "success");
+    assert.equal(typeof vocabularyBody.data.version, "number");
+    assert.ok(Array.isArray(vocabularyBody.data.primaries));
+    assert.ok(Array.isArray(vocabularyBody.data.secondaries));
+
+    const wrongMethod = await postJson(base, "/api/edit/capabilities", {});
+    assert.equal(wrongMethod.status, 405);
+    const wrongMethodBody = await wrongMethod.json();
+    assert.equal(wrongMethodBody.status, "fail");
+    assert.equal(typeof wrongMethodBody.data.message, "string");
+
+    const staticPost = await fetch(`${base}/data/books.json`, { method: "POST" });
+    assert.equal(staticPost.status, 405);
+    const staticBody = await staticPost.json();
+    assert.equal(staticBody.status, "fail");
   });
 });
 
@@ -74,7 +99,8 @@ test("API 未知子路径回 JSON 404，不落到 SPA fallback", async () => {
       assert.equal(response.status, 404, path);
       assert.match(response.headers.get("content-type"), /application\/json/, path);
       const body = await response.json();
-      assert.equal(body.ok, false, path);
+      assert.equal(body.status, "fail", path);
+      assert.equal(typeof body.data.message, "string", path);
     }
   });
 });
@@ -196,7 +222,8 @@ test("路径越界：book 带 ../ 指到根目录外回 400", async () => {
     });
     assert.equal(response.status, 400);
     const body = await response.json();
-    assert.match(body.error, /越界/);
+    assert.equal(body.status, "fail");
+    assert.match(body.data.message, /越界/);
   });
 });
 
@@ -229,6 +256,8 @@ test("鉴权：none 不能绑定非 loopback；token 与 basic 要求凭据", as
   await withServer(tokenConfig, async (base) => {
     const anonymous = await postJson(base, "/api/edit/revert", { book: "夜明珠", eventId: "x" });
     assert.equal(anonymous.status, 401);
+    const anonymousBody = await anonymous.json();
+    assert.equal(anonymousBody.status, "fail");
     const authorized = await postJson(base, "/api/edit/revert", { book: "夜明珠", eventId: "x" }, {
       Authorization: "Bearer s3cret",
     });
@@ -287,6 +316,7 @@ test("none 模式：非 loopback Host 拒绝，请求体过大回 413 而非重�
     const response = await postJson(base, "/api/edit/apply", { book: "x", edit: big });
     assert.equal(response.status, 413);
     const body = await response.json();
-    assert.equal(body.ok, false);
+    assert.equal(body.status, "fail");
+    assert.equal(typeof body.data.message, "string");
   });
 });

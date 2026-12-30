@@ -23,7 +23,11 @@ function storedToken(): string {
 }
 
 function errorMessage(payload: unknown): string {
-  if (isRecord(payload) && typeof payload.error === "string") return payload.error;
+  if (!isRecord(payload)) return "";
+  if (payload.status === "fail" && isRecord(payload.data) && typeof payload.data.message === "string") {
+    return payload.data.message;
+  }
+  if (payload.status === "error" && typeof payload.message === "string") return payload.message;
   return "";
 }
 
@@ -64,7 +68,10 @@ export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
   const response = await requestWithAuth("vocabulary", { cache: "no-store" });
   const payload = await readJson(response);
   if (!response.ok) throw new Error(errorMessage(payload) || `读取分类词表失败（HTTP ${response.status}）`);
-  return parseCategoryVocabulary(payload);
+  if (!isRecord(payload) || payload.status !== "success") {
+    throw new Error(errorMessage(payload) || "分类词表响应格式不正确");
+  }
+  return parseCategoryVocabulary(payload.data);
 }
 
 async function postEdit(path: string, body: unknown): Promise<Record<string, unknown>> {
@@ -75,10 +82,10 @@ async function postEdit(path: string, body: unknown): Promise<Record<string, unk
   });
   const payload = await readJson(response);
   if (!response.ok) throw new Error(errorMessage(payload) || `写入失败（HTTP ${response.status}）`);
-  if (!isRecord(payload) || payload.ok !== true) {
+  if (!isRecord(payload) || payload.status !== "success" || !isRecord(payload.data)) {
     throw new Error(errorMessage(payload) || "写入失败");
   }
-  return payload;
+  return payload.data;
 }
 
 export async function applyReaderEdit(book: string, edit: ReaderEdit): Promise<EditResult> {

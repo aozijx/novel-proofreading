@@ -48,6 +48,8 @@
 | `/api/edit/*` 返回 404 / 403 / 401 | 编辑接口只在 `npm run dev` 与 `npm run serve` 存在，要求同源、`Content-Type: application/json` 与 `X-Proofread-Edit: 1`；`serve` 的 `token` / `basic` 模式还要求鉴权 | 用对应服务器打开页面；`token` 模式在提示时输入 `EDIT_TOKEN`，`basic` 模式按浏览器提示登录 |
 | 静态站保存后提示待导出，但正文没变 | patch 模式只把补丁存在浏览器，不写服务器 | 在顶栏「待导出」下载补丁文件，回到仓库执行 `npm run engine -- patch <文件> --apply` |
 
+`/api/edit/*` 与自托管 JSON 响应遵循 JSend：`status` 为 `success` 时数据在 `data`；为 `fail` 时说明在 `data.message`（`data.reason` 是机器可读原因）；为 `error` 时看 `message` 与数字 `code`。
+
 ## 事件 ID 与重铸
 
 | 现象 | 原因 | 处理 |

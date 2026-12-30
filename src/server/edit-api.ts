@@ -8,6 +8,7 @@ import { applyPatch, currentDataVersion, parsePatchFile } from "../engine/edit/p
 import { isWithin, resolveBook } from "../engine/shared/paths.ts";
 import { EDIT_API_VERSION } from "../../shared/contracts/edit.ts";
 import type { CategoryVocabulary, EditCapabilities, ReaderEdit } from "../../shared/contracts/edit.ts";
+import type { JsendError, JsendFail, JsendSuccess } from "../../shared/contracts/api.ts";
 import type { ServerConfig } from "./config.ts";
 
 const MAX_BODY = 1024 * 1024;
@@ -45,6 +46,28 @@ export function sendJson(res: ServerResponse, status: number, value: unknown): v
   res.setHeader("Content-Type", "application/json; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   res.end(JSON.stringify(value));
+}
+
+// JSend 封套：success 用 data 承载结果；fail 用 data 说明请求或前置条件问题；error 用于服务端异常
+export function sendSuccess<T>(res: ServerResponse, data: T): void {
+  const body: JsendSuccess<T> = { status: "success", data };
+  sendJson(res, 200, body);
+}
+
+export function sendFail(res: ServerResponse, status: number, message: string, reason?: string): void {
+  const data: JsendFail["data"] = reason === undefined ? { message } : { message, reason };
+  const body: JsendFail = { status: "fail", data };
+  sendJson(res, status, body);
+}
+
+export function sendError(res: ServerResponse, status: number, message: string, reason?: string): void {
+  const body: JsendError = {
+    status: "error",
+    message,
+    code: status,
+    ...(reason === undefined ? {} : { data: { reason } }),
+  };
+  sendJson(res, status, body);
 }
 
 function readBody(req: IncomingMessage): Promise<string> {
@@ -114,7 +137,7 @@ function authorized(req: IncomingMessage, res: ServerResponse, config: ServerCon
   const failure = authFailures.get(client);
   if (failure && failure.reset > now && failure.count >= AUTH_FAILURE_LIMIT) {
     res.setHeader("Retry-After", String(Math.ceil((failure.reset - now) / 1000)));
-    sendJson(res, 429, { ok: false, error: "鉴权失败次数过多，请稍后再试" });
+    sendFail(res, 429, "鉴权失败次数过多，请稍后再试");
     return false;
   }
   if (failure && failure.reset <= now) authFailures.delete(client);
@@ -133,7 +156,7 @@ function authorized(req: IncomingMessage, res: ServerResponse, config: ServerCon
     reset: current && current.reset > now ? current.reset : now + AUTH_FAILURE_WINDOW_MS,
   });
   if (config.authMode === "basic") res.setHeader("WWW-Authenticate", 'Basic realm="proofread"');
-  sendJson(res, 401, { ok: false, error: "需要鉴权" });
+  sendFail(res, 401, "需要鉴权");
   return false;
 }
 
@@ -189,19 +212,19 @@ async function readPostBody(
   res: ServerResponse,
 ): Promise<Record<string, unknown> | null> {
   if (req.method !== "POST") {
-    sendJson(res, 405, { ok: false, error: "只支持 POST" });
+    sendFail(res, 405, "只支持 POST");
     return null;
   }
   if (!sameOrigin(req)) {
-    sendJson(res, 403, { ok: false, error: "请求来源不允许" });
+    sendFail(res, 403, "请求来源不允许");
     return null;
   }
   if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
-    sendJson(res, 415, { ok: false, error: "请求必须为 application/json" });
+    sendFail(res, 415, "请求必须为 application/json");
     return null;
   }
   if (req.headers[EDIT_HEADER] !== "1") {
-    sendJson(res, 403, { ok: false, error: "缺少编辑请求头" });
+    sendFail(res, 403, "缺少编辑请求头");
     return null;
   }
   let payload: unknown;
@@ -210,17 +233,14 @@ async function readPostBody(
   } catch (error) {
     if (error instanceof BodyTooLarge) {
       res.setHeader("Connection", "close");
-      sendJson(res, 413, { ok: false, error: "请求体过大" });
+      sendFail(res, 413, "请求体过大");
       return null;
     }
-    sendJson(res, 400, {
-      ok: false,
-      error: `请求解析失败：${error instanceof Error ? error.message : String(error)}`,
-    });
+    sendFail(res, 400, `请求解析失败：${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
-    sendJson(res, 400, { ok: false, error: "请求体应为 JSON 对象" });
+    sendFail(res, 400, "请求体应为 JSON 对象");
     return null;
   }
   return payload as Record<string, unknown>;
@@ -228,36 +248,39 @@ async function readPostBody(
 
 function resolveBookOrSend(book: unknown, res: ServerResponse, config: ServerConfig): string | null {
   if (typeof book !== "string" || book === "") {
-    sendJson(res, 400, { ok: false, error: "缺少 book" });
+    sendFail(res, 400, "缺少 book");
     return null;
   }
   const direct = resolve(config.root, book);
   if (!isWithin(config.root, direct)) {
-    sendJson(res, 400, { ok: false, error: "书籍路径越界" });
+    sendFail(res, 400, "书籍路径越界");
     return null;
   }
   try {
     return resolveBook(book, config.root);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    sendJson(res, /越界|符号链接/.test(message) ? 400 : 404, { ok: false, error: message });
+    sendFail(res, /越界|符号链接/.test(message) ? 400 : 404, message);
     return null;
   }
 }
 
 function sendEditError(res: ServerResponse, error: unknown): void {
   if (error instanceof QueueFullError) {
-    sendJson(res, 429, { ok: false, error: error.message });
+    sendFail(res, 429, error.message);
     return;
   }
   if (error instanceof EditError) {
     console.error(`[edit] ${error.code}: ${error.message}`);
-    const message = error.code === "build" ? "写入失败：重建校验未通过，请查看服务端日志" : error.message;
-    sendJson(res, statusFor(error.code), { ok: false, error: message, code: error.code });
+    if (error.code === "build") {
+      sendError(res, 500, "写入失败：重建校验未通过，请查看服务端日志", error.code);
+      return;
+    }
+    sendFail(res, statusFor(error.code), error.message, error.code);
     return;
   }
   console.error("[edit] 未处理异常", error);
-  sendJson(res, 500, { ok: false, error: "服务端内部错误" });
+  sendError(res, 500, "服务端内部错误");
 }
 
 export async function handleEditApi(
@@ -268,24 +291,24 @@ export async function handleEditApi(
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname !== "/api/edit" && !url.pathname.startsWith("/api/edit/")) return false;
   if (config.authMode === "none" && (viaProxy(req) || !isLoopbackHost(req.headers.host))) {
-    sendJson(res, 403, { ok: false, error: "Host 不允许：none 模式只接受 loopback 直连" });
+    sendFail(res, 403, "Host 不允许：none 模式只接受 loopback 直连");
     return true;
   }
 
   if (url.pathname === "/api/edit/capabilities") {
     if (req.method !== "GET") {
-      sendJson(res, 405, { ok: false, error: "只支持 GET" });
+      sendFail(res, 405, "只支持 GET");
       return true;
     }
-    sendJson(res, 200, capabilitiesFor(config));
+    sendSuccess(res, capabilitiesFor(config));
     return true;
   }
   if (url.pathname === "/api/edit/vocabulary") {
     if (req.method !== "GET") {
-      sendJson(res, 405, { ok: false, error: "只支持 GET" });
+      sendFail(res, 405, "只支持 GET");
       return true;
     }
-    sendJson(res, 200, vocabulary());
+    sendSuccess(res, vocabulary());
     return true;
   }
   if (url.pathname === "/api/edit/apply") {
@@ -303,7 +326,7 @@ export async function handleEditApi(
     }
     try {
       const result = await enqueue(() => applyEdit(bookDir, edit, { apply: true, outDir: config.distDir }));
-      sendJson(res, 200, { ok: true, ...result });
+      sendSuccess(res, result);
     } catch (error) {
       sendEditError(res, error);
     }
@@ -317,7 +340,7 @@ export async function handleEditApi(
     if (!bookDir) return true;
     try {
       const result = await enqueue(() => revertEdit(bookDir, { eventId: body.eventId }, { apply: true, outDir: config.distDir }));
-      sendJson(res, 200, { ok: true, ...result });
+      sendSuccess(res, result);
     } catch (error) {
       sendEditError(res, error);
     }
@@ -325,7 +348,7 @@ export async function handleEditApi(
   }
   if (url.pathname === "/api/edit/patches") {
     if (!config.patchHttp) {
-      sendJson(res, 404, { ok: false, error: "未知的编辑接口" });
+      sendFail(res, 404, "未知的编辑接口");
       return true;
     }
     if (!authorized(req, res, config)) return true;
@@ -339,7 +362,7 @@ export async function handleEditApi(
       return true;
     }
     if (patches.length > MAX_PATCHES) {
-      sendJson(res, 413, { ok: false, error: `补丁数量过多（最多 ${MAX_PATCHES} 条）` });
+      sendFail(res, 413, `补丁数量过多（最多 ${MAX_PATCHES} 条）`);
       return true;
     }
     const results: Array<{ id: string; eventId: string; decisionId: string; dataVersion: string }> = [];
@@ -372,9 +395,9 @@ export async function handleEditApi(
         return true;
       }
     }
-    sendJson(res, 200, { ok: true, results });
+    sendSuccess(res, { results });
     return true;
   }
-  sendJson(res, 404, { ok: false, error: "未知的编辑接口" });
+  sendFail(res, 404, "未知的编辑接口");
   return true;
 }

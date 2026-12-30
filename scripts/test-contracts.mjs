@@ -848,14 +848,15 @@ test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch�
     headers: { "content-type": "text/html; charset=utf-8" },
   });
   const serverBody = { mode: "server", api_version: 1, apply: true, revert: true, patches: false, vocabulary: true };
+  const success = (data) => ({ status: "success", data });
 
   const detect = (response) => detectCapabilities({
     fetchImpl: async () => response,
     baseUrl: "http://example.test/",
   });
-  assert.equal((await detect(json(serverBody))).mode, "server");
+  assert.equal((await detect(json(success(serverBody)))).mode, "server");
   assert.equal((await detect(html)).mode, "patch");
-  assert.equal((await detect(json({ error: "not found" }, 404))).mode, "patch");
+  assert.equal((await detect(json({ status: "fail", data: { message: "not found" } }, 404))).mode, "patch");
 
   const timeoutFetch = (_url, init) => new Promise((_resolve, reject) => {
     init.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
@@ -863,10 +864,11 @@ test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch�
   const timedOut = await detectCapabilities({ fetchImpl: timeoutFetch, baseUrl: "http://example.test/", timeoutMs: 20 });
   assert.equal(timedOut.mode, "patch");
 
-  assert.equal(normalizeCapabilities({ ...serverBody, apply: false }).mode, "off");
-  assert.equal(normalizeCapabilities({ ...serverBody, mode: "weird" }).mode, "off");
-  assert.equal(normalizeCapabilities({ ...serverBody, api_version: 99 }).mode, "off");
-  assert.equal(normalizeCapabilities({ mode: "patch", api_version: 99, apply: true }).mode, "off");
+  assert.equal(normalizeCapabilities(success({ ...serverBody, apply: false })).mode, "off");
+  assert.equal(normalizeCapabilities(success({ ...serverBody, mode: "weird" })).mode, "off");
+  assert.equal(normalizeCapabilities(success({ ...serverBody, api_version: 99 })).mode, "off");
+  assert.equal(normalizeCapabilities(success({ mode: "patch", api_version: 99, apply: true })).mode, "off");
+  assert.equal(normalizeCapabilities(serverBody).mode, "off", "裸能力对象不再被接受");
 });
 
 test("patch 模式：同段多次编辑合并为一条整段补丁，离线词表不依赖网络", () => {
@@ -915,7 +917,8 @@ test("门面：server 模式 apply 失败后保持 server，不自动切到 patc
     globalThis.fetch = async (url) => {
       if (String(url).includes("capabilities")) {
         return new Response(JSON.stringify({
-          mode: "server", api_version: 1, apply: true, revert: true, patches: false, vocabulary: true,
+          status: "success",
+          data: { mode: "server", api_version: 1, apply: true, revert: true, patches: false, vocabulary: true },
         }), { status: 200, headers: { "content-type": "application/json" } });
       }
       throw new Error("network down");

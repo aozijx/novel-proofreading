@@ -30,22 +30,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function normalizeCapabilities(value: unknown): EditCapabilities {
-  if (!isRecord(value)) return OFF_CAPABILITIES;
-  if (value.apply === false) return OFF_CAPABILITIES;
-  const mode = value.mode;
+  // JSend success 封套：只接受 status=success 且 data 为对象
+  if (!isRecord(value) || value.status !== "success" || !isRecord(value.data)) return OFF_CAPABILITIES;
+  const body = value.data;
+  if (body.apply === false) return OFF_CAPABILITIES;
+  const mode = body.mode;
   if (mode === "server") {
-    if (value.api_version !== EDIT_API_VERSION) return OFF_CAPABILITIES;
+    if (body.api_version !== EDIT_API_VERSION) return OFF_CAPABILITIES;
     return {
       mode: "server",
       api_version: EDIT_API_VERSION,
-      apply: value.apply === true,
-      revert: value.revert === true,
-      patches: value.patches === true,
-      vocabulary: value.vocabulary === true,
+      apply: body.apply === true,
+      revert: body.revert === true,
+      patches: body.patches === true,
+      vocabulary: body.vocabulary === true,
     };
   }
   if (mode === "patch") {
-    if (value.api_version !== EDIT_API_VERSION) return OFF_CAPABILITIES;
+    if (body.api_version !== EDIT_API_VERSION) return OFF_CAPABILITIES;
     return { ...PATCH_CAPABILITIES };
   }
   // mode=off 或未知 mode 一律按只读处理，不猜

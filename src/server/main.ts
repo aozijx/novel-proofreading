@@ -4,7 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { loadServerConfig } from "./config.ts";
-import { handleEditApi, sendJson } from "./edit-api.ts";
+import { handleEditApi, sendError, sendFail } from "./edit-api.ts";
 import { handleStatic } from "./static.ts";
 import type { ServerConfig } from "./config.ts";
 
@@ -15,7 +15,7 @@ export function createRequestHandler(config: ServerConfig) {
         if (await handleEditApi(req, res, config)) return;
         if (await handleStatic(req, res, config)) return;
         if (req.method !== "GET" && req.method !== "HEAD") {
-          sendJson(res, 405, { ok: false, error: "只支持 GET / HEAD" });
+          sendFail(res, 405, "只支持 GET / HEAD");
           return;
         }
         res.statusCode = 404;
@@ -28,7 +28,7 @@ export function createRequestHandler(config: ServerConfig) {
           res.end();
           return;
         }
-        sendJson(res, 500, { ok: false, error: "服务端内部错误" });
+        sendError(res, 500, "服务端内部错误");
       }
     })();
   };
