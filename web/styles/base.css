@@ -178,14 +178,17 @@ sensitive-gate:not(:defined) {
   line-height: 1.5;
 }
 
+/* 主操作按钮：实心强调色。只有「保存并写入」这类唯一主操作不加 .secondary */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: var(--control-height);
   padding: 0 var(--control-padding);
+  color: var(--on-accent);
   border: 1px solid transparent;
   border-radius: var(--control-radius);
+  background: var(--accent-fill);
   cursor: pointer;
   font-size: var(--text-small);
   font-weight: 600;

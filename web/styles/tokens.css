@@ -62,9 +62,9 @@
   --status-sensitive-ink: var(--accent-deep);
   --status-sensitive-bg: var(--accent-soft);
   --status-sensitive-line: var(--accent-line-soft);
-  /* 选中态：按钮、标签页与列表行共用 */
+  /* 选中态：按钮、标签页与列表行共用；底色取低饱和中性色，强调交给文字与描边，避免整块泛红 */
   --selected-ink: var(--accent-deep);
-  --selected-bg: var(--accent-soft);
+  --selected-bg: #f0ede4;
   --selected-line: var(--accent-line-soft);
   --wash: rgb(255 255 255 / 45%);
   --wash-soft: rgb(255 255 255 / 40%);
@@ -89,6 +89,7 @@
   --accent-fill: #9e4d3c;
   --accent-deep: #e0a294;
   --accent-soft: #37251f;
+  --selected-bg: #2c2d27;
   --accent-line: rgb(217 138 114 / 40%);
   --seal-ring: rgb(255 255 255 / 18%);
   --accent-line-soft: #6d4136;

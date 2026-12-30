@@ -26,7 +26,10 @@ src/engine/
 │   ├── review.ts        # review：导出人工复核表 CSV
 │   ├── scan.ts          # scan：在正文中重新扫描错字（5-gram 投票 + 相似度）
 │   ├── trim.ts          # trim：用 jieba 词典分词收敛定位区间
+│   ├── edit.ts          # 阅读页改写：校验、最小改动核定位、事务写回正文与三表并重建
 │   └── event.ts         # event：事件 id / add / regen
+├── edit/
+│   └── server.ts        # 本地写接口：/api/edit/status|vocabulary|apply，仅由 dev 服务器挂载
 ├── books/
 │   ├── cover.ts         # 封面查找、首字占位、webp 转码（Sharp）
 │   └── reference.ts     # 参照来源字典与标签
@@ -76,7 +79,7 @@ src/engine/
 
 ## 共享数据契约与运行时校验
 
-- 仓库根 `shared/contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
+- 仓库根 `shared/contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`；阅读页改写的 `edit.ts`（`ReaderEdit` / `EditResult` / `CategoryVocabulary` / `changeCore`）只由引擎与前端直接 import，不从 `index.ts` 再导出，避免进入构建指纹。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
 - 事件枚举在 `contracts/event.ts` 导出为 `as const` 常量数组，类型由数组派生；前端校验与事件 Schema 复用这些数组，契约测试逐项比对。
 - 契约同时定义两套形态：
   - **归一化形态**（`ProofEvent`、`EventLocation` 判别联合、`ChapterData` 等）：前端在载入边界校验后消费，缺省字段已补齐（`tags`、`origin`、`relocated`、`parts`、`deletion` 等）。
@@ -96,6 +99,17 @@ src/engine/
 
 - 运行期依赖与安装见 [../guide/deploy.md](../guide/deploy.md) 的「环境与依赖」。
 - `validate/schemas/book.schema.json` 的 `cover.pattern` 使用字符类写法（`\.[Pp][Nn][Gg]$|...`），因为 Ajv 使用 JS 正则，不支持内联标志。
+
+## 本地写接口（阅读页改写）
+
+`src/engine/edit/server.ts` 是唯一写接口实现，只由 `vite.config.js` 的 `editApi()` 插件在 `npm run dev` 时挂载；静态构建与 `npm run preview` 不加载它，前端也只在 `window.__PROOFREAD_EDIT__ === "local"` 时显示改写入口。
+
+- 路由：`GET /api/edit/status`（存活探针）、`GET /api/edit/vocabulary`（由 `ledger/vocabulary.ts` 的 `loadCategoryMap()` 生成 `CategoryVocabulary`）、`POST /api/edit/apply`（`{ book, edit }`）、`POST /api/edit/revert`（`{ book, eventId }`，只撤销 `tags` 含「阅读页改写」的行）。
+- 校验：仅 GET/POST；`apply` 要求 `application/json`、自定义头 `X-Proofread-Edit: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `shared/paths.ts` 的 `resolveBook` 解析，不接受任意路径。
+- 写入：`ops/edit.ts` 的 `applyEdit` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后在临时目录快照正文、三张表与 `dist/data/<slug>`、`books.json`，改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再 `buildBook` + `writeBooksIndex`；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。
+- 撤销：`ops/edit.ts` 的 `revertEdit` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的编辑范围，校验当前段落仍是改写后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
+- 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。
+- 错误码：`invalid` / `stale` / `conflict` / `state` 回 409，`build` 与未知异常回 500，响应体的 `error` 是可直接展示给用户的中文说明。
 
 ## 回归基线
 

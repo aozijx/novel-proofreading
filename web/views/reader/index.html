@@ -116,4 +116,69 @@
       </div>
     </div>
   </aside>
+
+  <div id="reader-edit-tools" class="reader-edit-tools" hidden></div>
+
+  <dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" class="edit-form" novalidate>
+      <p class="eyebrow">阅读页改写</p>
+      <h2 id="edit-title">改写原文</h2>
+      <p id="edit-mode-hint" class="edit-hint">保存后将修改正文，并把原文与改写后写入 events.csv、review_decisions.csv，然后重建本书数据。</p>
+      <p id="edit-scope-hint" class="edit-hint"></p>
+      <section class="edit-compare">
+        <div class="edit-reference-block">
+          <div class="edit-label">原文（reference）</div>
+          <p id="edit-reference" class="edit-reference-text"></p>
+        </div>
+        <label class="edit-after-block">
+          <span class="edit-label">改写后（after）</span>
+          <textarea id="edit-after" rows="8" spellcheck="false" required></textarea>
+        </label>
+      </section>
+      <div class="edit-fields">
+        <label class="edit-field">
+          <span>分类</span>
+          <select id="edit-category" required>
+            <option value="">请选择分类</option>
+          </select>
+        </label>
+        <label class="edit-field">
+          <span>二级分类</span>
+          <select id="edit-subcategory">
+            <option value="">不指定</option>
+          </select>
+        </label>
+      </div>
+      <details class="edit-extra">
+        <summary>说明与依据（可选）</summary>
+        <label class="edit-field">
+          <span>说明</span>
+          <textarea id="edit-description" rows="2"></textarea>
+        </label>
+        <label class="edit-field">
+          <span>依据</span>
+          <input id="edit-reason" type="text">
+        </label>
+      </details>
+      <p id="edit-error" class="edit-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" id="edit-cancel">取消</button>
+        <button class="button" type="submit" id="edit-submit">保存并写入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="revert-dialog" class="edit-dialog" aria-labelledby="revert-title">
+    <form id="revert-form" class="edit-form" novalidate>
+      <p class="eyebrow">撤销改写</p>
+      <h2 id="revert-title">撤销这条改写？</h2>
+      <p class="edit-hint">正文会还原为改动前的内容，events.csv 与 review_decisions.csv 里当时追加的那一行会被删除，然后重建本书数据。</p>
+      <p id="revert-scope" class="edit-hint"></p>
+      <p id="revert-error" class="edit-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" id="revert-cancel">取消</button>
+        <button class="button" type="submit" id="revert-submit">撤销并重建</button>
+      </div>
+    </form>
+  </dialog>
 </div>

@@ -103,7 +103,7 @@ ID 由统一函数计算，`npm run engine -- event id|add|regen`（即 `node sr
 | `sensitive` 敏感与合规 | `sensitive_word` 敏感词、`violence` 暴力、`sexual` 色情、`minor` 未成年、`profanity` 脏话、`discrimination` 歧视、`personal_information` 个人信息、`contact_info` 联系方式、`external_link` 外链、`copyright_platform_rules` 版权与平台规则 |
 | `structure` 结构问题 | `chapter_order` 章节顺序、`missing_chapter` 章节缺失、`duplicate_chapter` 章节重复、`paragraph_structure` 段落结构、`pov_switch` 视角切换、`plot_transition` 剧情衔接 |
 
-`tags` 不进入词表，可存任意字符串，用于临时细分；现有取值共七种（`无起点原文`、`起点同错`、`起点差异`、`作者改写`、`保留`、`敏感保留`、`作者的话`），新增时无需修改词表。
+`tags` 不进入词表，可存任意字符串，用于临时细分；现有取值共八种（`无起点原文`、`起点同错`、`起点差异`、`作者改写`、`保留`、`敏感保留`、`作者的话`、`阅读页改写`），新增时无需修改词表。
 
 二级归属只有一条：在 `events.csv` 里写二级码时，`category` 必须与它的归属一致；`check tables` 会先自检词表（二级都有归属、归属都在一级词表、归属表没有多余码），再逐行核对事件。
 
@@ -128,6 +128,21 @@ ID 由统一函数计算，`npm run engine -- event id|add|regen`（即 `node sr
 `before_text` 与 `anchor_text` 含义不同：前者是供人阅读的改前原文（可能带「…」截断），后者是机器定位用的精确片段。构建时若 `anchor_text` 与 `before/after` 均不一致，且该事件尚无 `span`/`parts`（说明级），才回退使用 `anchor_text` 作为改动文本；已定位到具体片段的补入事件不采用此回退，否则「（无）→ 新增整段」会被填成「整段 → 整段」，页面无法体现补入。比较前先去除段首缩进，否则带全角空格的 anchor 会被误判为不一致。收窄时首尾标点一并修正（集合见 `src/engine/text/textunits.ts` 的 `PUNCT`），`……` 改 `···` 这类纯标点改动不会使整句被高亮。
 
 改动文本的窗口由 `npm run engine -- trim <书名>` **仅报告、不自动改写**：它按最小差异计算改动核心，列出区间切断正文词语的条目（如 `撤夜不` 断在「不」），并连同整句打印；具体取哪几个字由人工根据句子确定，确认后加 `--apply` 落盘。结构助词（的／地／得）只标一个字，不在此列。构建不参与截断。
+
+### 阅读页改写生成的行
+
+本地 `npm run dev` 的阅读页改写（`src/engine/ops/edit.ts`，写接口见 [../internals/engine.md](../internals/engine.md)）按编辑单位是「整段」或「段内选区」各生成一行事件与一行决策，口径固定：
+
+- `before_text` 与 `reference_text` 都写编辑前的完整原文（整段或选区，按用户口径作比对原文）；`after_text` 写改写后的完整文本，纯删为空。高亮与定位仍只用最小改动核，不把整段涂亮。
+- 定位：按码点去掉 `before` / `after` 的公共前后缀得到改动核，替换与补入取 `afterCore` 在新段中的区间，`anchor_text=afterCore`；纯删取删除点到句末标点（。！？…）或最多 40 码点的窗口作 `anchor_text`，`span` 为同一窗口。`occurrence` 按最终段落文本重算。
+- 固定列：`action=replace`、`tags=阅读页改写`、`reference_status=editorial`、`rule_source=editorial`；`reference_source`、`reference_note`、`risk_level`、`visibility`、`target_platform`、`change_origin` 留空。
+- `category` 由用户在对话框选择，`subcategory` 可空，服务端按词表与归属校验。`description` 留空时按核生成（`「beforeCore」→「afterCore」。`、`删去「…」。`、`补入「…」。`，核超过 30 码点截断加 `…`），`reason` 留空为 `本地自判`。
+- 决策行：`status=approved`、`execution_status=applied`、`priority=normal`、`note=阅读页改写`，`reviewer` / `action_override` / `final_text` 空，`decided_at` / `applied_at` 写 UTC 秒级 ISO。
+- 新行追加到两张表末尾（与 `event add` 一致），不改既有行的顺序与区间；正文改动后既有事件按各自 `anchor_text` 由构建重定位，`event_id` 不漂移。
+- 撤销（阅读页纠错栏的「撤销改写」，或 `POST /api/edit/revert`）会把正文按同一改动核改回，并删除这条事件行与对应决策行；删除前会核对其余事件 ID 不因 `dup_index` 前移而变化，改不回去（正文已被改动）时整条拒绝。
+- 写入是事务：正文只改目标段落那一行并重算该章 `content_hash`，同时快照正文、三张表与本书产物；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。
+
+### 起点证据
 
 ### 起点证据
 

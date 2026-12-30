@@ -1,7 +1,7 @@
 // 阅读视图：章节正文、随章校记、排版设置与专注模式；路由、书籍数据与事件选择来自共享应用状态
 import "../../styles/reader.css";
 import readerHtml from "./index.html?raw";
-import { setChapterInHeader } from "../../app/workspace.js";
+import { announce, setChapterInHeader } from "../../app/workspace.js";
 import { state } from "../../app/store.js";
 import { queryReaderDom } from "./dom.js";
 import { renderChapter } from "./chapter.js";
@@ -12,6 +12,8 @@ import { readSettings } from "./settings-model.js";
 import { createSettingsView } from "./settings-view.js";
 import { isFocusMode, restoreFocus, toggleFocus } from "./focus.js";
 import { createPanels } from "./panels.js";
+import { createReaderEdit } from "./edit.js";
+import { revertReaderEdit } from "../../core/edit-client.js";
 import type { AppView } from "../../types.js";
 
 export function createReaderView(root: HTMLElement): AppView {
@@ -22,6 +24,7 @@ export function createReaderView(root: HTMLElement): AppView {
   const settings = readSettings();
   const settingsView = createSettingsView(dom.settingsPanel, settings, signal);
   const panels = createPanels(dom, settingsView);
+  const edit = createReaderEdit(dom, signal);
 
   let headerTitleFrame = 0;
   let lastEventId: string | null = null;
@@ -44,7 +47,8 @@ export function createReaderView(root: HTMLElement): AppView {
 
   function render(): void {
     const chapterId = state.chapterRef?.id ?? null;
-    const key = `${state.book?.slug ?? ""}:${chapterId}:${state.index?.data_version ?? ""}`;
+    // 只在换书或换章时重置滚动；重建数据（data_version 变化）不当作换章，避免闪一下跳回顶部
+    const key = `${state.book?.slug ?? ""}:${chapterId}`;
     const chapterChanged = key !== lastChapterKey;
     lastChapterKey = key;
 
@@ -81,12 +85,67 @@ export function createReaderView(root: HTMLElement): AppView {
   }
 
   function onNavigate(): void {
+    edit.close();
     panels.close({ returnFocus: false });
   }
 
   function closePanels(): void {
     panels.close({ returnFocus: true });
   }
+
+  // 撤销一条阅读页改写：应用内确认框，成功后由 proofread:data-changed 触发静默重载
+  let revertPending: string | null = null;
+  let reverting = false;
+
+  function hideRevertError(): void {
+    dom.revertError.hidden = true;
+    dom.revertError.textContent = "";
+  }
+
+  function showRevertError(message: string): void {
+    dom.revertError.textContent = message;
+    dom.revertError.hidden = false;
+  }
+
+  function openRevertDialog(eventId: string): void {
+    const event = state.event;
+    if (!event || event.eid !== eventId) return;
+    revertPending = eventId;
+    dom.revertScope.textContent = `「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
+    hideRevertError();
+    dom.revertSubmit.disabled = false;
+    dom.revertSubmit.textContent = "撤销并重建";
+    dom.revertDialog.showModal();
+  }
+
+  dom.revertCancel.addEventListener("click", () => dom.revertDialog.close(), { signal });
+  dom.revertDialog.addEventListener("close", () => {
+    revertPending = null;
+  }, { signal });
+  dom.revertForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const eventId = revertPending;
+    const book = state.book;
+    if (!eventId || !book || reverting) return;
+    reverting = true;
+    dom.revertSubmit.disabled = true;
+    dom.revertSubmit.textContent = "正在撤销并重建…";
+    hideRevertError();
+    void revertReaderEdit(book.slug, eventId)
+      .then(() => {
+        dom.revertDialog.close();
+        announce("已撤销改写并重建数据。");
+        window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+      })
+      .catch((error: unknown) => {
+        showRevertError(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => {
+        reverting = false;
+        dom.revertSubmit.disabled = false;
+        dom.revertSubmit.textContent = "撤销并重建";
+      });
+  }, { signal });
 
   document.addEventListener("click", (event) => {
     const control = (event.target as Element | null)?.closest<HTMLElement>("[data-action]");
@@ -98,6 +157,10 @@ export function createReaderView(root: HTMLElement): AppView {
     else if (action === "toggle-focus") toggleFocus();
     else if (action === "reset-settings") settingsView.reset();
     else if (action === "locate-event") scrollToEvent(dom, control.dataset.eid);
+    else if (action === "revert-edit") {
+      const eventId = control.dataset.eid;
+      if (eventId) openRevertDialog(eventId);
+    }
   }, { signal });
 
   dom.content.addEventListener("click", (event) => {

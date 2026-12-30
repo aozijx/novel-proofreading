@@ -1,0 +1,111 @@
+// 阅读页改写：客户端预校验与请求构造
+import { changeCore } from "../../shared/contracts/edit.ts";
+import { isLocated } from "./event-model.js";
+import type { ReaderEdit } from "../../shared/contracts/edit.ts";
+import type { ProofEvent } from "../types.js";
+
+export { changeCore };
+
+export type EditScope = "paragraph" | "range";
+
+export interface EditRange {
+  chapterId: string;
+  chapterTitle: string;
+  paragraphId: string;
+  paragraphText: string;
+  start: number;
+  end: number;
+  before: string;
+  scope: EditScope;
+}
+
+export interface EditInput {
+  after: string;
+  category: string;
+  subcategory: string;
+  description: string;
+  reason: string;
+}
+
+export interface EditValidation {
+  ok: boolean;
+  message: string;
+}
+
+const VALID: EditValidation = { ok: true, message: "" };
+
+// 旧正文坐标里的改动核与既有已定位事件比较；纯补入（空区间）落在既有区间内部才算重叠
+export function overlapsExistingEvents(
+  events: readonly ProofEvent[],
+  paragraphId: string,
+  oldStart: number,
+  oldEnd: number,
+): boolean {
+  for (const event of events) {
+    if (!isLocated(event)) continue;
+    const location = event.location;
+    const spans: Array<[number, number]> = [];
+    if (location.kind === "multi") {
+      for (const part of location.parts) {
+        if (part.pid === paragraphId) spans.push(part.span);
+      }
+    } else if (location.pid === paragraphId) {
+      spans.push(location.span);
+    }
+    for (const [start, end] of spans) {
+      if (oldEnd > oldStart) {
+        if (oldStart < end && oldEnd > start) return true;
+      } else if (start < oldStart && oldStart < end) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function validateEditInput(
+  range: EditRange,
+  input: EditInput,
+  events: readonly ProofEvent[],
+): EditValidation {
+  if (input.after === range.before) return { ok: false, message: "改写前后没有变化。" };
+  if (input.after.includes("\n") || input.after.includes("\r")) {
+    return { ok: false, message: "改写内容不能包含换行。" };
+  }
+  if (!input.category) return { ok: false, message: "请选择分类。" };
+  const chars = Array.from(range.paragraphText);
+  const newText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
+  if (newText.trim() === "") return { ok: false, message: "不能删掉整段文字。" };
+  const core = changeCore(range.before, input.after);
+  if (!core.beforeCore && !core.afterCore) return { ok: false, message: "改写前后没有变化。" };
+  const oldStart = range.start + core.prefixLength;
+  const oldEnd = oldStart + Array.from(core.beforeCore).length;
+  if (overlapsExistingEvents(events, range.paragraphId, oldStart, oldEnd)) {
+    return { ok: false, message: "选区与既有校对记录重叠，请先处理已有记录或缩小范围。" };
+  }
+  if (!core.afterCore) {
+    if (oldStart >= Array.from(newText).length) {
+      return { ok: false, message: "暂不支持删除段尾文字。" };
+    }
+    if (newText.includes(core.beforeCore)) {
+      return { ok: false, message: "被删文字在本段其他位置仍出现，无法按纯删字登记。" };
+    }
+  }
+  return VALID;
+}
+
+export function buildReaderEdit(range: EditRange, input: EditInput): ReaderEdit {
+  return {
+    chapter_id: range.chapterId,
+    paragraph_id: range.paragraphId,
+    paragraph_text: range.paragraphText,
+    start: range.start,
+    end: range.end,
+    before: range.before,
+    after: input.after,
+    category: input.category,
+    subcategory: input.subcategory,
+    description: input.description,
+    reason: input.reason,
+  };
+}

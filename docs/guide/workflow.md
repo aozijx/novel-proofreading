@@ -80,13 +80,40 @@ npm run check
 - 纯删字、纯补入、跨段改动的写法见 [../reference/data-model.md](../reference/data-model.md) 与 [../reference/csv-conventions.md](../reference/csv-conventions.md)。
 - 事件与决策必须成对增删；删除事件时未删除对应决策，构建会报「有决策找不到事件」。
 
-## 4. 删除或回退一条事件
+## 4. 阅读页改写（本地 dev 直接写）
+
+适用场景：在本地 `npm run dev` 的阅读页读到一处要改的文字，就地改写。它走的是和上面第 3 节同一套写入，只是由页面代为完成：正文只改目标段落那一行、重算该章 `content_hash`、向 `events.csv` 与 `review_decisions.csv` 各追加一行、重建本书数据并刷新页面。
+
+```bash
+npm run build:data   # 前置：当前产物必须是最新构建，否则页面改写会被拒
+npm run dev          # 页面打开后选中段落或段内文字
+```
+
+**步骤：**
+
+1. 选中段内的一段文字，出现「改写选区」与「编辑整段」两个入口；点进段落（只有光标、没有选中）不显示入口，跨段、空选区、被敏感占位遮住的段落同样不提供入口。
+2. 在对话框里选一级分类（二级可选），按需填说明与依据，确认「改写后（after）」后点「保存并写入」。写入期间按钮显示「正在写入并重建…」。
+3. 成功后对话框关闭、页面静默重载当前章节；新正文与该事件的高亮立即可见，审阅视图的「原文与改写后」用 `reference_text` 与 `after_text` 展示。
+
+**收尾检查：**
+
+```bash
+node src/engine/cli/main.ts check all
+node src/engine/cli/baseline.ts verify   # 数据已变，基线通常需要重新 capture
+```
+
+- 新行追加在两张表末尾、`tags=阅读页改写`、决策 `note=阅读页改写`，口径见 [../reference/data-model.md](../reference/data-model.md) 的「阅读页改写生成的行」。
+- 写入是事务：正文、三张表与本书产物同时快照，构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加就整体回滚，文件保持原样。
+- 不需要的改写用阅读页纠错栏的「撤销改写」按钮撤回（正文还原、当时追加的事件与决策行删除并重建）；也可以用 git 还原（`git checkout -- <书名>/` 并重建），页面没有别的撤销入口。
+- 静态站与 `npm run preview` 没有编辑入口，改表仍走第 1–3 节的手工流程；补丁导出/导入尚未实现。
+
+## 5. 删除或回退一条事件
 
 - 删除事件时，同时删除 `review_decisions.csv` 中对应的行。
 - 删除行不影响其他事件的 ID；若删除的是「同一 payload 的兄弟行」，后续兄弟行的 `dup_index` 会前移，须先用 `event regen` 干跑确认，再执行 `--apply`。
 - 若需保留记录但撤销改动：将决策的 `status` 改为 `rejected` 或 `retained`，`execution_status` 必须为 `not_applied`（仅 `approved` 允许 `applied`），同时还原正文中对应内容，并重算该章 `content_hash`。
 
-## 5. 提交
+## 6. 提交
 
 - 一次提交只包含相关文件：正文、`chapters.csv`、`events.csv`、`review_decisions.csv`；核对表等未跟踪文件不得 `git add`。
 - 提交信息写明书名、轮次与处数（如「<书名>：错字核对表确认修改条目入账（4 处），正文同步」）。
@@ -94,7 +121,7 @@ npm run check
 
 完整规则见 [conventions.md](conventions.md) 的「提交与检查」。
 
-## 6. 发布
+## 7. 发布
 
 ```bash
 npm run build      # 类型检查 → 前端 → 数据

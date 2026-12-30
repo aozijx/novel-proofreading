@@ -7,6 +7,7 @@ import { renderReferenceView } from "../../components/reference-view/index.js";
 import { chapterHash } from "../../app/router.js";
 import { announce } from "../../app/workspace.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
+import { isLocalEditMode } from "../../core/edit-client.js";
 import type { ReaderDom } from "./dom.js";
 
 export function renderInspector(dom: ReaderDom): void {
@@ -29,8 +30,9 @@ export function renderInspector(dom: ReaderDom): void {
   heading.append(titleGroup, reviewBadge(event.review.status));
   fragment.append(heading);
 
+  const readerEdit = event.problem.tags.includes("阅读页改写");
   fragment.append(renderDiffView({
-    before: event.change.before,
+    before: readerEdit ? event.reference_text ?? event.change.before : event.change.before,
     after: event.change.after,
     action: event.change.action,
     hidden,
@@ -40,7 +42,7 @@ export function renderInspector(dom: ReaderDom): void {
     ? "此事件包含敏感内容，修改前后与处理说明均已隐藏。"
     : event.problem.description || "未记录修改理由。"));
 
-  if (event.reference_text && !hidden) {
+  if (!readerEdit && event.reference_text && !hidden) {
     const source = referenceSourceOf(event, state.index?.reference_sources);
     fragment.append(renderReferenceView({
       text: event.reference_text,
@@ -63,6 +65,14 @@ export function renderInspector(dom: ReaderDom): void {
     locate.dataset.action = "locate-event";
     locate.dataset.eid = event.eid;
     actions.append(locate);
+  }
+  // 撤销只对本地 dev 写入的阅读页改写开放：正文还原并删除当时追加的两行
+  if (readerEdit && isLocalEditMode()) {
+    const revert = element("button", "button secondary", "撤销改写");
+    revert.type = "button";
+    revert.dataset.action = "revert-edit";
+    revert.dataset.eid = event.eid;
+    actions.append(revert);
   }
   if (event.compliance) {
     const sensitive = element("button", `button ${hidden ? "danger" : "secondary"}`, hidden ? "查看敏感原文" : "重新隐藏");

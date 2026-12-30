@@ -1,7 +1,7 @@
 // Vite 只负责前端：web/ 为源码根，构建产物写入 dist/；书籍数据由引擎生成在 dist/data/。
 import { createReadStream, readFileSync, statSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig } from "vite";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
@@ -87,12 +87,46 @@ function generatedData() {
   };
 }
 
+// 本地编辑接口：只在开发服务器挂载；构建与静态托管不提供写入口
+function editApi() {
+  const serverEntry = pathToFileURL(resolve(projectRoot, "src/engine/edit/server.ts")).href;
+  return {
+    name: "proofread-edit-api",
+    apply: "serve",
+    transformIndexHtml(html) {
+      if (!html.includes("</head>")) return html;
+      return html.replace("</head>", `<script>window.__PROOFREAD_EDIT__ = "local";</script>\n</head>`);
+    },
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (!(req.url || "").startsWith("/api/edit")) {
+          next();
+          return;
+        }
+        try {
+          const { handleEdit } = await import(serverEntry);
+          const handled = await handleEdit(req, res);
+          if (!handled) next();
+        } catch (error) {
+          if (res.headersSent) {
+            res.end();
+            return;
+          }
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json; charset=utf-8");
+          res.end(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) }));
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
   root: webRoot,
   base: "./",
   publicDir: false,
   appType: "spa",
-  plugins: [inlineBootstraps(), generatedData()],
+  plugins: [inlineBootstraps(), generatedData(), editApi()],
   server: {
     open: true,
     port: 5173,

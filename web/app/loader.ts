@@ -35,13 +35,11 @@ interface WorkspacePayload {
   textError: string | null;
 }
 
-function selectEvent(events: ProofEvent[], eventId: string | null, mode: RouteInfo["mode"], unassigned: boolean): ProofEvent | null {
+function selectEvent(events: ProofEvent[], eventId: string | null, mode: RouteInfo["mode"]): ProofEvent | null {
+  // 地址里的原事件可能已被删除（例如撤销了阅读页改写）：不报错，退回章节或该章首条
   if (eventId) {
     const found = events.find((candidate) => candidate.eid === eventId) || null;
-    if (!found) {
-      throw new Error(unassigned ? `未分章事件中找不到校对事件：${eventId}` : `当前章节中找不到校对事件：${eventId}`);
-    }
-    return found;
+    if (found) return found;
   }
   return mode === "review" ? events[0] || null : null;
 }
@@ -70,7 +68,7 @@ export async function loadWorkspaceRoute({
 
   if (route.unassigned) {
     const events = index.unassigned_events;
-    const event = selectEvent(events, route.eventId, "review", true);
+    const event = selectEvent(events, route.eventId, "review");
     return {
       books,
       book,
@@ -120,7 +118,7 @@ export async function loadWorkspaceRoute({
   }
 
   const events = chapterData.events;
-  const event = selectEvent(events, route.eventId, route.mode, false);
+  const event = selectEvent(events, route.eventId, route.mode);
 
   return {
     books,

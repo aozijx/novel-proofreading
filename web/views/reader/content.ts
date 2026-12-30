@@ -152,6 +152,8 @@ export function renderContent(dom: ReaderDom): void {
     const node = element("p", "reader-paragraph");
     node.dataset.pid = paragraph.pid;
     appendParagraphText(node, paragraph, byParagraph.get(paragraph.pid) || [], context);
+    // 隐藏的敏感占位替换了原文，段落文本不再与权威正文一一对应，不能作为改写选区
+    if (node.querySelector(".reader-error-mark.sensitive")) node.dataset.masked = "true";
     container.append(node);
   }
   dom.content.append(container);

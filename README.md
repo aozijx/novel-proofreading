@@ -43,7 +43,7 @@ node src/engine/cli/baseline.ts capture|verify  # 产物回归基线
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）与正文 txt。**CSV 是唯一权威**：改数据只改 `ledger/` 与 `review/` 里的表，然后重建；`dist/` 是产物，不手改。列定义、状态机与 ID 规则见 [docs/reference/data-model.md](docs/reference/data-model.md)。
 
-改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。网页上点不改任何数据。
+改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。静态站（`npm run preview`、Pages）只读，网页上点不改任何数据；本地 `npm run dev` 的阅读页可直接选中段落改写，写回正文与三张 CSV 后自动重建，见 [docs/reference/frontend.md](docs/reference/frontend.md) 的「阅读页改写」。
 
 ## 说明
 

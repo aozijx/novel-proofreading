@@ -178,6 +178,11 @@ function bindGlobalEvents(): void {
     void loadRoute();
   });
 
+  // 阅读页改写成功后：数据已重建，静默重载当前路由（提示由阅读视图自己播报）
+  window.addEventListener("proofread:data-changed", () => {
+    void refreshIfStale(true, true);
+  });
+
   const dialog = workspaceDom().sensitiveDialog;
   dialog.addEventListener("close", () => {
     const pending = state.pendingSensitive;
@@ -198,10 +203,16 @@ const VERSION_POLL_MS = 60000;
 const VERSION_MIN_GAP_MS = 30000;
 let checkingVersion = false;
 let lastVersionCheck = 0;
+let queuedRefresh: { silent: boolean } | null = null;
 
-async function refreshIfStale(force = false): Promise<void> {
+async function refreshIfStale(force = false, silent = false): Promise<void> {
   const currentBook = state.book;
-  if (checkingVersion || !currentBook) return;
+  if (!currentBook) return;
+  if (checkingVersion) {
+    // 正在检查时又来了强制刷新（例如刚写完改写）：等这一轮结束再查一次
+    if (force) queuedRefresh = { silent };
+    return;
+  }
   if (!force && Date.now() - lastVersionCheck < VERSION_MIN_GAP_MS) return;
   checkingVersion = true;
   lastVersionCheck = Date.now();
@@ -212,7 +223,7 @@ async function refreshIfStale(force = false): Promise<void> {
     const next = findBook(nextBooks, currentBook.slug);
     if (!next) return;
     if (next.data_version === state.index?.data_version) {
-      if (force) announce("已是最新构建。");
+      if (force && !silent) announce("已是最新构建。");
       return;
     }
 
@@ -222,24 +233,25 @@ async function refreshIfStale(force = false): Promise<void> {
     // loadRoute 失败时不会覆盖 state，先清掉旧的选中项，才能判断事件是否已被删
     clearSelection();
     await loadRoute({ silent: true, full: true });
+    // 事件已被删除时只把地址换成章节地址，不再整页重载一次（重复渲染会闪）
     if (previous.eventId && !state.event) {
       const fallback = previous.unassigned
         ? unassignedHash(currentBook.slug)
         : state.chapterRef
           ? chapterHash(currentBook.slug, state.chapterRef.id, state.mode)
           : null;
-      if (fallback) {
-        history.replaceState(null, "", fallback);
-        await loadRoute({ silent: true, full: true });
-      }
+      if (fallback) history.replaceState(null, "", fallback);
     }
     // 自动轮询不打扰读屏；手动检查（点封面）才播一次，且不覆盖路由播报
-    if (force) announce(`校对数据已更新到最新构建，共 ${state.events.length} 条事件。`);
+    if (force && !silent) announce(`校对数据已更新到最新构建，共 ${state.events.length} 条事件。`);
   } catch {
     // 构建正在写盘时目录会短暂不可用，下一轮再试
   } finally {
     checkingVersion = false;
     d.bookCoverButton.removeAttribute("aria-busy");
+    const queued = queuedRefresh;
+    queuedRefresh = null;
+    if (queued) void refreshIfStale(true, queued.silent);
   }
 }
 

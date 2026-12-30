@@ -29,6 +29,8 @@ const { groupEventsByCategory, isLocated } = await server.ssrLoadModule("/core/e
 const { locateChapter } = await server.ssrLoadModule("/core/book-model.ts");
 const { loadWorkspaceRoute } = await server.ssrLoadModule("/app/loader.ts");
 const { parseRoute, bookHash, chapterHash, unassignedHash } = await server.ssrLoadModule("/app/router.ts");
+const editModel = await server.ssrLoadModule("/core/edit-model.ts");
+const { parseCategoryVocabulary } = await server.ssrLoadModule("/core/validate/vocabulary.ts");
 
 function rawEvent(overrides = {}) {
   return {
@@ -733,4 +735,62 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
   const reviewView = readFileSync(join(webRoot, "views", "review", "index.ts"), "utf8");
   assert.match(readerView, /styles\/reader\.css/, "阅读视图应动态加载自身样式");
   assert.match(reviewView, /styles\/review\.css/, "审阅视图应动态加载自身样式");
+});
+
+test("阅读页改写：最小核、重叠判断、请求校验与分类词表解析", () => {
+  assert.deepEqual(editModel.changeCore("有点", "优点"), { prefixLength: 0, beforeCore: "有", afterCore: "优" });
+  assert.deepEqual(editModel.changeCore("有点", "有点儿"), { prefixLength: 2, beforeCore: "", afterCore: "儿" });
+  const events = validate.parseChapterData(rawChapterData()).events;
+  assert.equal(editModel.overlapsExistingEvents(events, "p1", 1, 3), true);
+  assert.equal(editModel.overlapsExistingEvents(events, "p1", 2, 3), false);
+  assert.equal(editModel.overlapsExistingEvents(events, "p1", 1, 1), true);
+  assert.equal(editModel.overlapsExistingEvents(events, "p1", 0, 0), false);
+  assert.equal(editModel.overlapsExistingEvents(events, "p2", 0, 2), false);
+
+  const range = {
+    chapterId: "ch1",
+    chapterTitle: "第一章",
+    paragraphId: "p1",
+    paragraphText: "有点累",
+    start: 2,
+    end: 3,
+    before: "累",
+    scope: "range",
+  };
+  const input = { after: "乏", category: "style", subcategory: "", description: "", reason: "" };
+  assert.equal(editModel.validateEditInput(range, input, events).ok, true);
+  assert.match(editModel.validateEditInput(range, { ...input, after: "累" }, events).message, /没有变化/);
+  assert.match(editModel.validateEditInput(range, { ...input, after: "很\n累" }, events).message, /不能包含换行/);
+  assert.match(editModel.validateEditInput(range, { ...input, after: "" }, events).message, /删除段尾文字/);
+  assert.match(editModel.validateEditInput(range, { ...input, category: "" }, events).message, /请选择分类/);
+  assert.match(
+    editModel.validateEditInput({ ...range, start: 0, end: 2, before: "有点" }, { ...input, after: "优点" }, events).message,
+    /重叠/,
+  );
+  assert.match(
+    editModel.validateEditInput({ ...range, start: 0, end: 3, before: "有点累" }, { ...input, after: "" }, events).message,
+    /不能删掉整段/,
+  );
+  assert.deepEqual(editModel.buildReaderEdit(range, input), {
+    chapter_id: "ch1",
+    paragraph_id: "p1",
+    paragraph_text: "有点累",
+    start: 2,
+    end: 3,
+    before: "累",
+    after: "乏",
+    category: "style",
+    subcategory: "",
+    description: "",
+    reason: "",
+  });
+
+  const vocabulary = parseCategoryVocabulary({
+    version: 3,
+    primaries: [{ code: "a", label: "甲" }],
+    secondaries: [{ code: "b", label: "乙", parent: "a" }],
+  });
+  assert.equal(vocabulary.version, 3);
+  assert.equal(vocabulary.secondaries[0].parent, "a");
+  assert.throws(() => parseCategoryVocabulary({ version: 3, primaries: "x" }), /分类词表格式错误/);
 });
