@@ -1,5 +1,6 @@
 // 阅读视图 · 右侧栏面板：随章校记与排版设置互斥切换、窄屏抽屉、遮罩与焦点回收
-import { closeToc, syncBackdrop, workspaceDom } from "../../app/workspace.js";
+import { workspaceDom } from "../../app/workspace/dom.js";
+import { closeToc, syncBackdrop } from "../../app/workspace/overlays.js";
 import { FOCUSABLE_SELECTOR } from "../../shared/dom.js";
 import type { ReaderDom } from "./dom.js";
 import type { SettingsView } from "./settings-view.js";

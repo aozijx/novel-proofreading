@@ -2,18 +2,12 @@
 import "./components/app-header/index.js";
 import "./components/navigation/nav.js";
 import "./components/sensitive-gate/index.js";
-import {
-  announce,
-  closeToc,
-  initWorkspace,
-  openSensitiveDialog,
-  renderModeSwitch,
-  renderShell,
-  setChapterInHeader,
-  setLoading,
-  toggleToc,
-  workspaceDom,
-} from "./app/workspace.js";
+import { workspaceDom } from "./app/workspace/dom.js";
+import { renderShell } from "./app/workspace/frame.js";
+import { renderModeSwitch, setChapterInHeader } from "./app/workspace/header.js";
+import { initWorkspace } from "./app/workspace/index.js";
+import { closeToc, openSensitiveDialog, toggleToc } from "./app/workspace/overlays.js";
+import { announce, setLoading } from "./app/workspace/status.js";
 import { bookHash, chapterHash, parseRoute, unassignedHash } from "./app/router.js";
 import { loadWorkspaceRoute } from "./app/loader.js";
 import {

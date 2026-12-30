@@ -1,5 +1,5 @@
 // 阅读视图 · 阅读页改写：选区入口、浮动按钮与编辑对话框
-import { announce } from "../../app/workspace.js";
+import { announce } from "../../app/workspace/status.js";
 import { state } from "../../app/store.js";
 import { applyReaderEdit, fetchCategoryVocabulary, isLocalEditMode } from "../../core/edit-client.js";
 import { buildReaderEdit, validateEditInput } from "../../core/edit-model.js";

@@ -5,7 +5,7 @@ import { categoryLabel, isLocated } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view/index.js";
 import { renderReferenceView } from "../../components/reference-view/index.js";
 import { chapterHash } from "../../app/router.js";
-import { announce } from "../../app/workspace.js";
+import { announce } from "../../app/workspace/status.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import { isLocalEditMode } from "../../core/edit-client.js";
 import type { ReaderDom } from "./dom.js";

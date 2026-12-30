@@ -1,5 +1,5 @@
 // 阅读视图 · 排版设置的界面层：把设置写到 CSS 变量与控件，并处理排版控件交互
-import { announce } from "../../app/workspace.js";
+import { announce } from "../../app/workspace/status.js";
 import {
   DEFAULT_SETTINGS,
   FONT_FAMILIES,

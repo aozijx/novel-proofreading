@@ -1,5 +1,6 @@
 // 阅读视图 · 专注模式：收起共享目录与纠错侧栏，只保留正文与必要控件
-import { announce, workspaceDom } from "../../app/workspace.js";
+import { workspaceDom } from "../../app/workspace/dom.js";
+import { announce } from "../../app/workspace/status.js";
 import { FOCUS_KEY } from "../../shared/reader-config.js";
 
 function focusButtons(): HTMLElement[] {
