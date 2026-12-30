@@ -12,7 +12,7 @@ npm install
 
 - **Vite 管前端**：把 `web/` 单入口与按需加载的两个视图构建到 `dist/`，资源用相对路径。
 - **引擎管数据**：三张表 + 正文 + `book.json` → `<out>/data/`（默认 `dist/data/`），只写数据、不清空输出根。
-- **npm 只管执行顺序**：`npm run build` 依次执行 `typecheck`、`build:web`、`build:data`。
+- **npm 只管执行顺序**：`npm run build` 依次执行 `typecheck`、`build:web`、`build:data`；`npm run verify` 在其后补上测试与数据校验，全流程只做一次类型检查、一次构建、一次测试。
 
 命令总表见 [cli.md](cli.md)。
 
@@ -73,7 +73,7 @@ brotli_types application/json text/css application/javascript text/plain image/s
 推送到 `master` 后，GitHub Actions（`.github/workflows/pages.yml`）执行：
 
 1. `actions/checkout` → `actions/setup-node` → `npm ci`
-2. `npm run build` → `npm run check`
+2. `npm run verify`（构建 → 测试 → 三表 / 正文编码 / 产物校验）
 3. `actions/configure-pages` → 上传 `dist/` 为 Pages artifact → `actions/deploy-pages`
 
-本地发布前按同样顺序执行 `npm run build`、`npm run check`、`npm run preview`。
+本地发布前执行 `npm run verify`、`npm run preview`。

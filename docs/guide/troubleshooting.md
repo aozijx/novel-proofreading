@@ -20,7 +20,7 @@
 | 封面转码失败（`封面转码失败：…`） | 源图损坏、格式不支持，或 Sharp 未正确安装 | 先执行 `npm install` 确认 Sharp 可用；仍失败时检查书目录里的封面源文件，必要时换成标准 PNG/WebP/JPG |
 | `npm run build` 在 `tsc -b` 阶段报类型错误 | 前端模块与共享契约（`shared/contracts/`）、`web/types/` 或 DOM 类型不符；引擎侧则可能误用了前端/Node 之外的类型 | 按报错文件与所属工程（`tsconfig.engine.json` / `tsconfig.web.json`）修正；可单独执行 `npm run typecheck` 复现 |
 | `npm test` 失败，报产物字段缺失或定位形态不符 | 真实产物与 Schema、类型或解析不同步 | 先跑 `npm run build:data`；仍失败时按报错检查 `web/core/validate/`、`src/engine/validate/` 与 schema |
-| `npm test` 报找不到 `dist/data` | 尚未构建数据 | 先执行 `npm run build:data` |
+| `npm test` 跳过真实产物用例并提示缺少 `dist/data` | 尚未构建数据；`npm test` 不自举构建 | 需要这些用例时先执行 `npm run build:data`，或直接跑 `npm run verify` |
 | `node src/engine/cli/baseline.ts verify` 报差异 | 当前 `dist/data` 与 `baseline/artifacts.json` 不一致：数据/产物有意变更，或引擎实现出现回归 | 确认差异属于本次有意改动后执行 `node src/engine/cli/baseline.ts capture` 更新基线；否则按差异路径（`digests.events` / `digests.locations` / `digests.texts` / `tree_sha256` 等）排查实现 |
 | 运行 `src/engine/` 下 TS 命令报未知扩展名 `.ts` 或类型语法错误 | Node.js 版本低于 24 | 升级到 Node.js 24+ |
 | 编辑器提示 `tsconfig.json` 无法加载架构 | VS Code 尝试下载在线 JSON Schema | 仓库已指定本地 schema；仍提示时重开窗口 |

@@ -37,9 +37,10 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | 命令 | 实际执行 | 用途 |
 |---|---|---|
 | `npm run typecheck` | `tsc -b` | 引擎与前端两个 TS 复合工程分别做类型检查（先引擎后前端） |
-| `npm test` | `test-contracts.mjs` + `test-engine.mjs`（用例在 `scripts/tests/{unit,integration}/`） | 契约测试、引擎回归与真实数据测试（不含基线快照对照） |
+| `npm test` | `node --test scripts/tests/unit scripts/tests/integration scripts/test-contracts.mjs`（各文件并行） | 契约测试、引擎回归与真实数据测试（不含基线快照对照）；缺 `dist/data` 时真实产物用例跳过 |
 | `npm run check` | `typecheck` → `test` → `check all` | 提交前统一检查 |
 | `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建 |
+| `npm run verify` | `build` → `test` → `check all` | 本地与 CI 的一键全量流程（类型检查、构建、测试各一次） |
 | `npm run build:web` | `vite build` | 只构建前端 |
 | `npm run build:data` | `node src/engine/cli/main.ts build` | 只构建数据 |
 | `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口 |
@@ -184,8 +185,7 @@ npm run engine -- event regen <书名> --apply    # 两边相等才落盘
 node src/engine/cli/main.ts check pre                 # 表自洽吗
 npm run build:data                                    # 只重建数据（前端不动）；或 npm run build 全量
 node src/engine/cli/main.ts build <书名>               # 只重建一本的数据
-npm run engine -- check all                           # 产物、台账与编码检查
-npm run check                                         # 类型检查 + 测试 + 业务检查
+npm run check                                         # 类型检查 + 测试 + 三表/编码/产物检查
 
 # 修改语法或定位相关逻辑后
 npm run engine -- trim <书名> --limit 20              # 检查是否存在被词切断的区间

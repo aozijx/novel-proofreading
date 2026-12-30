@@ -124,9 +124,8 @@ node src/engine/cli/baseline.ts verify   # 数据已变，基线通常需要重�
 ## 7. 发布
 
 ```bash
-npm run build      # 类型检查 → 前端 → 数据
-npm run check      # 类型检查 + 测试 + 三表 + 正文编码 + 产物校验
+npm run verify     # 构建 → 测试 → 三表 / 正文编码 / 产物校验（一次跑完，不重复）
 npm run preview    # 本地预览
 ```
 
-推送到 `master` 后，GitHub Actions 会执行 `npm run build`、`npm run check` 并部署 Pages。部署配置见 [deploy.md](deploy.md)。
+推送到 `master` 后，GitHub Actions 会执行 `npm run verify` 并部署 Pages。部署配置见 [deploy.md](deploy.md)。

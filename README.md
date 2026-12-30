@@ -30,6 +30,7 @@
 ```bash
 npm install
 npm run build        # 类型检查 → 前端 → 数据
+npm run verify       # 构建 + 测试 + 三表 + 正文编码 + 产物校验（本地与 CI 的一键全量入口）
 npm run check        # 类型检查 + 测试 + 三表 + 正文编码 + 产物校验
 npm run dev          # 开发服务器（先跑一次 npm run build:data）
 npm run preview      # 预览完整产物

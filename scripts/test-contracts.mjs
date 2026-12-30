@@ -10,6 +10,7 @@ import { createServer } from "vite";
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const webRoot = join(root, "web");
 const dataRoot = join(root, "dist", "data");
+const NEED_DIST = { skip: !existsSync(join(dataRoot, "books.json")) && "缺少 dist/data：请先执行 npm run build 或 npm run build:data" };
 
 const server = await createServer({
   configFile: false,
@@ -122,7 +123,7 @@ function withFetch(handler, run) {
     });
 }
 
-test("真实产物：书目、索引、卷章与正文分片全部通过运行时校验", () => {
+test("真实产物：书目、索引、卷章与正文分片全部通过运行时校验", NEED_DIST, () => {
   assert.ok(existsSync(dataRoot), "缺少 dist/data：请先执行 npm run build 或 npm run build:data");
   const catalog = validate.parseCatalog(JSON.parse(readFileSync(join(dataRoot, "books.json"), "utf8")));
   assert.ok(catalog.books.length >= 2, "至少应有两本书");

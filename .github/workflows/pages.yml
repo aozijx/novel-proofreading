@@ -30,11 +30,8 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build static site
-        run: npm run build
-
-      - name: Validate site and data
-        run: npm run check
+      - name: Build and verify static site
+        run: npm run verify
 
       - name: Configure Pages
         uses: actions/configure-pages@v6
