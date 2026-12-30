@@ -163,7 +163,11 @@ npm run engine -- scan <书名> --path <OCR目录或文件> [-o out.csv] [--min-
 | `--apply` | 关 | 按报告建议写回；不加只报告 |
 | `--limit N` | `config.display.limit`（8） | 报告里最多打印几条 |
 
-默认只出报告，`--apply` 才写回；它不碰定位、分类，所以构建与校验的口径不受影响。报告里剩下的多是「的／地／得」单字条目——这类按口径就只标一个字，人工判定保持原样，不算待办。分词使用随 npm 安装的 jieba（`@node-rs/jieba`）词典。
+默认只出报告：每条给出事件、原区间、候选词范围与所在句子，由人工判断是否采纳，不写回。阅读页改写记录（`tags` 含「阅读页改写」）受保护跳过，报告里汇总跳过原因；候选词在本段重复出现、候选区间与既有事件重叠或正文无法核对时也跳过并说明。
+
+`--apply` 只写白名单字段：`anchor_text`、`start_offset`、`end_offset`、`occurrence`；不修改 `before_text`、`after_text`、`reference_text`、`description` 或正文。`start_offset` / `end_offset` 参与事件 ID，写回后按现有流程运行 `npm run engine -- event regen <书名>` 同步 ID（先干跑确认）。报告里剩下的多是「的／地／得」单字条目——这类按口径就只标一个字，人工判定保持原样，不算待办。
+
+分词使用随 npm 安装的 jieba（`@node-rs/jieba`）默认词典（`@node-rs/jieba/dict`），按需加载；切分启用 HMM，但只把词典里能拼出的词当作词，未登录词不参与对齐。分词只用于人工报告候选，不参与保存、构建或浏览器端依赖。
 
 ## `event`
 

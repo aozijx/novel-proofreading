@@ -8,6 +8,8 @@
 npm install
 ```
 
+`@node-rs/jieba` 是按平台分发的预编译 N-API 模块，安装不需要 node-gyp 或 C++ 工具链；默认词典由 `@node-rs/jieba/dict` 随包提供。只有 `trim` 命令首次调用时加载词典，构建与其他命令不会加载。
+
 ## 职责与构建顺序
 
 - **Vite 管前端**：把 `web/` 单入口与按需加载的两个视图构建到 `dist/`，资源用相对路径。

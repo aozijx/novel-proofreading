@@ -20,3 +20,4 @@ import "./tests/integration/build.test.mjs";
 import "./tests/integration/edit.test.mjs";
 import "./tests/integration/server.test.mjs";
 import "./tests/integration/patch.test.mjs";
+import "./tests/integration/trim.test.mjs";

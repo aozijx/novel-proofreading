@@ -26,7 +26,7 @@ src/engine/
 │   ├── locate.ts        # locate：按事件 ID 输出章/段/区间/上下文
 │   ├── review.ts        # review：导出人工复核表 CSV
 │   ├── scan.ts          # scan：在正文中重新扫描错字（5-gram 投票 + 相似度）
-│   ├── trim.ts          # trim：用 jieba 词典分词收敛定位区间
+│   ├── trim.ts          # trim：jieba 词边界候选，只报告；--apply 仅写定位白名单
 │   ├── edit.ts          # 阅读页改写：校验、最小改动核定位、事务写回正文与三表并重建
 │   └── event.ts         # event：事件 id / add / regen
 ├── edit/
@@ -39,6 +39,7 @@ src/engine/
 │   ├── cover.ts         # 封面查找、首字占位、webp 转码（Sharp）
 │   └── reference.ts     # 参照来源字典与标签
 ├── text/
+│   ├── segment.ts       # jieba 懒加载、tokens 与 covers/grow 候选查询（码点坐标）
 │   ├── unicode.ts       # 码点长度/切片/比较、Unicode 分行与空白裁剪
 │   ├── textunits.ts     # 标点与空白集合、收窄用的 trim/opener 判断
 │   └── parse.ts         # 正文分卷分章分段、行号偏移、解析结果类型
@@ -115,6 +116,7 @@ src/server/
 ## 依赖
 
 - 运行期依赖与安装见 [../guide/deploy.md](../guide/deploy.md) 的「环境与依赖」。
+- `@node-rs/jieba` 是预编译 N-API 模块，默认词典来自 `@node-rs/jieba/dict`；只有 `text/segment.ts` 在 `trim` 首次调用时通过 `createRequire` 按需加载（`Jieba.withDict(dict)`），构建、前端与其他命令不加载。
 - `validate/schemas/book.schema.json` 的 `cover.pattern` 使用字符类写法（`\.[Pp][Nn][Gg]$|...`），因为 Ajv 使用 JS 正则，不支持内联标志。
 
 ## 写接口（阅读页改写）

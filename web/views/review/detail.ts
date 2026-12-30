@@ -61,6 +61,7 @@ export function renderDetail(dom: ReviewDom): void {
     }),
     renderContextView({
       location: event.location,
+      event,
       paragraphs: state.chapterData?.text?.paragraphs || [],
       chapter: state.chapterData?.chapter || null,
       textError: state.textError,

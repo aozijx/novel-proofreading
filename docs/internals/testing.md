@@ -45,7 +45,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `rows.test.mjs` | 三表行模型、字段读取与问题定位 |
 | `schemas.test.mjs` | Schema、词表与共享契约枚举对齐；补丁 Schema；`web/types` 转发检查 |
 | `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |
-| `ops.test.mjs` | 交互命令（`locate` / `review` / `scan` / `trim` / `event`） |
+| `ops.test.mjs` | 交互命令（`locate` / `review` / `scan` / `trim` / `event`）；分词 `tokens` / `covers` / `grow` 与拼接不变；trim 只读候选、白名单写回、重复锚点与重叠跳过 |
 | `edit.test.mjs` | 阅读页改写：最小改动核按码点计算、编辑请求形状校验 |
 
 ### `integration/`：真实数据与构建
@@ -59,6 +59,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `build.test.mjs` | 单书构建产物可重复且自洽 |
 | `server.test.mjs` | 自托管写服务：dev / serve capabilities 一致、API 未知子路径 JSON 404、静态缓存头与 SPA fallback、路径越界 400、`none` 非 loopback 拒绝启动、token / basic 鉴权 |
 | `patch.test.mjs` | 补丁导入：整段导入成功、重复导入与旧 `data_version` 409、结构非法 400、正文不符 409、干跑不改文件 |
+| `trim.test.mjs` | 临时书验证 trim 默认只报告不写回、阅读页改写记录受保护、`--apply` 只写定位白名单字段并保护原始证据 |
 | `edit.test.mjs` | 阅读页改写：临时目录建最小书后整段/段内改写、纯删窗口、干跑、拒绝场景与回滚（断言只改目标行、行尾与 BOM 保持、`content_hash` 更新、两张表追加且既有 ID 不漂移、既有行 ID 与现规则不一致时仍可追加、`unresolved` 增加时整体回滚）；撤销后正文还原、追加的两行被删除、重复撤销被拒 |
 
 ### 固定样本 `scripts/tests/fixtures/`

@@ -13,7 +13,13 @@ function pushOperation(operations: DiffOperation[], type: DiffOperation["type"],
   else operations.push({ type, text });
 }
 
-export function diffTexts(leftText?: string | null, rightText?: string | null): DiffOperation[] {
+export interface DiffTextsResult {
+  operations: DiffOperation[];
+  // 差异距离超过计算上限时为 false，operations 退化为整段删除 + 整段插入
+  complete: boolean;
+}
+
+export function diffTextsDetailed(leftText?: string | null, rightText?: string | null): DiffTextsResult {
   const left = Array.from(leftText || "");
   const right = Array.from(rightText || "");
   let prefixLength = 0;
@@ -27,6 +33,7 @@ export function diffTexts(leftText?: string | null, rightText?: string | null): 
   ) suffixLength += 1;
 
   const operations: DiffOperation[] = [];
+  let complete = true;
   pushOperation(operations, "equal", left.slice(0, prefixLength).join(""));
   const leftMiddle = left.slice(prefixLength, left.length - suffixLength);
   const rightMiddle = right.slice(prefixLength, right.length - suffixLength);
@@ -34,11 +41,16 @@ export function diffTexts(leftText?: string | null, rightText?: string | null): 
   if (script) {
     for (const operation of script) pushOperation(operations, operation.type, operation.value);
   } else {
+    complete = false;
     pushOperation(operations, "delete", leftMiddle.join(""));
     pushOperation(operations, "insert", rightMiddle.join(""));
   }
   if (suffixLength) pushOperation(operations, "equal", left.slice(left.length - suffixLength).join(""));
-  return operations;
+  return { operations, complete };
+}
+
+export function diffTexts(leftText?: string | null, rightText?: string | null): DiffOperation[] {
+  return diffTextsDetailed(leftText, rightText).operations;
 }
 
 // Myers 最短编辑路径；差异过大时由调用方退化为整段替换，避免长章消耗过多内存。

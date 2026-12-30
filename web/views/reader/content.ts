@@ -3,6 +3,7 @@ import { clear, element, emptyState } from "../../shared/dom.js";
 import { displayValue } from "../../shared/format.js";
 import { categoryLabel, isLocated } from "../../core/event-model.js";
 import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
+import { deriveDisplayHunks } from "../../shared/change-hunks.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import type { LocatedEvent } from "../../core/event-model.js";
 import type { ChapterData, Paragraph, ProofEvent } from "../../types.js";
@@ -130,6 +131,7 @@ export function renderContent(dom: ReaderDom): void {
   }
 
   const byParagraph = new Map<string, SpanRange[]>();
+  const paragraphTextByPid = new Map(view.paragraphs.map((paragraph) => [paragraph.pid, paragraph.displayText]));
   for (const event of view.events) {
     if (!isLocated(event)) continue;
     const location = event.location;
@@ -139,6 +141,21 @@ export function renderContent(dom: ReaderDom): void {
         list.push({ event, span: part.span });
         byParagraph.set(part.pid, list);
       }
+      continue;
+    }
+    if (location.kind === "single") {
+      const paragraphText = paragraphTextByPid.get(location.pid) ?? "";
+      const derived = deriveDisplayHunks({
+        before: event.change.before,
+        after: event.change.after,
+        action: event.change.action,
+        location,
+        paragraphText,
+      });
+      const spans = derived.status === "derived" && derived.spans.length > 0 ? derived.spans : [location.span];
+      const list = byParagraph.get(location.pid) ?? [];
+      for (const span of spans) list.push({ event, span });
+      byParagraph.set(location.pid, list);
       continue;
     }
     const list = byParagraph.get(location.pid) ?? [];

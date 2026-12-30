@@ -35,6 +35,7 @@ const { parseCategoryVocabulary } = await server.ssrLoadModule("/core/validate/v
 const { detectCapabilities, normalizeCapabilities } = await server.ssrLoadModule("/core/edit/capabilities.ts");
 const { mergePatch, patchKey } = await server.ssrLoadModule("/core/edit/patch-store.ts");
 const { offlineCategoryVocabulary, createParagraphPatch, patchFileJson } = await server.ssrLoadModule("/core/edit/patch-backend.ts");
+const { deriveDisplayHunks } = await server.ssrLoadModule("/shared/change-hunks.ts");
 
 function rawEvent(overrides = {}) {
   return {
@@ -915,4 +916,61 @@ test("patch 模式保存：只派发 patch-added，不触发 data-changed", () =
   const branch = source.slice(start, end);
   assert.match(branch, /proofread:patch-added/);
   assert.equal(branch.includes("proofread:data-changed"), false, "patch 保存不应触发数据重载");
+});
+
+test("多片段展示：整段、缩进、跨标点、多处修改与生僻字按码点派生", () => {
+  const single = (span) => ({ status: "located", kind: "single", span });
+  const derive = (before, after, span, paragraphText) => deriveDisplayHunks({
+    before, after, action: "replace", location: single(span), paragraphText,
+  });
+
+  // 整段选区：保留中间相等的「点」，只染色两处替换
+  const whole = derive("有点累", "优点乏", [0, 3], "优点乏");
+  assert.equal(whole.status, "derived");
+  assert.deepEqual(whole.spans, [[0, 1], [2, 3]]);
+
+  // 全角缩进：缩进是相等前缀，不染色
+  const indent = derive("　　她看着远方", "　　她看着远处", [6, 7], "　　她看着远处");
+  assert.equal(indent.status, "derived");
+  assert.deepEqual(indent.spans, [[6, 7]]);
+
+  // 跨标点
+  const punct = derive("甲，乙", "甲；乙", [1, 2], "甲；乙");
+  assert.equal(punct.status, "derived");
+  assert.deepEqual(punct.spans, [[1, 2]]);
+
+  // 多处修改：只染色改后侧插入/替换片段，中间相等部分不染色
+  const multi = derive("甲乙丙丁", "甲X丙Y", [1, 4], "甲X丙Y");
+  assert.equal(multi.status, "derived");
+  assert.deepEqual(multi.spans, [[1, 2], [3, 4]]);
+
+  // 重复字与生僻字
+  const repeated = derive("天天天", "天天地", [2, 3], "天天地");
+  assert.deepEqual(repeated.spans, [[2, 3]]);
+  const rare = derive("甲𠀀乙", "甲𠀀丙", [2, 3], "甲𠀀丙");
+  assert.deepEqual(rare.spans, [[2, 3]]);
+});
+
+test("多片段展示：条件不符、文本不一致、纯删与长文本回退原 span", () => {
+  const single = (span) => ({ status: "located", kind: "single", span });
+  const derive = (before, after, span, paragraphText) => deriveDisplayHunks({
+    before, after, action: "replace", location: single(span), paragraphText,
+  });
+
+  assert.equal(derive("甲", "乙", [0, 1], "乙").status, "derived");
+  assert.equal(derive("甲", "乙", [0, 1], "丙").status, "fallback");
+  assert.equal(derive("甲", "", [0, 1], "甲").status, "fallback");
+  const longBefore = "甲".repeat(500);
+  const longAfter = "乙".repeat(500);
+  const long = derive(longBefore, longAfter, [0, 500], longAfter);
+  assert.equal(long.status, "fallback");
+  assert.equal(long.reason, "diff-limit");
+  assert.equal(deriveDisplayHunks({
+    before: "甲", after: "乙", action: "retain",
+    location: single([0, 1]), paragraphText: "乙",
+  }).status, "fallback");
+  assert.equal(deriveDisplayHunks({
+    before: "甲", after: "乙", action: "replace",
+    location: { status: "located", kind: "multi", span: [0, 1] }, paragraphText: "乙",
+  }).status, "fallback");
 });

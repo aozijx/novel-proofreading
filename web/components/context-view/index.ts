@@ -1,8 +1,9 @@
 // 正文上下文展示组件：高亮单段/跨段改动、纯删字空格与行号说明
 import { element, sectionHeading } from "../../shared/dom.js";
 import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
+import { deriveDisplayHunks } from "../../shared/change-hunks.js";
 import { paragraphLineNumber } from "../../core/book-model.js";
-import type { ChapterInfo, EventDeletion, EventLocation, Paragraph } from "../../types.js";
+import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../../types.js";
 
 interface ContextViewOptions {
   location: EventLocation;
@@ -10,6 +11,7 @@ interface ContextViewOptions {
   chapter?: ChapterInfo | null;
   textError?: string | null;
   hidden?: boolean;
+  event?: ProofEvent | null;
 }
 
 function appendDeletionText(container: Element, text: string, deletion: EventDeletion): void {
@@ -22,20 +24,34 @@ function appendDeletionText(container: Element, text: string, deletion: EventDel
   container.append(document.createTextNode(characters.slice(at).join("")));
 }
 
-function appendHighlightedText(container: Element, text: string, span: [number, number]): HTMLElement | null {
+function appendHighlightedSpans(
+  container: Element,
+  text: string,
+  spans: ReadonlyArray<[number, number]>,
+): HTMLElement | null {
   const characters = Array.from(text);
-  const [start, end] = span;
   let lead = 0;
   while (lead < characters.length && /\s/.test(characters[lead] ?? "")) lead += 1;
-  const markStart = Math.max(start, Math.min(lead, end));
-  container.append(document.createTextNode(characters.slice(0, markStart).join("")));
-  let mark: HTMLElement | null = null;
-  if (markStart < end) {
-    mark = element("mark", "", characters.slice(markStart, end).join(""));
-    container.append(mark);
+  const valid = spans
+    .filter(([start, end]) => start >= 0 && end <= characters.length && start < end)
+    .toSorted((left, right) => left[0] - right[0] || left[1] - right[1]);
+  if (valid.length === 0) {
+    container.append(document.createTextNode(text));
+    return null;
   }
-  container.append(document.createTextNode(characters.slice(end).join("")));
-  return mark;
+  let cursor = 0;
+  let first: HTMLElement | null = null;
+  for (const [start, end] of valid) {
+    const markStart = Math.max(start, Math.min(lead, end), cursor);
+    if (markStart >= end) continue;
+    container.append(document.createTextNode(characters.slice(cursor, markStart).join("")));
+    const mark = element("mark", "", characters.slice(markStart, end).join(""));
+    container.append(mark);
+    if (!first) first = mark;
+    cursor = end;
+  }
+  container.append(document.createTextNode(characters.slice(cursor).join("")));
+  return first;
 }
 
 export function renderContextView({
@@ -44,6 +60,7 @@ export function renderContextView({
   chapter = null,
   textError = null,
   hidden = false,
+  event = null,
 }: ContextViewOptions): HTMLElement {
   const section = element("section", "detail-section");
   section.append(sectionHeading("正文上下文"));
@@ -71,7 +88,7 @@ export function renderContextView({
       if (index < 0 || !paragraph) continue;
       indexes.push(index);
       const block = element("blockquote", "context-block");
-      const mark = appendHighlightedText(block, paragraph.text, part.span);
+      const mark = appendHighlightedSpans(block, paragraph.text, [part.span]);
       // 跨段事件的多个片段只让第一个持 active-fragment，避免重复 id
       if (mark && !activeAssigned) {
         mark.id = "active-fragment";
@@ -101,7 +118,19 @@ export function renderContextView({
     if (location.kind === "deletion") {
       appendDeletionText(block, paragraph.text, location.deletion);
     } else {
-      const mark = appendHighlightedText(block, paragraph.text, location.span);
+      const derived = event
+        ? deriveDisplayHunks({
+            before: event.change.before,
+            after: event.change.after,
+            action: event.change.action,
+            location,
+            paragraphText: paragraph.text,
+          })
+        : null;
+      const spans = derived?.status === "derived" && derived.spans.length > 0
+        ? derived.spans
+        : [location.span];
+      const mark = appendHighlightedSpans(block, paragraph.text, spans);
       if (mark) mark.id = "active-fragment";
     }
     section.append(block);

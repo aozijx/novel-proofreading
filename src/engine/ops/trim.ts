@@ -3,10 +3,10 @@
 // 真按它改写就会把「有种的」变成「有懂得」。所以这里只做一件事——
 // 找出区间落在词中间、读起来断成半截的条目，连同整句一起打出来；
 // 改哪几个字由人（或复核时的模型）看句子定，写完用 `--apply` 落盘。
-// 分词用 jieba 词典，按需加载避免拖慢其他命令。
-// 切分时开启 HMM 识别新词，但只把词典里有的词当词：词频为 0 的未登录词跳过。
+// 分词用 jieba 词典，按需加载避免拖慢其他命令（实现见 text/segment.ts）。
+// 写回只动定位字段（anchor_text / start_offset / end_offset / occurrence），
+// 不改 before_text / after_text / reference_text / description 或正文，保护原始证据。
 import { join } from "node:path";
-import { createRequire } from "node:module";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { CONFIG } from "../shared/config.ts";
@@ -18,55 +18,28 @@ import {
   indexOfCodePoints,
 } from "../text/unicode.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, parseIntOption } from "./args.ts";
+import { grow } from "../text/segment.ts";
+import { sentenceAt } from "./review.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts trim <book> [--apply] [--limit N]";
 
-interface JiebaInstance {
-  cut(sentence: string, hmm?: boolean): string[];
-  cutAll(sentence: string): string[];
-}
-
-let jiebaInstance: JiebaInstance | null = null;
-
-function jieba(): JiebaInstance {
-  if (jiebaInstance === null) {
-    const require = createRequire(import.meta.url);
-    const { Jieba } = require("@node-rs/jieba") as {
-      Jieba: { withDict(dict: Uint8Array): JiebaInstance };
-    };
-    const { dict } = require("@node-rs/jieba/dict") as { dict: Uint8Array };
-    jiebaInstance = Jieba.withDict(dict);
-  }
-  return jiebaInstance;
-}
-
-interface TokenSpan {
+export interface TrimCandidate {
   start: number;
   end: number;
   word: string;
-  wordLike: boolean;
+  occurrence: number;
+  originalStart: number;
+  originalEnd: number;
 }
 
-// 按 Unicode 码点记 token 边界，与正文偏移口径一致
-export function tokens(text: string): TokenSpan[] {
-  const engine = jieba();
-  const words = engine.cut(text, true);
-  // cutAll 只列词典里能拼出的词，据此跳过词频为 0 的未登录词
-  const dictionary = new Set(engine.cutAll(text));
-  const spans: TokenSpan[] = [];
-  let cursor = 0;
-  for (const word of words) {
-    const length = codePointLength(word);
-    spans.push({
-      start: cursor,
-      end: cursor + length,
-      word,
-      // 纯标点/字母词频为 0，HMM 发现的未登录词不在词典里，对齐时跳过
-      wordLike: /[\u4e00-\u9fff]/u.test(word) && dictionary.has(word),
-    });
-    cursor += length;
-  }
-  return spans;
+export type TrimPlan =
+  | { status: "candidate"; candidate: TrimCandidate; sentence: string }
+  | { status: "skip"; reason: string }
+  | { status: "none" };
+
+// 阅读页改写记录的选区证据与撤销坐标不能动
+export function isProtectedTrimRow(row: Record<string, string>): boolean {
+  return String(row.tags ?? "").split(";").includes("阅读页改写");
 }
 
 // 去掉首尾相同部分，返回改动核（改前、改后）；任一侧为空说明是纯增删，不算替换核
@@ -87,36 +60,6 @@ export function coreDiff(before: string, after: string): [string, string] | null
   return beforeCore && afterCore ? [beforeCore, afterCore] : null;
 }
 
-// 区间切断正文里的一个词时，把区间对齐到这个词。
-// 「撤夜不」只框到「不」，词断在半截；对齐到「彻夜」读得通，也不拖进没动的字。
-// 只在这一种情形动手，所以跑几遍结果都一样；不再按词表往两侧硬扩
-// （那会让「地／得」两轮来回摆）。
-export function snapToWord(
-  text: string,
-  span: [number, number],
-  core: [number, number],
-): [number, number] | null {
-  const spans = tokens(text);
-  const [start, end] = span;
-  if (!spans.some((item) => (item.start < start && start < item.end) || (item.start < end && end < item.end))) {
-    return null;
-  }
-  const [coreStart, coreEnd] = core;
-  for (const item of spans) {
-    if (item.start <= coreStart && coreEnd <= item.end) {
-      if (
-        (item.start === start && item.end === end) ||
-        item.end - item.start > 6 ||
-        !item.wordLike
-      ) {
-        return null;
-      }
-      return [item.start, item.end];
-    }
-  }
-  return null;
-}
-
 function findInRange(haystack: readonly string[], needle: readonly string[], from: number, to: number): number {
   const last = to - needle.length;
   for (let index = Math.max(0, from); index <= last; index += 1) {
@@ -130,6 +73,91 @@ function findInRange(haystack: readonly string[], needle: readonly string[], fro
     if (matched) return index;
   }
   return -1;
+}
+
+// 只报告候选词范围与句子；不修改 row
+export function planEventTrim(
+  row: Record<string, string>,
+  paragraphText: string,
+  otherSpans: ReadonlyArray<[number, number]>,
+): TrimPlan {
+  const before = row.before_text ?? "";
+  const after = row.after_text ?? "";
+  if (!before || !after || row.action !== "replace") return { status: "none" };
+  const pair = coreDiff(before, after);
+  if (pair === null || codePointLength(pair[0]) > 2 || codePointLength(pair[1]) > 2) return { status: "none" };
+  if (
+    (before === "的" || before === "地" || before === "得") &&
+    (after === "的" || after === "地" || after === "得")
+  ) {
+    // 成分助词本来就只标一个字，加了反而把没动的字涂上，别再报
+    return { status: "none" };
+  }
+  const chars = codePointArray(paragraphText);
+  const start = Number.parseInt(row.start_offset ?? "", 10);
+  let end = Number.parseInt(row.end_offset ?? "", 10);
+  const originalEnd = end;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > chars.length) {
+    return { status: "skip", reason: "事件区间无效，无法核对" };
+  }
+  const afterChars = codePointArray(pair[1]);
+  const sliceChars = chars.slice(start, end);
+  let at = indexOfCodePoints(sliceChars, afterChars);
+  let spanStart = start;
+  if (at < 0) {
+    // 老记录的 span 只框了半个改动（「模」而改前改后是「摸做／模作」），
+    // 在区间前后一个字内把改动核找回来，别再整条跳过
+    const from = Math.max(0, start - afterChars.length);
+    const to = Math.min(chars.length, end + afterChars.length);
+    const position = findInRange(chars, afterChars, from, to);
+    if (position < 0) return { status: "skip", reason: "正文与事件区间不一致，无法核对" };
+    spanStart = position;
+    end = position + afterChars.length;
+    at = 0;
+  }
+  const coreStart = spanStart + at;
+  const coreEnd = coreStart + afterChars.length;
+  const snapped = grow(paragraphText, [spanStart, end], [coreStart, coreEnd]);
+  if (snapped === null) return { status: "none" };
+  const [newStart, newEnd] = snapped;
+  const word = chars.slice(newStart, newEnd).join("");
+  const wordChars = codePointArray(word);
+  // 候选词在本段重复出现时，anchor 无法唯一定位，跳过交人工
+  if (countCodePoints(chars, wordChars, chars.length) > 1) {
+    return { status: "skip", reason: "候选词在本段重复出现，无法唯一核对" };
+  }
+  if (otherSpans.some(([otherStart, otherEnd]) => otherStart < newEnd && otherEnd > newStart)) {
+    return { status: "skip", reason: "候选区间与既有事件重叠" };
+  }
+  const occurrence = countCodePoints(chars, wordChars, newStart) + 1;
+  if (
+    row.anchor_text === word
+    && row.start_offset === String(newStart)
+    && row.end_offset === String(newEnd)
+    && row.occurrence === String(occurrence)
+  ) {
+    return { status: "none" };
+  }
+  return {
+    status: "candidate",
+    candidate: {
+      start: newStart,
+      end: newEnd,
+      word,
+      occurrence,
+      originalStart: start,
+      originalEnd,
+    },
+    sentence: sentenceAt(paragraphText, newStart),
+  };
+}
+
+// 写回白名单：只更新定位字段，不碰 before_text / after_text / reference_text / description
+export function applyTrimCandidate(row: Record<string, string>, candidate: TrimCandidate): void {
+  row.anchor_text = candidate.word;
+  row.start_offset = String(candidate.start);
+  row.end_offset = String(candidate.end);
+  row.occurrence = String(candidate.occurrence);
 }
 
 export function main(argv: string[] = []): number {
@@ -157,75 +185,65 @@ export function main(argv: string[] = []): number {
   const path = join(bookDir, book.sources.events_csv);
   const table = readCsvFields(path);
   const events = rowsAsRecords(table);
+  const spansByPid = new Map<string, Array<{ index: number; span: [number, number] }>>();
+  events.forEach((row, index) => {
+    const pid = row.paragraph_id ?? "";
+    const start = Number.parseInt(row.start_offset ?? "", 10);
+    const end = Number.parseInt(row.end_offset ?? "", 10);
+    if (!pid || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return;
+    const list = spansByPid.get(pid) ?? [];
+    list.push({ index, span: [start, end] });
+    spansByPid.set(pid, list);
+  });
+
   let changed = 0;
   let shown = 0;
-  for (const event of events) {
-    const before = event.before_text ?? "";
-    const after = event.after_text ?? "";
-    if (!before || !after || event.action !== "replace") continue;
-    const pair = coreDiff(before, after);
-    if (pair === null || codePointLength(pair[0]) > 2 || codePointLength(pair[1]) > 2) continue;
+  const skipped = new Map<string, number>();
+  events.forEach((event, index) => {
+    if (isProtectedTrimRow(event)) {
+      const reason = "阅读页改写记录受保护（不改选区证据与撤销坐标）";
+      skipped.set(reason, (skipped.get(reason) ?? 0) + 1);
+      return;
+    }
     const chapter = byId.get(event.chapter_id ?? "");
-    if (chapter === undefined || !event.paragraph_id) continue;
+    if (chapter === undefined || !event.paragraph_id) return;
     const paragraph = chapter.paragraphs.find((item) => item.pid === event.paragraph_id);
-    if (paragraph === undefined || !event.start_offset) continue;
-    const text = paragraph.text;
-    const chars = codePointArray(text);
-    let start = Number.parseInt(event.start_offset, 10);
-    let end = Number.parseInt(event.end_offset ?? "", 10);
-    const afterChars = codePointArray(pair[1]);
-    const sliceChars = chars.slice(start, end);
-    let at = indexOfCodePoints(sliceChars, afterChars);
-    if (at < 0) {
-      // 老记录的 span 只框了半个改动（「模」而改前改后是「摸做／模作」），
-      // 在区间前后一个字内把改动核找回来，别再整条跳过
-      const from = Math.max(0, start - afterChars.length);
-      const to = Math.min(chars.length, end + afterChars.length);
-      const position = findInRange(chars, afterChars, from, to);
-      if (position < 0) continue;
-      start = position;
-      end = position + afterChars.length;
-      at = 0;
+    if (paragraph === undefined) return;
+    const others = (spansByPid.get(event.paragraph_id) ?? [])
+      .filter((item) => item.index !== index)
+      .map((item) => item.span);
+    const plan = planEventTrim(event, paragraph.text, others);
+    if (plan.status === "skip") {
+      skipped.set(plan.reason, (skipped.get(plan.reason) ?? 0) + 1);
+      return;
     }
-    if (
-      (before === "的" || before === "地" || before === "得") &&
-      (after === "的" || after === "地" || after === "得")
-    ) {
-      // 成分助词本来就只标一个字，加了反而把没动的字涂上，别再报
-      continue;
-    }
-    const coreStart = start + at;
-    const coreEnd = coreStart + afterChars.length;
-    const snapped = snapToWord(text, [start, end], [coreStart, coreEnd]);
-    if (snapped === null) continue;
-    const [newStart, newEnd] = snapped;
-    const newAfter = chars.slice(newStart, newEnd).join("");
-    // 改前只在改动核处换成 old，前后未动的字照抄正文，别整串 str.replace
-    const newBefore =
-      chars.slice(newStart, coreStart).join("") +
-      pair[0] +
-      chars.slice(coreEnd, newEnd).join("");
-    if (newStart === start && newEnd === end && newBefore === before && newAfter === after) continue;
+    if (plan.status === "none") return;
+    const { candidate, sentence } = plan;
     if (shown < limit) {
       console.log(
-        `  ${event.event_id ?? ""} ${quoteText(before)}→${quoteText(after)}  ⇒  建议 ${quoteText(newBefore)}→${quoteText(newAfter)}`,
+        `  ${event.event_id ?? ""} ${quoteText(event.before_text ?? "")}→${quoteText(event.after_text ?? "")}`
+        + `  原区间 [${candidate.originalStart},${candidate.originalEnd})`
+        + ` ⇒ 候选（待人工判断） [${candidate.start},${candidate.end}) ${quoteText(candidate.word)}`
+        + `  句：${quoteText(sentence)}`,
       );
       shown += 1;
     }
-    event.start_offset = String(newStart);
-    event.end_offset = String(newEnd);
-    event.anchor_text = newAfter;
-    event.before_text = newBefore;
-    event.after_text = newAfter;
-    event.occurrence = String(countCodePoints(chars, afterChars, newStart) + 1);
+    if (apply) applyTrimCandidate(event, candidate);
     changed += 1;
-  }
+  });
 
+  for (const [reason, count] of skipped) {
+    console.log(`[跳过] ${reason}：${count} 条`);
+  }
   console.log(`[收敛改动核] ${bookArg}：${changed} 条区间切断了词，待定`);
   if (!apply) {
     console.log("（只报告，未写回；确认后加 --apply）");
     return 0;
   }
-  writeCsv(path, table.fields, events);
+  if (changed > 0) {
+    writeCsv(path, table.fields, events);
+    console.log("已写回：仅更新 anchor_text / start_offset / end_offset / occurrence；before_text / after_text / reference_text / description 与正文未改动。");
+    console.log(`start_offset / end_offset 参与事件 ID；请按现有流程运行 npm run engine -- event regen ${bookArg} 同步 ID（先干跑确认）。`);
+  }
   return 0;
 }
