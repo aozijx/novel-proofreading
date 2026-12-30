@@ -8,7 +8,7 @@
 
 - **与 `scripts/` 的分界**：涉及仓库外部世界的操作归 `scripts/`，仅涉及仓库内台账与产物的操作归 `src/engine/`。
 - **与前端构建的分界**：引擎只把书籍数据写入 `<out>/data/`，不复制 `web/`、不清空输出根。全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。
-- **与前端源码的分界**：`src/engine/` 不参与前端打包，前端也不直接依赖 `src/engine/` 下的任何模块，两边只共享 `shared/contracts/`；`tsc -b` 的引擎/前端两个复合工程会把前端对引擎源码的引用直接报错。
+- **与前端源码的分界**：`src/engine/` 不参与前端打包，前端不直接依赖 `src/engine/` 下的 TypeScript 模块，两边只共享 `shared/contracts/`；唯一例外是 patch 模式离线词表在构建期直接引用 `src/engine/ledger/category_map.json`（纯 JSON 数据，与服务端校验同源）。`tsc -b` 的引擎/前端两个复合工程会把前端对引擎源码的引用直接报错。
 
 ## 目录结构
 
@@ -16,9 +16,10 @@
 src/engine/
 ├── README.md            # 目录约定与边界
 ├── cli/
-│   ├── main.ts          # 统一入口：build / check / locate / review / scan / trim / event
+│   ├── main.ts          # 统一入口：build / check / locate / review / scan / trim / event / patch
 │   ├── build.ts         # build 命令入口：参数解析与逐书构建
 │   ├── products.ts      # check products 命令入口：逐书输出产物校验结果
+│   ├── patch.ts         # patch 命令入口：导入补丁文件（默认干跑）
 │   └── baseline.ts      # 产物回归基线：capture / verify
 ├── ops/
 │   ├── args.ts          # 命令行参数解析（长/短选项、位置参数、--help、UsageError）
@@ -29,7 +30,11 @@ src/engine/
 │   ├── edit.ts          # 阅读页改写：校验、最小改动核定位、事务写回正文与三表并重建
 │   └── event.ts         # event：事件 id / add / regen
 ├── edit/
-│   └── server.ts        # 本地写接口：/api/edit/status|vocabulary|apply，仅由 dev 服务器挂载
+│   ├── input.ts         # 编辑与撤销请求解析
+│   ├── errors.ts        # EditError 错误码
+│   ├── text.ts          # 文本清理与最小改动核辅助
+│   ├── transaction.ts   # 写入快照、回滚与重建
+│   └── patch.ts         # 补丁解析与 applyPatch 导入
 ├── books/
 │   ├── cover.ts         # 封面查找、首字占位、webp 转码（Sharp）
 │   └── reference.ts     # 参照来源字典与标签
@@ -54,9 +59,9 @@ src/engine/
 │   ├── meta.ts          # build_version（构建入口可达模块与 JSON 指纹）
 │   └── assemble.ts      # 构建编排：临时目录 → 校验 → 同步 → 书目
 ├── validate/
-│   ├── schemas/         # JSON Schema（book / event）
+│   ├── schemas/         # JSON Schema（book / event / patch）
 │   ├── json-schema.ts   # JSON Schema Draft 2020-12 校验（Ajv 薄封装）
-│   ├── schemas.ts       # book.json / 事件对象的运行时校验入口
+│   ├── schemas.ts       # book.json / 事件对象 / 补丁的运行时校验入口
 │   ├── products.ts      # 统一产物校验：manifest/索引/分片/事件/定位/统计与体积告警
 │   └── hygiene.ts       # 正文 .txt 编码检查（BOM、UTF-8）
 ├── io/
@@ -72,6 +77,18 @@ src/engine/
     └── regex.ts         # 书目配置正则（JS 语法；不支持内联标志）
 ```
 
+## 自托管服务 `src/server/`
+
+```
+src/server/
+├── config.ts      # EDIT_ROOT / EDIT_DIST_DIR / EDIT_HOST / EDIT_PORT / 鉴权 / EDIT_PATCH_HTTP
+├── edit-api.ts    # handleEditApi：capabilities / vocabulary / apply / revert / patches 与鉴权
+├── static.ts      # 静态服务：缓存头、MIME、SPA fallback、无 Range、无目录列表
+└── main.ts        # npm run serve 入口：API → 静态 → SPA fallback
+```
+
+`src/engine/` 只管数据构建与写回业务；HTTP 入口、鉴权与静态托管归 `src/server/`，不参与前端打包，也不进入 `build_version` 指纹。
+
 ## 共享数据文件
 
 - `ledger/category_map.json`：校对类型词表（primary 9 类 / secondary 85 类），`check tables` 与构建校验据此检查归属。
@@ -79,7 +96,7 @@ src/engine/
 
 ## 共享数据契约与运行时校验
 
-- 仓库根 `shared/contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`；阅读页改写的 `edit.ts`（`ReaderEdit` / `EditResult` / `CategoryVocabulary` / `changeCore`）只由引擎与前端直接 import，不从 `index.ts` 再导出，避免进入构建指纹。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
+- 仓库根 `shared/contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`；阅读页改写的 `edit.ts`（`ReaderEdit` / `EditResult` / `CategoryVocabulary` / `EditCapabilities` / `EditPatch` / `changeCore` 等）只由引擎与前端直接 import，不从 `index.ts` 再导出，避免进入构建指纹。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
 - 事件枚举在 `contracts/event.ts` 导出为 `as const` 常量数组，类型由数组派生；前端校验与事件 Schema 复用这些数组，契约测试逐项比对。
 - 契约同时定义两套形态：
   - **归一化形态**（`ProofEvent`、`EventLocation` 判别联合、`ChapterData` 等）：前端在载入边界校验后消费，缺省字段已补齐（`tags`、`origin`、`relocated`、`parts`、`deletion` 等）。
@@ -91,7 +108,7 @@ src/engine/
 
 ## 入口与命令
 
-- 统一入口 `src/engine/cli/main.ts`：`build` / `check` / `locate` / `review` / `scan` / `trim` / `event`，参数见 [../guide/cli.md](../guide/cli.md)。
+- 统一入口 `src/engine/cli/main.ts`：`build` / `check` / `locate` / `review` / `scan` / `trim` / `event` / `patch`，参数见 [../guide/cli.md](../guide/cli.md)。
 - 产物回归基线直接运行 `node src/engine/cli/baseline.ts capture|verify`。
 - 外部脚本见 [../guide/scripts.md](../guide/scripts.md)。
 
@@ -100,12 +117,15 @@ src/engine/
 - 运行期依赖与安装见 [../guide/deploy.md](../guide/deploy.md) 的「环境与依赖」。
 - `validate/schemas/book.schema.json` 的 `cover.pattern` 使用字符类写法（`\.[Pp][Nn][Gg]$|...`），因为 Ajv 使用 JS 正则，不支持内联标志。
 
-## 本地写接口（阅读页改写）
+## 写接口（阅读页改写）
 
-`src/engine/edit/server.ts` 是唯一写接口实现，只由 `vite.config.js` 的 `editApi()` 插件在 `npm run dev` 时挂载；静态构建与 `npm run preview` 不加载它，前端也只在 `window.__PROOFREAD_EDIT__ === "local"` 时显示改写入口。
+`src/server/` 是唯一写接口实现：`edit-api.ts`（能力探测、词表、apply/revert、补丁导入）、`static.ts`（自托管静态服务）、`config.ts`（环境变量）、`main.ts`（`npm run serve` 入口）。`vite.config.js` 的 `editApi()` 插件在 `npm run dev` 时调用同一个 `handleEditApi`；`npm run serve` 调用 `handleEditApi` 后再接静态服务。前端不再依赖构建期注入，通过 `GET /api/edit/capabilities` 探测 `mode`（`server` / `patch` / `off`）。
 
-- 路由：`GET /api/edit/status`（存活探针）、`GET /api/edit/vocabulary`（由 `ledger/vocabulary.ts` 的 `loadCategoryMap()` 生成 `CategoryVocabulary`）、`POST /api/edit/apply`（`{ book, edit }`）、`POST /api/edit/revert`（`{ book, eventId }`，只撤销 `tags` 含「阅读页改写」的行）。
-- 校验：仅 GET/POST；`apply` 要求 `application/json`、自定义头 `X-Proofread-Edit: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `shared/paths.ts` 的 `resolveBook` 解析，不接受任意路径。
+- 路由：`GET /api/edit/capabilities`（固定六项：`mode`、`api_version`、`apply`、`revert`、`patches`、`vocabulary`，响应头 `Cache-Control: no-store` 与 `application/json`）、`GET /api/edit/status`（兼容存活探针）、`GET /api/edit/vocabulary`（由 `ledger/vocabulary.ts` 的 `loadCategoryMap()` 生成 `CategoryVocabulary`）、`POST /api/edit/apply`（`{ book, edit }`）、`POST /api/edit/revert`（`{ book, eventId }`，只撤销 `tags` 含「阅读页改写」的行）、`POST /api/edit/patches`（补丁导入，`EDIT_PATCH_HTTP=on` 时开放，默认关）。`/api/edit` 下未知子路径一律回 JSON `404`，不会落到 SPA fallback。
+- 校验：仅 GET/POST；写请求要求 `application/json`、自定义头 `X-Proofread-Edit: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `shared/paths.ts` 的 `resolveBook(book, root)` 解析并做包含校验，带 `../` 指向根目录外回 `400`。
+- 鉴权：`EDIT_AUTH_MODE=none`（默认，只能绑定 loopback）、`token`（`Authorization: Bearer <EDIT_TOKEN>`）、`basic`（`EDIT_BASIC_USER` / `EDIT_BASIC_PASSWORD`，401 带 `WWW-Authenticate`）；`none` 绑定非 loopback 地址、`token`/`basic` 缺凭据时启动直接失败。启动时打印实际监听地址与鉴权模式。
+- 静态服务：`/data/books.json` 为 `no-store`，`/data/*` 与 `/assets/*` 为长缓存（`?v=` 失效），`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表；顺序为 API → 静态 → SPA fallback。
+- 补丁导入：`src/engine/edit/patch.ts` 的 `applyPatch` 先核对 `base.data_version`，再交给 `applyEdit` 做 `paragraph_text` 精确比对与整段结构校验；`npm run engine -- patch <文件> [--apply]` 与 `POST /api/edit/patches` 都是薄壳，默认干跑。
 - 写入：`ops/edit.ts` 的 `applyEdit` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后在临时目录快照正文、三张表与 `dist/data/<slug>`、`books.json`，改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再 `buildBook` + `writeBooksIndex`；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。
 - 撤销：`ops/edit.ts` 的 `revertEdit` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的编辑范围，校验当前段落仍是改写后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
 - 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。

@@ -46,6 +46,50 @@ export interface CategoryVocabulary {
   secondaries: SecondaryCategoryOption[];
 }
 
+export type EditMode = "server" | "patch" | "off";
+
+export const EDIT_API_VERSION = 1;
+
+// 能力探测响应：前端只认 mode 与 api_version，其余字段按需使用
+export interface EditCapabilities {
+  mode: EditMode;
+  api_version: number;
+  apply: boolean;
+  revert: boolean;
+  patches: boolean;
+  vocabulary: boolean;
+}
+
+export type PatchStatus = "pending" | "exported";
+
+// 补丁粒度是整段：base 是编辑时的原段与构建版本，edit 是整段改写请求
+export interface EditPatchBase {
+  book: string;
+  chapter_id: string;
+  paragraph_id: string;
+  paragraph_text: string;
+  data_version: string;
+}
+
+export interface EditPatch {
+  version: 1;
+  id: string;
+  base: EditPatchBase;
+  edit: ReaderEdit;
+  created_at: string;
+}
+
+export interface StoredEditPatch {
+  patch: EditPatch;
+  status: PatchStatus;
+}
+
+// 导出文件与 HTTP 导入共用：单文件可含多条补丁
+export interface EditPatchFile {
+  version: 1;
+  patches: EditPatch[];
+}
+
 export interface ChangeCore {
   // 公共前缀的码点长度：改动核在编辑范围中的起点
   prefixLength: number;

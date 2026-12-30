@@ -1,7 +1,14 @@
 // 阅读视图 · 阅读页改写：选区入口、浮动按钮与编辑对话框
 import { announce } from "../../app/workspace/status.js";
 import { state } from "../../app/store.js";
-import { applyReaderEdit, fetchCategoryVocabulary, isLocalEditMode } from "../../core/edit-client.js";
+import {
+  applyReaderEdit,
+  createParagraphPatch,
+  downloadPatchFile,
+  fetchCategoryVocabulary,
+  getEditCapabilities,
+  saveReaderPatch,
+} from "../../core/edit-client.js";
 import { buildReaderEdit, validateEditInput } from "../../core/edit-model.js";
 import { element } from "../../shared/dom.js";
 import type { EditInput, EditRange } from "../../core/edit-model.js";
@@ -55,8 +62,9 @@ function placeTools(tools: HTMLElement, anchor: DOMRect): void {
 }
 
 export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEditController {
-  if (!isLocalEditMode()) return { close: () => {} };
-
+  let enabled = false;
+  let disposed = false;
+  let mode: "server" | "patch" | "off" = "off";
   let vocabulary: CategoryVocabulary | null = null;
   let vocabularyPromise: Promise<CategoryVocabulary> | null = null;
   let vocabularyError: string | null = null;
@@ -129,6 +137,18 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
     });
   }
 
+  // 能力探测完成后才启用编辑入口；探测失败按 patch 模式处理，不在这里猜
+  void getEditCapabilities().then((capabilities) => {
+    if (disposed || !capabilities.apply || capabilities.mode === "off") return;
+    mode = capabilities.mode;
+    enabled = true;
+    dom.editModeHint.textContent = mode === "patch"
+      ? "静态站模式：保存后只生成待导出补丁，不会修改正文；回到仓库后用 npm run engine -- patch <文件> --apply 导入。"
+      : "保存后将修改正文，并把原文与改写后写入 events.csv、review_decisions.csv，然后重建本书数据。";
+    dom.editSubmit.textContent = mode === "patch" ? "保存待导出" : "保存并写入";
+    loadVocabulary();
+  });
+
   function inputOf(): EditInput {
     return {
       after: dom.editAfter.value,
@@ -148,9 +168,15 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
     if (dom.editDialog.open) return;
     current = range;
     dom.editTitle.textContent = range.scope === "paragraph" ? "编辑整段" : "改写选区";
-    dom.editScopeHint.textContent = range.scope === "paragraph"
-      ? "整段编辑：原文（reference）与改写后（after）都按整段记录。"
-      : "仅改写选中的文字：原文（reference）与改写后（after）都按选区记录。";
+    if (mode === "patch") {
+      dom.editScopeHint.textContent = range.scope === "paragraph"
+        ? "静态站补丁按整段记录：保存后生成待导出补丁，不修改正文。"
+        : "静态站补丁按整段记录：下方填写选区改写后的文本，保存时合并为整段补丁。";
+    } else {
+      dom.editScopeHint.textContent = range.scope === "paragraph"
+        ? "整段编辑：原文（reference）与改写后（after）都按整段记录。"
+        : "仅改写选中的文字：原文（reference）与改写后（after）都按选区记录。";
+    }
     dom.editReference.textContent = range.before;
     dom.editAfter.value = range.before;
     if (vocabularyError) showError(vocabularyError);
@@ -171,23 +197,58 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
     }
     busy = true;
     dom.editSubmit.disabled = true;
-    dom.editSubmit.textContent = "正在写入并重建…";
+    dom.editSubmit.textContent = mode === "patch" ? "正在保存…" : "正在写入并重建…";
     try {
-      await applyReaderEdit(book.slug, buildReaderEdit(range, input));
-      closeDialog();
-      window.getSelection()?.removeAllRanges();
-      announce("已写入改写并重建数据。");
-      window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+      if (mode === "patch") {
+        const dataVersion = state.index?.data_version;
+        if (!dataVersion) {
+          showError("当前缺少构建版本，无法保存补丁。");
+          return;
+        }
+        const chars = Array.from(range.paragraphText);
+        const afterText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
+        const patch = createParagraphPatch({
+          book: book.slug,
+          chapterId: range.chapterId,
+          paragraphId: range.paragraphId,
+          paragraphText: range.paragraphText,
+          afterText,
+          dataVersion,
+          category: input.category,
+          subcategory: input.subcategory,
+          description: input.description,
+          reason: input.reason,
+        });
+        try {
+          await saveReaderPatch(patch);
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          downloadPatchFile([patch], `proofread-patch-${book.slug}-${range.paragraphId}.json`);
+          showError(`${reason}；已改为下载补丁文件，请手动保存。`);
+          return;
+        }
+        closeDialog();
+        window.getSelection()?.removeAllRanges();
+        announce("已保存待导出补丁，尚未写入正文。");
+        window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+      } else {
+        await applyReaderEdit(book.slug, buildReaderEdit(range, input));
+        closeDialog();
+        window.getSelection()?.removeAllRanges();
+        announce("已写入改写并重建数据。");
+        window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+      }
     } catch (error) {
       showError(error instanceof Error ? error.message : String(error));
     } finally {
       busy = false;
       dom.editSubmit.disabled = false;
-      dom.editSubmit.textContent = "保存并写入";
+      dom.editSubmit.textContent = mode === "patch" ? "保存待导出" : "保存并写入";
     }
   }
 
   function updateFromSelection(): void {
+    if (!enabled) return;
     if (dom.editDialog.open) return;
     const selection = window.getSelection();
     if (!selection || selection.rangeCount === 0) {
@@ -282,6 +343,7 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
   }, { signal });
   dom.editForm.addEventListener("submit", (event) => {
     event.preventDefault();
+    if (!enabled) return;
     if (!current || busy) return;
     const input = inputOf();
     const validation = validateEditInput(current, input, state.chapterData?.events ?? []);
@@ -292,10 +354,12 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
     void save(current, input);
   }, { signal });
 
-  loadVocabulary();
   hideTools();
 
   return {
-    close: closeDialog,
+    close: () => {
+      disposed = true;
+      closeDialog();
+    },
   };
 }

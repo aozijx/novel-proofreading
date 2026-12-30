@@ -2,6 +2,7 @@
 import { bookHash, chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
 import { workspaceDom, type WorkspaceDom } from "./dom.js";
+import { mountPatchButton } from "./patches.js";
 
 // 阅读工具常驻页头右侧，随模式切换增删；切回阅读时沿用已有按钮，不重置面板状态
 export function renderHeaderTools(): void {
@@ -40,6 +41,7 @@ export function renderHeaderTools(): void {
     for (const [name, value] of Object.entries(tool.attrs)) button.setAttribute(name, value);
     toolbar.append(button);
   }
+  mountPatchButton(toolbar);
   d.headerTools.replaceChildren(toolbar);
 }
 

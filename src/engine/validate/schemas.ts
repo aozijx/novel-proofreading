@@ -10,6 +10,7 @@ import type { BookConfig } from "../../../shared/contracts/index.ts";
 
 let bookSchema: unknown;
 let eventSchema: unknown;
+let patchSchema: unknown;
 
 export function validateBookConfig(book: unknown): SchemaIssue[] {
   bookSchema ??= readJsonFile<unknown>(join(SCHEMA_DIR, "book.schema.json"));
@@ -19,6 +20,11 @@ export function validateBookConfig(book: unknown): SchemaIssue[] {
 export function validateEventObject(event: unknown): SchemaIssue[] {
   eventSchema ??= readJsonFile<unknown>(join(SCHEMA_DIR, "event.schema.json"));
   return validateSchema(eventSchema, event);
+}
+
+export function validatePatchObject(patch: unknown): SchemaIssue[] {
+  patchSchema ??= readJsonFile<unknown>(join(SCHEMA_DIR, "patch.schema.json"));
+  return validateSchema(patchSchema, patch);
 }
 
 function formatSchemaIssue(issue: SchemaIssue): string {

@@ -1,0 +1,119 @@
+// server 模式：HTTP 写接口、分类词表与鉴权头
+import { parseCategoryVocabulary } from "../validate/vocabulary.js";
+import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../../shared/contracts/edit.ts";
+
+const API_PREFIX = "api/edit";
+const EDIT_HEADER = "X-Proofread-Edit";
+const TOKEN_KEY = "proofread:edit-token";
+
+function apiUrl(path: string): string {
+  return new URL(`${API_PREFIX}/${path}`, window.location.href).href;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function storedToken(): string {
+  try {
+    return window.localStorage.getItem(TOKEN_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function errorMessage(payload: unknown): string {
+  if (isRecord(payload) && typeof payload.error === "string") return payload.error;
+  return "";
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`接口返回不是 JSON（HTTP ${response.status}）`);
+  }
+}
+
+// 401 时：Basic 交给浏览器；token 模式提示输入一次并保存到 localStorage
+async function requestWithAuth(path: string, init: RequestInit): Promise<Response> {
+  const url = apiUrl(path);
+  const token = storedToken();
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let response = await fetch(url, { ...init, headers });
+  if (response.status !== 401) return response;
+  const challenge = response.headers.get("www-authenticate") ?? "";
+  if (challenge.toLowerCase().startsWith("basic")) {
+    throw new Error("此服务需要浏览器 Basic 认证，请刷新页面后按提示登录");
+  }
+  const entered = window.prompt("此服务需要编辑令牌（EDIT_TOKEN）：");
+  if (!entered) return response;
+  try {
+    window.localStorage.setItem(TOKEN_KEY, entered);
+  } catch {
+    // 隐私模式下只在本页使用
+  }
+  headers.Authorization = `Bearer ${entered}`;
+  response = await fetch(url, { ...init, headers });
+  return response;
+}
+
+export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
+  const response = await requestWithAuth("vocabulary", { cache: "no-store" });
+  const payload = await readJson(response);
+  if (!response.ok) throw new Error(errorMessage(payload) || `读取分类词表失败（HTTP ${response.status}）`);
+  return parseCategoryVocabulary(payload);
+}
+
+async function postEdit(path: string, body: unknown): Promise<Record<string, unknown>> {
+  const response = await requestWithAuth(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", [EDIT_HEADER]: "1" },
+    body: JSON.stringify(body),
+  });
+  const payload = await readJson(response);
+  if (!response.ok) throw new Error(errorMessage(payload) || `写入失败（HTTP ${response.status}）`);
+  if (!isRecord(payload) || payload.ok !== true) {
+    throw new Error(errorMessage(payload) || "写入失败");
+  }
+  return payload;
+}
+
+export async function applyReaderEdit(book: string, edit: ReaderEdit): Promise<EditResult> {
+  const result = await postEdit("apply", { book, edit });
+  if (
+    typeof result.applied !== "number"
+    || typeof result.eventId !== "string"
+    || typeof result.decisionId !== "string"
+    || typeof result.dataVersion !== "string"
+  ) {
+    throw new Error("写入接口返回格式不正确");
+  }
+  return {
+    applied: result.applied,
+    eventId: result.eventId,
+    decisionId: result.decisionId,
+    dataVersion: result.dataVersion,
+    stats: (result.stats as EditResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+  };
+}
+
+export async function revertReaderEdit(book: string, eventId: string): Promise<EditResult> {
+  const result = await postEdit("revert", { book, eventId });
+  if (
+    typeof result.applied !== "number"
+    || typeof result.eventId !== "string"
+    || typeof result.dataVersion !== "string"
+  ) {
+    throw new Error("撤销接口返回格式不正确");
+  }
+  return {
+    applied: result.applied,
+    eventId: result.eventId,
+    decisionId: "",
+    dataVersion: result.dataVersion,
+    stats: (result.stats as EditResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+  };
+}

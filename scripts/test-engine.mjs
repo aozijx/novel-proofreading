@@ -18,3 +18,5 @@ import "./tests/integration/ledger.test.mjs";
 import "./tests/integration/artifacts.test.mjs";
 import "./tests/integration/build.test.mjs";
 import "./tests/integration/edit.test.mjs";
+import "./tests/integration/server.test.mjs";
+import "./tests/integration/patch.test.mjs";

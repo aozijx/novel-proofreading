@@ -32,6 +32,9 @@ const { loadWorkspaceRoute } = await server.ssrLoadModule("/app/loader.ts");
 const { parseRoute, bookHash, chapterHash, unassignedHash } = await server.ssrLoadModule("/app/router.ts");
 const editModel = await server.ssrLoadModule("/core/edit-model.ts");
 const { parseCategoryVocabulary } = await server.ssrLoadModule("/core/validate/vocabulary.ts");
+const { detectCapabilities, normalizeCapabilities } = await server.ssrLoadModule("/core/edit/capabilities.ts");
+const { mergePatch, patchKey } = await server.ssrLoadModule("/core/edit/patch-store.ts");
+const { offlineCategoryVocabulary, createParagraphPatch, patchFileJson } = await server.ssrLoadModule("/core/edit/patch-backend.ts");
 
 function rawEvent(overrides = {}) {
   return {
@@ -738,6 +741,16 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
   assert.match(reviewView, /styles\/review\.css/, "审阅视图应动态加载自身样式");
 });
 
+test("编辑能力：前端不依赖构建期注入标记，改为探测后端 capabilities", () => {
+  const html = readFileSync(join(webRoot, "index.html"), "utf8");
+  assert.equal(html.includes("__PROOFREAD_EDIT__"), false, "index.html 不应再出现编辑注入标记");
+  const client = readFileSync(join(webRoot, "core", "edit-client.ts"), "utf8");
+  assert.equal(client.includes("__PROOFREAD_EDIT__"), false, "edit-client 不应再读取注入标记");
+  const vite = readFileSync(join(root, "vite.config.js"), "utf8");
+  assert.equal(vite.includes("__PROOFREAD_EDIT__"), false, "vite 插件不应再注入编辑标记");
+  assert.match(client, /capabilities/, "edit-client 应探测 capabilities");
+});
+
 test("阅读页改写：最小核、重叠判断、请求校验与分类词表解析", () => {
   assert.deepEqual(editModel.changeCore("有点", "优点"), { prefixLength: 0, beforeCore: "有", afterCore: "优" });
   assert.deepEqual(editModel.changeCore("有点", "有点儿"), { prefixLength: 2, beforeCore: "", afterCore: "儿" });
@@ -794,4 +807,112 @@ test("阅读页改写：最小核、重叠判断、请求校验与分类词表�
   assert.equal(vocabulary.version, 3);
   assert.equal(vocabulary.secondaries[0].parent, "a");
   assert.throws(() => parseCategoryVocabulary({ version: 3, primaries: "x" }), /分类词表格式错误/);
+});
+
+test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch，apply=false 与未知 mode 按只读", async () => {
+  const json = (body, status = 200) => new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+  const html = new Response("<!doctype html><title>静态站</title>", {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+  const serverBody = { mode: "server", api_version: 1, apply: true, revert: true, patches: false, vocabulary: true };
+
+  const detect = (response) => detectCapabilities({
+    fetchImpl: async () => response,
+    baseUrl: "http://example.test/",
+  });
+  assert.equal((await detect(json(serverBody))).mode, "server");
+  assert.equal((await detect(html)).mode, "patch");
+  assert.equal((await detect(json({ error: "not found" }, 404))).mode, "patch");
+
+  const timeoutFetch = (_url, init) => new Promise((_resolve, reject) => {
+    init.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+  });
+  const timedOut = await detectCapabilities({ fetchImpl: timeoutFetch, baseUrl: "http://example.test/", timeoutMs: 20 });
+  assert.equal(timedOut.mode, "patch");
+
+  assert.equal(normalizeCapabilities({ ...serverBody, apply: false }).mode, "off");
+  assert.equal(normalizeCapabilities({ ...serverBody, mode: "weird" }).mode, "off");
+  assert.equal(normalizeCapabilities({ ...serverBody, api_version: 99 }).mode, "off");
+  assert.equal(normalizeCapabilities({ mode: "patch", api_version: 99, apply: true }).mode, "off");
+});
+
+test("patch 模式：同段多次编辑合并为一条整段补丁，离线词表不依赖网络", () => {
+  const input = {
+    book: "b",
+    chapterId: "ch1",
+    paragraphId: "ch1-p001",
+    paragraphText: "有点累",
+    dataVersion: "v1",
+    category: "word_correction",
+    subcategory: "wrong_character",
+    description: "",
+    reason: "",
+  };
+  const first = createParagraphPatch({ ...input, afterText: "优点累" });
+  const second = createParagraphPatch({ ...input, afterText: "优点乏" });
+  const merged = mergePatch(first, second);
+  assert.equal(merged.base.paragraph_text, "有点累");
+  assert.equal(merged.edit.before, "有点累");
+  assert.equal(merged.edit.after, "优点乏");
+  assert.equal(merged.edit.start, 0);
+  assert.equal(merged.edit.end, Array.from("有点累").length);
+  assert.equal(merged.id, first.id);
+  assert.equal(patchKey(merged), patchKey(first));
+  assert.match(patchFileJson([merged]), /"patches"/);
+
+  // 原段已变时不做合并，直接采用新补丁
+  const rebased = createParagraphPatch({ ...input, paragraphText: "新段", afterText: "新段改" });
+  assert.equal(mergePatch(first, rebased).base.paragraph_text, "新段");
+
+  const vocabulary = offlineCategoryVocabulary();
+  assert.equal(vocabulary.primaries.length, 9);
+  assert.ok(vocabulary.secondaries.some((item) => item.code === "wrong_character"));
+});
+
+test("门面：server 模式 apply 失败后保持 server，不自动切到 patch", async () => {
+  const client = await server.ssrLoadModule("/core/edit-client.ts");
+  const originalWindow = globalThis.window;
+  const originalFetch = globalThis.fetch;
+  try {
+    globalThis.window = {
+      location: { href: "http://example.test/" },
+      localStorage: { getItem: () => null, setItem: () => {} },
+      prompt: () => null,
+    };
+    globalThis.fetch = async (url) => {
+      if (String(url).includes("capabilities")) {
+        return new Response(JSON.stringify({
+          mode: "server", api_version: 1, apply: true, revert: true, patches: false, vocabulary: true,
+        }), { status: 200, headers: { "content-type": "application/json" } });
+      }
+      throw new Error("network down");
+    };
+    client.resetEditCapabilities();
+    const capabilities = await client.getEditCapabilities();
+    assert.equal(capabilities.mode, "server");
+    await assert.rejects(() => client.applyReaderEdit("b", {
+      chapter_id: "c", paragraph_id: "p", paragraph_text: "甲", start: 0, end: 1,
+      before: "甲", after: "乙", category: "word_correction", subcategory: "",
+      description: "", reason: "",
+    }), /network down/);
+    assert.equal(client.currentEditCapabilities().mode, "server", "apply 失败不得自动降级 patch");
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("patch 模式保存：只派发 patch-added，不触发 data-changed", () => {
+  const source = readFileSync(join(webRoot, "views", "reader", "edit.ts"), "utf8");
+  const saveStart = source.indexOf("async function save");
+  const start = source.indexOf('if (mode === "patch")', saveStart);
+  const end = source.indexOf("} else {", start);
+  assert.ok(start >= 0 && end > start, "应存在 patch 分支");
+  const branch = source.slice(start, end);
+  assert.match(branch, /proofread:patch-added/);
+  assert.equal(branch.includes("proofread:data-changed"), false, "patch 保存不应触发数据重载");
 });

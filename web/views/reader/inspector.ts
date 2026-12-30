@@ -7,7 +7,7 @@ import { renderReferenceView } from "../../components/reference-view/index.js";
 import { chapterHash } from "../../app/router.js";
 import { announce } from "../../app/workspace/status.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
-import { isLocalEditMode } from "../../core/edit-client.js";
+import { canRevertEdit } from "../../core/edit-client.js";
 import type { ReaderDom } from "./dom.js";
 
 export function renderInspector(dom: ReaderDom): void {
@@ -67,7 +67,7 @@ export function renderInspector(dom: ReaderDom): void {
     actions.append(locate);
   }
   // 撤销只对本地 dev 写入的阅读页改写开放：正文还原并删除当时追加的两行
-  if (readerEdit && isLocalEditMode()) {
+  if (readerEdit && canRevertEdit()) {
     const revert = element("button", "button secondary", "撤销改写");
     revert.type = "button";
     revert.dataset.action = "revert-edit";

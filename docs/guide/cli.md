@@ -43,10 +43,13 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `npm run verify` | `build` → `test` → `check all` | 本地与 CI 的一键全量流程（类型检查、构建、测试各一次） |
 | `npm run build:web` | `vite build` | 只构建前端 |
 | `npm run build:data` | `node src/engine/cli/main.ts build` | 只构建数据 |
+| `npm run serve` | `node --env-file-if-exists=.env src/server/main.ts` | 自托管写服务：静态 + `/api/edit`（先构建；配置见 `.env.example`） |
 | `npm run engine -- <命令>` | `node src/engine/cli/main.ts <命令>` | 引擎子命令入口 |
 | `npm run dev` / `preview` | `vite` / `vite preview` | 开发与预览 |
 
 产物回归基线不占日常 npm 脚本，直接运行 `node src/engine/cli/baseline.ts capture|verify`（用法见 [../internals/engine.md](../internals/engine.md) 的「回归基线」）。
+
+`npm run serve` 读取仓库根 `.env`（样例见 `.env.example`），配置项、鉴权与反向代理见 [deploy.md](deploy.md) 的「自托管写服务」。`npm run engine -- patch <文件>` 默认干跑，确认后再加 `--apply`。
 
 ## 命令总表
 
@@ -58,6 +61,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `check all` | 构建前 + 构建后检查（`pre` → `post`） | 上述全部 | 无 |
 | `check tables` | 只查三表 | `ledger/`、`review/` | 无 |
 | `check products [书]` | 统一产物校验：manifest/索引/分片/事件/定位/统计 | `dist/data/`、`book.json` | 无 |
+| `patch <文件> [--apply]` | 导入阅读页补丁：先核对 `base.data_version`，再走 `applyEdit`；默认干跑 | 补丁 JSON、台账、正文 | `--apply` 时正文与三张表，并重建 |
 | `check hygiene` | 只查正文 `.txt` 的 BOM 与 UTF-8 编码 | 正文文本 | 无 |
 | `locate 书 事件` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
 | `review 书` | 句级复核 | 三表 + 正文 + `reference/qidian/` | `-o` 时写 CSV |

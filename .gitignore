@@ -33,3 +33,10 @@ merged.txt
 # 构建过程中的临时目录与回滚副本
 **/.data-build-*/
 **/*.backup-*/
+
+# 本地计划与实施细节（不提交、不索引）
+/.agent/
+
+# 自托管写服务本地配置（可能含 EDIT_TOKEN / Basic 凭据）
+/.env
+/.env.local

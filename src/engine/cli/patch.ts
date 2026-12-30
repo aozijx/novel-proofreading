@@ -1,0 +1,67 @@
+// patch 命令入口：导入阅读页补丁文件（默认干跑，--apply 落盘）
+import { readFileSync } from "node:fs";
+import { applyPatch, currentDataVersion, parsePatchFile } from "../edit/patch.ts";
+import { CONFIG } from "../shared/config.ts";
+import { outputDir, resolveBook } from "../shared/paths.ts";
+import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
+import type { EditPatch } from "../../../shared/contracts/edit.ts";
+
+const USAGE = "用法：node src/engine/cli/main.ts patch <补丁文件> [--apply] [-o/--out <目录>]";
+
+export async function main(argv: string[] = []): Promise<number> {
+  const parsed = parseArgs(argv, [
+    { name: "apply", flags: ["--apply"] },
+    { name: "out", flags: ["-o", "--out"], takesValue: true, defaultValue: CONFIG.paths.out },
+  ]);
+  if (parsed.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  const [file] = expectPositionals(parsed, 1, 1, USAGE);
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(file as string, "utf8"));
+  } catch (error) {
+    console.log(`[失败] 读取补丁文件失败：${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
+  let patches: EditPatch[];
+  try {
+    patches = parsePatchFile(raw);
+  } catch (error) {
+    console.log(`[失败] ${error instanceof Error ? error.message : String(error)}`);
+    return 1;
+  }
+  const apply = optionFlag(parsed, "apply");
+  const outDir = outputDir(optionString(parsed, "out"));
+  // 同一批补丁来自同一构建：第一条落盘后 data_version 会变，后续补丁仍按批次起始版本校验
+  const versions = new Map<string, string>();
+  let failed = false;
+  for (const patch of patches) {
+    try {
+      const bookDir = resolveBook(patch.base.book);
+      let baseVersion = versions.get(bookDir);
+      if (baseVersion === undefined) {
+        const version = currentDataVersion(outDir, patch.base.book);
+        if (version !== null) {
+          versions.set(bookDir, version);
+          baseVersion = version;
+        }
+      }
+      const result = await applyPatch(bookDir, patch, {
+        apply,
+        outDir,
+        ...(baseVersion !== undefined ? { baseDataVersion: baseVersion } : {}),
+      });
+      console.log(
+        apply
+          ? `[已导入] ${patch.id}：event=${result.eventId}，dataVersion=${result.dataVersion}`
+          : `[干跑] ${patch.id}：结构、正文与版本校验通过；加 --apply 落盘`,
+      );
+    } catch (error) {
+      failed = true;
+      console.log(`[失败] ${patch.id}：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return failed ? 1 : 0;
+}

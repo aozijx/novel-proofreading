@@ -89,14 +89,11 @@ function generatedData() {
 
 // 本地编辑接口：只在开发服务器挂载；构建与静态托管不提供写入口
 function editApi() {
-  const serverEntry = pathToFileURL(resolve(projectRoot, "src/engine/edit/server.ts")).href;
+  const apiEntry = pathToFileURL(resolve(projectRoot, "src/server/edit-api.ts")).href;
+  const configEntry = pathToFileURL(resolve(projectRoot, "src/server/config.ts")).href;
   return {
     name: "proofread-edit-api",
     apply: "serve",
-    transformIndexHtml(html) {
-      if (!html.includes("</head>")) return html;
-      return html.replace("</head>", `<script>window.__PROOFREAD_EDIT__ = "local";</script>\n</head>`);
-    },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!(req.url || "").startsWith("/api/edit")) {
@@ -104,8 +101,10 @@ function editApi() {
           return;
         }
         try {
-          const { handleEdit } = await import(serverEntry);
-          const handled = await handleEdit(req, res);
+          const { handleEditApi } = await import(apiEntry);
+          const { loadServerConfig } = await import(configEntry);
+          const config = loadServerConfig({ EDIT_ROOT: projectRoot }, projectRoot);
+          const handled = await handleEditApi(req, res, config);
           if (!handled) next();
         } catch (error) {
           if (res.headersSent) {

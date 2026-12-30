@@ -7,6 +7,7 @@ import { renderShell } from "./app/workspace/frame.js";
 import { renderModeSwitch, setChapterInHeader } from "./app/workspace/header.js";
 import { initWorkspace } from "./app/workspace/index.js";
 import { closeToc, openSensitiveDialog, toggleToc } from "./app/workspace/overlays.js";
+import { handlePatchAction, refreshPatchUI } from "./app/workspace/patches.js";
 import { announce, setLoading } from "./app/workspace/status.js";
 import { bookHash, chapterHash, parseRoute, unassignedHash } from "./app/router.js";
 import { loadWorkspaceRoute } from "./app/loader.js";
@@ -26,6 +27,7 @@ import {
   state,
 } from "./app/store.js";
 import { fetchCatalog, findBook } from "./core/catalog.js";
+import { getEditCapabilities } from "./core/edit-client.js";
 import { element, errorState } from "./shared/dom.js";
 import type { AppView, ViewMode } from "./types.js";
 
@@ -142,6 +144,10 @@ function bindGlobalEvents(): void {
     const control = target?.closest<HTMLElement>("[data-action]");
     if (!control) return;
     const action = control.dataset.action;
+    if (action !== undefined && (action === "toggle-patches" || action === "close-patches" || action.startsWith("patch-"))) {
+      void handlePatchAction(action, control.dataset.key ?? null);
+      return;
+    }
     if (action === "toggle-toc") {
       toggleToc(control);
     } else if (action === "close-panels") {
@@ -175,6 +181,9 @@ function bindGlobalEvents(): void {
   // 阅读页改写成功后：数据已重建，静默重载当前路由（提示由阅读视图自己播报）
   window.addEventListener("proofread:data-changed", () => {
     void refreshIfStale(true, true);
+  });
+  window.addEventListener("proofread:patch-added", () => {
+    void refreshPatchUI();
   });
 
   const dialog = workspaceDom().sensitiveDialog;
@@ -250,6 +259,7 @@ async function refreshIfStale(force = false, silent = false): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  await getEditCapabilities();
   await initWorkspace();
   bindGlobalEvents();
   const d = workspaceDom();

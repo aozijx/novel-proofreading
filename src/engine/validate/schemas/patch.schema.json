@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "阅读页改写补丁",
+  "type": "object",
+  "required": ["version", "id", "base", "edit", "created_at"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "created_at": { "type": "string", "minLength": 1 },
+    "base": {
+      "type": "object",
+      "required": ["book", "chapter_id", "paragraph_id", "paragraph_text", "data_version"],
+      "additionalProperties": false,
+      "properties": {
+        "book": { "type": "string", "minLength": 1 },
+        "chapter_id": { "type": "string", "minLength": 1 },
+        "paragraph_id": { "type": "string", "minLength": 1 },
+        "paragraph_text": { "type": "string" },
+        "data_version": { "type": "string", "minLength": 1 }
+      }
+    },
+    "edit": {
+      "type": "object",
+      "required": [
+        "chapter_id", "paragraph_id", "paragraph_text", "start", "end",
+        "before", "after", "category", "subcategory", "description", "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "chapter_id": { "type": "string", "minLength": 1 },
+        "paragraph_id": { "type": "string", "minLength": 1 },
+        "paragraph_text": { "type": "string" },
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 },
+        "before": { "type": "string" },
+        "after": { "type": "string" },
+        "category": { "type": "string", "minLength": 1 },
+        "subcategory": { "type": "string" },
+        "description": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    }
+  }
+}

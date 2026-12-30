@@ -32,6 +32,7 @@ npm install
 npm run build        # 类型检查 → 前端 → 数据
 npm run verify       # 构建 + 测试 + 三表 + 正文编码 + 产物校验（本地与 CI 的一键全量入口）
 npm run check        # 类型检查 + 测试 + 三表 + 正文编码 + 产物校验
+npm run serve        # 自托管写服务（先 npm run build；配置见 .env.example）
 npm run dev          # 开发服务器（先跑一次 npm run build:data）
 npm run preview      # 预览完整产物
 npm run engine -- locate <书名> <事件ID>     # 交互命令统一入口
@@ -44,7 +45,7 @@ node src/engine/cli/baseline.ts capture|verify  # 产物回归基线
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）与正文 txt。**CSV 是唯一权威**：改数据只改 `ledger/` 与 `review/` 里的表，然后重建；`dist/` 是产物，不手改。列定义、状态机与 ID 规则见 [docs/reference/data-model.md](docs/reference/data-model.md)。
 
-改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。静态站（`npm run preview`、Pages）只读，网页上点不改任何数据；本地 `npm run dev` 的阅读页可直接选中段落改写，写回正文与三张 CSV 后自动重建，见 [docs/reference/frontend.md](docs/reference/frontend.md) 的「阅读页改写」。
+改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。静态站（`npm run preview`、Pages）的阅读页改写只保存为浏览器内的待导出补丁，不写服务器，回到仓库后用 `npm run engine -- patch <文件> --apply` 导入；本地 `npm run dev` 与自托管 `npm run serve` 的阅读页可直接选中段落改写，写回正文与三张 CSV 后自动重建。见 [docs/reference/frontend.md](docs/reference/frontend.md) 的「阅读页改写」。
 
 ## 说明
 

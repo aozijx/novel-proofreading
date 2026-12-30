@@ -3,6 +3,7 @@
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import * as build from "./build.ts";
+import * as patch from "./patch.ts";
 import * as tables from "../ledger/tables.ts";
 import * as products from "./products.ts";
 import * as hygiene from "../validate/hygiene.ts";
@@ -21,6 +22,7 @@ const COMMANDS = {
   scan: "扫描对照：对 OCR 文本回填 reference_status",
   trim: "收敛核对：列出被词切断的改动区间",
   event: "铸事件 ID / 加一条事件 / 整表重铸",
+  patch: "导入阅读页补丁：<文件> [--apply]",
 } as const satisfies Record<string, string>;
 
 const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
@@ -31,7 +33,8 @@ const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
   review   句级复核：整句摊开，与参照本对应句并排
   scan     扫描对照：对 OCR 文本回填 reference_status
   trim     收敛核对：列出被词切断的改动区间
-  event    铸事件 ID / 加一条事件 / 整表重铸`;
+  event    铸事件 ID / 加一条事件 / 整表重铸
+  patch    导入阅读页补丁：<文件> [--apply]`;
 
 const CHECK_USAGE = "用法：node src/engine/cli/main.ts check <pre|post|all|tables|products|hygiene> [--out <目录>]";
 
@@ -90,6 +93,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     return runCheck(rest[0] as string, rest.slice(1));
   }
   if (name === "build") return await build.main(rest);
+  if (name === "patch") return await patch.main(rest);
   if (name === "locate") return locate.main(rest);
   if (name === "review") return review.main(rest);
   if (name === "scan") return scan.main(rest);

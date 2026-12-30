@@ -1,0 +1,196 @@
+// 顶栏待导出补丁入口与列表：仅 patch 模式出现，可查看 diff、下载与删除
+import { renderDiffView } from "../../components/diff-view/index.js";
+import {
+  currentEditCapabilities,
+  downloadPatchFile,
+  getEditCapabilities,
+  listReaderPatches,
+  markReaderPatchExported,
+  patchKey,
+  removeReaderPatch,
+} from "../../core/edit-client.js";
+import { element } from "../../shared/dom.js";
+import { announce } from "./status.js";
+
+let count = 0;
+let button: HTMLButtonElement | null = null;
+
+function patchDialog(): HTMLDialogElement | null {
+  return document.getElementById("patch-dialog") as HTMLDialogElement | null;
+}
+
+function patchList(): HTMLElement | null {
+  return document.getElementById("patch-list");
+}
+
+function patchError(message: string): void {
+  const target = document.getElementById("patch-error");
+  if (!target) return;
+  target.textContent = message;
+  target.hidden = message === "";
+}
+
+function updateButton(): void {
+  if (!button) return;
+  button.textContent = count > 0 ? `待导出 (${count})` : "待导出";
+}
+
+export async function refreshPatchCount(): Promise<void> {
+  const capabilities = await getEditCapabilities();
+  if (capabilities.mode !== "patch") {
+    count = 0;
+    updateButton();
+    return;
+  }
+  try {
+    count = (await listReaderPatches()).filter((item) => item.status === "pending").length;
+  } catch {
+    count = 0;
+  }
+  updateButton();
+}
+
+export function mountPatchButton(toolbar: HTMLElement): void {
+  if (currentEditCapabilities()?.mode !== "patch") return;
+  const target = document.createElement("button");
+  target.className = "reader-tool";
+  target.type = "button";
+  target.dataset.action = "toggle-patches";
+  target.setAttribute("aria-controls", "patch-dialog");
+  target.setAttribute("aria-expanded", "false");
+  target.textContent = count > 0 ? `待导出 (${count})` : "待导出";
+  toolbar.append(target);
+  button = target;
+  void refreshPatchCount();
+}
+
+export async function refreshPatchUI(): Promise<void> {
+  await refreshPatchCount();
+  const dialog = patchDialog();
+  if (dialog?.open) await renderList();
+}
+
+async function renderList(): Promise<void> {
+  const list = patchList();
+  if (!list) return;
+  patchError("");
+  list.replaceChildren();
+  let patches;
+  try {
+    patches = await listReaderPatches();
+  } catch (error) {
+    patchError(error instanceof Error ? error.message : String(error));
+    return;
+  }
+  if (patches.length === 0) {
+    list.append(element("p", "loading-copy", "暂无待导出补丁。"));
+    return;
+  }
+  for (const item of patches) {
+    const section = element("section", "patch-item");
+    const head = element("div", "patch-item-head");
+    const title = element("p", "patch-item-title", `${item.patch.base.book} · ${item.patch.base.paragraph_id}`);
+    const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
+    head.append(title, status);
+    section.append(
+      head,
+      renderDiffView({
+        before: item.patch.base.paragraph_text,
+        after: item.patch.edit.after,
+        action: "replace",
+        heading: "修改前后",
+        beforeLabel: "原文",
+        afterLabel: "改写后",
+      }),
+    );
+    const actions = element("div", "patch-item-actions");
+    const key = patchKey(item.patch);
+    const download = element("button", "button secondary compact", "下载");
+    download.type = "button";
+    download.dataset.action = "patch-download";
+    download.dataset.key = key;
+    const remove = element("button", "button secondary compact", "删除");
+    remove.type = "button";
+    remove.dataset.action = "patch-delete";
+    remove.dataset.key = key;
+    actions.append(download, remove);
+    section.append(actions);
+    list.append(section);
+  }
+}
+
+export async function openPatchDialog(): Promise<void> {
+  const dialog = patchDialog();
+  if (!dialog || dialog.open) return;
+  // 复用 review 的 diff 样式，仅在打开补丁列表时加载
+  try {
+    await import("../../styles/review.css");
+  } catch {
+    // 样式加载失败不影响功能
+  }
+  dialog.showModal();
+  await renderList();
+}
+
+export function closePatchDialog(): void {
+  const dialog = patchDialog();
+  if (dialog?.open) dialog.close();
+}
+
+async function findPatch(key: string) {
+  const patches = await listReaderPatches();
+  return patches.find((item) => patchKey(item.patch) === key) ?? null;
+}
+
+export async function handlePatchAction(action: string, key: string | null): Promise<boolean> {
+  if (action === "toggle-patches") {
+    void openPatchDialog();
+    return true;
+  }
+  if (action === "close-patches") {
+    closePatchDialog();
+    return true;
+  }
+  if (action === "patch-delete") {
+    if (!key) return true;
+    try {
+      await removeReaderPatch(key);
+      announce("已删除待导出补丁。");
+    } catch (error) {
+      patchError(error instanceof Error ? error.message : String(error));
+    }
+    await refreshPatchCount();
+    await renderList();
+    return true;
+  }
+  if (action === "patch-download") {
+    if (!key) return true;
+    try {
+      const item = await findPatch(key);
+      if (!item) return true;
+      downloadPatchFile([item.patch], `proofread-patch-${item.patch.base.paragraph_id}.json`);
+      await markReaderPatchExported(key);
+      announce("已下载补丁文件。");
+    } catch (error) {
+      patchError(error instanceof Error ? error.message : String(error));
+    }
+    await refreshPatchCount();
+    await renderList();
+    return true;
+  }
+  if (action === "patch-download-all") {
+    try {
+      const patches = await listReaderPatches();
+      if (patches.length === 0) return true;
+      downloadPatchFile(patches.map((item) => item.patch), "proofread-patches.json");
+      for (const item of patches) await markReaderPatchExported(patchKey(item.patch));
+      announce("已下载全部待导出补丁。");
+    } catch (error) {
+      patchError(error instanceof Error ? error.message : String(error));
+    }
+    await refreshPatchCount();
+    await renderList();
+    return true;
+  }
+  return false;
+}

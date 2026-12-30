@@ -17,7 +17,7 @@ function isStrictAncestor(ancestor: string, descendant: string): boolean {
   return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
-function isWithin(parent: string, child: string): boolean {
+export function isWithin(parent: string, child: string): boolean {
   const rel = relative(parent, child);
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
@@ -53,20 +53,21 @@ export function dataDirFor(bookDir: string, outDir?: string | null): string {
   return join(outDir ?? OUT, "data", book.slug);
 }
 
-export function discoverBooks(): string[] {
+export function discoverBooks(root: string = ROOT): string[] {
   const books: string[] = [];
-  for (const entry of readdirSync(ROOT, { withFileTypes: true })) {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
-    const bookDir = join(ROOT, entry.name);
+    const bookDir = join(root, entry.name);
     if (isFile(join(bookDir, "book.json"))) books.push(bookDir);
   }
   return books.toSorted((left, right) => compareCodePoints(basename(left), basename(right)));
 }
 
-export function resolveBook(value: string): string {
-  const direct = join(ROOT, value);
+export function resolveBook(value: string, root: string = ROOT): string {
+  const direct = resolve(root, value);
+  if (!isWithin(root, direct)) throw new Error(`书籍路径越界：${value}`);
   if (isDirectory(direct) && isFile(join(direct, "book.json"))) return direct;
-  const matches = discoverBooks().filter(
+  const matches = discoverBooks(root).filter(
     (bookDir) => readJsonFile<{ slug?: string }>(join(bookDir, "book.json")).slug === value,
   );
   if (matches.length !== 1) throw new Error(`找不到唯一书籍：${value}`);

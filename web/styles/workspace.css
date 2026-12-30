@@ -1000,3 +1000,67 @@ volume-tree {
     overflow: visible;
   }
 }
+
+/* 待导出补丁对话框（patch 模式） */
+.patch-dialog {
+  width: min(56rem, 92vw);
+  max-width: min(56rem, 92vw);
+}
+
+.patch-dialog-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  max-height: 80vh;
+  overflow: auto;
+}
+
+.patch-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.patch-item {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.patch-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.patch-item-title {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-faint);
+  word-break: break-all;
+}
+
+.patch-status {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--amber-line);
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 0.75rem;
+}
+
+.patch-status.exported {
+  border-color: var(--green-line);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.patch-item-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

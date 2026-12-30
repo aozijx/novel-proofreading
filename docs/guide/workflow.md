@@ -80,13 +80,20 @@ npm run check
 - 纯删字、纯补入、跨段改动的写法见 [../reference/data-model.md](../reference/data-model.md) 与 [../reference/csv-conventions.md](../reference/csv-conventions.md)。
 - 事件与决策必须成对增删；删除事件时未删除对应决策，构建会报「有决策找不到事件」。
 
-## 4. 阅读页改写（本地 dev 直接写）
+## 4. 阅读页改写（server / patch 模式）
 
-适用场景：在本地 `npm run dev` 的阅读页读到一处要改的文字，就地改写。它走的是和上面第 3 节同一套写入，只是由页面代为完成：正文只改目标段落那一行、重算该章 `content_hash`、向 `events.csv` 与 `review_decisions.csv` 各追加一行、重建本书数据并刷新页面。
+阅读页改写由前端启动时的能力探测决定模式：
+
+- **server 模式**：`npm run dev` 或自托管 `npm run serve`。页面直接调用 `/api/edit/apply` 写回正文与三张表并重建。
+- **patch 模式**：静态站（GitHub Pages 等）或 `npm run preview`。页面只把补丁保存在浏览器 IndexedDB，不写服务器；回到仓库后导入。
+
+### server 模式（本地 dev / 自托管 serve）
+
+适用场景：在 `npm run dev` 或 `npm run serve` 的阅读页读到一处要改的文字，就地改写。它走的是和上面第 3 节同一套写入，只是由页面代为完成：正文只改目标段落那一行、重算该章 `content_hash`、向 `events.csv` 与 `review_decisions.csv` 各追加一行、重建本书数据并刷新页面。
 
 ```bash
 npm run build:data   # 前置：当前产物必须是最新构建，否则页面改写会被拒
-npm run dev          # 页面打开后选中段落或段内文字
+npm run dev          # 或 npm run serve（先 npm run build）
 ```
 
 **步骤：**
@@ -105,7 +112,28 @@ node src/engine/cli/baseline.ts verify   # 数据已变，基线通常需要重�
 - 新行追加在两张表末尾、`tags=阅读页改写`、决策 `note=阅读页改写`，口径见 [../reference/data-model.md](../reference/data-model.md) 的「阅读页改写生成的行」。
 - 写入是事务：正文、三张表与本书产物同时快照，构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加就整体回滚，文件保持原样。
 - 不需要的改写用阅读页纠错栏的「撤销改写」按钮撤回（正文还原、当时追加的事件与决策行删除并重建）；也可以用 git 还原（`git checkout -- <书名>/` 并重建），页面没有别的撤销入口。
-- 静态站与 `npm run preview` 没有编辑入口，改表仍走第 1–3 节的手工流程；补丁导出/导入尚未实现。
+- 同一仓库只允许一个写进程：`dev` 与 `serve` 不要同时指向同一根，否则进程内队列无法串行化，会互相覆盖。
+
+### patch 模式（静态站 / preview）
+
+适用场景：在 GitHub Pages 等静态站或 `npm run preview` 的阅读页改字，但当前环境没有写接口。
+
+1. 选中段落或段内文字，打开改写对话框，点「保存待导出」。此时正文不变，页面明示「尚未写入」。
+2. 顶栏出现「待导出」按钮与计数，列表可看 diff、单条下载、全部下载与删除；同段再次编辑会覆盖合并为一条整段补丁。
+3. 回到持有仓库副本的环境，先干跑确认，再落盘：
+
+```bash
+npm run engine -- patch <补丁文件>          # 干跑：校验结构、正文与版本
+npm run engine -- patch <补丁文件> --apply  # 落盘并重建
+```
+
+4. 按 server 模式的收尾检查执行 `check all` 与 `baseline verify`。
+
+- 补丁粒度是整段（`before` 为原段、`after` 为当前整段），导入后按「编辑整段」口径生成一行事件与一行决策。
+- 补丁的 `base.data_version` 不匹配或段落正文已变化时拒绝导入（409），不覆盖文件；重复导入同样被 stale 拦下。
+- patch 模式没有服务端撤销：删除待导出补丁即可；已经导入的改写用 server 模式的「撤销改写」或 git 还原。
+- 补丁只存在当前浏览器：换浏览器或清除站点数据前先下载；隐私模式或配额不足时页面会报错并自动下载补丁兜底。
+- 静态站也可以只改表，仍走第 1–3 节的手工流程。
 
 ## 5. 删除或回退一条事件
 
@@ -126,6 +154,7 @@ node src/engine/cli/baseline.ts verify   # 数据已变，基线通常需要重�
 ```bash
 npm run verify     # 构建 → 测试 → 三表 / 正文编码 / 产物校验（一次跑完，不重复）
 npm run preview    # 本地预览
+npm run serve      # 自托管：静态 + /api/edit（先 npm run build；配置见 .env.example）
 ```
 
 推送到 `master` 后，GitHub Actions 会执行 `npm run verify` 并部署 Pages。部署配置见 [deploy.md](deploy.md)。
