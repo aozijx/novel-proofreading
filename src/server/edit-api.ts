@@ -1,6 +1,6 @@
 // 统一编辑接口：能力探测、分类词表、应用/撤销与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { resolve } from "node:path";
 import { loadCategoryMap } from "../engine/ledger/vocabulary.ts";
 import { applyEdit, EditError, parseReaderEdit, revertEdit } from "../engine/ops/edit.ts";
@@ -11,9 +11,12 @@ import type { CategoryVocabulary, EditCapabilities, ReaderEdit } from "../../sha
 import type { ServerConfig } from "./config.ts";
 
 const MAX_BODY = 1024 * 1024;
+const MAX_PATCHES = 50;
+const MAX_QUEUE_DEPTH = 8;
 const EDIT_HEADER = "x-proofread-edit";
 
 class BodyTooLarge extends Error {}
+class QueueFullError extends Error {}
 
 function isLoopbackHost(host: string | undefined): boolean {
   if (!host) return false;
@@ -23,7 +26,18 @@ function isLoopbackHost(host: string | undefined): boolean {
     return end > 0 && value.slice(1, end) === "::1";
   }
   const hostname = value.includes(":") ? value.slice(0, value.lastIndexOf(":")) : value;
-  return hostname === "localhost" || /^127(?:\.\d{1,3}){3}$/.test(hostname);
+  if (hostname === "localhost") return true;
+  if (!/^127(?:\.\d{1,3}){3}$/.test(hostname)) return false;
+  return hostname.split(".").every((part) => Number(part) <= 255);
+}
+
+function viaProxy(req: IncomingMessage): boolean {
+  return Boolean(
+    req.headers["x-forwarded-for"]
+    || req.headers["x-forwarded-host"]
+    || req.headers.forwarded
+    || req.headers["x-real-ip"],
+  );
 }
 
 export function sendJson(res: ServerResponse, status: number, value: unknown): void {
@@ -67,9 +81,8 @@ function sameOrigin(req: IncomingMessage): boolean {
 }
 
 function equalText(left: string, right: string): boolean {
-  const a = Buffer.from(left, "utf8");
-  const b = Buffer.from(right, "utf8");
-  if (a.length !== b.length) return false;
+  const a = createHash("sha256").update(left).digest();
+  const b = createHash("sha256").update(right).digest();
   return timingSafeEqual(a, b);
 }
 
@@ -86,13 +99,39 @@ function basicMatches(header: string, user: string, password: string): boolean {
   return equalText(decoded.slice(0, separator), user) && equalText(decoded.slice(separator + 1), password);
 }
 
+const AUTH_FAILURE_LIMIT = 20;
+const AUTH_FAILURE_WINDOW_MS = 60_000;
+const authFailures = new Map<string, { count: number; reset: number }>();
+
+function authClient(req: IncomingMessage): string {
+  return req.socket.remoteAddress ?? "unknown";
+}
+
 function authorized(req: IncomingMessage, res: ServerResponse, config: ServerConfig): boolean {
   if (config.authMode === "none") return true;
+  const client = authClient(req);
+  const now = Date.now();
+  const failure = authFailures.get(client);
+  if (failure && failure.reset > now && failure.count >= AUTH_FAILURE_LIMIT) {
+    res.setHeader("Retry-After", String(Math.ceil((failure.reset - now) / 1000)));
+    sendJson(res, 429, { ok: false, error: "鉴权失败次数过多，请稍后再试" });
+    return false;
+  }
+  if (failure && failure.reset <= now) authFailures.delete(client);
   const header = String(req.headers.authorization ?? "");
   const ok = config.authMode === "token"
     ? equalText(header, `Bearer ${config.token}`)
     : basicMatches(header, config.basicUser, config.basicPassword);
-  if (ok) return true;
+  if (ok) {
+    authFailures.delete(client);
+    return true;
+  }
+  const current = authFailures.get(client);
+  if (authFailures.size > 1000) authFailures.clear();
+  authFailures.set(client, {
+    count: current && current.reset > now ? current.count + 1 : 1,
+    reset: current && current.reset > now ? current.reset : now + AUTH_FAILURE_WINDOW_MS,
+  });
   if (config.authMode === "basic") res.setHeader("WWW-Authenticate", 'Basic realm="proofread"');
   sendJson(res, 401, { ok: false, error: "需要鉴权" });
   return false;
@@ -124,11 +163,17 @@ function vocabulary(): CategoryVocabulary {
 }
 
 let queue: Promise<unknown> = Promise.resolve();
+let queueDepth = 0;
 
 // 同一进程内串行写盘，避免两个请求同时读改写同一批文件
 export function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  if (queueDepth >= MAX_QUEUE_DEPTH) return Promise.reject(new QueueFullError("服务繁忙，请稍后重试"));
+  queueDepth += 1;
   const run = queue.then(task, task);
-  queue = run.then(() => undefined, () => undefined);
+  queue = run.then(
+    () => { queueDepth -= 1; },
+    () => { queueDepth -= 1; },
+  );
   return run;
 }
 
@@ -194,17 +239,25 @@ function resolveBookOrSend(book: unknown, res: ServerResponse, config: ServerCon
   try {
     return resolveBook(book, config.root);
   } catch (error) {
-    sendJson(res, 404, { ok: false, error: error instanceof Error ? error.message : String(error) });
+    const message = error instanceof Error ? error.message : String(error);
+    sendJson(res, /越界|符号链接/.test(message) ? 400 : 404, { ok: false, error: message });
     return null;
   }
 }
 
 function sendEditError(res: ServerResponse, error: unknown): void {
-  if (error instanceof EditError) {
-    sendJson(res, statusFor(error.code), { ok: false, error: error.message, code: error.code });
+  if (error instanceof QueueFullError) {
+    sendJson(res, 429, { ok: false, error: error.message });
     return;
   }
-  sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) });
+  if (error instanceof EditError) {
+    console.error(`[edit] ${error.code}: ${error.message}`);
+    const message = error.code === "build" ? "写入失败：重建校验未通过，请查看服务端日志" : error.message;
+    sendJson(res, statusFor(error.code), { ok: false, error: message, code: error.code });
+    return;
+  }
+  console.error("[edit] 未处理异常", error);
+  sendJson(res, 500, { ok: false, error: "服务端内部错误" });
 }
 
 export async function handleEditApi(
@@ -214,7 +267,7 @@ export async function handleEditApi(
 ): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname !== "/api/edit" && !url.pathname.startsWith("/api/edit/")) return false;
-  if (config.authMode === "none" && !isLoopbackHost(req.headers.host)) {
+  if (config.authMode === "none" && (viaProxy(req) || !isLoopbackHost(req.headers.host))) {
     sendJson(res, 403, { ok: false, error: "Host 不允许：none 模式只接受 loopback 直连" });
     return true;
   }
@@ -283,6 +336,10 @@ export async function handleEditApi(
       patches = parsePatchFile(body.patch ?? body);
     } catch (error) {
       sendEditError(res, error);
+      return true;
+    }
+    if (patches.length > MAX_PATCHES) {
+      sendJson(res, 413, { ok: false, error: `补丁数量过多（最多 ${MAX_PATCHES} 条）` });
       return true;
     }
     const results: Array<{ id: string; eventId: string; decisionId: string; dataVersion: string }> = [];

@@ -8,7 +8,7 @@ import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { readJsonFile } from "../io/json.ts";
 import { splitTags } from "../ledger/rows.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
-import { OUT } from "../shared/paths.ts";
+import { OUT, resolveInside } from "../shared/paths.ts";
 import { changeCore } from "../../../shared/contracts/edit.ts";
 import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { idsFor } from "./event.ts";
@@ -154,8 +154,8 @@ export async function applyEdit(
     throw new EditError("conflict", "选区与既有校对记录重叠，请先处理已有记录或缩小范围");
   }
 
-  const eventsPath = join(bookDir, book.sources.events_csv);
-  const reviewPath = join(bookDir, book.sources.review_csv);
+  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
+  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
   const eventsTable = readCsvFields(eventsPath);
   const events = rowsAsRecords(eventsTable);
   const newRow: CsvRecord = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
@@ -219,9 +219,9 @@ export async function applyEdit(
   });
   decisions.push(newDecision);
 
-  const rawPath = join(bookDir, book.sources.main_text);
+  const rawPath = resolveInside(bookDir, book.sources.main_text);
   const sourceChange = prepareSourceChange(book, chapters, chapter.id, paragraphIndex, rawPath, newText);
-  const chaptersPath = join(bookDir, book.sources.chapters_csv);
+  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   const chaptersTable = readCsvFields(chaptersPath);
   const chapterRows = rowsAsRecords(chaptersTable);
   const chapterRow = chapterRows.find((row) => row.chapter_id === chapter.id);
@@ -285,8 +285,8 @@ export async function revertEdit(
   const dataDir = join(outDir, "data", book.slug);
   const currentIndex = editableIndex(dataDir, bookDir, book);
 
-  const eventsPath = join(bookDir, book.sources.events_csv);
-  const reviewPath = join(bookDir, book.sources.review_csv);
+  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
+  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
   const eventsTable = readCsvFields(eventsPath);
   const events = rowsAsRecords(eventsTable);
   const rowIndex = events.findIndex((row) => row.event_id === eventId);
@@ -336,9 +336,9 @@ export async function revertEdit(
   decisions.splice(decisionIndex, 1);
   events.splice(rowIndex, 1);
 
-  const rawPath = join(bookDir, book.sources.main_text);
+  const rawPath = resolveInside(bookDir, book.sources.main_text);
   const sourceChange = prepareSourceChange(book, chapters, chapter.id, paragraphIndex, rawPath, newText);
-  const chaptersPath = join(bookDir, book.sources.chapters_csv);
+  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   const chaptersTable = readCsvFields(chaptersPath);
   const chapterRows = rowsAsRecords(chaptersTable);
   const chapterRow = chapterRows.find((item) => item.chapter_id === chapter.id);

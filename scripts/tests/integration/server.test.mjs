@@ -1,12 +1,14 @@
 // 自托管写服务集成测试：能力探测、静态缓存、API 404、路径越界与鉴权 fail-closed
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { request as httpRequest } from "node:http";
 import { loadServerConfig } from "../../../src/server/config.ts";
 import { capabilitiesFor } from "../../../src/server/edit-api.ts";
 import { createServerFor } from "../../../src/server/main.ts";
+import { resolveBook } from "../../../src/engine/shared/paths.ts";
+import { loadBook } from "../../../src/engine/build/inputs.ts";
 import { ROOT } from "../helpers.mjs";
 import { withTempDirAsync } from "../helpers.mjs";
 
@@ -86,6 +88,9 @@ test("自带静态服务：缓存头、MIME、SPA fallback 与无目录列表", 
     writeFileSync(join(dir, "dist", "data", "x.json"), "{}");
     writeFileSync(join(dir, "dist", "assets", "app.js"), "console.log(1)");
     writeFileSync(join(dir, "dist", "robots.txt"), "User-agent: *");
+    mkdirSync(join(dir, "dist", "data", "test-book"), { recursive: true });
+    writeFileSync(join(dir, "dist", "data", "test-book", "manifest.json"), "{}");
+    writeFileSync(join(dir, "dist", "data", "test-book", "needs_review.csv"), "");
     const config = loadServerConfig({ EDIT_ROOT: dir, EDIT_DIST_DIR: "dist" }, dir);
     await withServer(config, async (base) => {
       const books = await fetch(`${base}/data/books.json`);
@@ -117,7 +122,64 @@ test("自带静态服务：缓存头、MIME、SPA fallback 与无目录列表", 
       const range = await fetch(`${base}/assets/app.js`, { headers: { Range: "bytes=0-1" } });
       assert.equal(range.status, 200);
       assert.equal(range.headers.get("accept-ranges"), "none");
+
+      const manifest = await fetch(`${base}/data/test-book/manifest.json`);
+      assert.equal(manifest.status, 404);
+      const needsReview = await fetch(`${base}/data/test-book/needs_review.csv`);
+      assert.equal(needsReview.status, 404);
+      const dotfile = await fetch(`${base}/.env`);
+      assert.equal(dotfile.status, 404);
     });
+  });
+});
+
+test("符号链接：静态服务与书目解析都拒绝逃逸", async (t) => {
+  await withTempDirAsync(async (dir) => {
+    mkdirSync(join(dir, "dist"), { recursive: true });
+    mkdirSync(join(dir, "outside"), { recursive: true });
+    writeFileSync(join(dir, "outside", "secret.txt"), "secret");
+    writeFileSync(join(dir, "dist", "index.html"), "<!doctype html>");
+    try {
+      symlinkSync(join(dir, "outside"), join(dir, "dist", "leak"), process.platform === "win32" ? "junction" : "dir");
+      symlinkSync(join(dir, "outside"), join(dir, "link"), process.platform === "win32" ? "junction" : "dir");
+    } catch {
+      t.skip("当前环境无法创建符号链接");
+      return;
+    }
+    const config = loadServerConfig({ EDIT_ROOT: dir, EDIT_DIST_DIR: "dist" }, dir);
+    await withServer(config, async (base) => {
+      const response = await fetch(`${base}/leak/secret.txt`);
+      assert.equal(response.status, 403);
+    });
+    assert.throws(() => resolveBook("link", dir), /符号链接|越界/);
+  });
+});
+
+test("book.json：sources 与 cover 路径不得越出书目录", async () => {
+  await withTempDirAsync(async (dir) => {
+    const bookDir = join(dir, "book");
+    mkdirSync(bookDir, { recursive: true });
+    const base = {
+      slug: "test-book",
+      title: "测试书",
+      author: "测试作者",
+      visibility: "private",
+      volume_mode: "auto",
+      sources: {
+        main_text: "main.txt",
+        chapters_csv: "ledger/chapters.csv",
+        events_csv: "../events.csv",
+        review_csv: "review/review_decisions.csv",
+      },
+    };
+    writeFileSync(join(bookDir, "book.json"), JSON.stringify(base));
+    assert.throws(() => loadBook(bookDir), /sources\.events_csv 路径无效/);
+    writeFileSync(join(bookDir, "book.json"), JSON.stringify({
+      ...base,
+      sources: { ...base.sources, events_csv: "ledger/events.csv" },
+      cover: "../cover.png",
+    }));
+    assert.throws(() => loadBook(bookDir), /cover 路径无效/);
   });
 });
 
@@ -206,6 +268,20 @@ test("none 模式：非 loopback Host 拒绝，请求体过大回 413 而非重�
       req.end();
     });
     assert.equal(hostStatus, 403);
+    const invalidLoopback = await new Promise((resolve, reject) => {
+      const req = httpRequest({
+        host: "127.0.0.1",
+        port: Number(url.port),
+        path: "/api/edit/capabilities",
+        headers: { Host: "127.999.999.999:4174" },
+      }, (res) => {
+        res.resume();
+        res.on("end", () => resolve(res.statusCode));
+      });
+      req.on("error", reject);
+      req.end();
+    });
+    assert.equal(invalidLoopback, 403);
 
     const big = "x".repeat(1024 * 1024 + 16);
     const response = await postJson(base, "/api/edit/apply", { book: "x", edit: big });

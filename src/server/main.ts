@@ -23,18 +23,22 @@ export function createRequestHandler(config: ServerConfig) {
         res.setHeader("Cache-Control", "no-store");
         res.end("未找到");
       } catch (error) {
+        console.error("[serve] 未处理异常", error);
         if (res.headersSent) {
           res.end();
           return;
         }
-        sendJson(res, 500, { ok: false, error: error instanceof Error ? error.message : String(error) });
+        sendJson(res, 500, { ok: false, error: "服务端内部错误" });
       }
     })();
   };
 }
 
 export function createServerFor(config: ServerConfig): Server {
-  return createServer(createRequestHandler(config));
+  const server = createServer(createRequestHandler(config));
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 10_000;
+  return server;
 }
 
 function main(): void {
@@ -58,6 +62,9 @@ function main(): void {
     console.log(
       `[serve] 监听 http://${displayHost}:${actualPort} · 鉴权 ${config.authMode} · 根 ${config.root} · 静态 ${config.distDir}`,
     );
+    if (config.authMode !== "none" && !["localhost", "127.0.0.1", "::1"].includes(config.host)) {
+      console.warn("[serve] 警告：非 loopback 监听且为明文 HTTP，请置于 TLS 反向代理之后");
+    }
   });
 }
 

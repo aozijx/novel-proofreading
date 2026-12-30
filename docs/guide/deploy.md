@@ -143,7 +143,8 @@ EDIT_PATCH_HTTP=off    # 补丁 HTTP 导入默认关
 | `token` | `EDIT_TOKEN` | 反向代理后的自托管写服务 | 首次写入时弹窗输入令牌，存 `localStorage` 的 `proofread:edit-token`；请求带 `Authorization: Bearer <EDIT_TOKEN>` |
 | `basic` | `EDIT_BASIC_USER`、`EDIT_BASIC_PASSWORD` | 浏览器直接登录 | 401 返回 `WWW-Authenticate: Basic`，按浏览器提示登录 |
 
-- `none` 绑定非 loopback 地址会直接拒绝启动，且只接受 loopback `Host` 直连（非 loopback Host 回 403）；把 `serve` 暴露到公网前必须改用 `token` 或 `basic`，并在反向代理上启用 TLS。反向代理层鉴权不能替代 `serve` 鉴权。
+- `none` 绑定非 loopback 地址会直接拒绝启动，且只接受 loopback `Host` 直连；检测到 `X-Forwarded-For` / `X-Forwarded-Host` / `Forwarded` / `X-Real-IP` 等代理头也回 403。把 `serve` 暴露到公网前必须改用 `token` 或 `basic`，并在反向代理上启用 TLS。反向代理层鉴权不能替代 `serve` 鉴权。
+- 当前 `visibility`（`private` / `public`）只是产物元数据，**不是访问控制**；静态站会暴露 `dist/data/` 下所有已构建书籍。`serve` 不提供 `manifest.json`、`needs_review.csv`、dotfile 与符号链接，但 Pages/自有 nginx 仍需自行限制私密数据。
 - 令牌/密码只放 `.env` 或进程环境，不写进前端、不提交；泄露后更换并重启 `serve`，已保存旧令牌的浏览器会收到 401 并重新提示。
 - `EDIT_PATCH_HTTP` 默认 `off`：补丁导入走仓库内 CLI；确需 HTTP 导入时设 `on`，`POST /api/edit/patches` 仍需同源、`X-Proofread-Edit: 1` 与鉴权。
 
@@ -212,6 +213,25 @@ WantedBy=multi-user.target
 - 改服务端代码或 `.env` 后重启；`dist/` 静态文件按请求实时读取，重新 `npm run build` 后无需重启即可生效；通过 API 写入会自动重建 `dist/data`。
 - 只运行一个写进程：不要在 systemd 之外再开 `npm run dev` / 另一个 `serve` 指向同一 `EDIT_ROOT`。
 - `serve` 不参与 CI，CI 只做 `npm run verify` 与 Pages 发布；生产发布流程仍是：更新代码/数据 → `npm run verify`（含构建）→ 重启 `serve`。
+
+#### 配置注意事项
+
+- **路径与符号链接**：`book.json` 的 `sources.*` 与 `cover` 必须是书目录内的相对路径，不能含 `..`、不能是绝对路径、路径上不能有符号链接；否则 `loadBook` / 构建直接报错。`EDIT_ROOT` 同时包含书目录与 `dist/data`，`EDIT_DIST_DIR` 必须落在 `EDIT_ROOT` 内且不能通过软链逃出。`dist/` 内不要放符号链接。
+- **`visibility` 不是访问控制**：当前 `private` / `public` 只是产物元数据，静态站会暴露 `dist/data/` 下所有已构建书籍。仓库两本书目前都是 `private`；若需要真正私密，必须做部署隔离（单独构建公开书目、私有内容放独立受保护的部署/分支），或在反向代理上做访问控制。不要把含私有书的 `dist/` 直接发布到公开 Pages。
+- **静态托管的内部文件**：`serve` 与 `npm run dev` 会拒绝 dotfile、符号链接、未知扩展名、`.map`、`manifest.json`、`needs_review.csv`；但 Pages 与直接托管 `dist/` 的 nginx 不会自动继承这些限制。Pages 无法配置自定义拒绝规则，发布前确认 `dist/` 不含不能公开的内容；nginx 至少加下面的规则：
+
+```nginx
+autoindex off;
+disable_symlinks on;              # 若运行环境不支持或无权限，改为确保 dist 内没有任何软链
+location ~* /(?:manifest\.json|needs_review\.csv)$ { return 404; }
+location ~ /\. { return 404; }
+location ~* \.map$ { return 404; }
+```
+
+- **`serve` 的网络边界**：`none` 只接受 loopback 绑定、loopback `Host` 直连，并拒绝带 `X-Forwarded-*` / `Forwarded` / `X-Real-IP` 的请求；反向代理对外提供服务时必须用 `token` 或 `basic`，`Host` 保留原始域名，`Origin` 原样透传。代理层鉴权不能替代 `serve` 鉴权；`none` 一旦被代理改写透传就失去“只允许本机”的语义。
+- **凭据与 TLS**：`token` / `basic` 本身不提供加密，非 loopback 监听或公网访问必须放在 TLS 反向代理后；`serve` 启动时会对非 loopback 明文监听打印警告。`.env` 设 `600` 权限且不入库；令牌存于浏览器 `localStorage`，换令牌后旧浏览器会重新提示。认证失败按来源限速（每分钟 20 次，超限 429）。
+- **补丁 HTTP 导入**：`EDIT_PATCH_HTTP` 默认 `off`；开启后 `POST /api/edit/patches` 与 apply/revert 一样需要鉴权、同源和 `X-Proofread-Edit: 1`，单批最多 50 条，写队列深度 8（超限 429）。
+- **静态缓存与压缩**：直接托管 `dist/` 时仍要保留 `/data/books.json` 的 `no-store` 与 `/data/`、`/assets/` 的长缓存；压缩在部署侧开启（见上文）。
 
 #### 上线前检查
 

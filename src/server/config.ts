@@ -1,5 +1,6 @@
 // 自托管写服务配置：EDIT_ROOT / EDIT_DIST_DIR / 监听地址 / 鉴权 / 补丁 HTTP 开关
 import { resolve } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
 import { ROOT, isWithin } from "../engine/shared/paths.ts";
 
 export type AuthMode = "none" | "token" | "basic";
@@ -38,6 +39,13 @@ export function loadServerConfig(
   const distDir = resolve(root, env.EDIT_DIST_DIR || "dist");
   if (distDir === root || !isWithin(root, distDir)) {
     throw new Error(`EDIT_DIST_DIR 必须落在 EDIT_ROOT 内且不能是根目录：${env.EDIT_DIST_DIR ?? "dist"}`);
+  }
+  const realRoot = existsSync(root) ? realpathSync(root) : root;
+  if (existsSync(distDir)) {
+    const realDist = realpathSync(distDir);
+    if (!isWithin(realRoot, realDist)) {
+      throw new Error(`EDIT_DIST_DIR 的真实路径越出 EDIT_ROOT：${env.EDIT_DIST_DIR ?? "dist"}`);
+    }
   }
 
   const host = (env.EDIT_HOST || "127.0.0.1").trim();

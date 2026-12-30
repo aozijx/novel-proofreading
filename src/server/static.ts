@@ -1,7 +1,7 @@
 // 自托管静态服务：API 之后、SPA fallback 之前；缓存口径与 docs/guide/deploy.md 对齐
-import { createReadStream, statSync } from "node:fs";
-import { extname, resolve } from "node:path";
-import { isWithin } from "../engine/shared/paths.ts";
+import { createReadStream, lstatSync, statSync } from "node:fs";
+import { extname } from "node:path";
+import { resolveInside } from "../engine/shared/paths.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ServerConfig } from "./config.ts";
 
@@ -20,7 +20,6 @@ const CONTENT_TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".txt": "text/plain; charset=utf-8",
-  ".map": "application/json; charset=utf-8",
 };
 
 function sendText(res: ServerResponse, status: number, text: string): void {
@@ -51,6 +50,9 @@ function serveFile(
   res.setHeader("Content-Length", stat.size);
   res.setHeader("Cache-Control", cacheControlFor(pathname));
   res.setHeader("Accept-Ranges", "none");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Content-Security-Policy", "frame-ancestors 'none'");
   if (req.method === "HEAD") {
     res.end();
     return;
@@ -86,11 +88,24 @@ export async function handleStatic(
     sendText(res, 400, "无效的请求路径");
     return true;
   }
-
-  const target = resolve(config.distDir, `.${pathname}`);
-  if (!isWithin(config.distDir, target)) {
-    sendText(res, 403, "禁止访问静态目录之外的文件");
+  if (pathname.split("/").some((part) => part.startsWith("."))) {
+    sendText(res, 404, "未找到");
     return true;
+  }
+
+  let target: string;
+  try {
+    target = resolveInside(config.distDir, pathname.replace(/^\/+/, "") || ".");
+  } catch {
+    sendText(res, 403, "禁止访问该路径");
+    return true;
+  }
+  if (pathname.startsWith("/data/") || pathname.startsWith("/assets/")) {
+    const normalized = pathname.replace(/\/+/g, "/").toLowerCase();
+    if (/^\/data\/[^/]+\/(?:manifest\.json|needs_review\.csv)$/.test(normalized)) {
+      sendText(res, 404, "未找到");
+      return true;
+    }
   }
 
   let filePath = target;
@@ -104,8 +119,8 @@ export async function handleStatic(
   if (stat?.isDirectory()) {
     // 无目录列表：只有站点根落到 index.html，其余目录直接 404
     if (pathname === "/") {
-      filePath = resolve(config.distDir, "index.html");
       try {
+        filePath = resolveInside(config.distDir, "index.html");
         stat = statSync(filePath);
       } catch {
         sendText(res, 404, "未找到 index.html：请先执行 npm run build");
@@ -124,8 +139,8 @@ export async function handleStatic(
       return true;
     }
     // SPA fallback：无扩展名的前端路由回到 index.html
-    filePath = resolve(config.distDir, "index.html");
     try {
+      filePath = resolveInside(config.distDir, "index.html");
       stat = statSync(filePath);
     } catch {
       sendText(res, 404, "未找到 index.html：请先执行 npm run build");
@@ -135,6 +150,15 @@ export async function handleStatic(
     return true;
   }
 
+  const extension = extname(filePath).toLowerCase();
+  if (!(extension in CONTENT_TYPES)) {
+    sendText(res, 404, "未找到");
+    return true;
+  }
+  if (lstatSync(filePath).isSymbolicLink()) {
+    sendText(res, 404, "未找到");
+    return true;
+  }
   serveFile(req, res, filePath, pathname);
   return true;
 }

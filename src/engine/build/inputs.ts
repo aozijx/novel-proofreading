@@ -5,6 +5,7 @@ import { readTextStripBom } from "../io/fs.ts";
 import { chapterHash, readJsonFile } from "../io/json.ts";
 import type { RawCsvRow } from "../ledger/rows.ts";
 import { REQUIRED_FIELDS } from "../shared/constants/index.ts";
+import { resolveInside } from "../shared/paths.ts";
 import { assertBookConfig } from "../validate/schemas.ts";
 import type { BookConfig } from "../../../shared/contracts/index.ts";
 import { parseMainText } from "../text/parse.ts";
@@ -28,6 +29,20 @@ export function loadBook(bookDir: string): BookConfig {
   if (book.volume_mode !== "auto") {
     throw new Error("当前仅支持 auto 分卷：卷由正文标题决定，章节归属写在 chapters.csv");
   }
+  for (const [name, rel] of Object.entries(book.sources)) {
+    try {
+      resolveInside(bookDir, rel);
+    } catch (error) {
+      throw new Error(`book.json sources.${name} 路径无效：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  if (book.cover) {
+    try {
+      resolveInside(bookDir, book.cover);
+    } catch (error) {
+      throw new Error(`book.json cover 路径无效：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
   return book;
 }
 
@@ -36,9 +51,9 @@ export function loadChapters(
   bookDir: string,
   book: BookConfig,
 ): { volumes: ParsedVolume[]; chapters: ParsedChapter[]; chapterById: Map<string, ParsedChapter> } {
-  const chaptersPath = join(bookDir, book.sources.chapters_csv);
+  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   checkHeaders(chaptersPath, REQUIRED_FIELDS.chapters);
-  const mainText = readTextStripBom(join(bookDir, book.sources.main_text));
+  const mainText = readTextStripBom(resolveInside(bookDir, book.sources.main_text));
   const { volumes, chapters } = parseMainText(book, mainText);
   const rows = readCsvValues(chaptersPath);
   if (rows.length !== chapters.length) {
@@ -79,8 +94,8 @@ export function loadEventRows(
   bookDir: string,
   book: BookConfig,
 ): { decisions: Map<string, RawCsvRow>; rows: RawCsvRow[] } {
-  const eventsPath = join(bookDir, book.sources.events_csv);
-  const reviewPath = join(bookDir, book.sources.review_csv);
+  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
+  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
   checkHeaders(eventsPath, REQUIRED_FIELDS.events);
   checkHeaders(reviewPath, REQUIRED_FIELDS.decisions);
   const decisions = new Map<string, RawCsvRow>();
@@ -89,4 +104,3 @@ export function loadEventRows(
   }
   return { decisions, rows: readCsvValues(eventsPath) };
 }
-

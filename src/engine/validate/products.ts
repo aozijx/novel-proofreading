@@ -9,7 +9,7 @@ import { readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readBytes } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
-import { dataDirFor } from "../shared/paths.ts";
+import { dataDirFor, resolveInside } from "../shared/paths.ts";
 import { listText, quoteText, displayText } from "../shared/display.ts";
 import { trimSpace } from "../text/textunits.ts";
 import {
@@ -72,7 +72,13 @@ function validateManifest(
     errors.push("index.json 与 manifest.json 的 stats 不一致");
   }
   for (const source of Object.values(manifest.sources ?? {})) {
-    const sourcePath = join(bookDir, source.path);
+    let sourcePath: string;
+    try {
+      sourcePath = resolveInside(bookDir, source.path);
+    } catch (error) {
+      errors.push(`源文件路径无效：${source.path}（${error instanceof Error ? error.message : String(error)}）`);
+      continue;
+    }
     if (!isFile(sourcePath)) {
       errors.push(`源文件不存在：${sourcePath}`);
       continue;

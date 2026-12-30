@@ -1,5 +1,5 @@
 // 仓库路径与书目解析
-import { readdirSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDirectory, isFile, toPosixPath } from "../io/fs.ts";
@@ -20,6 +20,27 @@ function isStrictAncestor(ancestor: string, descendant: string): boolean {
 export function isWithin(parent: string, child: string): boolean {
   const rel = relative(parent, child);
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+// 严格路径解析：拒绝绝对路径、..、以及任何符号链接（含指向根外的软链）
+export function resolveInside(base: string, rel: string): string {
+  if (typeof rel !== "string" || rel === "" || rel.includes("\0")) {
+    throw new Error(`路径无效：${String(rel)}`);
+  }
+  const parts = rel.split(/[\\/]+/);
+  if (isAbsolute(rel) || parts.includes("..")) throw new Error(`路径越界：${rel}`);
+  const baseResolved = resolve(base);
+  const target = resolve(baseResolved, rel);
+  if (!isWithin(baseResolved, target)) throw new Error(`路径越界：${rel}`);
+  const realBase = existsSync(baseResolved) ? realpathSync(baseResolved) : baseResolved;
+  let cursor = baseResolved;
+  for (const part of relative(baseResolved, target).split(sep).filter(Boolean)) {
+    cursor = join(cursor, part);
+    if (!existsSync(cursor)) break;
+    if (lstatSync(cursor).isSymbolicLink()) throw new Error(`路径不允许符号链接：${rel}`);
+    if (!isWithin(realBase, realpathSync(cursor))) throw new Error(`路径越界（符号链接）：${rel}`);
+  }
+  return target;
 }
 
 export function displayPath(path: string): string {
@@ -64,9 +85,8 @@ export function discoverBooks(root: string = ROOT): string[] {
 }
 
 export function resolveBook(value: string, root: string = ROOT): string {
-  const direct = resolve(root, value);
-  if (!isWithin(root, direct)) throw new Error(`书籍路径越界：${value}`);
-  if (isDirectory(direct) && isFile(join(direct, "book.json"))) return direct;
+  const direct = resolveInside(root, value);
+  if (isDirectory(direct) && isFile(resolveInside(direct, "book.json"))) return direct;
   const matches = discoverBooks(root).filter(
     (bookDir) => readJsonFile<{ slug?: string }>(join(bookDir, "book.json")).slug === value,
   );

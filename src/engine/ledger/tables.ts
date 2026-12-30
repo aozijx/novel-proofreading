@@ -2,7 +2,7 @@
 // 只管 CSV，不看构建产物：表能过这里，构建才有意义
 import { basename, join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
-import { discoverBooks } from "../shared/paths.ts";
+import { discoverBooks, resolveInside } from "../shared/paths.ts";
 import { dictText, quoteText } from "../shared/display.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
@@ -58,9 +58,9 @@ interface LoadedTables {
 function loadTableRows(bookDir: string): { tables: LoadedTables; issues: string[] } {
   const book = readJsonFile<{ sources: Record<string, string> }>(join(bookDir, "book.json"));
   const sources = book.sources;
-  const chapters = loadCsvRows(join(bookDir, sources.chapters_csv as string), chapterRowModel, "chapters.csv");
-  const events = loadCsvRows(join(bookDir, sources.events_csv as string), eventRowModel, "events.csv");
-  const decisions = loadCsvRows(join(bookDir, sources.review_csv as string), decisionRowModel, "review_decisions.csv");
+  const chapters = loadCsvRows(resolveInside(bookDir, sources.chapters_csv as string), chapterRowModel, "chapters.csv");
+  const events = loadCsvRows(resolveInside(bookDir, sources.events_csv as string), eventRowModel, "events.csv");
+  const decisions = loadCsvRows(resolveInside(bookDir, sources.review_csv as string), decisionRowModel, "review_decisions.csv");
   const issues: RowIssue[] = [...chapters.issues, ...events.issues, ...decisions.issues];
   return {
     tables: { chapters: chapters.rows, events: events.rows, decisions: decisions.rows },

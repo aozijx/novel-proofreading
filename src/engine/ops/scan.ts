@@ -16,7 +16,7 @@ import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
 import { SequenceMatcher } from "../proofread/match.ts";
 import { CONFIG } from "../shared/config.ts";
-import { resolveBook } from "../shared/paths.ts";
+import { resolveBook, resolveInside } from "../shared/paths.ts";
 import {
   codePointArray,
   codePointLength,
@@ -297,7 +297,7 @@ export function main(argv: string[] = []): number {
   const { corpus, where, raw: scanRaw, rawMap } = loadScan(paths);
   const index = buildIndex(corpus);
 
-  const events = readCsvValues(join(bookDir, book.sources.events_csv));
+  const events = readCsvValues(resolveInside(bookDir, book.sources.events_csv));
   const outRows: Array<Record<string, string>> = [];
   const stat = new Map<string, number>();
   const bump = (key: string): void => {
@@ -371,7 +371,7 @@ export function main(argv: string[] = []): number {
   console.log(`[扫描对照] ${book.title}：事件 ${events.length}，出结论 ${outRows.length}（${statLine}）`);
   if (apply) {
     const filled = fillEvents(
-      join(bookDir, book.sources.events_csv),
+      resolveInside(bookDir, book.sources.events_csv),
       outRows,
       minRatioFill,
       onlyMissing,

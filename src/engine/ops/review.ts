@@ -8,7 +8,7 @@ import { basename, join } from "node:path";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { appendCsv, readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readText } from "../io/fs.ts";
-import { resolveBook } from "../shared/paths.ts";
+import { resolveBook, resolveInside } from "../shared/paths.ts";
 import { dictText } from "../shared/display.ts";
 import { codePointArray, compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs } from "./args.ts";
@@ -100,7 +100,7 @@ export function main(argv: string[] = []): number {
     loadChapters(bookDir, book).chapters.map((chapter) => [chapter.id, chapter]),
   );
   const reference = loadReference(bookDir);
-  const events = readCsvValues(join(bookDir, book.sources.events_csv));
+  const events = readCsvValues(resolveInside(bookDir, book.sources.events_csv));
 
   const rows: Array<Record<string, string>> = [];
   const counts = new Map<string, number>();

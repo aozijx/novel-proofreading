@@ -1,8 +1,8 @@
 // 封面：书目录里找图，给索引提供占位字，构建时用 Sharp 转成 WebP 副本
 import sharp from "sharp";
-import { join } from "node:path";
 import { COVER_MAX_HEIGHT, COVER_NAMES } from "../shared/constants/index.ts";
 import { isFile } from "../io/fs.ts";
+import { resolveInside } from "../shared/paths.ts";
 import type { BookConfig } from "../../../shared/contracts/index.ts";
 
 // 封面占位用的首字：从书名自动取，书名带书名号或空格也照取第一个字
@@ -17,9 +17,12 @@ export function coverTextOf(title: string): string {
 // 书目录里有图就用：book.json 写了 cover 以它为准，没写就按常见文件名自动认
 export function findCover(book: BookConfig, bookDir: string): string | null {
   const declared = book.cover;
-  if (declared && isFile(join(bookDir, declared))) return join(bookDir, declared);
+  if (declared) {
+    const path = resolveInside(bookDir, declared);
+    if (isFile(path)) return path;
+  }
   for (const name of COVER_NAMES) {
-    const candidate = join(bookDir, name);
+    const candidate = resolveInside(bookDir, name);
     if (isFile(candidate)) return candidate;
   }
   return null;

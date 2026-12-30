@@ -12,7 +12,7 @@ import { basename, join } from "node:path";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
-import { discoverBooks, resolveBook } from "../shared/paths.ts";
+import { discoverBooks, resolveBook, resolveInside } from "../shared/paths.ts";
 import { quoteText } from "../shared/display.ts";
 import { REVIEW_STATUSES } from "../../../shared/contracts/event.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
@@ -60,8 +60,8 @@ function bookPaths(book: string): { eventsPath: string; reviewPath: string } {
   const bookDir = resolveBook(book);
   const meta = readJsonFile<BookConfig>(join(bookDir, "book.json"));
   return {
-    eventsPath: join(bookDir, meta.sources.events_csv),
-    reviewPath: join(bookDir, meta.sources.review_csv),
+    eventsPath: resolveInside(bookDir, meta.sources.events_csv),
+    reviewPath: resolveInside(bookDir, meta.sources.review_csv),
   };
 }
 

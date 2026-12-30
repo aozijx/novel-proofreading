@@ -3,12 +3,11 @@
 //   1. chapter_id 决定读哪一章（章节表里的标题、行号一并给出），不匹配就停；
 //   2. paragraph_id 必须在这一章里存在，指向别章直接报错，不跨章找；
 //   3. span / anchor 只在这一段里核对，对不上就报「区间与锚不一致」。
-import { join } from "node:path";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvValues } from "../io/csv.ts";
 import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
-import { resolveBook } from "../shared/paths.ts";
+import { resolveBook, resolveInside } from "../shared/paths.ts";
 import { codePointSlice } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs, parseIntOption } from "./args.ts";
 import type { BookConfig } from "../../../shared/contracts/index.ts";
@@ -25,7 +24,7 @@ function loadChapter(bookDir: string, chapterId: string): { chapter: ParsedChapt
 }
 
 function findEvent(bookDir: string, book: BookConfig, eventId: string): Record<string, string | null> {
-  for (const row of readCsvValues(join(bookDir, book.sources.events_csv))) {
+  for (const row of readCsvValues(resolveInside(bookDir, book.sources.events_csv))) {
     if (row.event_id === eventId) return row;
   }
   throw new Error(`events.csv 里没有 ${eventId}`);

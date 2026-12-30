@@ -6,13 +6,12 @@
 // 分词用 jieba 词典，按需加载避免拖慢其他命令（实现见 text/segment.ts）。
 // 写回只动定位字段（anchor_text / start_offset / end_offset / occurrence），
 // 不改 before_text / after_text / reference_text / description 或正文，保护原始证据。
-import { join } from "node:path";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { splitTags } from "../ledger/rows.ts";
 import { CONFIG } from "../shared/config.ts";
 import { quoteText } from "../shared/display.ts";
-import { resolveBook } from "../shared/paths.ts";
+import { resolveBook, resolveInside } from "../shared/paths.ts";
 import {
   codePointArray,
   codePointLength,
@@ -158,7 +157,7 @@ export function main(argv: string[] = [], root?: string): number {
   const book = loadBook(bookDir);
   const byId = loadChapters(bookDir, book).chapterById;
 
-  const path = join(bookDir, book.sources.events_csv);
+  const path = resolveInside(bookDir, book.sources.events_csv);
   const table = readCsvFields(path);
   const events = rowsAsRecords(table);
   const spansByPid = new Map<string, Array<{ index: number; span: [number, number] }>>();

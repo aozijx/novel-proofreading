@@ -1,5 +1,5 @@
 // Vite 只负责前端：web/ 为源码根，构建产物写入 dist/；书籍数据由引擎生成在 dist/data/。
-import { createReadStream, readFileSync, statSync } from "node:fs";
+import { createReadStream, existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig } from "vite";
@@ -58,13 +58,39 @@ function generatedData() {
           res.end("无效的数据路径");
           return;
         }
+        if (pathname.split("/").some((part) => part.startsWith("."))) {
+          res.statusCode = 404;
+          res.end("未找到");
+          return;
+        }
+        if (/^\/(?:data\/)?[^/]+\/(?:manifest\.json|needs_review\.csv)$/i.test(pathname.replace(/\/+/g, "/"))) {
+          res.statusCode = 404;
+          res.end("未找到");
+          return;
+        }
         const filePath = resolve(dataDir, `.${pathname}`);
         if (filePath !== dataDir && !filePath.startsWith(dataDir + sep)) {
           res.statusCode = 403;
           res.end("禁止访问数据目录之外的文件");
           return;
         }
+        const realDataDir = existsSync(dataDir) ? realpathSync(dataDir) : dataDir;
         try {
+          if (lstatSync(filePath).isSymbolicLink()) {
+            res.statusCode = 403;
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.setHeader("Cache-Control", "no-store");
+            res.end("禁止访问符号链接");
+            return;
+          }
+          const realFilePath = realpathSync(filePath);
+          if (realFilePath !== realDataDir && !realFilePath.startsWith(realDataDir + sep)) {
+            res.statusCode = 403;
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.setHeader("Cache-Control", "no-store");
+            res.end("禁止访问数据目录之外的文件");
+            return;
+          }
           const stat = statSync(filePath);
           if (!stat.isFile()) throw new Error("not a file");
           res.statusCode = 200;

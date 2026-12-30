@@ -1,5 +1,5 @@
 // 源摘要：三表 + 正文的 sha256 清单，决定 data_version
-import { join } from "node:path";
+import { resolveInside } from "../shared/paths.ts";
 import { SCHEMA_VERSION } from "../shared/constants/index.ts";
 import { isFile, readBytes } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
@@ -21,7 +21,7 @@ export function sourceManifest(
   const sources: Record<string, SourceManifestEntry> = {};
   const entries = Object.entries(book.sources).toSorted(([left], [right]) => compareCodePoints(left, right));
   for (const [logicalName, relativePath] of entries) {
-    const path = join(bookDir, relativePath);
+    const path = resolveInside(bookDir, relativePath);
     if (!isFile(path)) continue;
     const payload = readBytes(path);
     sources[logicalName] = {
