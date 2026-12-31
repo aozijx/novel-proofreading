@@ -72,12 +72,11 @@ export async function refreshIfStale(force = false, silent = false): Promise<voi
 
 /** 定时、切回标签、窗口聚焦、点封面四处触发版本检查 */
 export function startVersionWatch(): void {
-  setInterval(() => {
+  const pollVisible = (): void => {
     if (!document.hidden) void refreshIfStale();
-  }, VERSION_POLL_MS);
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) void refreshIfStale();
-  });
+  };
+  setInterval(pollVisible, VERSION_POLL_MS);
+  document.addEventListener("visibilitychange", pollVisible);
   window.addEventListener("focus", () => void refreshIfStale());
   // 封面属于工作区，随页面挂载与卸载：由工作区发消息，这里只监听
   window.addEventListener("proofread:check-update", () => void refreshIfStale(true));

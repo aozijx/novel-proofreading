@@ -1,4 +1,5 @@
 // 逐字 diff：Myers 最短编辑路径，超长差异退化为整段替换
+import { changeCore } from "../../contracts/write.ts";
 import type { DiffOperation } from "../types.js";
 
 interface EditStep {
@@ -21,22 +22,15 @@ export interface DiffTextsResult {
 
 export function diffTextsDetailed(leftText?: string | null, rightText?: string | null): DiffTextsResult {
   const left = Array.from(leftText || "");
-  const right = Array.from(rightText || "");
-  let prefixLength = 0;
-  while (prefixLength < left.length && prefixLength < right.length && left[prefixLength] === right[prefixLength]) prefixLength += 1;
-
-  let suffixLength = 0;
-  while (
-    suffixLength < left.length - prefixLength
-    && suffixLength < right.length - prefixLength
-    && left[left.length - 1 - suffixLength] === right[right.length - 1 - suffixLength]
-  ) suffixLength += 1;
+  const core = changeCore(leftText || "", rightText || "");
+  const prefixLength = core.prefixLength;
+  const leftMiddle = Array.from(core.beforeCore);
+  const rightMiddle = Array.from(core.afterCore);
+  const suffixLength = left.length - prefixLength - leftMiddle.length;
 
   const operations: DiffOperation[] = [];
   let complete = true;
   pushOperation(operations, "equal", left.slice(0, prefixLength).join(""));
-  const leftMiddle = left.slice(prefixLength, left.length - suffixLength);
-  const rightMiddle = right.slice(prefixLength, right.length - suffixLength);
   const script = shortestEditScript(leftMiddle, rightMiddle);
   if (script) {
     for (const operation of script) pushOperation(operations, operation.type, operation.value);

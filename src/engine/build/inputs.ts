@@ -1,7 +1,7 @@
 // 构建输入：读 book.json、正文与三表，只做读取、表头与对齐，不铸造事件也不写产物
 import { join } from "node:path";
 import { checkCsvFields, parseCsvTable } from "../io/csv.ts";
-import { isFile, readBytes } from "../io/fs.ts";
+import { isFile, readBytes, stripBom } from "../io/fs.ts";
 import { chapterHash, readJsonFile } from "../io/json.ts";
 import type { RawCsvRow } from "../ledger/rows.ts";
 import { REQUIRED_FIELDS } from "../common/constants/index.ts";
@@ -29,20 +29,15 @@ export function loadBook(bookDir: string): BookConfig {
   if (book.volume_mode !== "auto") {
     throw new Error("当前仅支持 auto 分卷：卷由正文标题决定，章节归属写在 chapters.csv");
   }
-  for (const [name, rel] of Object.entries(book.sources)) {
+  const checkPath = (relativePath: string, label: string): void => {
     try {
-      resolveInside(bookDir, rel);
+      resolveInside(bookDir, relativePath);
     } catch (error) {
-      throw new Error(`book.json sources.${name} 路径无效：${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`${label} 路径无效：${error instanceof Error ? error.message : String(error)}`);
     }
-  }
-  if (book.cover) {
-    try {
-      resolveInside(bookDir, book.cover);
-    } catch (error) {
-      throw new Error(`book.json cover 路径无效：${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
+  };
+  for (const [name, rel] of Object.entries(book.sources)) checkPath(rel, `book.json sources.${name}`);
+  if (book.cover) checkPath(book.cover, "book.json cover");
   return book;
 }
 
@@ -72,7 +67,7 @@ export function sourceRawText(files: SourceFiles, book: BookConfig, logicalName:
 
 export function sourceText(files: SourceFiles, book: BookConfig, logicalName: string): string {
   const text = sourceRawText(files, book, logicalName);
-  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  return stripBom(text);
 }
 
 // 正文解析出的章节与 chapters.csv 对齐：序号、卷、摘要、章 ID、段 ID 必须一致

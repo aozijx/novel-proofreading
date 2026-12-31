@@ -2,6 +2,7 @@
 import { readCsvFields } from "../io/csv.ts";
 import { quoteText } from "../common/display.ts";
 import { stripUnicodeSpace } from "../text/unicode.ts";
+import { REQUIRED_FIELDS } from "../common/constants/index.ts";
 import type { CsvRowData } from "../io/csv.ts";
 // 台账与决策 CSV 的行模型类型：字段名与表头、台账规则保持一致
 export type RawCsvRow = Record<string, string | null | undefined>;
@@ -110,23 +111,6 @@ function readOptionalInt(raw: CsvRowData, field: string, reader: RowReader): num
   return Number.parseInt(value.trim(), 10);
 }
 
-const CHAPTER_FIELDS = [
-  "chapter_id", "volume_id", "chapter_no", "title", "content_hash",
-] as const;
-
-const EVENT_FIELDS = [
-  "event_id", "chapter_id", "paragraph_id", "category", "subcategory",
-  "tags", "action", "before_text", "after_text", "description", "reason",
-  "anchor_text", "start_offset", "end_offset", "occurrence", "reference_text",
-  "reference_source", "reference_note", "reference_status", "rule_source",
-  "risk_level", "visibility", "target_platform", "change_origin",
-] as const;
-
-const DECISION_FIELDS = [
-  "decision_id", "event_id", "status", "action_override", "final_text", "reviewer",
-  "decided_at", "note", "priority", "execution_status", "applied_at",
-] as const;
-
 interface RowParseResult<T> {
   row: T;
   issues: RowIssue[];
@@ -200,9 +184,9 @@ interface RowModel<T> {
   parse(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<T>;
 }
 
-export const chapterRowModel: RowModel<ChapterRow> = { fields: CHAPTER_FIELDS, parse: parseChapterRow };
-export const eventRowModel: RowModel<EventRow> = { fields: EVENT_FIELDS, parse: parseEventRow };
-export const decisionRowModel: RowModel<DecisionRow> = { fields: DECISION_FIELDS, parse: parseDecisionRow };
+export const chapterRowModel: RowModel<ChapterRow> = { fields: REQUIRED_FIELDS.chapters, parse: parseChapterRow };
+export const eventRowModel: RowModel<EventRow> = { fields: REQUIRED_FIELDS.events, parse: parseEventRow };
+export const decisionRowModel: RowModel<DecisionRow> = { fields: REQUIRED_FIELDS.decisions, parse: parseDecisionRow };
 
 // 三表建索引的键：章节按 chapter_id，事件按 event_id 且按 chapter_id 分章，决策按 event_id 对齐事件
 export const chapterIndexKeys = { id: "chapter_id" } as const;

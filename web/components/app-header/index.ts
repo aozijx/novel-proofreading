@@ -35,7 +35,8 @@ export function mountHeaderContent(book: Node, actions: Node): void {
 
 export function clearHeaderContent(): void {
   const header = headerElement();
-  child<HTMLElement>(header, "#header-book-slot", "页头").replaceChildren();
-  child<HTMLElement>(header, "#header-book-slot", "页头").hidden = true;
+  const bookSlot = child<HTMLElement>(header, "#header-book-slot", "页头");
+  bookSlot.replaceChildren();
+  bookSlot.hidden = true;
   child<HTMLElement>(header, "#header-actions-slot", "页头").replaceChildren();
 }

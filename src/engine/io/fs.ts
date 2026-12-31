@@ -25,10 +25,14 @@ export function readText(path: string): string {
   return readFileSync(path, "utf8");
 }
 
+// 去掉开头的 UTF-8 BOM，其余原样
+export function stripBom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 // 按 UTF-8 读取并去掉开头的 BOM，其余原样
 export function readTextStripBom(path: string): string {
-  const text = readText(path);
-  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  return stripBom(readText(path));
 }
 
 export function writeText(path: string, text: string): void {

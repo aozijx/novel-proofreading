@@ -1,7 +1,7 @@
 // CSV 读写：UTF-8（可带 BOM）、LF、最小引号策略
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { readTextStripBom } from "./fs.ts";
+import { readTextStripBom, stripBom } from "./fs.ts";
 
 export interface CsvRowData {
   // 一行记录：缺列的字段值为 null，多出的单元格放在 extra
@@ -16,7 +16,7 @@ interface CsvTable {
 
 // 按 RFC 4180 解析，返回原始记录（含表头）
 export function parseCsv(text: string): string[][] {
-  const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  const source = stripBom(text);
   const records: string[][] = [];
   let record: string[] = [];
   let field = "";
@@ -147,10 +147,17 @@ function formatCsvRecord(fields: readonly string[], row: Readonly<Record<string,
   }).join(",");
 }
 
+function csvHeader(fields: readonly string[]): string {
+  return formatCsvRecord(fields, Object.fromEntries(fields.map((field) => [field, field])));
+}
+
+function formatCsvRows(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): string {
+  return rows.map((row) => formatCsvRecord(fields, row)).join("\n");
+}
+
 function formatCsv(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): string {
-  const lines = [formatCsvRecord(fields, Object.fromEntries(fields.map((field) => [field, field])))];
-  for (const row of rows) lines.push(formatCsvRecord(fields, row));
-  return `${lines.join("\n")}\n`;
+  const body = formatCsvRows(fields, rows);
+  return body ? `${csvHeader(fields)}\n${body}\n` : `${csvHeader(fields)}\n`;
 }
 
 // 整表文本：UTF-8 BOM、LF，与 writeCsv 写出的字节一致
@@ -174,8 +181,8 @@ export function appendCsv(path: string, fields: readonly string[], rows: Readonl
   } catch {
     exists = false;
   }
-  const header = formatCsvRecord(fields, Object.fromEntries(fields.map((field) => [field, field])));
-  const body = rows.map((row) => formatCsvRecord(fields, row)).join("\n");
+  const header = csvHeader(fields);
+  const body = formatCsvRows(fields, rows);
   const prefix = exists ? "" : `\uFEFF${header}\n`;
   const content = rows.length > 0 ? `${prefix}${body}\n` : prefix;
   if (exists) appendFileSync(path, content, "utf8");
