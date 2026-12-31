@@ -20,7 +20,6 @@
 .context-block {
   margin: 0;
   padding: var(--space-5) var(--space-6);
-  border-inline-start: 3px solid var(--line-strong);
   background: var(--surface);
   font-family: var(--font-serif);
   font-size: var(--text-reading);
@@ -59,8 +58,6 @@
 .notice {
   padding: var(--space-4);
   color: var(--ink-soft);
-  border: 1px solid var(--status-pending-line);
-  border-inline-start: 3px solid var(--status-pending-ink);
   background: var(--status-pending-bg);
   font-size: var(--text-body);
   line-height: 1.8;
@@ -104,9 +101,9 @@
   margin: var(--space-1) var(--space-2);
   padding: 1px 0.4375rem;
   color: var(--ink-soft);
-  border: 1px dashed var(--line-strong);
+  border: 0;
   border-radius: var(--radius-small);
-  background: var(--paper);
+  background: var(--selected-bg);
   cursor: pointer;
   font-family: var(--font-sans);
   font-size: var(--text-caption);
@@ -139,7 +136,7 @@
 @media (hover: hover) {
   .fold-button:hover {
     color: var(--accent);
-    border-color: var(--accent);
+    background: var(--accent-soft);
   }
 }
 

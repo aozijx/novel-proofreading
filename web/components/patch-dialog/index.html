@@ -1,9 +1,8 @@
 <template id="patch-dialog-template">
   <dialog id="patch-dialog" class="edit-dialog patch-dialog" aria-labelledby="patch-title">
     <div class="patch-dialog-body">
-      <p class="eyebrow">待导出补丁</p>
       <h2 id="patch-title">待导出补丁</h2>
-      <p class="edit-hint">这些改动只存在本机浏览器，还没写进正文。回到本机导出文件即可导入。</p>
+      <p class="edit-hint">这些改动还只留在当前浏览器里，正文没有变。下载文件后导入，才会写进正文。</p>
       <div id="patch-list" class="patch-list"></div>
       <p id="patch-error" class="edit-error" role="alert" hidden></p>
       <div class="dialog-actions">

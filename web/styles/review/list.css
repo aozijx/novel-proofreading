@@ -73,7 +73,6 @@
 
 .event-item.active {
   background: var(--selected-bg);
-  box-shadow: inset 2px 0 0 var(--selected-ink);
 }
 
 .event-item.sensitive:not(.active) {

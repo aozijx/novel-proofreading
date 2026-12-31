@@ -32,7 +32,6 @@
 
 .error-state {
   padding: var(--space-6);
-  border: 1px solid var(--status-error-line);
   background: var(--status-error-bg);
 }
 

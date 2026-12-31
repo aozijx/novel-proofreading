@@ -59,7 +59,6 @@ volume-tree {
 
 .book-item[aria-current="page"] {
   color: var(--selected-ink);
-  border-inline-start: 2px solid var(--selected-ink);
   background: var(--selected-bg);
 }
 
@@ -154,7 +153,6 @@ volume-tree {
 
 .chapter-link.active {
   color: var(--selected-ink);
-  border-inline-start: 2px solid var(--selected-ink);
   background: var(--selected-bg);
 }
 

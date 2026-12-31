@@ -109,9 +109,7 @@
 }
 
 .reader-event-item.active {
-  border-color: var(--selected-line);
   background: var(--selected-bg);
-  box-shadow: inset 2px 0 0 var(--selected-ink);
 }
 
 .reader-event-topline {

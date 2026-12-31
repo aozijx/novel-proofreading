@@ -92,7 +92,6 @@
   gap: var(--space-5);
   margin-block-start: var(--space-6);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--status-sensitive-line);
   background: var(--status-sensitive-bg);
 }
 

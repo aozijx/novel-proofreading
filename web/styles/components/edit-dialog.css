@@ -12,7 +12,6 @@
 
 .edit-dialog::backdrop {
   background: var(--overlay);
-  backdrop-filter: blur(2px);
 }
 
 .edit-form {
@@ -95,8 +94,9 @@
 }
 
 .edit-after-block textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  border-color: var(--accent-line);
+  background-color: var(--surface-hover);
 }
 
 .edit-fields {

@@ -83,7 +83,6 @@
   margin: var(--space-3) 0 0;
   padding: var(--space-3);
   color: var(--ink-soft);
-  border-inline-start: 2px solid var(--amber);
   background: var(--amber-soft);
   font-size: var(--text-small);
 }

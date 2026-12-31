@@ -233,7 +233,6 @@ sensitive-gate:not(:defined) {
 
 .sensitive-dialog::backdrop {
   background: var(--overlay);
-  backdrop-filter: blur(2px);
 }
 
 .sensitive-dialog form {
@@ -246,7 +245,7 @@ sensitive-gate:not(:defined) {
   font-size: var(--text-display);
 }
 
-.sensitive-dialog p:not(.eyebrow) {
+.sensitive-dialog p {
   margin: 0;
   color: var(--ink-soft);
   line-height: 1.8;
