@@ -1,5 +1,6 @@
 // 写入事务：备份源文件与将被改写的产物，重建或复核不通过时整体恢复，供阅读页应用、撤销与删除共用
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { errorMessage } from "../common/error.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commitBuild, logBuild, prepareBuild, writeBooksIndex } from "../build/assemble.ts";
@@ -105,7 +106,7 @@ export async function writeAndRebuild(options: {
     restoreOutputBackups(sourceBackups);
     outputSnapshot?.restore();
     if (error instanceof WriteError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     // 构建校验失败多半是旧事件被改得无法定位：给出可读原因，详细报错留在服务端日志
     if (message.includes("构建校验失败")) {
       console.error(message);

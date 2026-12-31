@@ -13,10 +13,10 @@ import type {
   VolumeRef,
 } from "../types.js";
 
-interface AppState {
-  books: BookEntry[];
-  book: BookEntry | null;
-  index: IndexData | null;
+export interface RouteData {
+  mode: ViewMode;
+  book: BookEntry;
+  index: IndexData;
   volumes: VolumeRef[];
   chapterRef: ChapterRef | null;
   chapterData: ChapterData | null;
@@ -25,7 +25,13 @@ interface AppState {
   scope: ReviewScope;
   currentVolumeId: string | null;
   textError: string | null;
-  mode: ViewMode;
+}
+
+// 应用状态在路由数据之外额外持有书目列表、分片缓存与界面开关；书目与索引在初次加载前可为空
+interface AppState extends Omit<RouteData, "book" | "index"> {
+  books: BookEntry[];
+  book: BookEntry | null;
+  index: IndexData | null;
   cache: Map<string, Promise<unknown>>;
   revealed: Set<string>;
   pendingSensitive: string | null;
@@ -73,20 +79,6 @@ export function isCurrentRequest(token: number): boolean {
 
 export function requestSignal(token: number): AbortSignal | null {
   return requests.signal(token);
-}
-
-export interface RouteData {
-  mode: ViewMode;
-  book: BookEntry;
-  index: IndexData;
-  volumes: VolumeRef[];
-  chapterRef: ChapterRef | null;
-  chapterData: ChapterData | null;
-  events: ProofEvent[];
-  event: ProofEvent | null;
-  scope: ReviewScope;
-  currentVolumeId: string | null;
-  textError: string | null;
 }
 
 // 一次路由提交：切换书目时重置目录展开，再把当前卷加入展开集合

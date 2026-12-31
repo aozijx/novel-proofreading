@@ -1,5 +1,6 @@
 // 书目配置正则：book.json 的 volume_pattern / extra_chapter_pattern 统一按 JS RegExp 语法书写；
 // 不支持行首内联标志（如 (?i)），遇到时给出明确报错
+import { errorMessage } from "./error.ts";
 const INLINE_FLAGS = /^\(\?([aiLmsux]+)\)/;
 
 function rejectInlineFlags(pattern: string): void {
@@ -13,7 +14,7 @@ function compile(source: string, pattern: string): RegExp {
   try {
     return new RegExp(source);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     throw new Error(`配置正则无法编译：${pattern}（${message}）`);
   }
 }

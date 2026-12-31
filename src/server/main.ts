@@ -1,5 +1,6 @@
 // 自托管写服务入口：API 优先，其次静态资源，最后 SPA fallback
 import { createServer } from "node:http";
+import { errorMessage } from "../engine/common/error.ts";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -44,7 +45,7 @@ function main(): void {
   try {
     config = loadServerConfig(process.env);
   } catch (error) {
-    console.error(`[serve] 启动失败：${error instanceof Error ? error.message : String(error)}`);
+    console.error(`[serve] 启动失败：${errorMessage(error)}`);
     process.exitCode = 1;
     return;
   }

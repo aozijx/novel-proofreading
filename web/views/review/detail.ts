@@ -1,7 +1,7 @@
 // 审阅视图 · 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
 import { isSensitiveHidden, state } from "../../app/store.js";
 import { element } from "../../shared/dom.js";
-import { COPY, basisLabel, referenceSourceOf } from "../../shared/labels.js";
+import { COPY, referenceViewProps } from "../../shared/labels.js";
 import { showEmpty } from "./shared.js";
 import { displayTags, eventTitle } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view.js";
@@ -75,13 +75,8 @@ export function renderDetail(dom: ReviewDom): void {
   // 参照原文保持原样：段首全角缩进、开头省略号都是证据，不做 trim
   // 阅读页改写已把 reference_text 放进「原文与改正」比对，不再重复渲染参照区
   if (!readerEdit && typeof event.reference_text === "string" && event.reference_text !== "") {
-    const source = referenceSourceOf(event, state.index?.reference_sources);
     fragment.append(renderReferenceView({
-      text: event.reference_text,
-      label: source?.label || "",
-      sourceId: event.reference_source_id || "",
-      official: source?.official || false,
-      basis: basisLabel(event, state.index?.reference_sources),
+      ...referenceViewProps(event, state.index?.reference_sources),
       hidden,
     }));
   }

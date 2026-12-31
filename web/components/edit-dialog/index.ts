@@ -402,18 +402,18 @@ async function submit(): Promise<void> {
   dialog.submit.disabled = true;
   dialog.submit.textContent = COPY.editBusy;
   try {
+    const fields = {
+      category: input.category,
+      subcategory: input.subcategory,
+      description: input.description,
+      reason: input.reason,
+    };
     if (mode === "patch") {
       const contentVersion = state.index?.content_version;
       if (!contentVersion) {
         setNotice(dom?.error, `缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
         return;
       }
-      const fields = {
-        category: input.category,
-        subcategory: input.subcategory,
-        description: input.description,
-        reason: input.reason,
-      };
       let patch: PatchEntry;
       let filename: string;
       if (target.kind === "event") {
@@ -450,10 +450,7 @@ async function submit(): Promise<void> {
       await updateEvent(book.slug, {
         event_id: target.event.eid,
         after: input.after,
-        category: input.category,
-        subcategory: input.subcategory,
-        description: input.description,
-        reason: input.reason,
+        ...fields,
       });
       finishEdit("已替换，数据已刷新", "proofread:data-changed");
     } else {

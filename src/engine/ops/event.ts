@@ -9,6 +9,7 @@
 // 所以：位置和改动不变 → ID 不变；描述改字 → ID 不变；只有增删同 payload 的兄弟行
 // 才可能让后面那条的 dup_index 挪位。
 import { basename, join } from "node:path";
+import { errorMessage } from "../common/error.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
@@ -142,7 +143,7 @@ function cmdAdd(argv: string[]): number {
   try {
     payload = JSON.parse(json);
   } catch (error) {
-    throw new UsageError(`--json 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`);
+    throw new UsageError(`--json 不是合法 JSON：${errorMessage(error)}`);
   }
   if (!isRecord(payload)) {
     throw new UsageError("--json 需要 JSON 对象");

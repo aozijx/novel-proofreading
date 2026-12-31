@@ -146,3 +146,18 @@ export const COPY = {
   dropNotePatch: "先存为待导出；导入后删除记录与审阅状态，正文不动。",
   dropNotePatchRestore: "先存为待导出；导入后正文改回原文，并删除记录与审阅状态。",
 } as const;
+
+// 事件参照原文的展示参数：审阅与阅读两处详情共用同一套来源解析
+export function referenceViewProps(
+  event: ProofEvent,
+  referenceSources?: Record<string, ReferenceSource> | null,
+): { text: string; label: string; sourceId: string; official: boolean; basis: string } {
+  const source = referenceSourceOf(event, referenceSources);
+  return {
+    text: event.reference_text ?? "",
+    label: source?.label || "",
+    sourceId: event.reference_source_id || "",
+    official: source?.official || false,
+    basis: basisLabel(event, referenceSources),
+  };
+}

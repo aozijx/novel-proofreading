@@ -1,5 +1,6 @@
 // 封面：书目录里找图，给索引提供占位字，构建时用 Sharp 转成 WebP 副本
 import { COVER_MAX_HEIGHT, COVER_NAMES } from "../common/constants/index.ts";
+import { errorMessage } from "../common/error.ts";
 import { isFile } from "../io/fs.ts";
 import { resolveInside } from "../common/paths.ts";
 import type { BookConfig } from "../../../contracts/index.ts";
@@ -56,7 +57,7 @@ export async function encodeCoverWebp(source: string): Promise<Buffer> {
       .webp({ quality: 82, effort: 6 })
       .toBuffer();
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     throw new Error(`封面转码失败：${source}：${detail}`);
   }
 }

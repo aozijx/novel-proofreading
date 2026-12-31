@@ -62,8 +62,7 @@ export function createTextPatch(input: TextPatchInput): TextPatch {
   };
 }
 
-// 删除记录补丁：只带书、内容版本与事件 ID，章节与前后文字用于列表展示
-export interface DeleteEventPatchInput {
+interface EventPatchInputBase {
   book: string;
   contentVersion: string;
   eventId: string;
@@ -73,11 +72,8 @@ export interface DeleteEventPatchInput {
   after: string;
 }
 
-export function createDeleteEventPatch(input: DeleteEventPatchInput): DeleteEventPatch {
+function eventPatchFields(input: EventPatchInputBase) {
   return {
-    version: PATCH_VERSION,
-    kind: "delete-event",
-    id: `${input.book}:delete-event:${input.eventId}`,
     book: input.book,
     content_version: input.contentVersion,
     event_id: input.eventId,
@@ -85,19 +81,24 @@ export function createDeleteEventPatch(input: DeleteEventPatchInput): DeleteEven
     paragraph_id: input.paragraphId,
     before: input.before,
     after: input.after,
+  };
+}
+
+// 删除记录补丁：只带书、内容版本与事件 ID，章节与前后文字用于列表展示
+export type DeleteEventPatchInput = EventPatchInputBase;
+
+export function createDeleteEventPatch(input: DeleteEventPatchInput): DeleteEventPatch {
+  return {
+    version: PATCH_VERSION,
+    kind: "delete-event",
+    id: `${input.book}:delete-event:${input.eventId}`,
+    ...eventPatchFields(input),
     created_at: new Date().toISOString(),
   };
 }
 
 // 替换记录补丁：带上新的改正文字与分类说明，正文位置由导入时的引擎按原记录反查
-export interface UpdateEventPatchInput {
-  book: string;
-  contentVersion: string;
-  eventId: string;
-  chapterId: string;
-  paragraphId: string;
-  before: string;
-  after: string;
+export interface UpdateEventPatchInput extends EventPatchInputBase {
   category: string;
   subcategory: string;
   description: string;
@@ -109,13 +110,7 @@ export function createUpdateEventPatch(input: UpdateEventPatchInput): UpdateEven
     version: PATCH_VERSION,
     kind: "update-event",
     id: `${input.book}:update-event:${input.eventId}`,
-    book: input.book,
-    content_version: input.contentVersion,
-    event_id: input.eventId,
-    chapter_id: input.chapterId,
-    paragraph_id: input.paragraphId,
-    before: input.before,
-    after: input.after,
+    ...eventPatchFields(input),
     category: input.category,
     subcategory: input.subcategory,
     description: input.description,

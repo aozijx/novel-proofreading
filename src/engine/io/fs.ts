@@ -9,6 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { errorMessage } from "../common/error.ts";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoints } from "../text/unicode.ts";
@@ -129,7 +130,7 @@ export async function readFilesConcurrently(
         results.set(path, {
           ok: false,
           code: typeof code === "string" ? code : null,
-          detail: error instanceof Error ? error.message : String(error),
+          detail: errorMessage(error),
         });
       }
     }

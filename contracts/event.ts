@@ -139,11 +139,13 @@ export type OtherEventLocation = ChapterOnlyLocation | UnresolvedLocation | Unas
 export type EventLocation = LocatedEventLocation | OtherEventLocation;
 export type EventLocationKind = EventLocation["kind"];
 
+export interface EventCategory {
+  primary: string | null;
+  secondary: string | null;
+}
+
 export interface EventProblem {
-  category: {
-    primary: string | null;
-    secondary: string | null;
-  };
+  category: EventCategory;
   description: string;
   basis: ProblemBasis;
   rule_source: string | null;
@@ -189,19 +191,23 @@ export interface Conflict {
   related_event_ids: string[];
 }
 
-// 归一化事件：前端校验后与引擎读取边界消费的形态（缺省值已补齐）
-export interface ProofEvent {
-  eid: string;
-  source: EventSource;
-  location: EventLocation;
-  problem: EventProblem;
-  change: EventChange;
+// 审阅状态与参照来源：归一化事件与产物线格式共用同一形态
+interface EventReviewFields {
   review: EventReview;
   execution: EventExecution;
   compliance: Compliance | null;
   conflict: Conflict | null;
   reference_source_id: string | null;
   reference_text: string | null;
+}
+
+// 归一化事件：前端校验后与引擎读取边界消费的形态（缺省值已补齐）
+export interface ProofEvent extends EventReviewFields {
+  eid: string;
+  source: EventSource;
+  location: EventLocation;
+  problem: EventProblem;
+  change: EventChange;
 }
 
 // ---- 产物 JSON 原始形态（缺省语义：空 tags / origin=proofread / relocated=false 等可省略）----
@@ -224,16 +230,10 @@ export interface WireEventLocation {
   deletion?: WireEventDeletion | null;
 }
 
-export interface WireEventSource {
-  row: number;
-  chapter: string;
-}
+export type WireEventSource = EventSource;
 
 export interface WireEventProblem {
-  category: {
-    primary: string | null;
-    secondary: string | null;
-  };
+  category: EventCategory;
   tags?: string[];
   description: string;
   basis: ProblemBasis;
@@ -248,16 +248,10 @@ export interface WireEventChange {
   origin?: ChangeOrigin;
 }
 
-export interface WireProofEvent {
+export interface WireProofEvent extends EventReviewFields {
   eid: string;
   source: WireEventSource;
   location: WireEventLocation;
   problem: WireEventProblem;
   change: WireEventChange;
-  review: EventReview;
-  execution: EventExecution;
-  compliance: Compliance | null;
-  conflict: Conflict | null;
-  reference_source_id: string | null;
-  reference_text: string | null;
 }

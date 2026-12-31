@@ -1,5 +1,6 @@
 // 集中配置：默认值只写在这里，命令行的默认参数一律引用本文件
 import { readFileSync } from "node:fs";
+import { errorMessage } from "./error.ts";
 import { isRecord } from "../../../contracts/json.ts";
 
 interface ProofConfig {
@@ -195,7 +196,7 @@ export function loadConfig(path?: string | null): ProofConfig {
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     throw new Error(`配置文件不是合法 JSON：${path}（${detail}）`);
   }
   if (!isRecord(parsed)) throw new Error(`配置文件必须是 JSON 对象：${path}`);

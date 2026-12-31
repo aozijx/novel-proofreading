@@ -1,5 +1,6 @@
 // 产物校验：book/manifest/索引/章节分片/事件定位/统计，各部分单独校验，validateBook 只做编排
 import { readdirSync, statSync } from "node:fs";
+import { errorMessage } from "../common/error.ts";
 import { basename, join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { findCover } from "../books/cover.ts";
@@ -89,7 +90,7 @@ function validateManifest(
     try {
       sourcePath = resolveInside(bookDir, source.path);
     } catch (error) {
-      errors.push(`源文件路径无效：${source.path}（${error instanceof Error ? error.message : String(error)}）`);
+      errors.push(`源文件路径无效：${source.path}（${errorMessage(error)}）`);
       continue;
     }
     if (!isFile(sourcePath)) {
@@ -426,7 +427,7 @@ function readChapterShard(
       textPath,
     };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = errorMessage(error);
     errors.push(`${chapterPath}: 无法读取章节分片（${detail}）`);
     return null;
   }
@@ -614,7 +615,7 @@ export async function validateBookDelta({ bookDir, dataDir, changedChapterIds, e
     manifest = readJsonFile<BookManifest>(join(dataDir, "manifest.json"));
     index = readJsonFile<BookIndex>(join(dataDir, "index.json"));
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     return [`${basename(bookDir)}: 无法读取构建产物：${message}`];
   }
 
@@ -676,7 +677,7 @@ export async function validateBook(bookDir: string, dataDir?: string): Promise<B
     manifest = readJsonFile<BookManifest>(join(resolvedDataDir, "manifest.json"));
     index = readJsonFile<BookIndex>(indexPath);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     return {
       errors: [`${basename(bookDir)}: 无法读取构建产物：${message}`],
       warnings,

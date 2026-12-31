@@ -61,6 +61,13 @@ export function codePointArray(text: string): string[] {
 
 // 以下为码点数组上的查找 / 前缀 / 包含 / 计数
 
+function matchAt(haystack: readonly string[], needle: readonly string[], index: number): boolean {
+  for (let offset = 0; offset < needle.length; offset += 1) {
+    if (haystack[index + offset] !== needle[offset]) return false;
+  }
+  return true;
+}
+
 export function indexOfCodePoints(
   haystack: readonly string[],
   needle: readonly string[],
@@ -71,14 +78,7 @@ export function indexOfCodePoints(
   const length = needle.length;
   if (length === 0) return Math.min(start, size);
   for (let index = start; index <= size - length; index += 1) {
-    let matched = true;
-    for (let offset = 0; offset < length; offset += 1) {
-      if (haystack[index + offset] !== needle[offset]) {
-        matched = false;
-        break;
-      }
-    }
-    if (matched) return index;
+    if (matchAt(haystack, needle, index)) return index;
   }
   return -1;
 }
@@ -99,14 +99,7 @@ export function countCodePoints(
   let count = 0;
   let index = 0;
   while (index <= limit - length) {
-    let matched = true;
-    for (let offset = 0; offset < length; offset += 1) {
-      if (haystack[index + offset] !== needle[offset]) {
-        matched = false;
-        break;
-      }
-    }
-    if (matched) {
+    if (matchAt(haystack, needle, index)) {
       count += 1;
       index += length;
     } else {

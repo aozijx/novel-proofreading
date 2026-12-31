@@ -1,5 +1,6 @@
 // 统一写接口路由：能力探测、分类词表、正文写入、文本还原、删除记录与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { errorMessage } from "../engine/common/error.ts";
 import { writeText, deleteEvent, restoreText, updateEvent } from "../engine/ops/text.ts";
 import { WriteError } from "../engine/write/errors.ts";
 import { parseTextChange } from "../engine/write/input.ts";
@@ -30,7 +31,7 @@ function resolveBookOrSend(book: unknown, res: ServerResponse, config: ServerCon
   try {
     return resolveBook(book, config.root);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = errorMessage(error);
     sendFail(res, /越界|符号链接/.test(message) ? 400 : 404, message.startsWith("路径越界：") ? "书籍路径越界" : message);
     return null;
   }

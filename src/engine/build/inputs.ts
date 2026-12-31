@@ -1,5 +1,6 @@
 // 构建输入：读 book.json、正文与三表，只做读取、表头与对齐，不铸造事件也不写产物
 import { join } from "node:path";
+import { errorMessage } from "../common/error.ts";
 import { checkCsvFields, parseCsvTable } from "../io/csv.ts";
 import { isFile, readBytes, stripBom } from "../io/fs.ts";
 import { chapterHash, readJsonFile } from "../io/json.ts";
@@ -33,7 +34,7 @@ export function loadBook(bookDir: string): BookConfig {
     try {
       resolveInside(bookDir, relativePath);
     } catch (error) {
-      throw new Error(`${label} 路径无效：${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(`${label} 路径无效：${errorMessage(error)}`);
     }
   };
   for (const [name, rel] of Object.entries(book.sources)) checkPath(rel, `book.json sources.${name}`);

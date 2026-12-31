@@ -1,4 +1,5 @@
 // 交互命令的参数解析：支持 --opt value、--opt=value、短选项与位置参数
+import { errorMessage } from "../common/error.ts";
 interface OptionSpec {
   name: string;
   flags: readonly string[];
@@ -75,7 +76,7 @@ export function reportCliError(error: unknown): number {
     console.error(error.message);
     return error.code;
   }
-  console.error(error instanceof Error ? error.message : String(error));
+  console.error(errorMessage(error));
   return 1;
 }
 

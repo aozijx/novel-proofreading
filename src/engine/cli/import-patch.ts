@@ -1,5 +1,6 @@
 // import-patch 命令入口：导入补丁文件（默认干跑，--write 落盘）
 import { readFileSync } from "node:fs";
+import { errorMessage } from "../common/error.ts";
 import { importPatchEntry, currentContentVersion, parsePatchFile } from "../write/patch.ts";
 import { CONFIG } from "../common/config.ts";
 import { outputDir, resolveBook } from "../common/paths.ts";
@@ -23,14 +24,14 @@ export async function main(argv: string[] = []): Promise<number> {
   try {
     raw = JSON.parse(readFileSync(file as string, "utf8"));
   } catch (error) {
-    console.log(`[失败] 读取补丁文件失败：${error instanceof Error ? error.message : String(error)}`);
+    console.log(`[失败] 读取补丁文件失败：${errorMessage(error)}`);
     return 1;
   }
   let patches: PatchEntry[];
   try {
     patches = parsePatchFile(raw);
   } catch (error) {
-    console.log(`[失败] ${error instanceof Error ? error.message : String(error)}`);
+    console.log(`[失败] ${errorMessage(error)}`);
     return 1;
   }
   const write = optionFlag(parsed, "write");
@@ -70,7 +71,7 @@ export async function main(argv: string[] = []): Promise<number> {
       );
     } catch (error) {
       failed = true;
-      console.log(`[失败] ${patch.id}：${error instanceof Error ? error.message : String(error)}`);
+      console.log(`[失败] ${patch.id}：${errorMessage(error)}`);
     }
   }
   return failed ? 1 : 0;

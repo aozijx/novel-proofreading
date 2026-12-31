@@ -1,5 +1,6 @@
 // 写接口请求读取与入口校验：请求体大小、POST / 同源 / JSON 类型 / 写请求头、loopback Host 判定
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { errorMessage } from "../engine/common/error.ts";
 import { isRecord } from "../../contracts/json.ts";
 import { sendFail } from "./jsend.ts";
 
@@ -93,7 +94,7 @@ export async function readPostBody(
       sendFail(res, 413, "请求体过大");
       return null;
     }
-    sendFail(res, 400, `请求解析失败：${error instanceof Error ? error.message : String(error)}`);
+    sendFail(res, 400, `请求解析失败：${errorMessage(error)}`);
     return null;
   }
   if (!isRecord(payload)) {
