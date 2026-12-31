@@ -5,7 +5,8 @@ import { announce } from "../../app/workspace/status.js";
 import { state } from "../../app/store.js";
 import { COPY } from "../../shared/labels.js";
 import { saveErrorCopy } from "../../shared/errors.js";
-import { devNote, devSuffix } from "../../shared/dev-detail.js";
+import { detailText, devNote, devSuffix } from "../../shared/dev-detail.js";
+import { setNotice } from "../../shared/dom.js";
 import {
   writeText,
   updateEvent,
@@ -124,30 +125,6 @@ function createDom(root: HTMLElement): EditDialogDom {
   };
 }
 
-function showError(message: string): void {
-  if (!dom) return;
-  dom.error.textContent = message;
-  dom.error.hidden = false;
-}
-
-function hideError(): void {
-  if (!dom) return;
-  dom.error.textContent = "";
-  dom.error.hidden = true;
-}
-
-function showRevertError(message: string): void {
-  if (!dom) return;
-  dom.revertError.textContent = message;
-  dom.revertError.hidden = false;
-}
-
-function hideRevertError(): void {
-  if (!dom) return;
-  dom.revertError.textContent = "";
-  dom.revertError.hidden = true;
-}
-
 function populatePrimaries(value: CategoryVocabulary): void {
   if (!dom) return;
   dom.category.replaceChildren(new Option("请选择分类", ""));
@@ -176,11 +153,11 @@ function ensureVocabulary(): void {
     populatePrimaries(value);
     if (dom) populateSecondaries(value, dom.category.value);
     applyEventPrefill();
-    if (dom?.dialog.open && !current) hideError();
+    if (dom?.dialog.open && !current) setNotice(dom?.error, "");
   }).catch((error: unknown) => {
     vocabularyPromise = null;
-    vocabularyError = error instanceof Error ? error.message : String(error);
-    if (dom?.dialog.open) showError(vocabularyError);
+    vocabularyError = detailText(error);
+    if (dom?.dialog.open) setNotice(dom?.error, vocabularyError);
   });
 }
 
@@ -215,18 +192,6 @@ function closeDrop(): void {
   dom?.dropDialog.close();
 }
 
-function showDropError(message: string): void {
-  if (!dom) return;
-  dom.dropError.textContent = message;
-  dom.dropError.hidden = false;
-}
-
-function hideDropError(): void {
-  if (!dom) return;
-  dom.dropError.textContent = "";
-  dom.dropError.hidden = true;
-}
-
 function closeRevert(): void {
   if (dom?.revertDialog.open) dom.revertDialog.close();
   revertPending = null;
@@ -241,10 +206,9 @@ function setHintTexts(target: EditTarget): void {
       ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
       : "保存后会直接改正文，并替换这条记录。";
     dom.scopeHint.textContent = "改的是这一条：保存后替换原记录，不会新增记录。";
-    dom.devHint.textContent = devNote(patchMode
+    setNotice(dom.devHint, devNote(patchMode
       ? "导入命令：npm run engine -- import-patch <文件> --write（替换记录按原记录更新）"
-      : "");
-    dom.devHint.hidden = dom.devHint.textContent === "";
+      : ""));
     dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
     return;
   }
@@ -257,10 +221,9 @@ function setHintTexts(target: EditTarget): void {
     ? "整段改写：前后文字都按整段记录。"
     : "只改选中的文字：前后文字都按选区记录。";
   // 只读站点要告诉用户补丁怎么带走，其余写入细节不展示
-  dom.devHint.textContent = devNote(patchMode
+  setNotice(dom.devHint, devNote(patchMode
     ? "导入命令：npm run engine -- import-patch <文件> --write（补丁按整段合并保存）"
-    : "");
-  dom.devHint.hidden = dom.devHint.textContent === "";
+    : ""));
   dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
 }
 
@@ -279,15 +242,15 @@ function ensureDialog(): EditDialogDom {
   dialog.cancel.addEventListener("click", () => closeEdit());
   dialog.dialog.addEventListener("close", () => {
     current = null;
-    hideError();
+    setNotice(dom?.error, "");
   });
   dialog.after.addEventListener("input", () => {
-    hideError();
+    setNotice(dom?.error, "");
     syncCompareHeight();
   });
   dialog.category.addEventListener("change", () => {
     if (vocabulary) populateSecondaries(vocabulary, dialog.category.value);
-    hideError();
+    setNotice(dom?.error, "");
   });
   dialog.form.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -304,7 +267,7 @@ function ensureDialog(): EditDialogDom {
   dialog.dropCancel.addEventListener("click", () => closeDrop());
   dialog.dropDialog.addEventListener("close", () => {
     dropPending = null;
-    hideDropError();
+    setNotice(dom?.dropError, "");
   });
   dialog.dropForm.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -364,8 +327,8 @@ function openTarget(target: EditTarget, hooks: EditDialogHooks): void {
     dialog.reference.textContent = target.range.before;
     dialog.after.value = target.range.before;
   }
-  if (vocabularyError) showError(vocabularyError);
-  else hideError();
+  if (vocabularyError) setNotice(dom?.error, vocabularyError);
+  else setNotice(dom?.error, "");
   hooks.onBeforeOpen?.();
   dialog.dialog.showModal();
   syncCompareHeight();
@@ -388,7 +351,7 @@ export function openRevertDialog(event: ProofEvent, hooks: EditDialogHooks = {})
   if (dialog.revertDialog.open) return;
   revertPending = event.eid;
   dialog.revertScope.textContent = `「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
-  hideRevertError();
+  setNotice(dom?.revertError, "");
   dialog.revertSubmit.disabled = false;
   dialog.revertSubmit.textContent = COPY.revertSubmit;
   hooks.onBeforeOpen?.();
@@ -400,24 +363,33 @@ function eventParagraphText(event: ProofEvent): string {
   return state.chapterData?.text?.paragraphs.find((item) => item.pid === pid)?.text ?? "";
 }
 
-// 补丁存不进浏览器时退成下载文件，保证改动不丢
-async function persistPatch(patch: PatchEntry, filename: string): Promise<boolean> {
+// 补丁存不进浏览器时退成下载文件，返回给用户看的提示；null 表示已存进浏览器
+async function savePatchWithFallback(patch: PatchEntry, filename: string): Promise<string | null> {
   try {
     await savePatch(patch);
-    return true;
+    return null;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
     downloadPatchFile([patch], filename);
-    showError(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
-    return false;
+    return `存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(detailText(error))}`;
   }
+}
+
+async function persistPatch(patch: PatchEntry, filename: string): Promise<boolean> {
+  const fallback = await savePatchWithFallback(patch, filename);
+  if (fallback === null) return true;
+  setNotice(dom?.error, fallback);
+  return false;
+}
+
+function notify(message: string, eventName: "proofread:patch-added" | "proofread:data-changed"): void {
+  announce(message);
+  window.dispatchEvent(new CustomEvent(eventName));
 }
 
 function finishEdit(message: string, eventName: "proofread:patch-added" | "proofread:data-changed"): void {
   closeEdit();
   window.getSelection()?.removeAllRanges();
-  announce(message);
-  window.dispatchEvent(new CustomEvent(eventName));
+  notify(message, eventName);
 }
 
 async function submit(): Promise<void> {
@@ -426,7 +398,7 @@ async function submit(): Promise<void> {
   const input = inputOf();
   const book = state.book;
   if (!book) {
-    showError("没有可编辑的书籍");
+    setNotice(dom?.error, "没有可编辑的书籍");
     return;
   }
   const target = current;
@@ -434,7 +406,7 @@ async function submit(): Promise<void> {
     ? validateEventUpdate(target.event, eventParagraphText(target.event), input, state.chapterData?.events ?? [])
     : validateTextInput(target.range, input, state.chapterData?.events ?? []);
   if (!validation.ok) {
-    showError(validation.message);
+    setNotice(dom?.error, validation.message);
     return;
   }
   busy = true;
@@ -444,7 +416,7 @@ async function submit(): Promise<void> {
     if (mode === "patch") {
       const contentVersion = state.index?.content_version;
       if (!contentVersion) {
-        showError(`缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
+        setNotice(dom?.error, `缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
         return;
       }
       const fields = {
@@ -500,7 +472,7 @@ async function submit(): Promise<void> {
       finishEdit("已写入改写，数据已刷新", "proofread:data-changed");
     }
   } catch (error) {
-    showError(saveErrorCopy(error));
+    setNotice(dom?.error, saveErrorCopy(error));
   } finally {
     busy = false;
     dialog.submit.disabled = false;
@@ -519,7 +491,7 @@ export function openDropDialog(event: ProofEvent, hooks: EditDialogHooks = {}): 
     ? readerEdit || landed ? COPY.dropNotePatchRestore : COPY.dropNotePatch
     : readerEdit ? COPY.dropNoteRestore : landed ? COPY.dropNoteApplied : COPY.dropNote;
   dialog.dropScope.textContent = `「${eventTitle(event)}」·「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
-  hideDropError();
+  setNotice(dom?.dropError, "");
   dialog.dropSubmit.disabled = false;
   dialog.dropSubmit.textContent = patchMode ? COPY.dropSubmitPatch : COPY.dropSubmit;
   hooks.onBeforeOpen?.();
@@ -535,21 +507,19 @@ async function submitDrop(): Promise<void> {
   dropping = true;
   dialog.dropSubmit.disabled = true;
   dialog.dropSubmit.textContent = COPY.editBusy;
-  hideDropError();
+  setNotice(dom?.dropError, "");
   try {
     if (writeMode() === "patch") {
       await saveDroppedPatch(event);
       dialog.dropDialog.close();
-      announce("已存为待导出的一步，正文没动");
-      window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+      notify("已存为待导出的一步，正文没动", "proofread:patch-added");
       return;
     }
     const result = await deleteEvent(book.slug, eventId);
     dialog.dropDialog.close();
-    announce(result.applied > 0 ? "已删除这条记录，数据已刷新" : "没有改动");
-    window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+    notify(result.applied > 0 ? "已删除这条记录，数据已刷新" : "没有改动", "proofread:data-changed");
   } catch (error) {
-    showDropError(saveErrorCopy(error));
+    setNotice(dom?.dropError, saveErrorCopy(error));
   } finally {
     dropping = false;
     dialog.dropSubmit.disabled = false;
@@ -578,13 +548,8 @@ async function saveDroppedPatch(event: ProofEvent): Promise<void> {
     before: event.change.before ?? "",
     after: event.change.after ?? "",
   });
-  try {
-    await savePatch(patch);
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    downloadPatchFile([patch], `proofread-drop-${event.eid}.json`);
-    throw new Error(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
-  }
+  const fallback = await savePatchWithFallback(patch, `proofread-drop-${event.eid}.json`);
+  if (fallback !== null) throw new Error(fallback);
 }
 
 async function submitRevert(): Promise<void> {
@@ -595,14 +560,13 @@ async function submitRevert(): Promise<void> {
   reverting = true;
   dialog.revertSubmit.disabled = true;
   dialog.revertSubmit.textContent = COPY.editBusy;
-  hideRevertError();
+  setNotice(dom?.revertError, "");
   try {
     await restoreText(book.slug, eventId);
     dialog.revertDialog.close();
-    announce("已撤销改写，数据已刷新");
-    window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+    notify("已撤销改写，数据已刷新", "proofread:data-changed");
   } catch (error) {
-    showRevertError(saveErrorCopy(error));
+    setNotice(dom?.revertError, saveErrorCopy(error));
   } finally {
     reverting = false;
     dialog.revertSubmit.disabled = false;

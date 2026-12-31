@@ -98,7 +98,6 @@ export function validateStructure(
   }
 }
 
-
 // 正文准备与结构校验共用，应用和撤销使用相同的章节哈希规则。
 export function prepareSourceChange(
   book: ReturnType<typeof loadBook>,

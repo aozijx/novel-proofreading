@@ -9,7 +9,7 @@ import {
   patchKey,
   deletePatch,
 } from "../../core/write.js";
-import { element } from "../../shared/dom.js";
+import { element, setNotice } from "../../shared/dom.js";
 import { COPY } from "../../shared/labels.js";
 import { devNote } from "../../shared/dev-detail.js";
 import { saveErrorCopy } from "../../shared/errors.js";
@@ -37,15 +37,16 @@ function patchList(): HTMLElement | null {
 
 function patchError(message: string): void {
   ensurePatchDialog();
-  const target = document.getElementById("patch-error");
-  if (!target) return;
-  target.textContent = message;
-  target.hidden = message === "";
+  setNotice(document.getElementById("patch-error"), message);
+}
+
+function patchButtonLabel(): string {
+  return count > 0 ? `待导出 (${count})` : "待导出";
 }
 
 function updateButton(): void {
   if (!button) return;
-  button.textContent = count > 0 ? `待导出 (${count})` : "待导出";
+  button.textContent = patchButtonLabel();
 }
 
 export async function refreshPatchCount(): Promise<void> {
@@ -73,7 +74,7 @@ export function mountPatchButton(toolbar: HTMLElement): void {
   target.dataset.action = "toggle-patches";
   target.setAttribute("aria-controls", "patch-dialog");
   target.setAttribute("aria-expanded", "false");
-  target.textContent = count > 0 ? `待导出 (${count})` : "待导出";
+  target.textContent = patchButtonLabel();
   toolbar.append(target);
   button = target;
   // 对话框和按钮是分离的两个节点，打开/关闭时把状态同步回去
@@ -163,8 +164,7 @@ export async function openPatchDialog(): Promise<void> {
   await import("../../styles/components/dialog.css");
   const devHint = document.getElementById("patch-dev-hint");
   if (devHint) {
-    devHint.textContent = devNote("导入命令：npm run engine -- import-patch <文件> --write（文本改动按整段合并，删除与替换按记录执行）");
-    devHint.hidden = devHint.textContent === "";
+    setNotice(devHint, devNote("导入命令：npm run engine -- import-patch <文件> --write（文本改动按整段合并，删除与替换按记录执行）"));
   }
   dialog.showModal();
   button?.setAttribute("aria-expanded", "true");
@@ -198,8 +198,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
     } catch (error) {
       patchError(saveErrorCopy(error));
     }
-    await refreshPatchCount();
-    await renderList();
+    await refreshPatchUI();
     return true;
   }
   if (action === "patch-download") {
@@ -219,8 +218,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
     } catch (error) {
       patchError(saveErrorCopy(error));
     }
-    await refreshPatchCount();
-    await renderList();
+    await refreshPatchUI();
     return true;
   }
   if (action === "patch-download-all") {
@@ -233,8 +231,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
     } catch (error) {
       patchError(saveErrorCopy(error));
     }
-    await refreshPatchCount();
-    await renderList();
+    await refreshPatchUI();
     return true;
   }
   return false;

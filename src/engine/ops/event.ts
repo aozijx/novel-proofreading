@@ -14,6 +14,7 @@ import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
 import { discoverBooks, resolveBook, resolveInside } from "../common/paths.ts";
 import { quoteText } from "../common/display.ts";
+import { isRecord } from "../../../contracts/json.ts";
 import { REVIEW_STATUSES } from "../../../contracts/event.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
 import type { CsvRecord } from "../io/csv.ts";
@@ -31,10 +32,6 @@ const USAGE = `用法：node src/engine/cli/main.ts event <子命令> [...参数
   add    追加一条事件和它的决策
   regen  按统一规则重铸整表 ID`;
 
-function canonical(value: unknown): string {
-  return canonicalJson(value);
-}
-
 function payloadOf(row: Record<string, unknown>, dupIndex = 0): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of IDENTITY_FIELDS) out[key] = String(row[key] ?? "");
@@ -47,10 +44,10 @@ export function idsFor(rows: ReadonlyArray<Record<string, unknown>>): Array<[str
   const seen = new Map<string, number>();
   const result: Array<[string, string]> = [];
   for (const row of rows) {
-    const base = canonical(payloadOf(row, 0));
+    const base = canonicalJson(payloadOf(row, 0));
     const index = seen.get(base) ?? 0;
     seen.set(base, index + 1);
-    const digest = sha256Hex(canonical(payloadOf(row, index))).slice(0, 8);
+    const digest = sha256Hex(canonicalJson(payloadOf(row, index))).slice(0, 8);
     result.push([`ev_${digest}`, `dec_${digest}`]);
   }
   return result;
@@ -120,7 +117,7 @@ function cmdId(argv: string[]): number {
   }
   const first = idsFor([row])[0] as [string, string];
   const [eid, did] = first;
-  console.log(`${eid}\t${did}\t${canonical(payloadOf(row, 0))}`);
+  console.log(`${eid}\t${did}\t${canonicalJson(payloadOf(row, 0))}`);
   return 0;
 }
 
@@ -148,7 +145,7 @@ function cmdAdd(argv: string[]): number {
   } catch (error) {
     throw new UsageError(`--json 不是合法 JSON：${error instanceof Error ? error.message : String(error)}`);
   }
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+  if (!isRecord(payload)) {
     throw new UsageError("--json 需要 JSON 对象");
   }
 

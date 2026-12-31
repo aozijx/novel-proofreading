@@ -1,6 +1,6 @@
 // 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再写入覆盖合并
 import { patchBook } from "../../../contracts/write.ts";
-import type { PatchEntry, PatchStatus, StoredPatch } from "../../../contracts/write.ts";
+import type { PatchEntry, StoredPatch } from "../../../contracts/write.ts";
 import { devSuffix } from "../../shared/dev-detail.js";
 
 const DB_NAME = "proofread-patches";
@@ -64,51 +64,31 @@ function failure(error: unknown, fallback: string): Error {
   return new Error(fallback);
 }
 
-async function getAllRecords(): Promise<PatchRecord[]> {
+// 只读请求：成功即返回结果，失败文案统一在基础提示后附开发环境细节
+async function readStore<T>(run: (store: IDBObjectStore) => IDBRequest, failBase: string): Promise<T> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     try {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const request = tx.objectStore(STORE_NAME).getAll();
+      const request = run(db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME));
       request.onsuccess = () => {
-        resolve(request.result as PatchRecord[]);
+        resolve(request.result as T);
         db.close();
       };
       request.onerror = () => {
-        reject(failure(request.error, `读不到待导出的改动${devSuffix(request.error)}`));
+        reject(failure(request.error, `${failBase}${devSuffix(request.error)}`));
         db.close();
       };
     } catch (error) {
       db.close();
-      reject(failure(error, `读不到待导出的改动${devSuffix(error)}`));
+      reject(failure(error, `${failBase}${devSuffix(error)}`));
     }
   });
 }
 
-async function getRecord(key: string): Promise<PatchRecord | null> {
+// 写事务：只有事务提交才成功，失败文案由调用方按动作决定
+async function writeStore(run: (store: IDBObjectStore) => void, failMessage: (error: unknown) => string): Promise<void> {
   const db = await openDb();
-  return new Promise((resolve, reject) => {
-    try {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const request = tx.objectStore(STORE_NAME).get(key);
-      request.onsuccess = () => {
-        resolve((request.result as PatchRecord | undefined) ?? null);
-        db.close();
-      };
-      request.onerror = () => {
-        reject(failure(request.error, `读不到待导出的改动${devSuffix(request.error)}`));
-        db.close();
-      };
-    } catch (error) {
-      db.close();
-      reject(failure(error, `读不到待导出的改动${devSuffix(error)}`));
-    }
-  });
-}
-
-async function putRecord(record: PatchRecord): Promise<void> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     try {
       const tx = db.transaction(STORE_NAME, "readwrite");
       tx.oncomplete = () => {
@@ -116,19 +96,32 @@ async function putRecord(record: PatchRecord): Promise<void> {
         db.close();
       };
       tx.onerror = () => {
-        reject(failure(tx.error, "存不进浏览器，可能是隐私模式或空间满了"));
+        reject(failure(tx.error, failMessage(tx.error)));
         db.close();
       };
       tx.onabort = () => {
-        reject(failure(tx.error, "存不进浏览器，可能是隐私模式或空间满了"));
+        reject(failure(tx.error, failMessage(tx.error)));
         db.close();
       };
-      tx.objectStore(STORE_NAME).put(record);
+      run(tx.objectStore(STORE_NAME));
     } catch (error) {
       db.close();
-      reject(failure(error, "存不进浏览器，可能是隐私模式或空间满了"));
+      reject(failure(error, failMessage(error)));
     }
   });
+}
+
+function getAllRecords(): Promise<PatchRecord[]> {
+  return readStore((store) => store.getAll(), "读不到待导出的改动");
+}
+
+async function getRecord(key: string): Promise<PatchRecord | null> {
+  const record = await readStore<PatchRecord | undefined>((store) => store.get(key), "读不到待导出的改动");
+  return record ?? null;
+}
+
+function putRecord(record: PatchRecord): Promise<void> {
+  return writeStore((store) => store.put(record), () => "存不进浏览器，可能是隐私模式或空间满了");
 }
 
 export async function saveStoredPatch(patch: PatchEntry): Promise<PatchEntry> {
@@ -147,30 +140,12 @@ export async function listStoredPatches(book?: string): Promise<StoredPatch[]> {
     .map((record) => ({ patch: record.patch, status: record.status }));
 }
 
-export async function deleteStoredPatch(key: string): Promise<void> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    try {
-      const tx = db.transaction(STORE_NAME, "readwrite");
-      tx.oncomplete = () => {
-        resolve();
-        db.close();
-      };
-      tx.onerror = () => {
-        reject(failure(tx.error, `删不掉这条改动${devSuffix(tx.error)}`));
-        db.close();
-      };
-      tx.objectStore(STORE_NAME).delete(key);
-    } catch (error) {
-      db.close();
-      reject(failure(error, `删不掉这条改动${devSuffix(error)}`));
-    }
-  });
+export function deleteStoredPatch(key: string): Promise<void> {
+  return writeStore((store) => store.delete(key), (error) => `删不掉这条改动${devSuffix(error)}`);
 }
 
 export async function markStoredPatchExported(key: string): Promise<void> {
   const existing = await getRecord(key);
   if (!existing) return;
-  const status: PatchStatus = "exported";
-  await putRecord({ ...existing, status });
+  await putRecord({ ...existing, status: "exported" });
 }

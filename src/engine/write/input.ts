@@ -3,16 +3,19 @@ import { isRecord } from "../../../contracts/json.ts";
 import type { TextChange, EventUpdate } from "../../../contracts/write.ts";
 import { WriteError } from "./errors.ts";
 
+function requireStringFields(record: Record<string, unknown>, keys: readonly string[], prefix: string): void {
+  for (const key of keys) {
+    if (typeof record[key] !== "string") throw new WriteError("invalid", `${prefix}${key}`);
+  }
+}
+
 // 请求形状校验：字段类型不对直接拒绝，不把半截数据带进后面的比较
 export function parseTextChange(value: unknown): TextChange {
   if (!isRecord(value)) throw new WriteError("invalid", "改动请求格式错误");
-  const keys = [
+  requireStringFields(value, [
     "chapter_id", "paragraph_id", "paragraph_text", "before", "after",
     "category", "subcategory", "description", "reason",
-  ] as const;
-  for (const key of keys) {
-    if (typeof value[key] !== "string") throw new WriteError("invalid", `改动请求缺少字段：${key}`);
-  }
+  ], "改动请求缺少字段：");
   const start = value.start;
   const end = value.end;
   if (typeof start !== "number" || !Number.isInteger(start) || typeof end !== "number" || !Number.isInteger(end)) {
@@ -39,9 +42,7 @@ export function parseEventUpdate(value: unknown): EventUpdate {
   if (typeof value.event_id !== "string" || value.event_id === "") {
     throw new WriteError("invalid", "缺少事件 ID");
   }
-  for (const key of ["after", "category", "subcategory", "description", "reason"] as const) {
-    if (typeof value[key] !== "string") throw new WriteError("invalid", `记录改动请求缺少字段：${key}`);
-  }
+  requireStringFields(value, ["after", "category", "subcategory", "description", "reason"], "记录改动请求缺少字段：");
   return {
     event_id: value.event_id,
     after: value.after as string,

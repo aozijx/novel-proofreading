@@ -1,11 +1,10 @@
 // 统一写接口路由：能力探测、分类词表、正文写入、文本还原、删除记录与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { resolve } from "node:path";
 import { writeText, deleteEvent, restoreText, updateEvent } from "../engine/ops/text.ts";
 import { WriteError } from "../engine/write/errors.ts";
 import { parseTextChange } from "../engine/write/input.ts";
 import { importPatchEntry, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
-import { isWithin, resolveBook } from "../engine/common/paths.ts";
+import { resolveBook } from "../engine/common/paths.ts";
 import { patchBook } from "../../contracts/write.ts";
 import type { ServerConfig } from "./config.ts";
 import { authorized } from "./auth.ts";
@@ -28,16 +27,11 @@ function resolveBookOrSend(book: unknown, res: ServerResponse, config: ServerCon
     sendFail(res, 400, "缺少 book");
     return null;
   }
-  const direct = resolve(config.root, book);
-  if (!isWithin(config.root, direct)) {
-    sendFail(res, 400, "书籍路径越界");
-    return null;
-  }
   try {
     return resolveBook(book, config.root);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    sendFail(res, /越界|符号链接/.test(message) ? 400 : 404, message);
+    sendFail(res, /越界|符号链接/.test(message) ? 400 : 404, message.startsWith("路径越界：") ? "书籍路径越界" : message);
     return null;
   }
 }

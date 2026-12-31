@@ -2,6 +2,7 @@
 // 构建状态放在产物目录的 .build-state/<slug>.json，与产物同生共死：缺失、版本不符或结构变化都回落全量。
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRecord } from "../../../contracts/json.ts";
 import { findCover } from "../books/cover.ts";
 import { needsReviewCsvText } from "../io/csv.ts";
 import { isFile, writeTextAtomic } from "../io/fs.ts";
@@ -62,24 +63,21 @@ function readState(path: string): BuildState | null {
   } catch {
     return null;
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  const chapters = record.chapters;
+  if (!isRecord(value)) return null;
+  const chapters = value.chapters;
   if (
-    typeof record.build_version !== "string"
-    || typeof record.only_with_events !== "boolean"
-    || typeof record.content_version !== "string"
-    || !(typeof record.cover_digest === "string" || record.cover_digest === null)
-    || typeof chapters !== "object"
-    || chapters === null
-    || Array.isArray(chapters)
+    typeof value.build_version !== "string"
+    || typeof value.only_with_events !== "boolean"
+    || typeof value.content_version !== "string"
+    || !(typeof value.cover_digest === "string" || value.cover_digest === null)
+    || !isRecord(chapters)
   ) {
     return null;
   }
-  for (const digest of Object.values(chapters as Record<string, unknown>)) {
+  for (const digest of Object.values(chapters)) {
     if (typeof digest !== "string") return null;
   }
-  return value as BuildState;
+  return value as unknown as BuildState;
 }
 
 // 章节结构没变才谈得上换章不换书：卷、章的顺序、标题、分片路径与封面声明都必须一致

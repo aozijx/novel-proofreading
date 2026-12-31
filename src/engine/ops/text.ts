@@ -168,6 +168,15 @@ function prepareSourceEdit(
   return { rawPath, chaptersPath, text: sourceChange.text, chaptersTable, chapterRows };
 }
 
+function writeSourceEdit(edit: SourceEdit): void {
+  writeFileSync(edit.rawPath, edit.text, "utf8");
+  writeCsv(edit.chaptersPath, edit.chaptersTable.fields, edit.chapterRows);
+}
+
+function sourceEditFiles(edit: SourceEdit, ...otherPaths: string[]): string[] {
+  return [edit.rawPath, edit.chaptersPath, ...otherPaths];
+}
+
 // 删行不能让其余行的 ID 漂移（同 payload 兄弟行的 dup_index 会前移）
 function removeRowStable(events: readonly CsvRecord[], rowIndex: number, message: string): CsvRecord[] {
   const remaining = events.filter((_, index) => index !== rowIndex);
@@ -299,13 +308,12 @@ export async function writeText(
   if (!write) return { applied: 0, eventId, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
   const result = await writeAndRebuild({
-    files: [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath],
+    files: sourceEditFiles(sourceEdit, eventsPath, reviewPath),
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapter.id],
     conflictMessage: "此改动会使既有校对记录无法定位或产生冲突，已取消写入。",
     write: () => {
-      writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
-      writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
+      writeSourceEdit(sourceEdit);
       writeCsv(eventsPath, eventsTable.fields, events);
       writeCsv(reviewPath, decisionsTable.fields, decisions);
     },
@@ -438,15 +446,12 @@ export async function updateEvent(
     ? prepareSourceEdit(bookDir, book, files, chapters, chapterId, paragraphIndex, newBody)
     : null;
   const result = await writeAndRebuild({
-    files: sourceEdit ? [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath] : [eventsPath],
+    files: sourceEdit ? sourceEditFiles(sourceEdit, eventsPath, reviewPath) : [eventsPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapterId],
     conflictMessage: "这次改动会使既有校对记录无法定位或产生冲突，已取消写入。",
     write: () => {
-      if (sourceEdit) {
-        writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
-        writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
-      }
+      if (sourceEdit) writeSourceEdit(sourceEdit);
       writeCsv(eventsPath, eventsTable.fields, events);
       if (textChanged) writeCsv(reviewPath, decisionsTable.fields, decisions);
     },
@@ -570,7 +575,6 @@ export async function deleteEvent(
   const remaining = removeRowStable(events, rowIndex, "删除这条记录会改变其他事件的 ID，已取消删除");
 
   const kept = decisions.filter((item) => item.event_id !== eventId);
-  const keptEvents = remaining;
   const dataDir = join(outDir, "data", book.slug);
   const currentIndex = editableIndex(dataDir, contentVersion);
 
@@ -593,7 +597,7 @@ export async function deleteEvent(
       changedChapters: row.chapter_id !== undefined && chapterById.has(row.chapter_id) ? [row.chapter_id] : [],
       conflictMessage: "删除这条记录会让其他校对记录失去依据，已取消删除",
       write: () => {
-        writeCsv(eventsPath, eventsTable.fields, keptEvents);
+        writeCsv(eventsPath, eventsTable.fields, remaining);
         writeCsv(reviewPath, decisionsTable.fields, kept);
       },
     });
@@ -602,14 +606,13 @@ export async function deleteEvent(
 
   const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, restore.chapterId, restore.paragraphIndex, restore.newText);
   const result = await writeAndRebuild({
-    files: [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath],
+    files: sourceEditFiles(sourceEdit, eventsPath, reviewPath),
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [restore.chapterId],
     conflictMessage: "改回原文后既有校对记录无法定位或产生冲突，已取消删除",
     write: () => {
-      writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
-      writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
-      writeCsv(eventsPath, eventsTable.fields, keptEvents);
+      writeSourceEdit(sourceEdit);
+      writeCsv(eventsPath, eventsTable.fields, remaining);
       writeCsv(reviewPath, decisionsTable.fields, kept);
     },
   });
@@ -671,13 +674,12 @@ export async function restoreText(
   if (!write) return { applied: 0, eventId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
   const result = await writeAndRebuild({
-    files: [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath],
+    files: sourceEditFiles(sourceEdit, eventsPath, reviewPath),
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [restore.chapterId],
     conflictMessage: "撤销后既有校对记录无法定位或产生冲突，已取消。",
     write: () => {
-      writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
-      writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
+      writeSourceEdit(sourceEdit);
       writeCsv(eventsPath, eventsTable.fields, events);
       writeCsv(reviewPath, decisionsTable.fields, decisions);
     },
