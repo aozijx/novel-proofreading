@@ -5,30 +5,44 @@ import { state } from "../store.js";
 import type { BookEntry, IndexData } from "../../types.js";
 import type { WorkspaceDom } from "./dom.js";
 
-// 封面统一用无图模式打底：书名首字占位一直在底下，真封面解码完自然盖上去
+// 封面统一用无图模式打底：书名首字占位一直在底下，真封面加载成功后盖上去
 export function renderCover(d: WorkspaceDom, book: BookEntry): void {
   d.bookCoverFallback.textContent = book.cover_text || Array.from(book.title)[0] || "书";
   d.bookCoverFallback.hidden = false;
 
+  const img = d.bookCover;
+
   const clearImage = (): void => {
-    d.bookCover.hidden = true;
-    d.bookCover.removeAttribute("src");
-    delete d.bookCover.dataset.src;
+    img.onload = null;
+    img.onerror = null;
+    img.hidden = true;
+    img.removeAttribute("src");
+    delete img.dataset.src;
   };
 
   if (!book.cover) {
-    d.bookCover.onerror = null;
     clearImage();
     return;
   }
 
-  d.bookCover.alt = "封面";
-  d.bookCover.onerror = clearImage;
-  if (d.bookCover.dataset.src !== book.cover) {
-    d.bookCover.dataset.src = book.cover;
-    d.bookCover.src = book.cover;
+  if (img.dataset.src === book.cover) {
+    if (!img.hidden) return;
+    if (img.complete) {
+      if (img.naturalWidth > 0) img.hidden = false;
+      return;
+    }
   }
-  d.bookCover.hidden = false;
+
+  img.alt = "封面";
+  img.hidden = true;
+  img.dataset.src = book.cover;
+  img.onload = (): void => {
+    if (img.dataset.src === book.cover) img.hidden = false;
+  };
+  img.onerror = (): void => {
+    if (img.dataset.src === book.cover) clearImage();
+  };
+  img.src = book.cover;
 }
 
 export function renderStats(d: WorkspaceDom, index: IndexData): void {
