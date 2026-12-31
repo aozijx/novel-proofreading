@@ -38,6 +38,8 @@ export function createReaderView(root: HTMLElement): AppView {
   let headerTitleFrame = 0;
   let lastEventId: string | null = null;
   let lastChapterKey: string | null = null;
+  let toolsBarHidden = false;
+  let lastScrollTop = dom.main.scrollTop;
 
   // 滚进正文（章头滚出视口）后页头书名换成当前章节标题；回到章头恢复书目信息
   function syncChapterInHeader(): void {
@@ -45,6 +47,22 @@ export function createReaderView(root: HTMLElement): AppView {
     if (!chapterHeader) return;
     const scrolled = chapterHeader.getBoundingClientRect().bottom <= dom.main.getBoundingClientRect().top;
     setChapterInHeader(scrolled);
+  }
+
+  // 工具条跟着读势走：上滑（往下读）收起，下拉（回看）或回到章首时露出；焦点在工具条里时不收
+  function setToolsBarHidden(hidden: boolean): void {
+    if (hidden === toolsBarHidden) return;
+    toolsBarHidden = hidden;
+    dom.toolsBar.classList.toggle("is-hidden", hidden);
+  }
+
+  function syncToolsBar(): void {
+    const top = dom.main.scrollTop;
+    const delta = top - lastScrollTop;
+    lastScrollTop = top;
+    if (top <= 8 || dom.toolsBar.contains(document.activeElement)) setToolsBarHidden(false);
+    else if (delta > 2) setToolsBarHidden(true);
+    else if (delta < -2) setToolsBarHidden(false);
   }
 
   // 选中事件时按需展开纠错侧栏；专注模式下不打断当前排版
@@ -75,6 +93,7 @@ export function createReaderView(root: HTMLElement): AppView {
         requestAnimationFrame(() => scrollToEvent(dom, eid));
       } else {
         dom.main.scrollTop = 0;
+        syncToolsBar();
       }
     }
   }
@@ -152,6 +171,7 @@ export function createReaderView(root: HTMLElement): AppView {
     headerTitleFrame = requestAnimationFrame(() => {
       headerTitleFrame = 0;
       syncChapterInHeader();
+      syncToolsBar();
     });
   }, { passive: true, signal });
   window.addEventListener("resize", syncChapterInHeader, { signal });

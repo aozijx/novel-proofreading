@@ -134,9 +134,9 @@ export function createPanels(dom: ReaderDom, settingsView: SettingsView): Reader
     setIssuesOpen(open, { focus: true });
   }
 
-  // 自动展开（选中正文标记或深链带事件）不抢焦点
+  // 自动展开（选中正文标记或深链带事件）不抢焦点；窄屏下是抽屉会盖住正文，不自动弹，等用户点「纠错」
   function openIssues(): void {
-    if (isOpen("issues")) return;
+    if (isDrawer() || isOpen("issues")) return;
     setIssuesOpen(true, { focus: false });
   }
 

@@ -22,7 +22,7 @@
   --reader-gutter: 2rem;
 }
 
-/* 工具条贴在正文上方：滚到任何位置都能换栏、开排版或开专注，不再占用共享页头 */
+/* 工具条贴在正文上方：往下读时随手势上滑收起，下拉回看或回到章首再露出 */
 .reader-tools-bar {
   position: sticky;
   top: 0;
@@ -33,6 +33,16 @@
   padding: 0.5rem var(--reader-gutter);
   border-block-end: 1px solid var(--line);
   background: var(--reader-bg);
+  transition: transform 180ms ease;
+}
+
+.reader-tools-bar.is-hidden {
+  transform: translateY(-100%);
+}
+
+/* 键盘焦点进到工具条时一定要露面，不被收起挡住 */
+.reader-tools-bar:focus-within {
+  transform: none;
 }
 
 .reader-tools {

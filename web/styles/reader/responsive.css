@@ -122,7 +122,8 @@
 
   .reader-error-mark,
   .reader-view,
-  .reader-issues {
+  .reader-issues,
+  .reader-tools-bar {
     transition: none;
   }
 }
