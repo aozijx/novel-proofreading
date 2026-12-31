@@ -101,3 +101,44 @@
   font-size: var(--text-small);
 }
 
+/* 修改前后对照块（随章校记里定位事件用） */
+.inspector-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+
+.inspector-value {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  font-family: var(--font-serif);
+  font-size: var(--text-body);
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inspector-arrow {
+  padding-block-start: var(--space-2);
+  color: var(--ink-faint);
+}
+
+.inspector-reference {
+  margin-block-start: var(--space-3);
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+.inspector-reference strong {
+  display: block;
+  margin-block-end: var(--space-1);
+  color: var(--ink-faint);
+  font-weight: 500;
+}
