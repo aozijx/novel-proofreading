@@ -21,9 +21,9 @@ export function createPanels(dom: ReaderDom, settingsView: SettingsView): Reader
   const panelClass: Record<Panel, string> = { issues: "issues-open", settings: "settings-open" };
   const panelRoot: Record<Panel, HTMLElement> = { issues: dom.issuesView, settings: dom.settingsPanel };
 
-  // 工具按钮在共享页头里，随模式切换重建，每次同步时现取
+  // 工具按钮随阅读视图重建，每次同步时现取
   function buttonFor(action: "toggle-issues" | "toggle-settings"): HTMLElement | null {
-    return document.querySelector<HTMLElement>(`#header-tools [data-action="${action}"]`);
+    return document.querySelector<HTMLElement>(`#reader-tools [data-action="${action}"]`);
   }
 
   function workspace(): HTMLElement {

@@ -1,50 +1,8 @@
-// 页头壳：跳过链接、阅读工具、模式切换与随滚动切换的页头标题
+// 页头壳：跳过链接、模式切换与随滚动切换的页头标题（阅读工具已移到阅读视图自己的工具条）
 import { bookHash, chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
 import { workspaceDom, type WorkspaceDom } from "./dom.js";
-import { mountPatchButton } from "./patches.js";
 import { DEV_DETAIL } from "../../shared/dev-detail.js";
-
-// 阅读工具常驻页头右侧，随模式切换增删；切回阅读时沿用已有按钮，不重置面板状态
-export function renderHeaderTools(): void {
-  const d = workspaceDom();
-  if (state.mode !== "read") {
-    d.headerTools.replaceChildren();
-    return;
-  }
-  if (d.headerTools.querySelector(".reader-tools")) return;
-  const toolbar = document.createElement("div");
-  toolbar.className = "reader-tools";
-  toolbar.setAttribute("role", "toolbar");
-  toolbar.setAttribute("aria-label", "阅读工具");
-  const focusActive = d.workspace.classList.contains("focus-mode");
-  const tools: { action: string; label: string; shortLabel?: string; attrs: Record<string, string> }[] = [
-    { action: "toggle-issues", label: "本章纠错", shortLabel: "纠错", attrs: { "aria-controls": "issues-panel", "aria-expanded": "false" } },
-    { action: "toggle-settings", label: "排版", attrs: { "aria-controls": "reader-settings", "aria-expanded": "false" } },
-    { action: "toggle-focus", label: "专注", attrs: { "aria-pressed": String(focusActive) } },
-  ];
-  for (const tool of tools) {
-    const button = document.createElement("button");
-    button.className = "reader-tool";
-    button.type = "button";
-    button.dataset.action = tool.action;
-    if (tool.shortLabel) {
-      const full = document.createElement("span");
-      full.className = "tool-label-full";
-      full.textContent = tool.label;
-      const short = document.createElement("span");
-      short.className = "tool-label-short";
-      short.textContent = tool.shortLabel;
-      button.append(full, short);
-    } else {
-      button.textContent = tool.label;
-    }
-    for (const [name, value] of Object.entries(tool.attrs)) button.setAttribute(name, value);
-    toolbar.append(button);
-  }
-  mountPatchButton(toolbar);
-  d.headerTools.replaceChildren(toolbar);
-}
 
 export function renderSkipLink(d: WorkspaceDom): void {
   if (state.mode === "read") {

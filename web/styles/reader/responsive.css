@@ -56,9 +56,18 @@
   }
 
   .reader-chapter-header,
-  .reader-content {
+  .reader-content,
+  .reader-tools-bar {
     /* 小屏优先保住行宽：页边距再大也不超过窄屏的固定留白 */
     padding-inline: min(var(--reader-gutter), var(--space-5));
+  }
+
+  .reader-tools {
+    gap: 0.125rem;
+  }
+
+  .reader-tools .reader-tool {
+    padding-inline: var(--space-1);
   }
 
   .reader-chapter-header {

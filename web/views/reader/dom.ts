@@ -7,6 +7,7 @@ export interface ReaderDom {
   chapterKicker: HTMLElement;
   chapterTitle: HTMLElement;
   chapterPager: HTMLElement;
+  tools: HTMLElement;
   chapterPagerEnd: HTMLElement;
   content: HTMLElement;
   issues: HTMLElement;
@@ -48,6 +49,7 @@ export function queryReaderDom(): ReaderDom {
     chapterKicker: "#chapter-kicker",
     chapterTitle: "#chapter-title",
     chapterPager: "#chapter-pager",
+    tools: "#reader-tools",
     chapterPagerEnd: "#chapter-pager-end",
     content: "#reader-content",
     issues: "#issues-panel",

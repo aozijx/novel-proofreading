@@ -23,7 +23,6 @@ export interface WorkspaceDom {
   chapterTotal: HTMLElement;
   unassignedLink: HTMLAnchorElement;
   unassignedCount: HTMLElement;
-  headerTools: HTMLElement;
   modeRead: HTMLAnchorElement;
   modeReview: HTMLAnchorElement;
   viewRoot: HTMLElement;
@@ -52,7 +51,6 @@ export async function initWorkspaceDom(): Promise<WorkspaceDom> {
     chapterTotal: "#chapter-total",
     unassignedLink: "#unassigned-link",
     unassignedCount: "#unassigned-count",
-    headerTools: "#header-tools",
     modeRead: "#mode-read",
     modeReview: "#mode-review",
     viewRoot: "#view-root",

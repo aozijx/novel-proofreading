@@ -75,6 +75,8 @@ export function mountPatchButton(toolbar: HTMLElement): void {
   target.textContent = count > 0 ? `待导出 (${count})` : "待导出";
   toolbar.append(target);
   button = target;
+  // 对话框和按钮是分离的两个节点，打开/关闭时把状态同步回去
+  patchDialog()?.addEventListener("close", () => button?.setAttribute("aria-expanded", "false"));
   void refreshPatchCount();
 }
 
@@ -146,6 +148,7 @@ export async function openPatchDialog(): Promise<void> {
     devHint.hidden = devHint.textContent === "";
   }
   dialog.showModal();
+  button?.setAttribute("aria-expanded", "true");
   await renderList();
 }
 

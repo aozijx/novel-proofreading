@@ -22,6 +22,27 @@
   --reader-gutter: 2rem;
 }
 
+/* 工具条贴在正文上方：滚到任何位置都能换栏、开排版或开专注，不再占用共享页头 */
+.reader-tools-bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.5rem var(--reader-gutter);
+  border-block-end: 1px solid var(--line);
+  background: var(--reader-bg);
+}
+
+.reader-tools {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tool-height);
+}
+
 .reader-view {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 0;

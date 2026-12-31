@@ -910,6 +910,17 @@ test("样式分层：关键样式内联、壳层随入口、视图与对话框�
   }
 
   // 对话框样式按需：入口不引入，只有打开补丁对话框时才拉取
+  // 阅读工具条在阅读视图里，不在共享页头
+  const headerTemplate = readFileSync(join(webRoot, "components", "app-header", "index.html"), "utf8");
+  assert.equal(headerTemplate.includes("header-tools"), false, "页头不应再承载阅读工具");
+  const readerTemplate = readFileSync(join(webRoot, "views", "reader", "index.html"), "utf8");
+  assert.match(readerTemplate, /id="reader-tools"[^>]*role="toolbar"/, "阅读视图要自带工具条容器");
+  const readerViewSource = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
+  assert.match(readerViewSource, /renderReaderTools\(dom\)/, "阅读视图创建时要渲染工具条");
+  const panelsSource = readFileSync(join(webRoot, "views", "reader", "panels.ts"), "utf8");
+  assert.match(panelsSource, /#reader-tools \[data-action/, "面板同步要查新容器");
+  assert.equal(panelsSource.includes("#header-tools"), false, "面板不应再查页头容器");
+
   const appSource = readFileSync(join(webRoot, "app.ts"), "utf8");
   assert.equal(appSource.includes("styles/components/dialog.css"), false, "首屏不应引入补丁对话框样式");
   const patches = readFileSync(join(webRoot, "app", "workspace", "patches.ts"), "utf8");
