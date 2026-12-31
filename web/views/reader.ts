@@ -1,4 +1,4 @@
-// 阅读视图：章节正文、本章校记、排版设置与专注模式；路由、书籍数据与事件选择来自共享应用状态
+// 阅读视图：章节正文、本章校记与排版设置；路由、书籍数据与事件选择来自共享应用状态
 import "../styles/reader/layout.css";
 import "../styles/reader/inspector.css";
 import "../styles/reader/settings.css";
@@ -16,7 +16,6 @@ import { renderEvents, updateActiveEvent } from "./reader/events.js";
 import { renderInspector, scrollToEvent, selectEvent } from "./reader/inspector.js";
 import { readSettings } from "./reader/settings-model.js";
 import { createSettingsView } from "./reader/settings-view.js";
-import { isFocusMode, restoreFocus, toggleFocus } from "./reader/focus.js";
 import { createPanels } from "./reader/panels.js";
 import { renderReaderTools } from "./reader/tools.js";
 import { createReaderEdit } from "./reader/edit/index.js";
@@ -64,10 +63,10 @@ export function createReaderView(root: HTMLElement): AppView {
     else if (delta < -2) setToolsBarHidden(false);
   }
 
-  // 选中事件时按需展开纠错侧栏；专注模式下不打断当前排版
+  // 选中事件时按需展开纠错侧栏
   function syncEventPanel(): void {
     const eid = state.event?.eid ?? null;
-    if (eid && eid !== lastEventId && !isFocusMode()) panels.openIssues();
+    if (eid && eid !== lastEventId) panels.openIssues();
     lastEventId = eid;
   }
 
@@ -147,7 +146,6 @@ export function createReaderView(root: HTMLElement): AppView {
     if (action === "toggle-issues") panels.toggleIssues(control);
     else if (action === "toggle-settings") panels.toggleSettings(undefined, control);
     else if (action === "close-settings") panels.closeSettings();
-    else if (action === "toggle-focus") toggleFocus();
     else if (action === "edit-event") editCurrent(control);
     else if (action === "reset-settings") settingsView.reset();
     else if (action === "locate-event") scrollToEvent(dom, control.dataset.eid);
@@ -183,7 +181,6 @@ export function createReaderView(root: HTMLElement): AppView {
   }, { passive: true, signal });
   window.addEventListener("resize", syncChapterInHeader, { signal });
 
-  restoreFocus();
   settingsView.apply();
   panels.sync();
 

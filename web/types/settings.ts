@@ -82,7 +82,6 @@ export type SettingControl = RangeSettingControl | SelectSettingControl;
 
 export interface ReaderConfig {
   settingsKey: string;
-  focusKey: string;
   defaults: ReaderSettings;
   ranges: Record<RangedSettingKey, SettingRange>;
   fontWeights: FontWeightOption[];

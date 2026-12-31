@@ -39,10 +39,6 @@
 }
 
 @media (max-width: 48rem) {
-  .toc-toggle {
-    display: inline-flex;
-  }
-
   .book-heading {
     gap: var(--space-2);
     padding-inline: var(--space-2);
@@ -65,7 +61,6 @@
   }
 
   /* 窄屏页头放不下触屏那档高度：按钮收小一号，左右内边距跟着高度一起收，上下左右留白仍相等 */
-  .toc-toggle,
   .mode-option {
     min-height: var(--control-height-compact);
     padding-inline: 0.625rem;

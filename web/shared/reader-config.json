@@ -1,6 +1,5 @@
 {
   "settingsKey": "proofread:reader-settings",
-  "focusKey": "proofread:reader-focus",
   "defaults": {
     "fontSize": 18,
     "fontFamily": "serif",

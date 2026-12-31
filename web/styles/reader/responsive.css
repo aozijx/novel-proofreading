@@ -50,11 +50,6 @@
 }
 
 @media (max-width: 48rem) {
-  /* 小屏两侧栏已是抽屉、正文占满宽度，布局本身就是专注状态，不再需要专注按钮 */
-  .reader-tool[data-action="toggle-focus"] {
-    display: none;
-  }
-
   .reader-chapter-header,
   .reader-content,
   .reader-tools-bar {
@@ -89,30 +84,6 @@
   .reader-content {
     padding-inline: min(var(--reader-gutter), var(--space-4));
   }
-}
-
-/* —— 专注模式：收起侧栏，呼出时只展开当前那一栏 —— */
-.workspace.focus-mode .reader-view {
-  grid-template-columns: minmax(0, 1fr) 0;
-}
-
-.workspace.focus-mode .reader-issues {
-  transform: translateX(102%);
-  visibility: hidden;
-}
-
-@media (min-width: 70.001rem) {
-  .workspace.focus-mode.issues-open .reader-view,
-  .workspace.focus-mode.settings-open .reader-view {
-    grid-template-columns: minmax(0, 1fr) var(--reader-issues-width);
-  }
-}
-
-.workspace.focus-mode.issues-open .reader-issues,
-.workspace.focus-mode.settings-open .reader-issues {
-  transform: none;
-  visibility: visible;
-  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

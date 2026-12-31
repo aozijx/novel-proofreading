@@ -15,9 +15,10 @@ function tocIsDrawer(): boolean {
 }
 
 function syncTocState(): void {
-  const d = currentWorkspaceDom();
-  if (!d) return;
-  d.tocToggle.setAttribute("aria-expanded", String(isTocOpen()));
+  if (!currentWorkspaceDom()) return;
+  for (const button of document.querySelectorAll<HTMLElement>('[data-action="toggle-toc"]')) {
+    button.setAttribute("aria-expanded", String(isTocOpen()));
+  }
   syncBackdrop();
 }
 

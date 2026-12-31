@@ -370,7 +370,6 @@ test("阅读设置：默认值、范围收敛、非法值与持久化", () => {
 test("阅读配置结构检查：缺失或类型错误会直接报出字段路径", () => {
   const valid = {
     settingsKey: "k",
-    focusKey: "f",
     defaults: {
       fontSize: 18,
       fontFamily: "serif",

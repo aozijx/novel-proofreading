@@ -6,7 +6,8 @@
 
 .workspace {
   display: grid;
-  grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  /* 目录默认收起，只保留正文视图；点工具条「目录」再展开 */
+  grid-template-columns: 0 minmax(0, 1fr);
   height: calc(100vh - var(--header-height));
   height: calc(100dvh - var(--header-height));
   min-height: 32rem;
@@ -25,27 +26,19 @@
   overflow: hidden;
   border-inline-end: 1px solid var(--line-strong);
   background: var(--paper-deep);
+  opacity: 0;
+  visibility: hidden;
   transition: transform 220ms ease, opacity 220ms ease, visibility 220ms ease;
 }
 
-/* 专注模式收起目录：栅格列压到 0，目录内容同步淡出并裁到自身盒子内。
-   不用百分比位移——栅格列收缩时百分比跟着变小，目录会停在正文区上留下文字残留 */
-.workspace.focus-mode {
-  grid-template-columns: 0 minmax(0, 1fr);
-}
-
-.workspace.focus-mode .navigation-pane {
-  opacity: 0;
-  visibility: hidden;
-}
-
+/* 目录展开：栅格列拉回目录宽度，目录内容同步淡入，不用百分比位移避免收缩时残留文字 */
 @media (min-width: 48.001rem) {
-  .workspace.focus-mode.toc-open {
+  .workspace.toc-open {
     grid-template-columns: var(--nav-width) minmax(0, 1fr);
   }
 }
 
-.workspace.focus-mode.toc-open .navigation-pane {
+.workspace.toc-open .navigation-pane {
   opacity: 1;
   visibility: visible;
 }

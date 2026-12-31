@@ -191,7 +191,6 @@ export function parseReaderConfig(value: unknown): ReaderConfig {
   const fontWeights = parseWeights(obj.fontWeights);
   return {
     settingsKey: asString(obj.settingsKey, "settingsKey"),
-    focusKey: asString(obj.focusKey, "focusKey"),
     defaults: parseDefaults(obj.defaults),
     ranges,
     fontWeights,
@@ -204,7 +203,6 @@ export function parseReaderConfig(value: unknown): ReaderConfig {
 const READER_CONFIG: ReaderConfig = parseReaderConfig(rawConfig as unknown);
 
 export const SETTINGS_KEY = READER_CONFIG.settingsKey;
-export const FOCUS_KEY = READER_CONFIG.focusKey;
 
 // 字体栈按字体键拍平，界面只需要栈；字体标签随控件描述走
 export const FONT_FAMILIES: Record<FontFamilyKey, string> = Object.fromEntries(

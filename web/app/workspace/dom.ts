@@ -4,7 +4,6 @@ import type { BookListElement, VolumeTreeElement } from "../../types.js";
 export interface WorkspaceDom {
   workspace: HTMLElement;
   tocPanel: HTMLElement;
-  tocToggle: HTMLButtonElement;
   bookList: BookListElement;
   bookTitle: HTMLElement;
   bookAuthor: HTMLElement;
@@ -34,7 +33,6 @@ export function createWorkspaceDom(): WorkspaceDom {
   dom = {
     workspace: pick(".workspace"),
     tocPanel: pick("#toc-panel"),
-    tocToggle: pick<HTMLButtonElement>("#toc-toggle"),
     bookList: pick<BookListElement>("#book-list"),
     bookTitle: pick("#book-title"),
     bookAuthor: pick("#book-author"),

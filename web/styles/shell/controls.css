@@ -26,7 +26,7 @@
   background: var(--surface-hover);
 }
 
-/* 选中态：面板展开（aria-expanded）、专注开启（aria-pressed）与当前视图（aria-current）用同一套强调 */
+/* 选中态：面板展开（aria-expanded）与当前视图（aria-current）用同一套强调 */
 .mode-option[aria-current="page"] {
   color: var(--tool-selected-ink);
   border-color: var(--tool-selected-line);
@@ -36,10 +36,6 @@
 .mode-option:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.toc-toggle {
-  display: none;
 }
 
 @media (hover: none) {
