@@ -1124,9 +1124,9 @@ test("门面：server 模式 apply 失败后保持 server，不自动切到 patc
 });
 
 test("patch 模式保存：只派发 patch-added，不触发 data-changed", () => {
-  const source = readFileSync(join(webRoot, "views", "reader", "edit.ts"), "utf8");
+  const source = readFileSync(join(webRoot, "views", "reader", "edit", "dialog.ts"), "utf8");
   const saveStart = source.indexOf("async function save");
-  const start = source.indexOf('if (mode === "patch")', saveStart);
+  const start = source.indexOf('if (session.mode === "patch")', saveStart);
   const end = source.indexOf("} else {", start);
   assert.ok(start >= 0 && end > start, "应存在 patch 分支");
   const branch = source.slice(start, end);

@@ -19,7 +19,7 @@ import { readSettings } from "./reader/settings-model.js";
 import { createSettingsView } from "./reader/settings-view.js";
 import { isFocusMode, restoreFocus, toggleFocus } from "./reader/focus.js";
 import { createPanels } from "./reader/panels.js";
-import { createReaderEdit } from "./reader/edit.js";
+import { createReaderEdit } from "./reader/edit/index.js";
 import { revertReaderEdit } from "../core/edit.js";
 import type { AppView } from "../types.js";
 
