@@ -1,10 +1,9 @@
 // 源摘要：三表 + 正文的 sha256 清单，决定内容版本与数据版本
-import { resolveInside } from "../common/paths.ts";
 import { SCHEMA_VERSION } from "../common/constants/index.ts";
-import { isFile, readBytes } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash } from "../io/json.ts";
 import { compareCodePoints } from "../text/unicode.ts";
+import type { SourceFiles } from "./inputs.ts";
 import { BUILD_VERSION } from "./meta.ts";
 import type { BookConfig, SourceManifestEntry } from "../../../contracts/index.ts";
 
@@ -14,17 +13,16 @@ interface SourceManifestResult {
   dataVersion: string;
 }
 
-export function sourceManifest(
-  bookDir: string,
+export function sourceManifestFromFiles(
   book: BookConfig,
+  files: SourceFiles,
   onlyWithEvents = false,
 ): SourceManifestResult {
   const sources: Record<string, SourceManifestEntry> = {};
   const entries = Object.entries(book.sources).toSorted(([left], [right]) => compareCodePoints(left, right));
   for (const [logicalName, relativePath] of entries) {
-    const path = resolveInside(bookDir, relativePath);
-    if (!isFile(path)) continue;
-    const payload = readBytes(path);
+    const payload = files.get(logicalName);
+    if (!payload) continue;
     sources[logicalName] = {
       path: relativePath,
       bytes: payload.length,

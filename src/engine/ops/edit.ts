@@ -2,9 +2,10 @@
 // 首期只做单条编辑（整段或段内选区），仅由本地写接口调用
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadBook, loadChapters } from "../build/inputs.ts";
-import { sourceManifest } from "../build/manifest.ts";
-import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
+import { loadBook, loadChapters, loadSourceFiles, sourceRawText, sourceText } from "../build/inputs.ts";
+import type { SourceFiles } from "../build/inputs.ts";
+import { sourceManifestFromFiles } from "../build/manifest.ts";
+import { parseCsvTable, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { readJsonFile } from "../io/json.ts";
 import { splitTags } from "../ledger/rows.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
@@ -52,8 +53,15 @@ function overlapsCore(spans: readonly Span[], oldStart: number, oldEnd: number):
   return spans.some((span) => span.start < oldStart && oldStart < span.end);
 }
 
+function loadInputs(bookDir: string): { book: BookConfig; files: SourceFiles; contentVersion: string } {
+  const book = loadBook(bookDir);
+  const files = loadSourceFiles(bookDir, book);
+  const contentVersion = sourceManifestFromFiles(book, files, false).contentVersion;
+  return { book, files, contentVersion };
+}
+
 // 阅读页改写只在全量构建产物上工作；瘦身构建里章节/正文分片不完整，直接给出准确提示
-function editableIndex(dataDir: string, bookDir: string, book: BookConfig): BookIndex {
+function editableIndex(dataDir: string, contentVersion: string): BookIndex {
   const indexPath = join(dataDir, "index.json");
   if (!existsSync(indexPath)) throw new EditError("state", "缺少构建数据，请先执行 npm run build:data");
   const manifestPath = join(dataDir, "manifest.json");
@@ -64,7 +72,7 @@ function editableIndex(dataDir: string, bookDir: string, book: BookConfig): Book
     }
   }
   const currentIndex = readJsonFile<BookIndex>(indexPath);
-  if (currentIndex.content_version !== sourceManifest(bookDir, book, false).contentVersion) {
+  if (currentIndex.content_version !== contentVersion) {
     throw new EditError("state", "当前数据不是最新构建，请先执行 npm run build:data");
   }
   return currentIndex;
@@ -80,8 +88,8 @@ export async function applyEdit(
   const outDir = options.outDir ?? OUT;
   const updateCatalog = options.updateCatalog ?? true;
 
-  const book = loadBook(bookDir);
-  const { chapters, chapterById } = loadChapters(bookDir, book);
+  const { book, files, contentVersion } = loadInputs(bookDir);
+  const { chapters, chapterById } = loadChapters(bookDir, book, files);
   const chapter = chapterById.get(edit.chapter_id);
   if (!chapter) throw new EditError("invalid", "找不到要编辑的章节");
   const paragraphIndex = chapter.paragraphs.findIndex((item) => item.pid === edit.paragraph_id);
@@ -90,7 +98,7 @@ export async function applyEdit(
 
   // 当前构建数据必须与源一致，否则前后统计与重叠判断都不可信
   const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, bookDir, book);
+  const currentIndex = editableIndex(dataDir, contentVersion);
 
   if (edit.paragraph_text !== paragraph.text) throw new EditError("stale", "正文已变化，请重新选择");
   const chars = codePointArray(paragraph.text);
@@ -153,7 +161,7 @@ export async function applyEdit(
 
   const eventsPath = resolveInside(bookDir, book.sources.events_csv);
   const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  const eventsTable = readCsvFields(eventsPath);
+  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
   const events = rowsAsRecords(eventsTable);
   const newRow: CsvRecord = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
   const now = nowIsoUtcSeconds();
@@ -198,7 +206,7 @@ export async function applyEdit(
   }
   newRow.event_id = eventId;
 
-  const decisionsTable = readCsvFields(reviewPath);
+  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
   const decisions = rowsAsRecords(decisionsTable);
   const newDecision: CsvRecord = Object.fromEntries(decisionsTable.fields.map((field) => [field, ""]));
   Object.assign(newDecision, {
@@ -217,9 +225,9 @@ export async function applyEdit(
   decisions.push(newDecision);
 
   const rawPath = resolveInside(bookDir, book.sources.main_text);
-  const sourceChange = prepareSourceChange(book, chapters, chapter.id, paragraphIndex, rawPath, newText);
+  const sourceChange = prepareSourceChange(book, chapters, chapter.id, paragraphIndex, sourceRawText(files, book, "main_text"), newText);
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-  const chaptersTable = readCsvFields(chaptersPath);
+  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
   const chapterRows = rowsAsRecords(chaptersTable);
   const chapterRow = chapterRows.find((row) => row.chapter_id === chapter.id);
   if (!chapterRow) throw new EditError("state", "chapters.csv 中找不到该章节");
@@ -343,9 +351,9 @@ export async function dropEdit(
   const outDir = options.outDir ?? OUT;
   const updateCatalog = options.updateCatalog ?? true;
 
-  const book = loadBook(bookDir);
+  const { book, files, contentVersion } = loadInputs(bookDir);
   const eventsPath = resolveInside(bookDir, book.sources.events_csv);
-  const eventsTable = readCsvFields(eventsPath);
+  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
   const events = rowsAsRecords(eventsTable);
   const rowIndex = events.findIndex((row) => row.event_id === eventId);
   if (rowIndex < 0) throw new EditError("invalid", "找不到要删除的事件");
@@ -365,13 +373,13 @@ export async function dropEdit(
   }
 
   const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  const decisionsTable = readCsvFields(reviewPath);
+  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
   const decisions = rowsAsRecords(decisionsTable);
   const decision = decisions.find((item) => item.event_id === eventId);
   if (!decision) throw new EditError("state", "找不到这条记录对应的审阅状态，请先修复台账");
   const landed = decision.execution_status === "applied" || decision.execution_status === "verified";
 
-  const { chapters, chapterById } = loadChapters(bookDir, book);
+  const { chapters, chapterById } = loadChapters(bookDir, book, files);
   const plan = landed ? planRestore(chapterById, row, DROP_MESSAGES) : null;
   const restore = plan !== null && plan.ok ? plan : null;
 
@@ -390,7 +398,7 @@ export async function dropEdit(
   const kept = decisions.filter((item) => item.event_id !== eventId);
   const keptEvents = remaining;
   const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, bookDir, book);
+  const currentIndex = editableIndex(dataDir, contentVersion);
 
   if (!apply) {
     return {
@@ -423,9 +431,9 @@ export async function dropEdit(
   }
 
   const rawPath = resolveInside(bookDir, book.sources.main_text);
-  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, rawPath, restore.newText);
+  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, sourceRawText(files, book, "main_text"), restore.newText);
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-  const chaptersTable = readCsvFields(chaptersPath);
+  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
   const chapterRows = rowsAsRecords(chaptersTable);
   const chapterRow = chapterRows.find((item) => item.chapter_id === restore.chapterId);
   if (!chapterRow) throw new EditError("state", "找不到这一章的分片信息");
@@ -470,14 +478,14 @@ export async function revertEdit(
   const outDir = options.outDir ?? OUT;
   const updateCatalog = options.updateCatalog ?? true;
 
-  const book = loadBook(bookDir);
-  const { chapters, chapterById } = loadChapters(bookDir, book);
+  const { book, files, contentVersion } = loadInputs(bookDir);
+  const { chapters, chapterById } = loadChapters(bookDir, book, files);
   const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, bookDir, book);
+  const currentIndex = editableIndex(dataDir, contentVersion);
 
   const eventsPath = resolveInside(bookDir, book.sources.events_csv);
   const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  const eventsTable = readCsvFields(eventsPath);
+  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
   const events = rowsAsRecords(eventsTable);
   const rowIndex = events.findIndex((row) => row.event_id === eventId);
   if (rowIndex < 0) throw new EditError("invalid", "找不到要撤销的事件");
@@ -508,7 +516,7 @@ export async function revertEdit(
     }
   }
 
-  const decisionsTable = readCsvFields(reviewPath);
+  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
   const decisions = rowsAsRecords(decisionsTable);
   const decisionIndex = decisions.findIndex((item) => item.event_id === eventId);
   if (decisionIndex < 0) throw new EditError("state", "找不到对应的决策行，请先修复台账");
@@ -516,9 +524,9 @@ export async function revertEdit(
   events.splice(rowIndex, 1);
 
   const rawPath = resolveInside(bookDir, book.sources.main_text);
-  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, rawPath, restore.newText);
+  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, sourceRawText(files, book, "main_text"), restore.newText);
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-  const chaptersTable = readCsvFields(chaptersPath);
+  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
   const chapterRows = rowsAsRecords(chaptersTable);
   const chapterRow = chapterRows.find((item) => item.chapter_id === restore.chapterId);
   if (!chapterRow) throw new EditError("state", "chapters.csv 中找不到该章节");

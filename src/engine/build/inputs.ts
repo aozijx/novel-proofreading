@@ -1,7 +1,7 @@
 // 构建输入：读 book.json、正文与三表，只做读取、表头与对齐，不铸造事件也不写产物
 import { join } from "node:path";
-import { checkHeaders, readCsvValues } from "../io/csv.ts";
-import { readTextStripBom } from "../io/fs.ts";
+import { checkCsvFields, parseCsvTable } from "../io/csv.ts";
+import { isFile, readBytes } from "../io/fs.ts";
 import { chapterHash, readJsonFile } from "../io/json.ts";
 import type { RawCsvRow } from "../ledger/rows.ts";
 import { REQUIRED_FIELDS } from "../common/constants/index.ts";
@@ -46,16 +46,46 @@ export function loadBook(bookDir: string): BookConfig {
   return book;
 }
 
+// 源文件只读盘一次：正文与三表解析、源摘要都从这里取字节
+export type SourceFiles = ReadonlyMap<string, Buffer>;
+
+export function loadSourceFiles(
+  bookDir: string,
+  book: BookConfig,
+  names: readonly string[] = Object.keys(book.sources),
+): Map<string, Buffer> {
+  const files = new Map<string, Buffer>();
+  for (const logicalName of names) {
+    const relativePath = book.sources[logicalName as keyof typeof book.sources];
+    if (relativePath === undefined) continue;
+    const path = resolveInside(bookDir, relativePath);
+    if (isFile(path)) files.set(logicalName, readBytes(path));
+  }
+  return files;
+}
+
+export function sourceRawText(files: SourceFiles, book: BookConfig, logicalName: string): string {
+  const bytes = files.get(logicalName);
+  if (!bytes) throw new Error(`缺少源文件：${book.sources[logicalName as keyof typeof book.sources] ?? logicalName}`);
+  return bytes.toString("utf8");
+}
+
+export function sourceText(files: SourceFiles, book: BookConfig, logicalName: string): string {
+  const text = sourceRawText(files, book, logicalName);
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
 // 正文解析出的章节与 chapters.csv 对齐：序号、卷、摘要、章 ID、段 ID 必须一致
 export function loadChapters(
   bookDir: string,
   book: BookConfig,
+  files: SourceFiles,
 ): { volumes: ParsedVolume[]; chapters: ParsedChapter[]; chapterById: Map<string, ParsedChapter> } {
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-  checkHeaders(chaptersPath, REQUIRED_FIELDS.chapters);
-  const mainText = readTextStripBom(resolveInside(bookDir, book.sources.main_text));
-  const { volumes, chapters } = parseMainText(book, mainText);
-  const rows = readCsvValues(chaptersPath);
+  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
+  checkCsvFields(chaptersPath, chaptersTable.fields, REQUIRED_FIELDS.chapters);
+  const { volumes, chapters } = parseMainText(book, sourceText(files, book, "main_text"));
+  const rows = chaptersTable.rows.map((row) => row.values);
   if (rows.length !== chapters.length) {
     throw new Error(`chapters.csv ${rows.length} 行，正文解析出 ${chapters.length} 章`);
   }
@@ -93,14 +123,17 @@ export function loadChapters(
 export function loadEventRows(
   bookDir: string,
   book: BookConfig,
+  files: SourceFiles,
 ): { decisions: Map<string, RawCsvRow>; rows: RawCsvRow[] } {
   const eventsPath = resolveInside(bookDir, book.sources.events_csv);
   const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  checkHeaders(eventsPath, REQUIRED_FIELDS.events);
-  checkHeaders(reviewPath, REQUIRED_FIELDS.decisions);
+  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
+  const reviewTable = parseCsvTable(sourceText(files, book, "review_csv"));
+  checkCsvFields(eventsPath, eventsTable.fields, REQUIRED_FIELDS.events);
+  checkCsvFields(reviewPath, reviewTable.fields, REQUIRED_FIELDS.decisions);
   const decisions = new Map<string, RawCsvRow>();
-  for (const row of readCsvValues(reviewPath)) {
-    decisions.set(field(row, "event_id"), row);
+  for (const row of reviewTable.rows) {
+    decisions.set(field(row.values, "event_id"), row.values);
   }
-  return { decisions, rows: readCsvValues(eventsPath) };
+  return { decisions, rows: eventsTable.rows.map((row) => row.values) };
 }

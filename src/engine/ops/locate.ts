@@ -3,7 +3,7 @@
 //   1. chapter_id 决定读哪一章（章节表里的标题、行号一并给出），不匹配就停；
 //   2. paragraph_id 必须在这一章里存在，指向别章直接报错，不跨章找；
 //   3. span / anchor 只在这一段里核对，对不上就报「区间与锚不一致」。
-import { loadBook, loadChapters } from "../build/inputs.ts";
+import { loadBook, loadChapters, loadSourceFiles } from "../build/inputs.ts";
 import { readCsvValues } from "../io/csv.ts";
 import { CONFIG } from "../common/config.ts";
 import { quoteText } from "../common/display.ts";
@@ -18,7 +18,7 @@ const USAGE = "用法：node src/engine/cli/main.ts locate <book_dir> <event_id>
 // 按章 ID 取解析后的章节；章 ID 与正文的对应由构建输入统一维护
 function loadChapter(bookDir: string, chapterId: string): { chapter: ParsedChapter; book: BookConfig } {
   const book = loadBook(bookDir);
-  const chapter = loadChapters(bookDir, book).chapterById.get(chapterId);
+  const chapter = loadChapters(bookDir, book, loadSourceFiles(bookDir, book, ["main_text", "chapters_csv"])).chapterById.get(chapterId);
   if (chapter === undefined) throw new Error(`章节表里没有 ${chapterId}`);
   return { chapter, book };
 }

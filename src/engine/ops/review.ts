@@ -5,7 +5,7 @@
 // 这里只把它翻成一句话，不再用字符串替换拼「改前句」去猜。
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { loadBook, loadChapters } from "../build/inputs.ts";
+import { loadBook, loadChapters, loadSourceFiles } from "../build/inputs.ts";
 import { appendCsv, readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readText } from "../io/fs.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
@@ -97,7 +97,7 @@ export function main(argv: string[] = []): number {
   const bookDir = resolveBook(bookArg);
   const book = loadBook(bookDir);
   const chapters = new Map(
-    loadChapters(bookDir, book).chapters.map((chapter) => [chapter.id, chapter]),
+    loadChapters(bookDir, book, loadSourceFiles(bookDir, book, ["main_text", "chapters_csv"])).chapters.map((chapter) => [chapter.id, chapter]),
   );
   const reference = loadReference(bookDir);
   const events = readCsvValues(resolveInside(bookDir, book.sources.events_csv));

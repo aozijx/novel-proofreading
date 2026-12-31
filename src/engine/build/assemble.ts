@@ -12,8 +12,8 @@ import { compareCodePoints } from "../text/unicode.ts";
 import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
 import { coverTextOf, encodeCoverWebp, findCover } from "../books/cover.ts";
 import { assembleEvents } from "../proofread/events.ts";
-import { loadBook, loadChapters, loadEventRows } from "./inputs.ts";
-import { sourceManifest } from "./manifest.ts";
+import { loadBook, loadChapters, loadEventRows, loadSourceFiles } from "./inputs.ts";
+import { sourceManifestFromFiles } from "./manifest.ts";
 import {
   buildIndex,
   buildManifest,
@@ -67,9 +67,10 @@ export function composeBook(bookDir: string, options: ComposeOptions = {}): Book
   const onlyWithEvents = options.onlyWithEvents ?? false;
   const book = loadBook(bookDir);
   const labels = labelsOf(loadCategoryMap());
-  const { sources, contentVersion, dataVersion } = sourceManifest(bookDir, book, onlyWithEvents);
-  const { volumes, chapters, chapterById } = loadChapters(bookDir, book);
-  const { decisions, rows } = loadEventRows(bookDir, book);
+  const files = loadSourceFiles(bookDir, book);
+  const { sources, contentVersion, dataVersion } = sourceManifestFromFiles(book, files, onlyWithEvents);
+  const { volumes, chapters, chapterById } = loadChapters(bookDir, book, files);
+  const { decisions, rows } = loadEventRows(bookDir, book, files);
 
   const issues: NeedsReviewRow[] = [];
   const addIssue = (event: WireProofEvent, field: string, reason: string): void => {

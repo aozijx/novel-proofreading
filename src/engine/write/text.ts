@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { parseMainText } from "../text/parse.ts";
 import { chapterHash } from "../io/json.ts";
 import type { loadBook, loadChapters } from "../build/inputs.ts";
@@ -106,14 +105,13 @@ export function prepareSourceChange(
   chapters: ReturnType<typeof loadChapters>["chapters"],
   chapterId: string,
   paragraphIndex: number,
-  rawPath: string,
+  raw: string,
   replacement: string,
 ): { text: string; hash: string } {
   const chapterIndex = chapters.findIndex((chapter) => chapter.id === chapterId);
   const chapter = chapters[chapterIndex];
   const paragraph = chapter?.paragraphs[paragraphIndex];
   if (!chapter || !paragraph) throw new EditError("state", "章节索引与正文不一致");
-  const raw = readFileSync(rawPath, "utf8");
   const bom = raw.charCodeAt(0) === 0xfeff;
   const text = bom ? raw.slice(1) : raw;
   const updated = replaceLine(text, paragraph.source_line, paragraph.text, replacement);

@@ -103,6 +103,11 @@ export function readCsvFields(path: string): CsvTable {
   return recordsToTable(parseCsv(readTextStripBom(path)));
 }
 
+// 已读进内存的 CSV 文本直接解析，不再重读文件
+export function parseCsvTable(text: string): CsvTable {
+  return recordsToTable(parseCsv(text));
+}
+
 // 每行只保留字段名到值的映射
 export function readCsvValues(path: string): Array<Record<string, string | null>> {
   return readCsvFields(path).rows.map((row) => row.values);
@@ -190,11 +195,14 @@ export function writeNeedsReviewCsv(path: string, rows: ReadonlyArray<NeedsRevie
   writeCsv(path, NEEDS_REVIEW_FIELDS, rows);
 }
 
-export function checkHeaders(path: string, required: readonly string[]): void {
-  const actual = readHeader(path);
+export function checkCsvFields(path: string, actual: readonly string[], required: readonly string[]): void {
   const missing = required.filter((name) => !actual.includes(name));
   if (missing.length > 0) {
     const listed = missing.map((name) => `'${name}'`).join(", ");
     throw new Error(`${basename(path)} 缺列：[${listed}]`);
   }
+}
+
+export function checkHeaders(path: string, required: readonly string[]): void {
+  checkCsvFields(path, readHeader(path), required);
 }
