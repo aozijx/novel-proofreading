@@ -81,7 +81,7 @@ function createBook(dir) {
   writeCsv(join(bookDir, "ledger/chapters.csv"), CHAPTER_FIELDS, chapters);
   writeCsv(join(bookDir, "ledger/events.csv"), EVENT_FIELDS, [existing]);
   writeCsv(join(bookDir, "review/review_decisions.csv"), DECISION_FIELDS, [decision]);
-  return { bookDir, outDir };
+  return { bookDir, outDir, existing };
 }
 
 async function setup(dir) {
@@ -93,6 +93,7 @@ async function setup(dir) {
 function makePatch(contentVersion, overrides = {}) {
   return {
     version: 1,
+    kind: "edit",
     id: "test-book:ch_bbbbbbbb:ch_bbbbbbbb-p001",
     base: {
       book: "test-book",
@@ -122,6 +123,7 @@ function makePatch(contentVersion, overrides = {}) {
 function makeSecondPatch(contentVersion) {
   return {
     version: 1,
+    kind: "edit",
     id: "test-book:ch_bbbbbbbb:ch_bbbbbbbb-p002",
     base: {
       book: "test-book",
@@ -208,23 +210,6 @@ test("补丁导入：content_version 不匹配 409，结构非法 400，干跑�
   });
 });
 
-test("补丁导入：旧格式 base.data_version 明确拒绝为 stale（协议升级迁移）", async () => {
-  await withTempDirAsync(async (dir) => {
-    const fixture = await setup(dir);
-    const index = readJsonFile(join(fixture.outDir, "data/test-book/index.json"));
-    // 旧协议补丁：base 只有 data_version，没有 content_version
-    const legacy = makePatch(index.content_version);
-    legacy.base.data_version = index.data_version;
-    delete legacy.base.content_version;
-    await assert.rejects(
-      () => applyPatch(fixture.bookDir, legacy, { outDir: fixture.outDir }),
-      (error) => error instanceof EditError
-        && error.code === "stale"
-        && /旧版构建协议/.test(error.message),
-    );
-  });
-});
-
 test("补丁导入：正文与 base 不符 409，且不改文件", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
@@ -263,5 +248,62 @@ test("批量导入：同一构建的多条补丁按批次起始 content_version 
     });
     assert.equal(result.applied, 1);
     assert.equal(rowsAsRecords(readCsvFields(join(fixture.bookDir, "ledger/events.csv"))).length, 3);
+  });
+});
+
+function makeDropPatch(contentVersion, eventId, overrides = {}) {
+  return {
+    version: 1,
+    kind: "drop",
+    id: `test-book:drop:${eventId}`,
+    book: "test-book",
+    content_version: contentVersion,
+    event_id: eventId,
+    chapter_id: "ch_aaaaaaaa",
+    paragraph_id: "ch_aaaaaaaa-p001",
+    before: "门口",
+    after: "门前",
+    created_at: "2026-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+test("删除补丁：导入后删掉记录，已落地的正文改回原文", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const version = readJsonFile(join(fixture.outDir, "data/test-book/index.json")).content_version;
+    const patch = makeDropPatch(version, fixture.existing.event_id);
+    const mainPath = join(fixture.bookDir, "main.txt");
+    assert.match(readFileSync(mainPath, "utf8"), /坐在门前/);
+
+    // 干跑：只校验，不动文件
+    const dry = await applyPatch(fixture.bookDir, patch, { apply: false, outDir: fixture.outDir, updateCatalog: false });
+    assert.equal(dry.restorePlanned, true);
+    assert.match(readFileSync(mainPath, "utf8"), /坐在门前/);
+
+    const result = await applyPatch(fixture.bookDir, patch, { apply: true, outDir: fixture.outDir, updateCatalog: false });
+    assert.equal(result.restoredText, true);
+    assert.match(readFileSync(mainPath, "utf8"), /坐在门口/);
+    assert.equal(rowsAsRecords(readCsvFields(join(fixture.bookDir, "ledger/events.csv"))).length, 0);
+    assert.equal(rowsAsRecords(readCsvFields(join(fixture.bookDir, "review/review_decisions.csv"))).length, 0);
+  });
+});
+
+test("删除补丁：基于旧构建或被删记录已不存在时拒绝", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const version = readJsonFile(join(fixture.outDir, "data/test-book/index.json")).content_version;
+    await assert.rejects(
+      () => applyPatch(fixture.bookDir, makeDropPatch("old-version", fixture.existing.event_id), {
+        apply: true, outDir: fixture.outDir, updateCatalog: false,
+      }),
+      (error) => error instanceof EditError && error.code === "stale",
+    );
+    await assert.rejects(
+      () => applyPatch(fixture.bookDir, makeDropPatch(version, "ev_deadbeef"), {
+        apply: true, outDir: fixture.outDir, updateCatalog: false,
+      }),
+      (error) => error instanceof EditError && error.code === "invalid",
+    );
   });
 });

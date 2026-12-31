@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyEdit, revertEdit } from "../../../src/engine/ops/edit.ts";
+import { applyEdit, dropEdit, revertEdit } from "../../../src/engine/ops/edit.ts";
 import { EditError } from "../../../src/engine/write/errors.ts";
 import { buildBook } from "../../../src/engine/build/assemble.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
@@ -407,5 +407,143 @@ test("阅读页改写：撤销后正文还原、追加的两行被删除", async
       () => revertEdit(fixture.bookDir, { eventId: applied.eventId }, { outDir: fixture.outDir, updateCatalog: false }),
       (error) => error instanceof EditError && error.code === "invalid",
     );
+  });
+});
+
+test("删除记录：未落地的记录只删两行，正文与其他事件不受影响", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const eventsPath = join(fixture.bookDir, "ledger/events.csv");
+    const decisionsPath = join(fixture.bookDir, "review/review_decisions.csv");
+    const mainPath = join(fixture.bookDir, "main.txt");
+    // 再追加一条改写事件，让表里有两行，删除才有「其余事件」可核对
+    const added = await applyEdit(fixture.bookDir, editFor(), {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    // 把 fixture 那条记录改成「未落地」：正文没被它改过，删除时不该动正文
+    const seeded = readRows(decisionsPath);
+    seeded.find((row) => row.event_id === fixture.existing.event_id).execution_status = "not_applied";
+    writeCsv(decisionsPath, DECISION_FIELDS, seeded);
+    await buildBook(fixture.bookDir, { outDir: fixture.outDir });
+    const before = readRows(eventsPath);
+    assert.equal(before.length, 2);
+    const textBefore = readFileSync(mainPath, "utf8");
+    const target = fixture.existing.event_id;
+
+    const result = await dropEdit(fixture.bookDir, { eventId: target }, {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    assert.equal(result.applied, 1);
+    assert.equal(result.restoredText, false);
+    assert.equal(result.eventId, target);
+
+    const events = readRows(eventsPath);
+    assert.equal(events.some((row) => row.event_id === target), false);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].event_id, added.eventId);
+    const decisions = readRows(decisionsPath);
+    assert.equal(decisions.some((row) => row.event_id === target), false);
+    assert.equal(decisions.length, 1);
+    assert.equal(decisions[0].event_id, added.eventId);
+    // 只删记录，正文原样
+    assert.equal(readFileSync(mainPath, "utf8"), textBefore);
+
+    const index = readJsonFile(join(fixture.outDir, "data/test-book/index.json"));
+    assert.equal(index.stats.events, 1);
+
+    // 已删掉的记录再删一次：直接拒绝
+    await assert.rejects(
+      () => dropEdit(fixture.bookDir, { eventId: target }, { outDir: fixture.outDir, updateCatalog: false }),
+      (error) => error instanceof EditError && error.code === "invalid",
+    );
+  });
+});
+
+test("删除记录：改写写入的那条走撤销，正文回到原文", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const applied = await applyEdit(fixture.bookDir, editFor(), {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    const result = await dropEdit(fixture.bookDir, { eventId: applied.eventId }, {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    assert.equal(result.applied, 1);
+    assert.equal(result.restoredText, true);
+    assert.equal(readFileSync(join(fixture.bookDir, "main.txt"), "utf8"), MAIN_TEXT);
+    const events = readRows(join(fixture.bookDir, "ledger/events.csv"));
+    assert.equal(events.length, 1);
+    const decisions = readRows(join(fixture.bookDir, "review/review_decisions.csv"));
+    assert.equal(decisions.length, 1);
+  });
+});
+
+test("删除记录：已落地的记录会把正文里那次改动一起改回去", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const mainPath = join(fixture.bookDir, "main.txt");
+    // fixture 里那条记录是 applied：正文已经是 after（门前）
+    assert.match(readFileSync(mainPath, "utf8"), /坐在门前/);
+
+    const result = await dropEdit(fixture.bookDir, { eventId: fixture.existing.event_id }, {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    assert.equal(result.applied, 1);
+    assert.equal(result.restoredText, true);
+    assert.match(readFileSync(mainPath, "utf8"), /坐在门口/);
+    assert.equal(readRows(join(fixture.bookDir, "ledger/events.csv")).length, 0);
+    assert.equal(readRows(join(fixture.bookDir, "review/review_decisions.csv")).length, 0);
+    const index = readJsonFile(join(fixture.outDir, "data/test-book/index.json"));
+    assert.equal(index.stats.events, 0);
+  });
+});
+
+test("删除记录：连改两次后删后一条回到上一次的状态，再删一条回到原文", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const mainPath = join(fixture.bookDir, "main.txt");
+    const first = await applyEdit(fixture.bookDir, editFor(), {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    const afterFirst = readFileSync(mainPath, "utf8");
+    assert.match(afterFirst, /看着远处/);
+
+    const second = await applyEdit(fixture.bookDir, editFor({
+      paragraph_text: "　　她看着远处，没有说话。",
+      start: 10,
+      end: 12,
+      before: "说话",
+      after: "出声",
+    }), { outDir: fixture.outDir, updateCatalog: false });
+    assert.match(readFileSync(mainPath, "utf8"), /没有出声/);
+
+    const droppedSecond = await dropEdit(fixture.bookDir, { eventId: second.eventId }, {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    assert.equal(droppedSecond.applied, 1);
+    assert.equal(droppedSecond.restoredText, true);
+    // 回到「改过一次」的状态，不留第二次改动的痕迹
+    assert.equal(readFileSync(mainPath, "utf8"), afterFirst);
+    const events = readRows(join(fixture.bookDir, "ledger/events.csv"));
+    assert.equal(events.length, 2);
+    assert.equal(events.some((row) => row.event_id === second.eventId), false);
+    assert.equal(events.some((row) => row.event_id === first.eventId), true);
+
+    const droppedFirst = await dropEdit(fixture.bookDir, { eventId: first.eventId }, {
+      outDir: fixture.outDir,
+      updateCatalog: false,
+    });
+    assert.equal(droppedFirst.restoredText, true);
+    // 再删一条，正文回到最初的原文
+    assert.equal(readFileSync(mainPath, "utf8"), MAIN_TEXT);
+    assert.equal(readRows(join(fixture.bookDir, "ledger/events.csv")).length, 1);
+    assert.equal(readRows(join(fixture.bookDir, "review/review_decisions.csv")).length, 1);
   });
 });

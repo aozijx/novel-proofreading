@@ -60,6 +60,7 @@ test("能力探测：dev 与 serve 两个入口的 capabilities 字段一致", a
       api_version: 1,
       apply: true,
       revert: true,
+      drop: true,
       patches: false,
       vocabulary: true,
     });
@@ -288,6 +289,8 @@ test("鉴权：none 不能绑定非 loopback；token 与 basic 要求凭据", as
 
   const tokenConfig = loadServerConfig({ EDIT_ROOT: ROOT, EDIT_AUTH_MODE: "token", EDIT_TOKEN: "s3cret" }, ROOT);
   await withServer(tokenConfig, async (base) => {
+    const anonymousDrop = await postJson(base, "/api/edit/drop", { book: "夜明珠", eventId: "x" });
+    assert.equal(anonymousDrop.status, 401);
     const anonymous = await postJson(base, "/api/edit/revert", { book: "夜明珠", eventId: "x" });
     assert.equal(anonymous.status, 401);
     const anonymousBody = await anonymous.json();
@@ -303,6 +306,8 @@ test("鉴权：none 不能绑定非 loopback；token 与 basic 要求凭据", as
     ROOT,
   );
   await withServer(basicConfig, async (base) => {
+    const anonymousDrop = await postJson(base, "/api/edit/drop", { book: "夜明珠", eventId: "x" });
+    assert.equal(anonymousDrop.status, 401);
     const anonymous = await postJson(base, "/api/edit/revert", { book: "夜明珠", eventId: "x" });
     assert.equal(anonymous.status, 401);
     assert.match(anonymous.headers.get("www-authenticate"), /Basic/);
