@@ -10,6 +10,8 @@ import {
   removeReaderPatch,
 } from "../../core/edit.js";
 import { element } from "../../shared/dom.js";
+import { COPY } from "../../shared/labels.js";
+import { devNote } from "../../shared/dev-detail.js";
 import { announce } from "./status.js";
 
 let count = 0;
@@ -95,13 +97,15 @@ async function renderList(): Promise<void> {
     return;
   }
   if (patches.length === 0) {
-    list.append(element("p", "loading-copy", "暂无待导出补丁。"));
+    list.append(element("p", "loading-copy", COPY.emptyPatches));
     return;
   }
   for (const item of patches) {
     const section = element("section", "patch-item");
     const head = element("div", "patch-item-head");
-    const title = element("p", "patch-item-title", `${item.patch.base.book} · ${item.patch.base.paragraph_id}`);
+    const paragraph = /-p(\d+)$/.exec(item.patch.base.paragraph_id);
+    const title = element("p", "patch-item-title", paragraph ? `第 ${Number(paragraph[1])} 段` : item.patch.base.book);
+    title.title = item.patch.base.paragraph_id;
     const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
     head.append(title, status);
     section.append(
@@ -117,7 +121,7 @@ async function renderList(): Promise<void> {
     );
     const actions = element("div", "patch-item-actions");
     const key = patchKey(item.patch);
-    const download = element("button", "button secondary compact", "下载");
+    const download = element("button", "button compact", "下载");
     download.type = "button";
     download.dataset.action = "patch-download";
     download.dataset.key = key;
@@ -136,6 +140,11 @@ export async function openPatchDialog(): Promise<void> {
   if (!dialog || dialog.open) return;
   // 待导出补丁对话框只有 patch 模式会打开：样式随打开动作加载，不进首屏
   await import("../../styles/components/dialog.css");
+  const devHint = document.getElementById("patch-dev-hint");
+  if (devHint) {
+    devHint.textContent = devNote("导入命令：npm run engine -- patch <文件> --apply（按整段合并）");
+    devHint.hidden = devHint.textContent === "";
+  }
   dialog.showModal();
   await renderList();
 }
@@ -163,7 +172,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
     if (!key) return true;
     try {
       await removeReaderPatch(key);
-      announce("已删除待导出补丁。");
+      announce("已删除这条待导出改动");
     } catch (error) {
       patchError(error instanceof Error ? error.message : String(error));
     }
@@ -178,7 +187,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       if (!item) return true;
       downloadPatchFile([item.patch], `proofread-patch-${item.patch.base.paragraph_id}.json`);
       await markReaderPatchExported(key);
-      announce("已下载补丁文件。");
+      announce("已导出补丁文件");
     } catch (error) {
       patchError(error instanceof Error ? error.message : String(error));
     }
@@ -192,7 +201,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       if (patches.length === 0) return true;
       downloadPatchFile(patches.map((item) => item.patch), "proofread-patches.json");
       for (const item of patches) await markReaderPatchExported(patchKey(item.patch));
-      announce("已下载全部待导出补丁。");
+      announce("已导出全部待导出改动");
     } catch (error) {
       patchError(error instanceof Error ? error.message : String(error));
     }

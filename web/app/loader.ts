@@ -59,7 +59,7 @@ export async function loadWorkspaceRoute({
   const slug = route.slug || books[0]?.slug;
   if (!slug) throw new Error("books.json 中没有可展示的书籍。");
   const book = findBook(books, slug);
-  if (!book) throw new Error(`找不到书目：${slug}`);
+  if (!book) throw new Error(`没有这本书：${slug}`);
 
   const index = parseIndex(await request(`${book.data_path}?v=${encodeURIComponent(book.data_version)}`));
   const dataBase = book.data_path.replace(/index\.json$/, "");
@@ -85,7 +85,7 @@ export async function loadWorkspaceRoute({
   }
 
   const location = locateChapter(volumes, route.chapterId, route.mode === "review");
-  if (route.chapterId && !location) throw new Error(`找不到章节：${route.chapterId}`);
+  if (route.chapterId && !location) throw new Error(`没有这一章：${route.chapterId}`);
   if (!location) throw new Error("本书没有可展示的章节。");
   const { volume, chapter } = location;
   const eventsPath = `${dataBase}${chapter.file}?${cacheTag}`;

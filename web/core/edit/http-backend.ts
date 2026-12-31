@@ -1,6 +1,7 @@
 // server 模式：HTTP 写接口、分类词表与鉴权头
 import { editApiHref } from "./api-base.ts";
 import { parseCategoryVocabulary } from "../validate/vocabulary.js";
+import { devSuffix } from "../../shared/dev-detail.js";
 import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../../contracts/edit.ts";
 
 const EDIT_HEADER = "X-Proofread-Edit";
@@ -36,7 +37,7 @@ async function readJson(response: Response): Promise<unknown> {
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`接口返回不是 JSON（HTTP ${response.status}）`);
+    throw new Error(`服务返回的不是数据${devSuffix(`HTTP ${response.status}，解析失败`)}`);
   }
 }
 
@@ -67,9 +68,9 @@ async function requestWithAuth(path: string, init: RequestInit): Promise<Respons
 export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
   const response = await requestWithAuth("vocabulary", { cache: "no-store" });
   const payload = await readJson(response);
-  if (!response.ok) throw new Error(errorMessage(payload) || `读取分类词表失败（HTTP ${response.status}）`);
+  if (!response.ok) throw new Error(errorMessage(payload) || `分类读不到${devSuffix(`HTTP ${response.status}`)}`);
   if (!isRecord(payload) || payload.status !== "success") {
-    throw new Error(errorMessage(payload) || "分类词表响应格式不正确");
+    throw new Error(errorMessage(payload) || `分类数据不对${devSuffix("响应不是 success 包")}`);
   }
   return parseCategoryVocabulary(payload.data);
 }
@@ -81,9 +82,9 @@ async function postEdit(path: string, body: unknown): Promise<Record<string, unk
     body: JSON.stringify(body),
   });
   const payload = await readJson(response);
-  if (!response.ok) throw new Error(errorMessage(payload) || `写入失败（HTTP ${response.status}）`);
+  if (!response.ok) throw new Error(errorMessage(payload) || `没能写入${devSuffix(`HTTP ${response.status}`)}`);
   if (!isRecord(payload) || payload.status !== "success" || !isRecord(payload.data)) {
-    throw new Error(errorMessage(payload) || "写入失败");
+    throw new Error(errorMessage(payload) || `没能写入${devSuffix("响应不是 success 包")}`);
   }
   return payload.data;
 }
@@ -96,7 +97,7 @@ export async function applyReaderEdit(book: string, edit: ReaderEdit): Promise<E
     || typeof result.decisionId !== "string"
     || typeof result.dataVersion !== "string"
   ) {
-    throw new Error("写入接口返回格式不正确");
+    throw new Error(`写入结果不完整${devSuffix("apply 返回缺字段")}`);
   }
   return {
     applied: result.applied,

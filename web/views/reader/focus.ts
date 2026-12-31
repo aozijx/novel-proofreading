@@ -38,7 +38,7 @@ function setFocus(active: boolean, silent = false): void {
   syncFocusButtons(active);
   persistFocus(active);
   if (!silent && was !== active) {
-    announce(active ? "已进入专注阅读，两侧栏收起。" : "已退出专注阅读。");
+    announce(active ? "已进入专注阅读，两侧栏收起" : "已退出专注阅读");
   }
 }
 

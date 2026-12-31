@@ -112,3 +112,18 @@ export const PLATFORM_LABELS: Record<string, string> = {
 };
 
 export const SENSITIVE_PLACEHOLDER = "[敏感内容已隐藏]";
+
+// 界面动作文案：按钮、空态、错误标题与重试入口共用，消掉“载入失败 / 重新载入”这类同词重复
+export const COPY = {
+  retry: "再试一次",
+  loadFailedTitle: "内容没能打开",
+  bookMissing: "没有这本书",
+  chapterMissing: "没有这一章",
+  emptyPatches: "还没有待导出的改动",
+  editTitleRange: "改选中",
+  editTitleParagraph: "改这段",
+  editSubmitServer: "保存",
+  editSubmitPatch: "存为待导出",
+  editBusy: "正在保存…",
+  revertSubmit: "撤销改写",
+} as const;

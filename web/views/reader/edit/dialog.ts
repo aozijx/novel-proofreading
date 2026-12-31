@@ -1,5 +1,7 @@
 // 阅读页改写的编辑对话框：分类词表、输入收集、按能力选择写回或生成补丁
 import { announce } from "../../../app/workspace/status.js";
+import { COPY } from "../../../shared/labels.js";
+import { devSuffix } from "../../../shared/dev-detail.js";
 import { state } from "../../../app/store.js";
 import {
   applyReaderEdit,
@@ -95,15 +97,15 @@ export function createEditDialog(session: EditSession): EditDialog {
     session.current = range;
     // 上次词表加载失败时，打开对话框即重试一次
     if (!session.vocabulary) ensureVocabulary();
-    dom.editTitle.textContent = range.scope === "paragraph" ? "编辑整段" : "改写选区";
+    dom.editTitle.textContent = range.scope === "paragraph" ? COPY.editTitleParagraph : COPY.editTitleRange;
     if (session.mode === "patch") {
       dom.editScopeHint.textContent = range.scope === "paragraph"
-        ? "静态站补丁按整段记录：保存后生成待导出补丁，不修改正文。"
-        : "静态站补丁按整段记录：下方填写选区改写后的文本，保存时合并为整段补丁。";
+        ? "这是只读站点：保存后生成待导出补丁，不会改正文。"
+        : "这是只读站点：下面填这段改完的样子，保存时并进同一段补丁。";
     } else {
       dom.editScopeHint.textContent = range.scope === "paragraph"
-        ? "整段编辑：原文（reference）与改写后（after）都按整段记录。"
-        : "仅改写选中的文字：原文（reference）与改写后（after）都按选区记录。";
+        ? "整段改写：前后文字都按整段记录。"
+        : "只改选中的文字：前后文字都按选区记录。";
     }
     dom.editReference.textContent = range.before;
     dom.editAfter.value = range.before;
@@ -120,17 +122,17 @@ export function createEditDialog(session: EditSession): EditDialog {
     if (session.busy) return;
     const book = state.book;
     if (!book) {
-      showError("当前没有可编辑的书籍。");
+      showError("没有可编辑的书籍");
       return;
     }
     session.busy = true;
     dom.editSubmit.disabled = true;
-    dom.editSubmit.textContent = session.mode === "patch" ? "正在保存…" : "正在写入并重建…";
+    dom.editSubmit.textContent = COPY.editBusy;
     try {
       if (session.mode === "patch") {
         const contentVersion = state.index?.content_version;
         if (!contentVersion) {
-          showError("当前缺少内容版本，无法保存补丁。");
+          showError(`缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
           return;
         }
         const chars = Array.from(range.paragraphText);
@@ -152,18 +154,18 @@ export function createEditDialog(session: EditSession): EditDialog {
         } catch (error) {
           const reason = error instanceof Error ? error.message : String(error);
           downloadPatchFile([patch], `proofread-patch-${book.slug}-${range.paragraphId}.json`);
-          showError(`${reason}；已改为下载补丁文件，请手动保存。`);
+          showError(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
           return;
         }
         close();
         window.getSelection()?.removeAllRanges();
-        announce("已保存待导出补丁，尚未写入正文。");
+        announce("已存为待导出补丁，正文没动");
         window.dispatchEvent(new CustomEvent("proofread:patch-added"));
       } else {
         await applyReaderEdit(book.slug, buildReaderEdit(range, input));
         close();
         window.getSelection()?.removeAllRanges();
-        announce("已写入改写并重建数据。");
+        announce("已写入改写，数据已刷新");
         window.dispatchEvent(new CustomEvent("proofread:data-changed"));
       }
     } catch (error) {
@@ -171,7 +173,7 @@ export function createEditDialog(session: EditSession): EditDialog {
     } finally {
       session.busy = false;
       dom.editSubmit.disabled = false;
-      dom.editSubmit.textContent = session.mode === "patch" ? "保存待导出" : "保存并写入";
+      dom.editSubmit.textContent = session.mode === "patch" ? COPY.editSubmitPatch : COPY.editSubmitServer;
     }
   }
 

@@ -1,5 +1,6 @@
 // 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再编辑覆盖合并
 import type { EditPatch, PatchStatus, StoredEditPatch } from "../../../contracts/edit.ts";
+import { devSuffix } from "../../shared/dev-detail.js";
 
 const DB_NAME = "proofread-patches";
 const STORE_NAME = "patches";
@@ -68,12 +69,12 @@ async function getAllRecords(): Promise<PatchRecord[]> {
         db.close();
       };
       request.onerror = () => {
-        reject(failure(request.error, "读取待导出补丁失败"));
+        reject(failure(request.error, `读不到待导出的改动${devSuffix(request.error)}`));
         db.close();
       };
     } catch (error) {
       db.close();
-      reject(failure(error, "读取待导出补丁失败"));
+      reject(failure(error, `读不到待导出的改动${devSuffix(error)}`));
     }
   });
 }
@@ -89,12 +90,12 @@ async function getRecord(key: string): Promise<PatchRecord | null> {
         db.close();
       };
       request.onerror = () => {
-        reject(failure(request.error, "读取待导出补丁失败"));
+        reject(failure(request.error, `读不到待导出的改动${devSuffix(request.error)}`));
         db.close();
       };
     } catch (error) {
       db.close();
-      reject(failure(error, "读取待导出补丁失败"));
+      reject(failure(error, `读不到待导出的改动${devSuffix(error)}`));
     }
   });
 }
@@ -109,17 +110,17 @@ async function putRecord(record: PatchRecord): Promise<void> {
         db.close();
       };
       tx.onerror = () => {
-        reject(failure(tx.error, "保存待导出补丁失败（可能是隐私模式或存储配额不足）"));
+        reject(failure(tx.error, "存不进浏览器，可能是隐私模式或空间满了"));
         db.close();
       };
       tx.onabort = () => {
-        reject(failure(tx.error, "保存待导出补丁失败（可能是隐私模式或存储配额不足）"));
+        reject(failure(tx.error, "存不进浏览器，可能是隐私模式或空间满了"));
         db.close();
       };
       tx.objectStore(STORE_NAME).put(record);
     } catch (error) {
       db.close();
-      reject(failure(error, "保存待导出补丁失败（可能是隐私模式或存储配额不足）"));
+      reject(failure(error, "存不进浏览器，可能是隐私模式或空间满了"));
     }
   });
 }
@@ -150,13 +151,13 @@ export async function deleteStoredPatch(key: string): Promise<void> {
         db.close();
       };
       tx.onerror = () => {
-        reject(failure(tx.error, "删除待导出补丁失败"));
+        reject(failure(tx.error, `删不掉这条改动${devSuffix(tx.error)}`));
         db.close();
       };
       tx.objectStore(STORE_NAME).delete(key);
     } catch (error) {
       db.close();
-      reject(failure(error, "删除待导出补丁失败"));
+      reject(failure(error, `删不掉这条改动${devSuffix(error)}`));
     }
   });
 }

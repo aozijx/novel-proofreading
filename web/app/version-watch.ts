@@ -36,9 +36,9 @@ export async function refreshIfStale(force = false, silent = false): Promise<voi
       if (catalogChanged) {
         setCatalog(nextBooks);
         renderShell();
-        if (force && !silent) announce("书目已更新。");
+        if (force && !silent) announce("书目已刷新");
       } else if (force && !silent) {
-        announce("已是最新构建。");
+        announce("已经是最新的");
       }
       return;
     }
@@ -59,7 +59,7 @@ export async function refreshIfStale(force = false, silent = false): Promise<voi
       if (fallback) history.replaceState(null, "", fallback);
     }
     // 自动轮询不打扰读屏；手动检查（点封面）才播一次，且不覆盖路由播报
-    if (force && !silent) announce(`校对数据已更新到最新构建，共 ${state.events.length} 条事件。`);
+    if (force && !silent) announce(`已同步到最新改动，共 ${state.events.length} 条事件`);
   } catch {
     // 构建正在写盘时目录会短暂不可用，下一轮再试
   } finally {

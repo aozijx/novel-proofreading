@@ -1,4 +1,5 @@
 // 公共 DOM 小件：阅读视图与审阅视图共用
+import { COPY } from "./labels.js";
 import { reviewLabel } from "./labels.js";
 
 // 面板内首个可聚焦元素：目录抽屉、纠错栏与排版侧栏共用同一条规则
@@ -60,7 +61,7 @@ export function emptyState(title: string, copy: string, compact = false): HTMLDi
 export function errorState(
   title: string,
   message: string,
-  { className = "error-state", retryLabel = "重新载入" }: { className?: string; retryLabel?: string } = {},
+  { className = "error-state", retryLabel = COPY.retry }: { className?: string; retryLabel?: string } = {},
 ): HTMLElement {
   const panel = element("section", className === "error-state" ? className : `error-state ${className}`);
   panel.append(element("h2", "", title), element("p", "", message));

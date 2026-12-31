@@ -1,4 +1,6 @@
 // 数据访问：统一处理 JSON 分片的缓存、版本标签、无缓存刷新与过期请求中止
+import { devSuffix } from "../shared/dev-detail.js";
+
 interface DataRequestOptions {
   signal?: AbortSignal;
 }
@@ -64,14 +66,14 @@ export function createDataClient(
     let request: Promise<unknown>;
     request = fetch(path, signal ? { signal } : undefined)
       .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        if (!response.ok) throw new Error(`服务返回 ${response.status}`);
         return response.json() as Promise<unknown>;
       })
       .catch((error: unknown) => {
         if (cache.get(path) === request) cache.delete(path);
         if (isAbortError(error)) throw error;
         const message = error instanceof Error ? error.message : String(error);
-        throw new Error(`无法读取 ${path}：${message}`);
+        throw new Error(`数据没能取到${devSuffix(`${path} · ${message}`)}`);
       });
     cache.set(path, request);
 
@@ -100,7 +102,7 @@ export function createDataClient(
     if (signal?.aborted) return Promise.reject(abortError());
     const request = fetch(path, signal ? { cache: "no-store", signal } : { cache: "no-store" })
       .then((response) => {
-        if (!response.ok) throw new Error(`无法读取 ${path}：HTTP ${response.status}`);
+        if (!response.ok) throw new Error(`数据没能取到${devSuffix(`${path} · 服务返回 ${response.status}`)}`);
         return response.json() as Promise<unknown>;
       });
     return withAbort(request, signal);

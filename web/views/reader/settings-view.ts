@@ -172,7 +172,7 @@ export function createSettingsView(body: HTMLElement, settings: ReaderSettings, 
     persistSettings(settings);
     apply();
     syncControls();
-    announce(`阅读配色已切换为${preset.label}。`);
+    announce(`配色已切换为${preset.label}`);
   }
 
   function updateSetting(
@@ -188,7 +188,7 @@ export function createSettingsView(body: HTMLElement, settings: ReaderSettings, 
     apply();
     syncOutput(key);
     if (key === "color" || key === "backgroundColor") syncPresets();
-    if (notify) announce("阅读设置已更新。");
+    if (notify) announce("阅读设置已更新");
   }
 
   function reset(): void {
@@ -196,7 +196,7 @@ export function createSettingsView(body: HTMLElement, settings: ReaderSettings, 
     persistSettings(settings);
     apply();
     syncControls();
-    announce("已恢复默认阅读设置。");
+    announce("已恢复默认阅读设置");
   }
 
   document.addEventListener("input", (event) => {

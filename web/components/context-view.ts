@@ -1,6 +1,7 @@
 // 正文上下文展示组件：高亮单段/跨段改动、纯删字空格与行号说明
 import { element, sectionHeading } from "../shared/dom.js";
-import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
+import { COPY, SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
+import { devSuffix } from "../shared/dev-detail.js";
 import { deriveDisplayHunks } from "../shared/change-hunks.js";
 import { paragraphLineNumber } from "../core/book-model.js";
 import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../types.js";
@@ -70,8 +71,8 @@ export function renderContextView({
   }
   if (textError) {
     const notice = element("div", "notice");
-    notice.append(element("p", "", `正文加载失败：${textError}`));
-    const retry = element("button", "button", "重新加载");
+    notice.append(element("p", "", `这一段正文没取到${devSuffix(textError)}`));
+    const retry = element("button", "button", COPY.retry);
     retry.type = "button";
     retry.dataset.action = "retry";
     notice.append(retry);

@@ -1,5 +1,7 @@
 // 阅读页改写的装配层：能力探测、选区触发、对话框与滚动/路由收起
 import { getEditCapabilities } from "../../../core/edit.js";
+import { COPY } from "../../../shared/labels.js";
+import { devNote } from "../../../shared/dev-detail.js";
 import { createSession } from "./context.js";
 import { createEditDialog } from "./dialog.js";
 import { selectionHit } from "./selection.js";
@@ -19,10 +21,15 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
     if (session.disposed || !capabilities.apply || capabilities.mode === "off") return;
     session.mode = capabilities.mode;
     session.enabled = true;
-    dom.editModeHint.textContent = session.mode === "patch"
-      ? "静态站模式：保存后只生成待导出补丁，不会修改正文；回到仓库后用 npm run engine -- patch <文件> --apply 导入。"
-      : "保存后将修改正文，并把原文与改写后写入 events.csv、review_decisions.csv，然后重建本书数据。";
-    dom.editSubmit.textContent = session.mode === "patch" ? "保存待导出" : "保存并写入";
+    const patchMode = session.mode === "patch";
+    dom.editModeHint.textContent = patchMode
+      ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
+      : "保存后会直接改正文，并记下改动前后的文字。";
+    dom.editDevHint.textContent = devNote(patchMode
+      ? "导入命令：npm run engine -- patch <文件> --apply（补丁按整段合并保存）"
+      : "写入 events.csv、review_decisions.csv 后重建本书数据");
+    dom.editDevHint.hidden = dom.editDevHint.textContent === "";
+    dom.editSubmit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
     dialog.ensureVocabulary();
   });
 

@@ -1190,3 +1190,56 @@ test("多片段展示：条件不符、文本不一致、纯删与长文本回�
     location: { status: "located", kind: "multi", span: [0, 1] }, paragraphText: "乙",
   }).status, "fallback");
 });
+
+test("界面文案：技术细节只在开发环境出现，动作词与人话统一", () => {
+  const files = [];
+  for (const dir of ["app", "views", "components", "core", "shared"]) {
+    for (const name of readdirSync(join(webRoot, dir), { recursive: true })) {
+      if (/\.(ts|html)$/.test(name)) files.push(join(dir, name));
+    }
+  }
+
+  // 命令、状态码、数据文件名只在 devNote / devSuffix 包裹里出现；注释与来源标注除外
+  for (const relative of files) {
+    const lines = readFileSync(join(webRoot, relative), "utf8").split("\n");
+    lines.forEach((line, index) => {
+      const where = `${relative}:${index + 1}`;
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+      // 多行写法：devNote( 在上一行的分支上，因此回看几行
+      const window = lines.slice(Math.max(0, index - 3), index + 1).join("\n");
+      const devWrapped = window.includes("devNote(") || window.includes("devSuffix(");
+      if (/npm run/.test(line)) {
+        assert.ok(devWrapped, `${where} 的 npm 命令必须包在 devNote/devSuffix 里`);
+      }
+      if (/\bHTTP\b/.test(line) && !line.trim().startsWith("//")) {
+        assert.ok(devWrapped || relative === join("core", "edit", "http-backend.ts"), `${where} 的状态码必须包在 devSuffix 里`);
+      }
+      if (/\.csv/.test(line)) {
+        assert.ok(devWrapped || relative === join("views", "review", "render.ts"), `${where} 的数据文件名只允许出现在来源标注或开发环境提示里`);
+      }
+    });
+  }
+
+  // 技术细节节点存在且默认隐藏，线上靠 devNote 留空兜底
+  const template = readFileSync(join(webRoot, "views", "reader", "index.html"), "utf8");
+  assert.match(template, /id="edit-dev-hint" class="edit-detail" hidden/, "改写对话框要留一行开发环境细节");
+  assert.match(template, /id="revert-dev-hint" class="edit-detail" hidden/, "撤销对话框要留一行开发环境细节");
+  const patchTemplate = readFileSync(join(webRoot, "components", "patch-dialog", "index.html"), "utf8");
+  assert.match(patchTemplate, /id="patch-dev-hint" class="edit-detail" hidden/, "补丁对话框要留一行开发环境细节");
+  assert.equal(patchTemplate.includes("npm run"), false, "补丁对话框模板不应硬写命令");
+
+  // 作者行不再挂数据指纹，重试入口与撤销按钮统一取词表
+  const header = readFileSync(join(webRoot, "app", "workspace", "header.ts"), "utf8");
+  assert.match(header, /DEV_DETAIL \?/, "数据版本只在开发环境拼进作者行");
+  const dom = readFileSync(join(webRoot, "shared", "dom.ts"), "utf8");
+  assert.match(dom, /retryLabel = COPY\.retry/, "重试入口应统一取词表");
+  const readerView = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
+  assert.match(readerView, /COPY\.revertSubmit/, "撤销按钮文案应统一取词表");
+
+  // 播报文案不带句末句号，与按钮口吻一致
+  for (const relative of files.filter((item) => item.endsWith(".ts"))) {
+    const source = readFileSync(join(webRoot, relative), "utf8");
+    const withPeriod = [...source.matchAll(/announce\((?:`|")([^`"]*)。/g)];
+    assert.equal(withPeriod.length, 0, `${relative} 的播报仍带句末句号`);
+  }
+});

@@ -110,10 +110,10 @@ export function scrollToEvent(dom: ReaderDom, eid?: string | null): void {
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     target.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
     target.focus({ preventScroll: true });
-    announce(`已定位到 ${categoryLabel(event)}。`);
+    announce(`已定位到 ${categoryLabel(event)}`);
   } else if (isLocated(event)) {
-    announce("当前显示文本中未找到该事件的定位标记，请到审阅视图核查。");
+    announce("这一处不在正文里，可以到审阅视图查看");
   } else {
-    announce("本条为章级或未定位记录，没有伪造正文跳转位置。");
+    announce("这条只到章节一级，正文里没有对应段落");
   }
 }

@@ -28,11 +28,11 @@ function canonicalHash(): string {
 
 function renderError(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
-  announce(`载入失败：${message}`);
+  announce(`内容没能打开：${message}`);
   destroyView();
   const d = workspaceDom();
   const holder = element("div", "view-error");
-  holder.append(errorState("数据载入失败", message));
+  holder.append(errorState("内容没能打开", message));
   d.viewRoot.replaceChildren(holder);
 }
 
@@ -82,7 +82,7 @@ export async function loadRoute({ silent = false, full = false }: { silent?: boo
     const scopeLabel = state.scope === "unassigned" ? "未分章事件" : state.chapterRef?.title || "章节";
     document.title = `${scopeLabel} · ${state.book?.title ?? ""}`;
     const position = state.event ? `，第 ${state.events.indexOf(state.event) + 1} 条事件` : "";
-    if (!silent) announce(`${state.book?.title ?? ""} · ${scopeLabel}，共 ${state.events.length} 条事件${position}。`);
+    if (!silent) announce(`${state.book?.title ?? ""} · ${scopeLabel}，共 ${state.events.length} 条事件${position}`);
     if (cameFromNav) document.querySelector<HTMLElement>("#chapter-title")?.focus();
   } catch (error) {
     if (isCurrentRequest(requestId)) renderError(error);

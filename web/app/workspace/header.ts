@@ -3,6 +3,7 @@ import { bookHash, chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
 import { workspaceDom, type WorkspaceDom } from "./dom.js";
 import { mountPatchButton } from "./patches.js";
+import { DEV_DETAIL } from "../../shared/dev-detail.js";
 
 // 阅读工具常驻页头右侧，随模式切换增删；切回阅读时沿用已有按钮，不重置面板状态
 export function renderHeaderTools(): void {
@@ -94,8 +95,9 @@ export function renderHeaderTitle(): void {
     return;
   }
   d.bookTitle.textContent = book.title;
-  d.bookAuthor.textContent = `${book.author} · 数据 ${index.content_version.slice(0, 8)}`;
-  d.bookAuthor.title = `数据版本（内容）${index.content_version}`;
+  // 数据版本属于排障信息：只在开发环境挂在作者后面，线上只显示作者
+  d.bookAuthor.textContent = DEV_DETAIL ? `${book.author} · 数据 ${index.content_version.slice(0, 8)}` : book.author;
+  d.bookAuthor.title = DEV_DETAIL ? `数据版本（内容）${index.content_version}` : "";
 }
 
 export function setChapterInHeader(active: boolean): void {

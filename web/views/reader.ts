@@ -6,6 +6,8 @@ import "../styles/reader/palette.css";
 import "../styles/reader/editor.css";
 import "../styles/reader/responsive.css";
 import readerHtml from "./reader/index.html?raw";
+import { COPY } from "../shared/labels.js";
+import { devNote } from "../shared/dev-detail.js";
 import { setChapterInHeader } from "../app/workspace/header.js";
 import { announce } from "../app/workspace/status.js";
 import { state } from "../app/store.js";
@@ -131,7 +133,9 @@ export function createReaderView(root: HTMLElement): AppView {
     dom.revertScope.textContent = `「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
     hideRevertError();
     dom.revertSubmit.disabled = false;
-    dom.revertSubmit.textContent = "撤销并重建";
+    dom.revertSubmit.textContent = COPY.revertSubmit;
+    dom.revertDevHint.textContent = devNote("删除 events.csv、review_decisions.csv 中对应的行后重建本书数据");
+    dom.revertDevHint.hidden = dom.revertDevHint.textContent === "";
     dom.revertDialog.showModal();
   }
 
@@ -146,12 +150,12 @@ export function createReaderView(root: HTMLElement): AppView {
     if (!eventId || !book || reverting) return;
     reverting = true;
     dom.revertSubmit.disabled = true;
-    dom.revertSubmit.textContent = "正在撤销并重建…";
+    dom.revertSubmit.textContent = COPY.editBusy;
     hideRevertError();
     void revertReaderEdit(book.slug, eventId)
       .then(() => {
         dom.revertDialog.close();
-        announce("已撤销改写并重建数据。");
+        announce("已撤销改写，数据已刷新");
         window.dispatchEvent(new CustomEvent("proofread:data-changed"));
       })
       .catch((error: unknown) => {
@@ -160,7 +164,7 @@ export function createReaderView(root: HTMLElement): AppView {
       .finally(() => {
         reverting = false;
         dom.revertSubmit.disabled = false;
-        dom.revertSubmit.textContent = "撤销并重建";
+        dom.revertSubmit.textContent = COPY.revertSubmit;
       });
   }, { signal });
 

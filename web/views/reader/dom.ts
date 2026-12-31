@@ -21,6 +21,7 @@ export interface ReaderDom {
   editForm: HTMLFormElement;
   editTitle: HTMLElement;
   editModeHint: HTMLElement;
+  editDevHint: HTMLElement;
   editScopeHint: HTMLElement;
   editReference: HTMLElement;
   editAfter: HTMLTextAreaElement;
@@ -34,6 +35,7 @@ export interface ReaderDom {
   revertDialog: HTMLDialogElement;
   revertForm: HTMLFormElement;
   revertScope: HTMLElement;
+  revertDevHint: HTMLElement;
   revertError: HTMLElement;
   revertSubmit: HTMLButtonElement;
   revertCancel: HTMLButtonElement;
@@ -60,6 +62,7 @@ export function queryReaderDom(): ReaderDom {
     editForm: "#edit-form",
     editTitle: "#edit-title",
     editModeHint: "#edit-mode-hint",
+    editDevHint: "#edit-dev-hint",
     editScopeHint: "#edit-scope-hint",
     editReference: "#edit-reference",
     editAfter: "#edit-after",
@@ -73,6 +76,7 @@ export function queryReaderDom(): ReaderDom {
     revertDialog: "#revert-dialog",
     revertForm: "#revert-form",
     revertScope: "#revert-scope",
+    revertDevHint: "#revert-dev-hint",
     revertError: "#revert-error",
     revertSubmit: "#revert-submit",
     revertCancel: "#revert-cancel",

@@ -34,14 +34,14 @@ export {
 export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
   const capabilities = await getEditCapabilities();
   if (capabilities.mode === "patch") return patch.offlineCategoryVocabulary();
-  if (capabilities.mode !== "server") throw new Error("当前为只读模式，不能选择分类");
+  if (capabilities.mode !== "server") throw new Error("当前是只读模式，选不了分类");
   return http.fetchCategoryVocabulary();
 }
 
 export async function applyReaderEdit(book: string, edit: ReaderEdit): Promise<EditResult> {
   const capabilities = await getEditCapabilities();
   if (capabilities.mode !== "server" || !capabilities.apply) {
-    throw new Error("当前模式不支持直接写入");
+    throw new Error("当前不能直接写入");
   }
   return http.applyReaderEdit(book, edit);
 }
@@ -49,7 +49,7 @@ export async function applyReaderEdit(book: string, edit: ReaderEdit): Promise<E
 export async function revertReaderEdit(book: string, eventId: string): Promise<EditResult> {
   const capabilities = await getEditCapabilities();
   if (capabilities.mode !== "server" || !capabilities.revert) {
-    throw new Error("当前模式不支持撤销改写");
+    throw new Error("当前不能撤销改写");
   }
   return http.revertReaderEdit(book, eventId);
 }
