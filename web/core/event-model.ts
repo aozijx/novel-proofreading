@@ -15,6 +15,26 @@ export function eventTitle(event: ProofEvent): string {
     || "校对事件";
 }
 
+// 阅读页改写写入的记录：只能撤销，不能再次编辑
+export function isReaderEdit(event: ProofEvent): boolean {
+  return event.problem.tags.includes("阅读页改写");
+}
+
+// 改动已落地到正文：审阅状态中的已执行与已核验都算
+export function isEventLanded(event: ProofEvent): boolean {
+  return event.execution.status === "applied" || event.execution.status === "verified";
+}
+
+// 详情里改前/改后的展示文本：阅读页改写用参照原文作为改前，避免改前只剩改动核
+export function eventDisplayBefore(event: ProofEvent): string | null {
+  return isReaderEdit(event) ? event.reference_text ?? event.change.before : event.change.before;
+}
+
+// 撤销与删除弹窗里的前后对照文案
+export function changePreview(event: ProofEvent): string {
+  return `「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
+}
+
 // 段落编号：列表里只说「第几段」，不露内部段落 ID 与码点区间
 export function paragraphNumber(pid: string): number | null {
   const matched = /-p(\d+)$/.exec(pid);

@@ -47,7 +47,7 @@ function isNumericKey(key: EditableSettingKey): key is NumericSettingKey {
   return (NUMERIC_KEYS as readonly string[]).includes(key);
 }
 
-function isColorKey(key: EditableSettingKey): key is ColorSettingKey {
+export function isColorKey(key: EditableSettingKey): key is ColorSettingKey {
   return key === "color" || key === "backgroundColor";
 }
 

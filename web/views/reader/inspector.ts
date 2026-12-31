@@ -1,7 +1,7 @@
 // 阅读视图 · 纠错详情与正文定位
 import { ACTION_LABELS, COPY, referenceViewProps } from "../../shared/labels.js";
 import { clear, element, reviewBadge } from "../../shared/dom.js";
-import { categoryLabel, isLocated } from "../../core/event-model.js";
+import { categoryLabel, eventDisplayBefore, isLocated, isReaderEdit } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view.js";
 import { renderReferenceView } from "../../components/reference-view.js";
 import { chapterHash } from "../../app/router.js";
@@ -30,9 +30,9 @@ export function renderInspector(dom: ReaderDom): void {
   heading.append(titleGroup, reviewBadge(event.review.status));
   fragment.append(heading);
 
-  const readerEdit = event.problem.tags.includes("阅读页改写");
+  const readerEdit = isReaderEdit(event);
   fragment.append(renderDiffView({
-    before: readerEdit ? event.reference_text ?? event.change.before : event.change.before,
+    before: eventDisplayBefore(event),
     after: event.change.after,
     action: event.change.action,
     hidden,

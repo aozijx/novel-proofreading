@@ -118,10 +118,9 @@ export interface TextPatch {
   created_at: string;
 }
 
-// 删除记录补丁：patch 模式（静态站、本地 dev 无写服务）落成补丁，导入时删记录，已落地的改动一并改回正文
-export interface DeleteEventPatch {
+// 事件记录补丁的基础字段：删除与替换共用
+interface EventPatchBase {
   version: 2;
-  kind: "delete-event";
   id: string;
   book: string;
   content_version: string;
@@ -134,23 +133,18 @@ export interface DeleteEventPatch {
   created_at: string;
 }
 
+// 删除记录补丁：patch 模式（静态站、本地 dev 无写服务）落成补丁，导入时删记录，已落地的改动一并改回正文
+export interface DeleteEventPatch extends EventPatchBase {
+  kind: "delete-event";
+}
+
 // 替换记录补丁：patch 模式改写既有记录时落成补丁，导入时在原记录上更新改正与分类
-export interface UpdateEventPatch {
-  version: 2;
+export interface UpdateEventPatch extends EventPatchBase {
   kind: "update-event";
-  id: string;
-  book: string;
-  content_version: string;
-  event_id: string;
-  chapter_id: string;
-  paragraph_id: string;
-  before: string;
-  after: string;
   category: string;
   subcategory: string;
   description: string;
   reason: string;
-  created_at: string;
 }
 
 // 一条补丁：整段文本改动、删一条记录或替换一条记录

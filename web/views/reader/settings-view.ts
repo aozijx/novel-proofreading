@@ -9,6 +9,7 @@ import {
 import {
   applySetting,
   clampSettings,
+  isColorKey,
   isEditableSettingKey,
   persistSettings,
 } from "./settings-model.js";
@@ -181,7 +182,7 @@ export function createSettingsView(body: HTMLElement, settings: ReaderSettings, 
     { persist = true, notify = true }: { persist?: boolean; notify?: boolean } = {},
   ): void {
     if (!key || !isEditableSettingKey(key)) return;
-    const isColor = key === "color" || key === "backgroundColor";
+    const isColor = isColorKey(key);
     applySetting(settings, key, value);
     if (isColor) settings.preset = "custom";
     clampSettings(settings);

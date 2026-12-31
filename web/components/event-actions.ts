@@ -2,7 +2,7 @@
 import { element } from "../shared/dom.js";
 import { chapterHash } from "../app/router.js";
 import { isSensitiveHidden, state } from "../app/store.js";
-import { isLocated } from "../core/event-model.js";
+import { isEventLanded, isLocated, isReaderEdit } from "../core/event-model.js";
 import { canWriteText, canDeleteEvent, canRestoreText, writeMode } from "../core/write.js";
 import type { ProofEvent } from "../types.js";
 
@@ -19,7 +19,7 @@ function actionButton(label: string, action: string, event: ProofEvent, classNam
 export function renderEventActions(event: ProofEvent, mode: EventActionsMode): HTMLElement {
   const actions = element("div", "event-actions");
   const located = isLocated(event);
-  const readerEdit = event.problem.tags.includes("阅读页改写");
+  const readerEdit = isReaderEdit(event);
   const hidden = isSensitiveHidden(event);
   const editable = canWriteText();
 
@@ -57,7 +57,7 @@ export function renderEventActions(event: ProofEvent, mode: EventActionsMode): H
 
   // 存错的记录可以直接删掉：已经落到正文的改动会先改回原文，不留半截
   if (canDeleteEvent()) {
-    const landed = event.execution.status === "applied" || event.execution.status === "verified";
+    const landed = isEventLanded(event);
     const patchMode = writeMode() === "patch";
     const drop = actionButton("删除", "drop-event", event, "button danger");
     // 没有写服务时删除只能存成待导出的一步，提示要说清此刻正文不动

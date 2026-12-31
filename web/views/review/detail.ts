@@ -3,7 +3,7 @@ import { isSensitiveHidden, state } from "../../app/store.js";
 import { element } from "../../shared/dom.js";
 import { COPY, referenceViewProps } from "../../shared/labels.js";
 import { showEmpty } from "./shared.js";
-import { displayTags, eventTitle } from "../../core/event-model.js";
+import { displayTags, eventDisplayBefore, eventTitle, isReaderEdit } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view.js";
 import { renderContextView } from "../../components/context-view.js";
 import { renderEventActions } from "../../components/event-actions.js";
@@ -41,7 +41,7 @@ export function renderDetail(dom: ReviewDom): void {
     ? COPY.sensitiveHiddenReview
     : event.problem.description || COPY.noReason));
   // 缺省语义：tags 已在载入边界归一化为数组（缺失即空数组）
-  const readerEdit = event.problem.tags.includes("阅读页改写");
+  const readerEdit = isReaderEdit(event);
   // 改写写入的记录能整体撤回：正文改回原文、这条记录与它的审阅状态一并消失
   if (readerEdit) header.append(element("p", "detail-revert-note", COPY.revertNote));
   const tagsText = displayTags(event);
@@ -55,7 +55,7 @@ export function renderDetail(dom: ReviewDom): void {
   if (event.compliance) fragment.append(renderSensitivePanel(event.compliance, hidden));
   fragment.append(
     renderDiffView({
-      before: readerEdit ? event.reference_text ?? event.change.before : event.change.before,
+      before: eventDisplayBefore(event),
       after: event.change.after,
       action: event.change.action,
       hidden,

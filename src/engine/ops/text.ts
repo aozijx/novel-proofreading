@@ -152,6 +152,10 @@ function writeSettings(options: WriteTextOptions): { write: boolean; outDir: str
   };
 }
 
+function isLandedStatus(status: string | undefined): boolean {
+  return status === "applied" || status === "verified";
+}
+
 function statsOf(index: BookIndex): WriteStats {
   return {
     unresolved: index.stats.unresolved,
@@ -378,7 +382,7 @@ export async function updateEvent(
     if (!newCore.beforeCore && !newCore.afterCore) throw new WriteError("invalid", "改写前后没有变化");
   }
 
-  const landed = decision.execution_status === "applied" || decision.execution_status === "verified";
+  const landed = isLandedStatus(decision.execution_status);
   let newBody: string | null = null;
 
   if (textChanged) {
@@ -550,7 +554,7 @@ export async function deleteEvent(
   const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
   const decision = indexRows(decisions, decisionIndexKeys).find(eventId);
   if (!decision) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
-  const landed = decision.execution_status === "applied" || decision.execution_status === "verified";
+  const landed = isLandedStatus(decision.execution_status);
 
   const { chapters, chapterById } = loadChapters(bookDir, book, files);
   const plan = landed ? planRestore(chapterById, row, DROP_MESSAGES) : null;

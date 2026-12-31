@@ -1,6 +1,6 @@
 // 阅读页改写：客户端预校验与请求构造
 import { changeCore, locateSegment } from "../../../contracts/write.ts";
-import { isLocated } from "../event-model.js";
+import { isEventLanded, isLocated } from "../event-model.js";
 import type { TextChange } from "../../../contracts/write.ts";
 import type { ProofEvent } from "../../types.js";
 
@@ -130,7 +130,7 @@ export function eventEditRange(event: ProofEvent, paragraphText: string): TextRa
   if (!isLocated(event) || location.kind !== "single") return null;
   const oldBefore = event.change.before ?? "";
   const oldAfter = event.change.after ?? "";
-  const landed = event.execution.status === "applied" || event.execution.status === "verified";
+  const landed = isEventLanded(event);
   const segment = landed ? oldAfter : oldBefore;
   if (!segment) return null;
   const chars = Array.from(paragraphText);

@@ -23,7 +23,7 @@ import {
   savePatch,
 } from "../../core/write.js";
 import { buildTextChange, textAfterEdit, validateEventUpdate, validateTextInput } from "../../core/write/text-model.js";
-import { eventTitle } from "../../core/event-model.js";
+import { changePreview, eventTitle, isEventLanded, isReaderEdit } from "../../core/event-model.js";
 import type { TextInput, TextRange } from "../../core/write/text-model.js";
 import type { CategoryVocabulary, PatchEntry } from "../../../contracts/write.ts";
 import type { ProofEvent } from "../../types.js";
@@ -339,7 +339,7 @@ export function openRevertDialog(event: ProofEvent, hooks: EditDialogHooks = {})
   const dialog = ensureDialog();
   if (dialog.revertDialog.open) return;
   revertPending = event.eid;
-  dialog.revertScope.textContent = `「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
+  dialog.revertScope.textContent = changePreview(event);
   setNotice(dom?.revertError, "");
   dialog.revertSubmit.disabled = false;
   dialog.revertSubmit.textContent = COPY.revertSubmit;
@@ -468,14 +468,14 @@ async function submit(): Promise<void> {
 export function openDropDialog(event: ProofEvent, hooks: EditDialogHooks = {}): void {
   const dialog = ensureDialog();
   if (dialog.dropDialog.open) return;
-  const readerEdit = event.problem.tags.includes("阅读页改写");
-  const landed = event.execution.status === "applied" || event.execution.status === "verified";
+  const readerEdit = isReaderEdit(event);
+  const landed = isEventLanded(event);
   const patchMode = writeMode() === "patch";
   dropPending = event;
   dialog.dropNote.textContent = patchMode
     ? readerEdit || landed ? COPY.dropNotePatchRestore : COPY.dropNotePatch
     : readerEdit ? COPY.dropNoteRestore : landed ? COPY.dropNoteApplied : COPY.dropNote;
-  dialog.dropScope.textContent = `「${eventTitle(event)}」·「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
+  dialog.dropScope.textContent = `「${eventTitle(event)}」·${changePreview(event)}`;
   setNotice(dom?.dropError, "");
   dialog.dropSubmit.disabled = false;
   dialog.dropSubmit.textContent = patchMode ? COPY.dropSubmitPatch : COPY.dropSubmit;
