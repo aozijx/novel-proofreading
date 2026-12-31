@@ -22,7 +22,7 @@ import {
   deleteEvent,
   savePatch,
 } from "../../core/write.js";
-import { buildTextChange, textAfterEdit, validateEventUpdate, validateTextInput } from "../../core/write/text-model.js";
+import { annotationFields, buildTextChange, textAfterEdit, validateEventUpdate, validateTextInput } from "../../core/write/text-model.js";
 import { changePreview, eventTitle, isEventLanded, isReaderEdit } from "../../core/event-model.js";
 import type { TextInput, TextRange } from "../../core/write/text-model.js";
 import type { CategoryVocabulary, PatchEntry } from "../../../contracts/write.ts";
@@ -402,12 +402,7 @@ async function submit(): Promise<void> {
   dialog.submit.disabled = true;
   dialog.submit.textContent = COPY.editBusy;
   try {
-    const fields = {
-      category: input.category,
-      subcategory: input.subcategory,
-      description: input.description,
-      reason: input.reason,
-    };
+    const fields = annotationFields(input);
     if (mode === "patch") {
       const contentVersion = state.index?.content_version;
       if (!contentVersion) {

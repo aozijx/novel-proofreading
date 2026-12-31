@@ -1,7 +1,6 @@
 // patch 模式：离线词表、整段补丁构造与补丁文件导出
 import categoryMap from "../../../contracts/category_map.json";
-import { categoryVocabularyFromMap } from "../../../contracts/write.ts";
-import { PATCH_VERSION } from "../../../contracts/write.ts";
+import { categoryVocabularyFromMap, PATCH_VERSION } from "../../../contracts/write.ts";
 import type {
   CategoryMapData,
   CategoryVocabulary,

@@ -51,6 +51,12 @@ export interface TextInput {
   reason: string;
 }
 
+// 分类与说明是文本改动、事件替换和补丁共用的四个字段
+export function annotationFields(input: Pick<TextInput, "category" | "subcategory" | "description" | "reason">) {
+  const { category, subcategory, description, reason } = input;
+  return { category, subcategory, description, reason };
+}
+
 export interface TextValidation {
   ok: boolean;
   message: string;
@@ -193,9 +199,6 @@ export function buildTextChange(range: TextRange, input: TextInput): TextChange 
     end: range.end,
     before: range.before,
     after: input.after,
-    category: input.category,
-    subcategory: input.subcategory,
-    description: input.description,
-    reason: input.reason,
+    ...annotationFields(input),
   };
 }
