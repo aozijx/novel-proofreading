@@ -19,11 +19,12 @@ npm run check   # typecheck → test → check all（单独校验用）
 使用 Node 内置 `node:test`，通过 Vite SSR 直接加载 `web/` 的 TypeScript 模块，对照真实产物、JSON Schema、共享契约与运行时解析：
 
 - 对照真实产物与事件 Schema 的必需字段、定位形态覆盖、分类分组；
-- 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用、单入口页面元信息与 LRU 缓存淘汰；
-- 样式与结构：入口静态加载跨视图组件样式，视图样式表不再承载共享组件；排版设置控件写入带内边距的 `#reader-settings-body`，面板表头与容器不会被清空；
+- 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用与 LRU 缓存淘汰；
 - 阅读页改写的纯模块：最小改动核、选区与既有事件区间重叠判断、提交前预校验、`ReaderEdit` 组装与分类词表响应解析；
-- 编辑能力探测：JSON/HTML/404/超时分别得到 server / patch / patch / patch，`apply=false` 与未知 mode 按只读；server 模式 apply 失败不自动降级；patch 模式同段合并为一条整段补丁、离线词表不依赖网络；
-- 共享契约转发检查：`web/types/` 必须原样转发 `contracts/`；前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证；词表 JSON 已移至 `contracts/category_map.json`，patch 模式不再引用引擎目录。
+- 编辑能力探测：JSON/HTML/404/超时分别得到 server / patch / patch / patch，`apply=false` 与未知 mode 按只读；server 模式 apply 失败不自动降级；patch 模式同段合并为一条整段补丁、离线词表不依赖网络；补丁模式也能删（`drop` 能力、删除补丁的键与改写补丁互不覆盖、导出文件带 `kind`）；
+- 定位说明与多片段展示：定位文案只说第几段 / 跨几段 / 删掉一处，`deriveDisplayHunks` 的染色区间与回退条件。
+
+只测运行时行为：不扫描源码文本、不比对实现细节字面量——改名、挪函数或换写法都不该让测试变红。前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证。
 
 ## 测试分层 `scripts/tests/`
 
@@ -44,7 +45,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `paths.test.mjs` | 仓库路径与书目解析（目录名/slug） |
 | `unicode.test.mjs` | Unicode 码点长度/切片/比较、分行与空白裁剪、标点集合 |
 | `rows.test.mjs` | 三表行模型、字段读取与问题定位 |
-| `schemas.test.mjs` | Schema、词表与共享契约枚举对齐；补丁 Schema；`web/types` 转发检查 |
+| `schemas.test.mjs` | Schema、词表与共享契约枚举对齐 |
 | `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |
 | `ops.test.mjs` | 交互命令（`locate` / `review` / `scan` / `trim` / `event`）；分词 `tokens` / `covers` / `grow` 与拼接不变；trim 只读候选、白名单写回、重复锚点与重叠跳过 |
 | `edit.test.mjs` | 阅读页改写：最小改动核按码点计算、编辑请求形状校验 |
