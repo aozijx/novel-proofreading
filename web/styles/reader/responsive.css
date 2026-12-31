@@ -67,7 +67,8 @@
   }
 
   .reader-tools .reader-tool {
-    padding-inline: var(--space-1);
+    min-height: var(--control-height-compact);
+    padding-inline: 0.625rem;
   }
 
   .reader-chapter-header {

@@ -18,7 +18,7 @@
   display: inline-flex;
   align-items: center;
   min-height: var(--control-height-compact);
-  padding: 0 var(--space-3);
+  padding: 0 0.625rem;
   color: var(--ink);
   border: 0;
   border-radius: var(--control-radius);

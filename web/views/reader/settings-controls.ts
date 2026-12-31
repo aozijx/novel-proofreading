@@ -83,7 +83,7 @@ export function renderSettingControls(container: HTMLElement): void {
     fragment.append(control.kind === "range" ? sliderField(control) : selectField(control));
   }
   fragment.append(presetField(), customColorField());
-  const reset = element("button", "button secondary compact", "恢复默认");
+  const reset = element("button", "button secondary", "恢复默认");
   reset.type = "button";
   reset.dataset.action = "reset-settings";
   fragment.append(reset);

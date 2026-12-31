@@ -10,7 +10,7 @@
   align-items: center;
   justify-content: center;
   min-height: var(--control-height-compact);
-  padding: 0 var(--space-2);
+  padding: 0 0.625rem;
   color: var(--ink-soft);
   border: 1px solid var(--control-border);
   border-radius: var(--control-radius);
