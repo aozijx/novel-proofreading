@@ -1,7 +1,7 @@
 // 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再写入覆盖合并
 import { patchBook } from "../../../contracts/write.ts";
 import type { PatchEntry, StoredPatch } from "../../../contracts/write.ts";
-import { devSuffix } from "../../shared/dev-detail.js";
+import { detailText, devSuffix } from "../../shared/dev-detail.js";
 
 const DB_NAME = "proofread-patches";
 const STORE_NAME = "patches";
@@ -47,7 +47,7 @@ function openDb(): Promise<IDBDatabase> {
     try {
       request = indexedDB.open(DB_NAME, DB_VERSION);
     } catch (error) {
-      reject(new Error(`无法打开本地补丁存储：${error instanceof Error ? error.message : String(error)}`));
+      reject(new Error(`无法打开本地补丁存储：${detailText(error)}`));
       return;
     }
     request.onupgradeneeded = () => {

@@ -46,6 +46,11 @@ export function locationLabel(event: ProofEvent): string {
   }
 }
 
+// 保留标记只是台账状态，不在界面上当标签展示
+export function displayTags(event: ProofEvent): string[] {
+  return event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
+}
+
 export function isEventSensitiveHidden(event: ProofEvent, revealed: Set<string>): boolean {
   return Boolean(event.compliance) && !revealed.has(event.eid);
 }

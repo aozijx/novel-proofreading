@@ -3,7 +3,8 @@
 import { basename, join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
 import { discoverBooks, resolveInside } from "../common/paths.ts";
-import { dictText, quoteText } from "../common/display.ts";
+import { quoteText } from "../common/display.ts";
+import { countBySorted } from "../common/counts.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { expectPositionals, parseArgs } from "../ops/args.ts";
@@ -213,15 +214,10 @@ export function main(argv: string[] = []): number {
       continue;
     }
     const { chapters, events, decisions } = loadTables(bookDir);
-    const countBy = (values: string[]): Array<[string, number]> => {
-      const counts = new Map<string, number>();
-      for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-      return [...counts.entries()].toSorted(([left], [right]) => compareCodePoints(left, right));
-    };
     console.log(
       `[通过] ${name}：chapters=${chapters.length}，events=${events.length}，decisions=${decisions.length}，` +
-        `by_status=${dictText(countBy(decisions.map((row) => row.status)))}，` +
-        `by_execution=${dictText(countBy(decisions.map((row) => row.execution_status)))}`,
+        `by_status=${quoteText(countBySorted(decisions.map((row) => row.status)))}，` +
+        `by_execution=${quoteText(countBySorted(decisions.map((row) => row.execution_status)))}`,
     );
   }
   return total > 0 ? 1 : 0;

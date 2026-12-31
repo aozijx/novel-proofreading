@@ -26,10 +26,10 @@ function paragraphBreakMarker(): HTMLElement {
   return marker;
 }
 
-function appendWithBreaks(container: Element, text: unknown, wrap?: (piece: string) => Node): void {
+function appendWithBreaks(container: Element, text: unknown): void {
   String(text ?? "").split(PARA_BREAK).forEach((piece, index) => {
     if (index > 0) container.append(paragraphBreakMarker());
-    if (piece) container.append(wrap ? wrap(piece) : document.createTextNode(piece));
+    if (piece) container.append(document.createTextNode(piece));
   });
 }
 
@@ -43,7 +43,7 @@ function appendFoldableText(container: Element, text: string): void {
   const middle = characters.slice(edgeLength, -edgeLength);
   const folded = element("span", "folded-content", middle.join(""));
   folded.hidden = true;
-  const button = element("button", "fold-button", `展开相同内容 · ${formatNumber(middle.length)} 字`);
+  const button = element("button", "fold-button", `展开 · ${formatNumber(middle.length)} 字`);
   button.type = "button";
   button.dataset.action = "toggle-fold";
   button.setAttribute("aria-expanded", "false");
@@ -51,15 +51,10 @@ function appendFoldableText(container: Element, text: string): void {
 }
 
 function appendDiffSide(container: Element, operations: DiffOperation[], side: DiffSide): void {
-  const markFor = (operation: DiffOperation): string | null => {
-    if (operation.type === "delete" && side === "left") return "diff-delete";
-    if (operation.type === "insert" && side === "right") return "diff-insert";
-    return null;
-  };
   for (const operation of operations) {
     if (operation.type === "delete" && side !== "left") continue;
     if (operation.type === "insert" && side !== "right") continue;
-    const className = markFor(operation);
+    const className = operation.type === "delete" ? "diff-delete" : operation.type === "insert" ? "diff-insert" : null;
     operation.text.split(PARA_BREAK).forEach((piece, index) => {
       if (index > 0) container.append(paragraphBreakMarker());
       if (!piece) return;
@@ -81,11 +76,9 @@ function renderChangeBlock(
   const text = element("p", "change-text");
   if (value === null || value === undefined || value === "") {
     text.append(element("span", "empty-value", "（空）"));
-  } else if (operations) {
-    appendDiffSide(text, operations, side);
-    applyHangingIndent(text, value);
   } else {
-    appendWithBreaks(text, value);
+    if (operations) appendDiffSide(text, operations, side);
+    else appendWithBreaks(text, value);
     applyHangingIndent(text, value);
   }
   block.append(text);
@@ -134,9 +127,9 @@ export function renderDiffView({
     );
     section.append(grid);
     if (action === "replace" && afterEmpty && !hidden) {
-      section.append(element("p", "section-note", "被删的字正文里已经不存在，改前文字取自审阅说明或参照原文。"));
+      section.append(element("p", "section-note", "被删的字已不在正文，改前文字取自审阅说明或参照原文。"));
     } else if (action === "retain" && afterEmpty && !hidden) {
-      section.append(element("p", "section-note", "保留事件：这一处有意不改，正文维持原样。"));
+      section.append(element("p", "section-note", "保留事件：有意不改，正文保持原样。"));
     }
     return section;
   }

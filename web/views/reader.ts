@@ -21,7 +21,7 @@ import { createPanels } from "./reader/panels.js";
 import { renderReaderTools } from "./reader/tools.js";
 import { createReaderEdit } from "./reader/edit/index.js";
 import { openDropDialog, openEventEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
-import type { AppView } from "../types.js";
+import type { AppView, ProofEvent } from "../types.js";
 
 export function createReaderView(root: HTMLElement): AppView {
   root.innerHTML = readerHtml;
@@ -120,10 +120,19 @@ export function createReaderView(root: HTMLElement): AppView {
     panels.close({ returnFocus: true });
   }
 
+  function currentEvent(control: HTMLElement): ProofEvent | null {
+    const event = state.event;
+    return event && event.eid === control.dataset.eid ? event : null;
+  }
+
+  function markOf(target: EventTarget | null): HTMLElement | null {
+    return (target as Element | null)?.closest<HTMLElement>("[data-eid]") ?? null;
+  }
+
   // 改写与撤销都走应用级对话框：这里只负责把当前事件交给它
   function editCurrent(control: HTMLElement): void {
-    const event = state.event;
-    if (!event || event.eid !== control.dataset.eid) return;
+    const event = currentEvent(control);
+    if (!event) return;
     if (event.location.status !== "located") {
       announce("这一处不在正文里，改不了");
       return;
@@ -143,22 +152,22 @@ export function createReaderView(root: HTMLElement): AppView {
     else if (action === "reset-settings") settingsView.reset();
     else if (action === "locate-event") scrollToEvent(dom, control.dataset.eid);
     else if (action === "revert-edit") {
-      const event = state.event;
-      if (event && event.eid === control.dataset.eid) openRevertDialog(event);
+      const event = currentEvent(control);
+      if (event) openRevertDialog(event);
     } else if (action === "drop-event") {
-      const event = state.event;
-      if (event && event.eid === control.dataset.eid) openDropDialog(event);
+      const event = currentEvent(control);
+      if (event) openDropDialog(event);
     }
   }, { signal });
 
   dom.content.addEventListener("click", (event) => {
-    const mark = (event.target as Element | null)?.closest<HTMLElement>("[data-eid]");
+    const mark = markOf(event.target);
     if (mark) selectEvent(dom, mark.dataset.eid);
   }, { signal });
 
   dom.content.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
-    const mark = (event.target as Element | null)?.closest<HTMLElement>("[data-eid]");
+    const mark = markOf(event.target);
     if (!mark) return;
     event.preventDefault();
     selectEvent(dom, mark.dataset.eid);

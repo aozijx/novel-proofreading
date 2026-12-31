@@ -131,16 +131,17 @@ export function renderContent(dom: ReaderDom): void {
   }
 
   const byParagraph = new Map<string, SpanRange[]>();
+  const addSpan = (pid: string, span: [number, number], event: LocatedEvent): void => {
+    const list = byParagraph.get(pid) ?? [];
+    list.push({ event, span });
+    byParagraph.set(pid, list);
+  };
   const paragraphTextByPid = new Map(view.paragraphs.map((paragraph) => [paragraph.pid, paragraph.displayText]));
   for (const event of view.events) {
     if (!isLocated(event)) continue;
     const location = event.location;
     if (location.kind === "multi") {
-      for (const part of location.parts) {
-        const list = byParagraph.get(part.pid) ?? [];
-        list.push({ event, span: part.span });
-        byParagraph.set(part.pid, list);
-      }
+      for (const part of location.parts) addSpan(part.pid, part.span, event);
       continue;
     }
     if (location.kind === "single") {
@@ -153,14 +154,10 @@ export function renderContent(dom: ReaderDom): void {
         paragraphText,
       });
       const spans = derived.status === "derived" ? derived.spans : [location.span];
-      const list = byParagraph.get(location.pid) ?? [];
-      for (const span of spans) list.push({ event, span });
-      byParagraph.set(location.pid, list);
+      for (const span of spans) addSpan(location.pid, span, event);
       continue;
     }
-    const list = byParagraph.get(location.pid) ?? [];
-    list.push({ event, span: location.span });
-    byParagraph.set(location.pid, list);
+    addSpan(location.pid, location.span, event);
   }
 
   const container = element("div", "reader-content-inner");

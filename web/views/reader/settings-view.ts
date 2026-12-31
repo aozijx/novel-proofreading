@@ -199,15 +199,19 @@ export function createSettingsView(body: HTMLElement, settings: ReaderSettings, 
     announce("已恢复默认阅读设置");
   }
 
+  function settingInputOf(event: Event): HTMLInputElement | HTMLSelectElement | null {
+    return (event.target as Element | null)?.closest<HTMLInputElement | HTMLSelectElement>("[data-setting]") ?? null;
+  }
+
   document.addEventListener("input", (event) => {
-    const input = (event.target as Element | null)?.closest<HTMLInputElement | HTMLSelectElement>("[data-setting]");
+    const input = settingInputOf(event);
     if (!input) return;
     // 拖动滑块时只即时预览，不反复写 localStorage 或播报
     updateSetting(input.dataset.setting, input.value, { persist: false, notify: false });
   }, { signal });
 
   document.addEventListener("change", (event) => {
-    const input = (event.target as Element | null)?.closest<HTMLInputElement | HTMLSelectElement>("[data-setting]");
+    const input = settingInputOf(event);
     if (!input) return;
     updateSetting(input.dataset.setting, input.value);
   }, { signal });

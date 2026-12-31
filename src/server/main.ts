@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { loadServerConfig } from "./config.ts";
 import { handleWriteApi } from "./write-api.ts";
 import { sendError, sendFail } from "./jsend.ts";
-import { handleStatic } from "./static.ts";
+import { handleStatic, sendText } from "./static.ts";
 import type { ServerConfig } from "./config.ts";
 
 export function createRequestHandler(config: ServerConfig) {
@@ -19,10 +19,7 @@ export function createRequestHandler(config: ServerConfig) {
           sendFail(res, 405, "只支持 GET / HEAD");
           return;
         }
-        res.statusCode = 404;
-        res.setHeader("Content-Type", "text/plain; charset=utf-8");
-        res.setHeader("Cache-Control", "no-store");
-        res.end("未找到");
+        sendText(res, 404, "未找到");
       } catch (error) {
         console.error("[serve] 未处理异常", error);
         if (res.headersSent) {

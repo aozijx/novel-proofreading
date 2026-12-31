@@ -9,6 +9,7 @@
 import { loadBook, loadChapters, loadSourceFiles } from "../build/inputs.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { splitTags } from "../ledger/rows.ts";
+import { changeCore } from "../../../contracts/write.ts";
 import { CONFIG } from "../common/config.ts";
 import { quoteText } from "../common/display.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
@@ -45,20 +46,8 @@ export function isProtectedTrimRow(row: Record<string, string>): boolean {
 
 // 去掉首尾相同部分，返回改动核（改前、改后）；任一侧为空说明是纯增删，不算替换核
 export function coreDiff(before: string, after: string): [string, string] | null {
-  const left = codePointArray(before);
-  const right = codePointArray(after);
-  let head = 0;
-  while (head < Math.min(left.length, right.length) && left[head] === right[head]) head += 1;
-  let tail = 0;
-  while (
-    tail < Math.min(left.length - head, right.length - head) &&
-    left[left.length - 1 - tail] === right[right.length - 1 - tail]
-  ) {
-    tail += 1;
-  }
-  const beforeCore = left.slice(head, left.length - tail).join("");
-  const afterCore = right.slice(head, right.length - tail).join("");
-  return beforeCore && afterCore ? [beforeCore, afterCore] : null;
+  const core = changeCore(before, after);
+  return core.beforeCore && core.afterCore ? [core.beforeCore, core.afterCore] : null;
 }
 
 // 只报告候选词范围与句子；不修改 row

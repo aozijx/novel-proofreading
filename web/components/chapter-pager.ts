@@ -17,18 +17,14 @@ export function renderChapterPager(container: HTMLElement, { chapters, currentCh
   if (!currentChapterId) return;
   const index = chapters.findIndex((chapter) => chapter.id === currentChapterId);
   if (index < 0) return;
-  const previous = chapters[index - 1];
-  const next = chapters[index + 1];
-  if (previous && (!side || side === "previous")) {
-    const link = element("a", side ? "pager-prev reader-tool" : "pager-prev", "← 上一章");
-    link.href = chapterHash(slug, previous.id, mode);
-    link.title = previous.title;
+  const appendLink = (chapter: ChapterRef | undefined, direction: "previous" | "next", label: string): void => {
+    if (!chapter || (side && side !== direction)) return;
+    const className = direction === "previous" ? "pager-prev" : "pager-next";
+    const link = element("a", side ? `${className} reader-tool` : className, label);
+    link.href = chapterHash(slug, chapter.id, mode);
+    link.title = chapter.title;
     container.append(link);
-  }
-  if (next && (!side || side === "next")) {
-    const link = element("a", side ? "pager-next reader-tool" : "pager-next", "下一章 →");
-    link.href = chapterHash(slug, next.id, mode);
-    link.title = next.title;
-    container.append(link);
-  }
+  };
+  appendLink(chapters[index - 1], "previous", "← 上一章");
+  appendLink(chapters[index + 1], "next", "下一章 →");
 }

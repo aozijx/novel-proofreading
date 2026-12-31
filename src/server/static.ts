@@ -22,7 +22,7 @@ const CONTENT_TYPES: Record<string, string> = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-function sendText(res: ServerResponse, status: number, text: string): void {
+export function sendText(res: ServerResponse, status: number, text: string): void {
   res.statusCode = status;
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
@@ -124,20 +124,28 @@ export async function handleStatic(
     stat = null;
   }
 
+  const indexFile = (): string | null => {
+    try {
+      const path = resolveInside(config.distDir, "index.html");
+      return statSync(path).isFile() ? path : null;
+    } catch {
+      return null;
+    }
+  };
+
   if (stat?.isDirectory()) {
     // 无目录列表：只有站点根落到 index.html，其余目录直接 404
-    if (mountPath === "/") {
-      try {
-        filePath = resolveInside(config.distDir, "index.html");
-        stat = statSync(filePath);
-      } catch {
-        sendText(res, 404, "未找到 index.html：请先执行 npm run build");
-        return true;
-      }
-    } else {
+    if (mountPath !== "/") {
       sendText(res, 404, "未找到");
       return true;
     }
+    const index = indexFile();
+    if (!index) {
+      sendText(res, 404, "未找到 index.html：请先执行 npm run build");
+      return true;
+    }
+    filePath = index;
+    stat = statSync(filePath);
   }
 
   if (!stat || !stat.isFile()) {
@@ -147,14 +155,12 @@ export async function handleStatic(
       return true;
     }
     // SPA fallback：无扩展名的前端路由回到 index.html
-    try {
-      filePath = resolveInside(config.distDir, "index.html");
-      stat = statSync(filePath);
-    } catch {
+    const index = indexFile();
+    if (!index) {
       sendText(res, 404, "未找到 index.html：请先执行 npm run build");
       return true;
     }
-    serveFile(req, res, filePath, "/index.html");
+    serveFile(req, res, index, "/index.html");
     return true;
   }
 

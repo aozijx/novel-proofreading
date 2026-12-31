@@ -1,4 +1,6 @@
 // 校验公共件：类型不符时带 JSON 路径报错，解析器只在这里做底层断言
+import { isRecord } from "../../../contracts/json.ts";
+
 export type JsonObject = Record<string, unknown>;
 
 type Failure = (path: string, message: string) => never;
@@ -6,8 +8,8 @@ type Failure = (path: string, message: string) => never;
 // 断言工厂：各模块共用这套类型断言，只替换报错前缀（数据校验用「数据格式错误」，阅读配置用自带前缀）
 export function createValidators(fail: Failure) {
   function asObject(value: unknown, path: string): JsonObject {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) fail(path, "应为对象");
-    return value as JsonObject;
+    if (!isRecord(value)) fail(path, "应为对象");
+    return value;
   }
 
   function asArray(value: unknown, path: string): unknown[] {

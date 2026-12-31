@@ -1,4 +1,5 @@
 // 审阅视图 · 章节标题、翻章、事件列表与列表选中态
+import { displayTags } from "../../core/event-model.js";
 import { element, clear } from "../../shared/dom.js";
 import { ACTION_LABELS } from "../../shared/labels.js";
 import { devNote } from "../../shared/dev-detail.js";
@@ -31,7 +32,7 @@ export function renderChapterHeader(dom: ReviewDom): void {
   if (!chapter) {
     clear(dom.chapterPager);
     dom.chapterKicker.textContent = "事件列表";
-    dom.chapterTitle.textContent = "没有可展示的章节";
+    dom.chapterTitle.textContent = "没有章节";
     return;
   }
   const volume = state.volumes.find((candidate) => candidate.id === state.currentVolumeId)
@@ -96,7 +97,7 @@ function createEventItem(event: ProofEvent, showCategory: boolean): HTMLAnchorEl
 
   const footer = element("div", "event-item-footer");
   // 缺省语义：problem.tags 已在载入边界归一化为数组（缺失即空数组）
-  const listTags = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留").slice(0, 2);
+  const listTags = displayTags(event).slice(0, 2);
   const source = element("span", "event-source", listTags.join(" · "));
   source.title = devNote(`来源第 ${event.source.row} 行`);
   const action = event.change.action || "";

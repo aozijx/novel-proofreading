@@ -3,7 +3,7 @@ import { isSensitiveHidden, state } from "../../app/store.js";
 import { element } from "../../shared/dom.js";
 import { COPY, basisLabel, referenceSourceOf } from "../../shared/labels.js";
 import { showEmpty } from "./shared.js";
-import { eventTitle } from "../../core/event-model.js";
+import { displayTags, eventTitle } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view.js";
 import { renderContextView } from "../../components/context-view.js";
 import { renderEventActions } from "../../components/event-actions.js";
@@ -44,7 +44,7 @@ export function renderDetail(dom: ReviewDom): void {
   const readerEdit = event.problem.tags.includes("阅读页改写");
   // 改写写入的记录能整体撤回：正文改回原文、这条记录与它的审阅状态一并消失
   if (readerEdit) header.append(element("p", "detail-revert-note", COPY.revertNote));
-  const tagsText = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
+  const tagsText = displayTags(event);
   if (tagsText.length) {
     const tags = element("div", "detail-tags");
     for (const tag of tagsText) tags.append(element("span", "tag", tag));

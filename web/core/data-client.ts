@@ -1,5 +1,6 @@
 // 数据访问：统一处理 JSON 分片的缓存、版本标签、无缓存刷新与过期请求中止
-import { devSuffix } from "../shared/dev-detail.js";
+import { detailText, devSuffix } from "../shared/dev-detail.js";
+import { isRecord } from "../../contracts/json.ts";
 
 interface DataRequestOptions {
   signal?: AbortSignal;
@@ -19,7 +20,7 @@ function abortError(): Error {
 }
 
 export function isAbortError(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "name" in error && (error as { name?: unknown }).name === "AbortError";
+  return isRecord(error) && error.name === "AbortError";
 }
 
 // 让调用方的等待也跟随 signal：共享的缓存请求被旧路由中止时，不会影响新路由对同一路径的请求
@@ -72,7 +73,7 @@ export function createDataClient(
       .catch((error: unknown) => {
         if (cache.get(path) === request) cache.delete(path);
         if (isAbortError(error)) throw error;
-        const message = error instanceof Error ? error.message : String(error);
+        const message = detailText(error);
         throw new Error(`数据没能取到${devSuffix(`${path} · ${message}`)}`);
       });
     cache.set(path, request);

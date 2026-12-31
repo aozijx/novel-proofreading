@@ -1,5 +1,6 @@
 // 写接口请求读取与入口校验：请求体大小、POST / 同源 / JSON 类型 / 写请求头、loopback Host 判定
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { isRecord } from "../../contracts/json.ts";
 import { sendFail } from "./jsend.ts";
 
 const MAX_BODY = 1024 * 1024;
@@ -95,9 +96,9 @@ export async function readPostBody(
     sendFail(res, 400, `请求解析失败：${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+  if (!isRecord(payload)) {
     sendFail(res, 400, "请求体应为 JSON 对象");
     return null;
   }
-  return payload as Record<string, unknown>;
+  return payload;
 }

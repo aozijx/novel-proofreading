@@ -18,11 +18,10 @@ import type { ParsedChapter } from "../text/parse.ts";
 const USAGE = "用法：node src/engine/cli/main.ts locate <book_dir> <event_id> [--context N]";
 
 // 按章 ID 取解析后的章节；章 ID 与正文的对应由构建输入统一维护
-function loadChapter(bookDir: string, chapterId: string): { chapter: ParsedChapter; book: BookConfig } {
-  const book = loadBook(bookDir);
+function loadChapter(bookDir: string, book: BookConfig, chapterId: string): ParsedChapter {
   const chapter = loadChapters(bookDir, book, loadSourceFiles(bookDir, book, ["main_text", "chapters_csv"])).chapterById.get(chapterId);
   if (chapter === undefined) throw new Error(`章节表里没有 ${chapterId}`);
-  return { chapter, book };
+  return chapter;
 }
 
 function findEvent(bookDir: string, book: BookConfig, eventId: string): Record<string, string | null> {
@@ -51,7 +50,7 @@ export function main(argv: string[] = []): number {
 
   const book = loadBook(bookDir);
   const event = findEvent(bookDir, book, eventId);
-  const { chapter } = loadChapter(bookDir, event.chapter_id ?? "");
+  const chapter = loadChapter(bookDir, book, event.chapter_id ?? "");
   console.log(`章  ${chapter.chapter_no} · ${chapter.title}（源文件第 ${chapter.source_line} 行）`);
 
   const pid = event.paragraph_id ?? "";
