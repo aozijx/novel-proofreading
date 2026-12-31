@@ -13,14 +13,16 @@ const BUILD_ENTRY = join(ENGINE_ROOT, "build", "assemble.ts");
 const CONTRACTS_VOCABULARY = join(ROOT, "contracts", "category_map.json");
 const IMPORT_SPECIFIER = /(?:from\s+|import\s+)["'](\.\.?\/[^"']+\.ts)["']/g;
 
-function collectModules(entry: string): Set<string> {
+function collectModules(entry: string, contents?: Map<string, Buffer>): Set<string> {
   const modules = new Set<string>();
   const pending = [entry];
   while (pending.length > 0) {
     const file = pending.pop() as string;
     if (modules.has(file)) continue;
     modules.add(file);
-    for (const match of readFileSync(file, "utf8").matchAll(IMPORT_SPECIFIER)) {
+    const bytes = readFileSync(file);
+    contents?.set(file, bytes);
+    for (const match of bytes.toString("utf8").matchAll(IMPORT_SPECIFIER)) {
       pending.push(resolve(dirname(file), match[1] as string));
     }
   }
@@ -37,8 +39,8 @@ function listJson(dir: string): string[] {
   return files;
 }
 
-export function fingerprintInputs(): string[] {
-  return [...new Set([...collectModules(BUILD_ENTRY), ...listJson(ENGINE_ROOT), CONTRACTS_VOCABULARY])].toSorted((left, right) =>
+export function fingerprintInputs(contents?: Map<string, Buffer>): string[] {
+  return [...new Set([...collectModules(BUILD_ENTRY, contents), ...listJson(ENGINE_ROOT), CONTRACTS_VOCABULARY])].toSorted((left, right) =>
     compareCodePoints(toPosixPath(relative(ROOT, left)), toPosixPath(relative(ROOT, right))),
   );
 }
@@ -48,11 +50,14 @@ let cachedFingerprint: string | null = null;
 
 export function buildFingerprint(): string {
   if (cachedFingerprint !== null) return cachedFingerprint;
+  // 模块遍历时已读过源码，算哈希直接复用，不再把可达模块重读一遍
+  const contents = new Map<string, Buffer>();
+  const inputs = fingerprintInputs(contents);
   const chunks: Buffer[] = [];
-  for (const path of fingerprintInputs()) {
+  for (const path of inputs) {
     chunks.push(Buffer.from(toPosixPath(relative(ROOT, path)), "utf8"));
     chunks.push(Buffer.from([0]));
-    chunks.push(readFileSync(path));
+    chunks.push(contents.get(path) ?? readFileSync(path));
     chunks.push(Buffer.from([0]));
   }
   cachedFingerprint = sha256Hex(Buffer.concat(chunks)).slice(0, 8);

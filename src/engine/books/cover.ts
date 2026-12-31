@@ -1,5 +1,4 @@
 // 封面：书目录里找图，给索引提供占位字，构建时用 Sharp 转成 WebP 副本
-import sharp from "sharp";
 import { COVER_MAX_HEIGHT, COVER_NAMES } from "../common/constants/index.ts";
 import { isFile } from "../io/fs.ts";
 import { resolveInside } from "../common/paths.ts";
@@ -41,6 +40,8 @@ function roundHalfEven(value: number): number {
 // 原图留在书目录里不动：源素材可能有别的用途，这里只管浏览器要下载的那一份。
 export async function encodeCoverWebp(source: string): Promise<Buffer> {
   try {
+    // Sharp 带着原生库，加载要两三百毫秒；只有真要转码封面时才加载
+    const { default: sharp } = await import("sharp");
     const image = sharp(source);
     const meta = await image.metadata();
     const width = meta.width ?? 0;

@@ -2,16 +2,6 @@
 // 引擎统一入口：构建、校验与面向人的校对操作
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import * as build from "./build.ts";
-import * as patch from "./patch.ts";
-import * as tables from "../ledger/tables.ts";
-import * as products from "./products.ts";
-import * as hygiene from "../validate/hygiene.ts";
-import * as locate from "../ops/locate.ts";
-import * as review from "../ops/review.ts";
-import * as scan from "../ops/scan.ts";
-import * as trim from "../ops/trim.ts";
-import * as event from "../ops/event.ts";
 import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
 
 const COMMANDS = {
@@ -39,9 +29,10 @@ const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
 const CHECK_USAGE = "用法：node src/engine/cli/main.ts check <pre|post|all|tables|products|hygiene> [--out <目录>]";
 
 async function runCheck(stage: string, rest: string[]): Promise<number> {
-  if (stage === "tables") return tables.main(rest);
-  if (stage === "products") return await products.main(rest);
-  if (stage === "hygiene") return hygiene.main(rest);
+  // 子命令按需加载：只跑表格检查或定位某条事件时，不必把构建、Ajv、Sharp 都载入内存
+  if (stage === "tables") return (await import("../ledger/tables.ts")).main(rest);
+  if (stage === "products") return await (await import("./products.ts")).main(rest);
+  if (stage === "hygiene") return (await import("../validate/hygiene.ts")).main(rest);
   if (stage === "pre" || stage === "post" || stage === "all") {
     const parsed = parseArgs(rest, [{ name: "out", flags: ["-o", "--out"], takesValue: true }]);
     if (parsed.help) {
@@ -53,12 +44,15 @@ async function runCheck(stage: string, rest: string[]): Promise<number> {
     const outArgs = out ? ["--out", out] : [];
     const steps: Array<[string, number]> = [];
     if (stage !== "post") {
+      const tables = await import("../ledger/tables.ts");
+      const hygiene = await import("../validate/hygiene.ts");
       console.log("== 构建前：三表自身 ==");
       steps.push(["tables", tables.main([])]);
       console.log("== 构建前：正文编码 ==");
       steps.push(["hygiene", hygiene.main([])]);
     }
     if (stage !== "pre") {
+      const products = await import("./products.ts");
       console.log("== 构建后：产物校验 ==");
       steps.push(["products", await products.main(outArgs)]);
     }
@@ -92,13 +86,13 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     }
     return await runCheck(rest[0] as string, rest.slice(1));
   }
-  if (name === "build") return await build.main(rest);
-  if (name === "patch") return await patch.main(rest);
-  if (name === "locate") return locate.main(rest);
-  if (name === "review") return review.main(rest);
-  if (name === "scan") return scan.main(rest);
-  if (name === "trim") return trim.main(rest);
-  return event.main(rest);
+  if (name === "build") return await (await import("./build.ts")).main(rest);
+  if (name === "patch") return await (await import("./patch.ts")).main(rest);
+  if (name === "locate") return (await import("../ops/locate.ts")).main(rest);
+  if (name === "review") return (await import("../ops/review.ts")).main(rest);
+  if (name === "scan") return (await import("../ops/scan.ts")).main(rest);
+  if (name === "trim") return (await import("../ops/trim.ts")).main(rest);
+  return (await import("../ops/event.ts")).main(rest);
 }
 
 const entry = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : "";
