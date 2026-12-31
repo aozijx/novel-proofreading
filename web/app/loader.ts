@@ -7,12 +7,8 @@ import { parseChapterData, parseTextPayload } from "../core/validate/chapter.js"
 import { detailText } from "../shared/dev-detail.js";
 import { COPY } from "../shared/labels.js";
 import type { RouteData } from "./store.js";
-import type {
-  BookEntry,
-  ChapterData,
-  ProofEvent,
-  RouteInfo,
-} from "../types.js";
+import type { BookEntry, ChapterData, ProofEvent } from "../../contracts/index.ts";
+import type { RouteInfo } from "../types.js";
 
 interface WorkspaceLoadOptions {
   request: (path: string) => Promise<unknown>;

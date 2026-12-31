@@ -3,7 +3,7 @@ import { setCurrent } from "../../shared/dom.js";
 import { formatNumber } from "../../shared/format.js";
 import { chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
-import type { BookEntry, IndexData } from "../../types.js";
+import type { BookEntry, IndexData } from "../../../contracts/index.ts";
 import type { WorkspaceDom } from "./dom.js";
 
 // 封面统一用无图模式打底：书名首字占位一直在底下，真封面加载成功后盖上去

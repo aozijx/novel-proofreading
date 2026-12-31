@@ -4,7 +4,7 @@ import { COPY, SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
 import { devNote, devSuffix } from "../shared/dev-detail.js";
 import { deriveDisplayHunks } from "../shared/change-hunks.js";
 import { paragraphLineNumber } from "../core/book-model.js";
-import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../types.js";
+import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../../contracts/index.ts";
 
 interface ContextViewOptions {
   location: EventLocation;

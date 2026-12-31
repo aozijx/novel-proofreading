@@ -1,5 +1,5 @@
 // 构建与校验共用的常量
-import { ARTIFACT_SCHEMA_VERSION } from "../../../../contracts/index.ts";
+import { ARTIFACT_SCHEMA_VERSION } from "../../../../contracts/catalog.ts";
 import type { ProblemBasis } from "../../../../contracts/index.ts";
 export const SCHEMA_VERSION = ARTIFACT_SCHEMA_VERSION;
 

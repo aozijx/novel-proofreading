@@ -6,7 +6,7 @@ import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
 import { deriveDisplayHunks } from "../../shared/change-hunks.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import type { LocatedEvent } from "../../core/event-model.js";
-import type { ChapterData, Paragraph, ProofEvent } from "../../types.js";
+import type { ChapterData, Paragraph, ProofEvent } from "../../../contracts/index.ts";
 import type { ReaderDom } from "./dom.js";
 
 interface ParagraphView extends Paragraph {

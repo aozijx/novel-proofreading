@@ -26,7 +26,7 @@ import { buildTextChange, textAfterEdit, validateEventUpdate, validateTextInput 
 import { changePreview, eventTitle, isEventLanded, isReaderEdit } from "../../core/event-model.js";
 import type { TextInput, TextRange } from "../../core/write/text-model.js";
 import type { CategoryVocabulary, PatchEntry } from "../../../contracts/write.ts";
-import type { ProofEvent } from "../../types.js";
+import type { ProofEvent } from "../../../contracts/index.ts";
 
 type DialogMode = "server" | "patch";
 

@@ -10,7 +10,7 @@ import { displayPath, outputDir, ROOT } from "../common/paths.ts";
 import { expectPositionals, optionString, parseArgs, reportCliError } from "../ops/args.ts";
 import { buildFingerprint } from "../build/meta.ts";
 import { compareCodePoints } from "../text/unicode.ts";
-import type { JsonObject } from "../../../contracts/index.ts";
+import type { JsonObject } from "../../../contracts/json.ts";
 
 const SNAPSHOT_SCHEMA_VERSION = 3;
 

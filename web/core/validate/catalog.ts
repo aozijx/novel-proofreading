@@ -3,13 +3,15 @@
 import {
   MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
   MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
-  type BookEntry,
-  type BookStats,
-  type Catalog,
-  type IndexBook,
-  type IndexData,
-  type ReferenceSourceInfo,
-} from "../../types.js";
+} from "../../../contracts/catalog.ts";
+import type {
+  BookEntry,
+  BookStats,
+  Catalog,
+  IndexBook,
+  IndexData,
+  ReferenceSourceInfo,
+} from "../../../contracts/index.ts";
 import { parseVolume } from "./chapter.js";
 import { parseEvents } from "./event.js";
 import {

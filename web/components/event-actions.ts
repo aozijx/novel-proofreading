@@ -4,7 +4,7 @@ import { chapterHash } from "../app/router.js";
 import { isSensitiveHidden, state } from "../app/store.js";
 import { isEventLanded, isLocated, isReaderEdit } from "../core/event-model.js";
 import { canWriteText, canDeleteEvent, canRestoreText, writeMode } from "../core/write.js";
-import type { ProofEvent } from "../types.js";
+import type { ProofEvent } from "../../contracts/index.ts";
 
 export type EventActionsMode = "read" | "review";
 

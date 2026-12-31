@@ -11,7 +11,7 @@ import {
 import { chapterHash } from "../../app/router.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import { locationLabel } from "../../core/event-model.js";
-import type { ProofEvent } from "../../types.js";
+import type { ProofEvent } from "../../../contracts/index.ts";
 import type { ReaderDom } from "./dom.js";
 
 // 同一章内切换事件时只切换列表项的选中态，不重建整个列表

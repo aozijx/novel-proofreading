@@ -2,21 +2,7 @@
 // reader-bootstrap.js 由 Vite 插件注入同一份 JSON，前端模块直接导入，避免两处各维护一套。
 import rawConfig from "./reader-config.json";
 import { createValidators } from "../core/validate/shared.js";
-import type {
-  FontFamily,
-  FontFamilyKey,
-  FontWeightOption,
-  ReaderConfig,
-  ReaderSettings,
-  ReadingPreset,
-  ReadingPresetKey,
-  SettingControl,
-  SettingControlKey,
-  SettingOption,
-  SettingRange,
-  SelectSettingKey,
-  RangedSettingKey,
-} from "../types.js";
+import type { FontFamily, FontFamilyKey, FontWeightOption, ReaderConfig, ReaderSettings, ReadingPreset, ReadingPresetKey, SettingControl, SettingControlKey, SettingOption, SettingRange, SelectSettingKey, RangedSettingKey } from "../types.js";
 
 const FONT_KEYS: readonly FontFamilyKey[] = ["serif", "kai", "fangsong", "sans", "yahei", "youyuan", "dengxian", "system"];
 const PRESET_KEYS: readonly ReadingPresetKey[] = ["theme", "paper", "sepia", "green", "night"];

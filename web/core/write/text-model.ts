@@ -2,7 +2,7 @@
 import { changeCore, locateSegment } from "../../../contracts/write.ts";
 import { isEventLanded, isLocated } from "../event-model.js";
 import type { TextChange } from "../../../contracts/write.ts";
-import type { ProofEvent } from "../../types.js";
+import type { ProofEvent } from "../../../contracts/index.ts";
 
 export type TextScope = "paragraph" | "range";
 

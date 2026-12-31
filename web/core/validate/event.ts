@@ -12,7 +12,7 @@ import {
   REVIEW_PRIORITIES,
   REVIEW_STATUSES,
   RISK_LEVELS,
-} from "../../types.js";
+} from "../../../contracts/event.ts";
 import type {
   Compliance,
   Conflict,
@@ -25,7 +25,7 @@ import type {
   EventSource,
   LocationPart,
   ProofEvent,
-} from "../../types.js";
+} from "../../../contracts/index.ts";
 import {
   asArray,
   asBoolean,

@@ -1,16 +1,5 @@
 // 文案词表：审阅视图与阅读视图共用，不依赖页面状态
-import type {
-  ApprovalStatus,
-  ComplianceAction,
-  ComplianceVisibility,
-  EventAction,
-  ExecutionStatus,
-  LocationStatus,
-  ProofEvent,
-  ReferenceSource,
-  ReviewStatus,
-  RiskLevel,
-} from "../types.js";
+import type { ApprovalStatus, ComplianceAction, ComplianceVisibility, EventAction, ExecutionStatus, LocationStatus, ProofEvent, ReferenceSource, ReviewStatus, RiskLevel } from "../../contracts/index.ts";
 
 const REVIEW_LABELS = {
   pending: "待审阅",

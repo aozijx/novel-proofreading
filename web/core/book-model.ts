@@ -1,5 +1,5 @@
 // 书目/卷章结构查询
-import type { ChapterInfo, ChapterRef, VolumeRef } from "../types.js";
+import type { ChapterInfo, ChapterRef, VolumeRef } from "../../contracts/index.ts";
 
 export function allChapters(volumes: VolumeRef[]): ChapterRef[] {
   return volumes.flatMap((volume) => volume.chapters || []);

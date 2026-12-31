@@ -1,5 +1,4 @@
-// 共享契约统一出口：web/ 与 Node 引擎都从这里引用同一套类型
-export type { JsonObject, JsonPrimitive, JsonValue } from "./json.ts";
+// 领域契约类型统一出口：web/ 与 Node 引擎都从这里引用同一套类型；json/write/api 等运行时常量与工具从各自模块引用
 export type {
   BookConfig,
   BookSources,
@@ -76,9 +75,4 @@ export type {
   ReferenceSourceInfo,
   SourceManifestEntry,
   WireBookStats,
-} from "./catalog.ts";
-export {
-  ARTIFACT_SCHEMA_VERSION,
-  MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
-  MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION,
 } from "./catalog.ts";

@@ -4,7 +4,7 @@ import { element, reviewBadge, setCurrent, statusBadge } from "../shared/dom.js"
 import { displayValue, formatNumber, truncate } from "../shared/format.js";
 import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
 import { categoryLabel, groupEventsByCategory } from "../core/event-model.js";
-import type { ProofEvent } from "../types.js";
+import type { ProofEvent } from "../../contracts/index.ts";
 
 // 列表预览从半句起头时，段首空白与悬空的收尾标点不占位置；正文与 diff 不受影响
 function previewValue(value: unknown): unknown {

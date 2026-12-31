@@ -20,7 +20,8 @@ import { createPanels } from "./reader/panels.js";
 import { renderReaderTools } from "./reader/tools.js";
 import { createReaderEdit } from "./reader/edit/index.js";
 import { openDropDialog, openEventEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
-import type { AppView, ProofEvent } from "../types.js";
+import type { ProofEvent } from "../../contracts/index.ts";
+import type { AppView } from "../types.js";
 
 export function createReaderView(root: HTMLElement): AppView {
   root.innerHTML = readerHtml;

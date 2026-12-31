@@ -17,7 +17,7 @@ import { state } from "../../app/store.js";
 import { element, reviewBadge, sectionHeading, statusBadge } from "../../shared/dom.js";
 import { officialTag } from "../../components/reference-view.js";
 import { chapterTitleById } from "./shared.js";
-import type { Compliance, Conflict, ProofEvent } from "../../types.js";
+import type { Compliance, Conflict, ProofEvent } from "../../../contracts/index.ts";
 
 // 合规处理说明由前端按三字段现拼，不随事件输出。
 const COMPLIANCE_VISIBILITY: Record<string, string> = { public: "可公开发布", internal: "仅内部可见", restricted: "限授权范围" };

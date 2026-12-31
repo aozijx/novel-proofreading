@@ -1,6 +1,6 @@
 // 事件字段解释：两个页面共用的只读语义
 import { assertNever } from "../shared/never.js";
-import type { LocatedEventLocation, ProofEvent } from "../types.js";
+import type { LocatedEventLocation, ProofEvent } from "../../contracts/index.ts";
 
 export type LocatedEvent = ProofEvent & { location: LocatedEventLocation };
 

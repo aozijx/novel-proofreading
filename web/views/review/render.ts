@@ -16,7 +16,7 @@ import { allChapters, locateChapter } from "../../core/book-model.js";
 import { chapterHash, unassignedHash } from "../../app/router.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import { showEmpty } from "./shared.js";
-import type { ProofEvent } from "../../types.js";
+import type { ProofEvent } from "../../../contracts/index.ts";
 import type { ReviewDom } from "./dom.js";
 
 export function renderChapterHeader(dom: ReviewDom): void {

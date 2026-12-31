@@ -7,13 +7,7 @@ import {
   isFontFamilyKey,
   isPresetName,
 } from "../../shared/reader-config.js";
-import type {
-  ColorSettingKey,
-  EditableSettingKey,
-  NumericSettingKey,
-  RangedSettingKey,
-  ReaderSettings,
-} from "../../types.js";
+import type { ColorSettingKey, EditableSettingKey, NumericSettingKey, RangedSettingKey, ReaderSettings } from "../../types.js";
 
 const RANGED_KEYS: readonly RangedSettingKey[] = [
   "fontSize",

@@ -2,7 +2,7 @@
 // 只读现有事件与正文；派生失败回退原 span，不改保存、构建或撤销语义
 import { diffTextsDetailed } from "./diff.js";
 import { changeCore } from "../../contracts/write.ts";
-import type { EventLocation } from "../types.js";
+import type { EventLocation } from "../../contracts/index.ts";
 
 export interface DisplayHunksInput {
   before: string | null | undefined;

@@ -2,16 +2,8 @@
 import { createDataClient } from "../core/data-client.js";
 import { createRequestGate } from "../core/request-gate.js";
 import { isEventSensitiveHidden } from "../core/event-model.js";
-import type {
-  BookEntry,
-  ChapterData,
-  ChapterRef,
-  IndexData,
-  ProofEvent,
-  ReviewScope,
-  ViewMode,
-  VolumeRef,
-} from "../types.js";
+import type { BookEntry, ChapterData, ChapterRef, IndexData, ProofEvent, VolumeRef } from "../../contracts/index.ts";
+import type { ReviewScope, ViewMode } from "../types.js";
 
 export interface RouteData {
   mode: ViewMode;

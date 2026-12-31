@@ -1,12 +1,5 @@
 // 章节校验：卷、章引用、正文段落与章节分片
-import type {
-  ChapterData,
-  ChapterInfo,
-  ChapterRef,
-  Paragraph,
-  TextPayload,
-  VolumeRef,
-} from "../../types.js";
+import type { ChapterData, ChapterInfo, ChapterRef, Paragraph, TextPayload, VolumeRef } from "../../../contracts/index.ts";
 import { parseEvents } from "./event.js";
 import {
   asArray,
