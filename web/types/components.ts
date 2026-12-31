@@ -1,6 +1,6 @@
 // 展示组件接口与自定义元素类型
-import type { BookEntry } from "./catalog.js";
-import type { VolumeRef } from "./chapter.js";
+import type { BookEntry } from "../../contracts/catalog.ts";
+import type { VolumeRef } from "../../contracts/chapter.ts";
 
 export interface DiffOperation {
   type: "equal" | "delete" | "insert";

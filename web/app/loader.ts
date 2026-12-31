@@ -2,7 +2,8 @@
 import { isAbortError } from "../core/data-client.js";
 import { locateChapter } from "../core/book-model.js";
 import { fetchCatalog, findBook } from "../core/catalog.js";
-import { parseChapterData, parseIndex, parseTextPayload } from "../core/validate.js";
+import { parseIndex } from "../core/validate/catalog.js";
+import { parseChapterData, parseTextPayload } from "../core/validate/chapter.js";
 import { detailText } from "../shared/dev-detail.js";
 import { COPY } from "../shared/labels.js";
 import type { RouteData } from "./store.js";

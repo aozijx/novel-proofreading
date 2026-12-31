@@ -22,7 +22,9 @@ const server = await createServer({
 });
 after(() => server.close());
 
-const validate = await server.ssrLoadModule("/core/validate.ts");
+const { parseCatalog, parseIndex } = await server.ssrLoadModule("/core/validate/catalog.ts");
+const { parseChapterData, parseTextPayload, parseVolume } = await server.ssrLoadModule("/core/validate/chapter.ts");
+const { parseEvent } = await server.ssrLoadModule("/core/validate/event.ts");
 const config = await server.ssrLoadModule("/shared/reader-config.ts");
 const settingsModel = await server.ssrLoadModule("/views/reader/settings-model.ts");
 const { createRequestGate } = await server.ssrLoadModule("/core/request-gate.ts");
@@ -132,7 +134,7 @@ function withFetch(handler, run) {
 
 test("真实产物：书目、索引、卷章与正文分片全部通过运行时校验", NEED_DIST, () => {
   assert.ok(existsSync(dataRoot), "缺少 dist/data：请先执行 npm run build 或 npm run build:data");
-  const catalog = validate.parseCatalog(JSON.parse(readFileSync(join(dataRoot, "books.json"), "utf8")));
+  const catalog = parseCatalog(JSON.parse(readFileSync(join(dataRoot, "books.json"), "utf8")));
   assert.ok(catalog.books.length >= 2, "至少应有两本书");
 
   const eventSchema = JSON.parse(readFileSync(join(root, "src", "engine", "validate", "schemas", "event.schema.json"), "utf8"));
@@ -165,18 +167,18 @@ test("真实产物：书目、索引、卷章与正文分片全部通过运行�
 
   for (const book of catalog.books) {
     const bookDir = join(dataRoot, book.slug);
-    const index = validate.parseIndex(JSON.parse(readFileSync(join(bookDir, "index.json"), "utf8")));
+    const index = parseIndex(JSON.parse(readFileSync(join(bookDir, "index.json"), "utf8")));
     let total = index.unassigned_events.length;
     for (const event of index.unassigned_events) inspectEvent(event);
     for (const volume of index.volumes) {
       for (const ref of volume.chapters) {
-        const chapterData = validate.parseChapterData(JSON.parse(readFileSync(join(bookDir, ref.file), "utf8")));
+        const chapterData = parseChapterData(JSON.parse(readFileSync(join(bookDir, ref.file), "utf8")));
         assert.equal(chapterData.chapter.id, ref.id);
         assert.equal(chapterData.events.length, ref.event_count, `${ref.id} 事件数与索引不一致`);
         total += chapterData.events.length;
         for (const event of chapterData.events) inspectEvent(event);
         if (ref.text_file) {
-          const text = validate.parseTextPayload(JSON.parse(readFileSync(join(bookDir, ref.text_file), "utf8")));
+          const text = parseTextPayload(JSON.parse(readFileSync(join(bookDir, ref.text_file), "utf8")));
           assert.equal(text.chapter_id, ref.id);
         }
       }
@@ -191,40 +193,40 @@ test("真实产物：书目、索引、卷章与正文分片全部通过运行�
 
 test("定位边界：单段、跨段、删除点、章级、未定位、未分章、改稿后各自成形", () => {
   const base = { chapter_id: "ch1", pid: "p1", span: [0, 2], anchor: null, volume_id: "v1" };
-  const single = validate.parseEvent(rawEvent({ location: { ...base, status: "located" } }), "e").location;
+  const single = parseEvent(rawEvent({ location: { ...base, status: "located" } }), "e").location;
   assert.equal(single.kind, "single");
   assert.equal(single.relocated, false);
   assert.deepEqual(single.parts, []);
 
-  const multi = validate.parseEvent(rawEvent({
+  const multi = parseEvent(rawEvent({
     location: { ...base, status: "located", parts: [{ pid: "p1", span: [0, 2] }, { pid: "p2", span: [0, 3] }] },
   }), "e").location;
   assert.equal(multi.kind, "multi");
   assert.equal(multi.parts.length, 2);
 
-  const deletion = validate.parseEvent(rawEvent({
+  const deletion = parseEvent(rawEvent({
     location: { ...base, status: "located", deletion: { at: 1, text: "删" } },
   }), "e").location;
   assert.equal(deletion.kind, "deletion");
   assert.equal(deletion.deletion.at, 1);
 
-  const chapterOnly = validate.parseEvent(rawEvent({
+  const chapterOnly = parseEvent(rawEvent({
     location: { volume_id: "v1", status: "chapter_only", chapter_id: "ch1", pid: null, span: null, anchor: null },
   }), "e").location;
   assert.equal(chapterOnly.kind, "chapter_only");
   assert.equal(chapterOnly.chapter_id, "ch1");
 
-  const unassigned = validate.parseEvent(rawEvent({
+  const unassigned = parseEvent(rawEvent({
     location: { volume_id: "", status: "unassigned", chapter_id: null, pid: null, span: null, anchor: null },
   }), "e").location;
   assert.equal(unassigned.kind, "unassigned");
 
-  const revised = validate.parseEvent(rawEvent({
+  const revised = parseEvent(rawEvent({
     location: { volume_id: "v1", status: "revised", chapter_id: null, pid: null, span: null, anchor: null },
   }), "e").location;
   assert.equal(revised.kind, "revised");
 
-  const contradictory = validate.parseEvent(rawEvent({
+  const contradictory = parseEvent(rawEvent({
     location: { volume_id: "v1", status: "located", chapter_id: "ch1", pid: null, span: [0, 2], anchor: null },
   }), "e").location;
   assert.equal(contradictory.kind, "unresolved");
@@ -232,7 +234,7 @@ test("定位边界：单段、跨段、删除点、章级、未定位、未分�
 });
 
 test("缺省字段与错误类型解析", () => {
-  const normalized = validate.parseEvent(rawEvent({
+  const normalized = parseEvent(rawEvent({
     location: { volume_id: "v1", status: "located", chapter_id: "ch1", pid: "p1", span: [0, 2], anchor: null },
     change: { action: "replace", before: "甲", after: "乙" },
     problem: {
@@ -251,21 +253,21 @@ test("缺省字段与错误类型解析", () => {
   assert.deepEqual(normalized.location.parts, []);
   assert.equal(normalized.location.deletion, null);
 
-  assert.throws(() => validate.parseEvent(rawEvent({ eid: 1 }), "e"), /e\.eid/);
-  assert.throws(() => validate.parseEvent(rawEvent({ problem: { ...rawEvent().problem, tags: "x" } }), "e"), /e\.problem\.tags/);
-  assert.throws(() => validate.parseEvent(rawEvent({ location: { ...rawEvent().location, status: "unknown" } }), "e"), /e\.location\.status/);
-  assert.throws(() => validate.parseEvent(rawEvent({ location: { ...rawEvent().location, volume_id: undefined } }), "e"), /e\.location\.volume_id/);
-  assert.throws(() => validate.parseEvent(rawEvent({ compliance: undefined }), "e"), /e\.compliance/);
-  assert.throws(() => validate.parseEvent(rawEvent({
+  assert.throws(() => parseEvent(rawEvent({ eid: 1 }), "e"), /e\.eid/);
+  assert.throws(() => parseEvent(rawEvent({ problem: { ...rawEvent().problem, tags: "x" } }), "e"), /e\.problem\.tags/);
+  assert.throws(() => parseEvent(rawEvent({ location: { ...rawEvent().location, status: "unknown" } }), "e"), /e\.location\.status/);
+  assert.throws(() => parseEvent(rawEvent({ location: { ...rawEvent().location, volume_id: undefined } }), "e"), /e\.location\.volume_id/);
+  assert.throws(() => parseEvent(rawEvent({ compliance: undefined }), "e"), /e\.compliance/);
+  assert.throws(() => parseEvent(rawEvent({
     location: { ...rawEvent().location, parts: [{ pid: "p1", span: [0, 1] }] },
   }), "e"), /parts.*至少需要 2 段/);
 
   const chapterInfo = { id: "ch1", title: "第一章", volume_id: "v1", source_line: 1, paragraph_count: 0, line_gaps: [] };
-  const bareChapter = validate.parseChapterData({ chapter: chapterInfo, events: [] }, "ch");
+  const bareChapter = parseChapterData({ chapter: chapterInfo, events: [] }, "ch");
   assert.deepEqual(bareChapter.events, []);
   assert.equal(bareChapter.text, null);
-  assert.throws(() => validate.parseChapterData({ chapter: chapterInfo }, "ch"), /ch\.events/);
-  assert.throws(() => validate.parseVolume({
+  assert.throws(() => parseChapterData({ chapter: chapterInfo }, "ch"), /ch\.events/);
+  assert.throws(() => parseVolume({
     id: "v1",
     title: "卷一",
     chapter_count: 1,
@@ -273,28 +275,28 @@ test("缺省字段与错误类型解析", () => {
     chapters: [{ id: "ch1", title: "第一章", file: "volumes/ch1.json", event_count: 0 }],
   }, "v"), /text_file/);
 
-  assert.throws(() => validate.parseTextPayload({ chapter_id: "ch1" }), /texts 分片\.paragraphs/);
-  assert.throws(() => validate.parseCatalog({ books: {} }), /books\.json\.books/);
-  assert.throws(() => validate.parseCatalog({ books: [{ slug: "b", title: "书", author: "人", visibility: "public", data_path: "data/b/index.json", data_version: "v1" }] }), /cover_text/);
-  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: undefined })), /index\.json\.schema_version/);
-  assert.equal(validate.parseIndex(rawIndex()).schema_version, "3.2.0");
-  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.0.0" })), /低于最低支持版本/);
-  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.3.0" })), /高于最高支持版本/);
-  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "4.0.0" })), /高于最高支持版本/);
-  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "v1" })), /主\.次\.补丁/);
-  assert.throws(() => validate.parseIndex(rawIndex({ stats: {} })), /index\.json\.stats\.events/);
-  assert.throws(() => validate.parseIndex(rawIndex({ reference_sources: { qidian: { source_id: "qidian", label: "起点" } } })), /reference_sources\.qidian\.official/);
-  assert.throws(() => validate.parseIndex(rawIndex({ book: undefined })), /index\.json\.book/);
+  assert.throws(() => parseTextPayload({ chapter_id: "ch1" }), /texts 分片\.paragraphs/);
+  assert.throws(() => parseCatalog({ books: {} }), /books\.json\.books/);
+  assert.throws(() => parseCatalog({ books: [{ slug: "b", title: "书", author: "人", visibility: "public", data_path: "data/b/index.json", data_version: "v1" }] }), /cover_text/);
+  assert.throws(() => parseIndex(rawIndex({ schema_version: undefined })), /index\.json\.schema_version/);
+  assert.equal(parseIndex(rawIndex()).schema_version, "3.2.0");
+  assert.throws(() => parseIndex(rawIndex({ schema_version: "3.0.0" })), /低于最低支持版本/);
+  assert.throws(() => parseIndex(rawIndex({ schema_version: "3.3.0" })), /高于最高支持版本/);
+  assert.throws(() => parseIndex(rawIndex({ schema_version: "4.0.0" })), /高于最高支持版本/);
+  assert.throws(() => parseIndex(rawIndex({ schema_version: "v1" })), /主\.次\.补丁/);
+  assert.throws(() => parseIndex(rawIndex({ stats: {} })), /index\.json\.stats\.events/);
+  assert.throws(() => parseIndex(rawIndex({ reference_sources: { qidian: { source_id: "qidian", label: "起点" } } })), /reference_sources\.qidian\.official/);
+  assert.throws(() => parseIndex(rawIndex({ book: undefined })), /index\.json\.book/);
 });
 
 test("分类分组：保持相对顺序、不改动传入数组、单分类只有一组", () => {
   const events = [
-    validate.parseEvent(rawEvent({ eid: "a" }), "e"),
-    validate.parseEvent(rawEvent({
+    parseEvent(rawEvent({ eid: "a" }), "e"),
+    parseEvent(rawEvent({
       eid: "b",
       problem: { ...rawEvent().problem, category: { primary: "语法病句", secondary: "语序" } },
     }), "e"),
-    validate.parseEvent(rawEvent({ eid: "c" }), "e"),
+    parseEvent(rawEvent({ eid: "c" }), "e"),
   ];
   const snapshot = events.map((event) => event.eid);
   const groups = groupEventsByCategory(events);
@@ -852,7 +854,7 @@ test("错误文案：英文原始报错换成一句人话，中文领域提示�
 });
 
 test("文本改动：重叠判断、提交前校验与分类词表解析", () => {
-  const events = validate.parseChapterData(rawChapterData()).events;
+  const events = parseChapterData(rawChapterData()).events;
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 1, 3), true);
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 2, 3), false);
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 1, 1), true);

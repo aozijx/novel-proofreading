@@ -29,7 +29,7 @@ test("构建指纹：只覆盖构建入口可达模块与全部 JSON", () => {
     "src/engine/ops/locate.ts",
     "src/engine/validate/hygiene.ts",
     "src/engine/ledger/tables.ts",
-    "web/types/catalog.ts",
+    "web/types.ts",
   ]) {
     assert.equal(inputs.includes(excluded), false, `不应包含 ${excluded}`);
   }
