@@ -1,6 +1,7 @@
 // 应用入口：统一路由、共享书籍工作区与按模式动态加载的阅读 / 审阅视图
 import "./components/app-header.js";
 import "./components/navigation/nav.js";
+import "./components/patch-dialog.js";
 import "./components/sensitive-gate.js";
 import { workspaceDom } from "./app/workspace/dom.js";
 import { renderShell } from "./app/workspace/frame.js";

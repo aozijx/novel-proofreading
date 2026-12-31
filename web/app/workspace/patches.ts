@@ -14,16 +14,26 @@ import { announce } from "./status.js";
 
 let count = 0;
 let button: HTMLButtonElement | null = null;
+let dialogHost: HTMLElement | null = null;
+
+function ensurePatchDialog(): void {
+  if (dialogHost) return;
+  dialogHost = document.createElement("patch-dialog");
+  document.body.append(dialogHost);
+}
 
 function patchDialog(): HTMLDialogElement | null {
+  ensurePatchDialog();
   return document.getElementById("patch-dialog") as HTMLDialogElement | null;
 }
 
 function patchList(): HTMLElement | null {
+  ensurePatchDialog();
   return document.getElementById("patch-list");
 }
 
 function patchError(message: string): void {
+  ensurePatchDialog();
   const target = document.getElementById("patch-error");
   if (!target) return;
   target.textContent = message;
@@ -52,6 +62,8 @@ export async function refreshPatchCount(): Promise<void> {
 
 export function mountPatchButton(toolbar: HTMLElement): void {
   if (currentEditCapabilities()?.mode !== "patch") return;
+  // 顶栏按钮的 aria-controls 指向对话框 id：先挂上组件，打开时直接 showModal
+  ensurePatchDialog();
   const target = document.createElement("button");
   target.className = "reader-tool";
   target.type = "button";
@@ -122,13 +134,6 @@ async function renderList(): Promise<void> {
 export async function openPatchDialog(): Promise<void> {
   const dialog = patchDialog();
   if (!dialog || dialog.open) return;
-  // 复用 review 的 diff 样式，仅在打开补丁列表时加载
-  try {
-    await import("../../styles/review.css");
-  } catch {
-    // 样式加载失败不影响功能
-  }
-  if (dialog.open) return;
   dialog.showModal();
   await renderList();
 }

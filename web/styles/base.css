@@ -48,6 +48,8 @@
   box-sizing: border-box;
 }
 
+/* 切主题时统一过渡：只在切换瞬间挂 .theme-transition，
+   这里的 !important 用来压过组件各自的 transition，property 列表本身就是覆盖内容 */
 html.theme-transition,
 html.theme-transition *,
 html.theme-transition *::before,
@@ -61,6 +63,7 @@ html.theme-transition *::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* 减弱动效是系统级偏好，必须压过上面与组件各自的过渡 */
   html.theme-transition,
   html.theme-transition *,
   html.theme-transition *::before,
@@ -289,6 +292,7 @@ sensitive-gate:not(:defined) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* 同上：系统级偏好要压过所有组件的动画与滚动设置 */
   *,
   *::before,
   *::after {

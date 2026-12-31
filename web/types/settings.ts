@@ -11,13 +11,14 @@ export interface ReaderSettings {
   letterSpacing: number;
   paragraphGap: number;
   readingWidth: number;
+  gutter: number;
   textAlign: "justify" | "left";
   color: string;
   backgroundColor: string;
   preset: ReadingPresetName;
 }
 
-export type NumericSettingKey = "fontSize" | "fontWeight" | "lineHeight" | "letterSpacing" | "paragraphGap" | "readingWidth";
+export type NumericSettingKey = "fontSize" | "fontWeight" | "lineHeight" | "letterSpacing" | "paragraphGap" | "readingWidth" | "gutter";
 export type RangedSettingKey = Exclude<NumericSettingKey, "fontWeight">;
 export type ColorSettingKey = "color" | "backgroundColor";
 export type EditableSettingKey = Exclude<keyof ReaderSettings, "preset">;
@@ -31,14 +32,61 @@ export interface ReadingPreset {
 export interface SettingRange {
   min: number;
   max: number;
+  step: number;
 }
+
+export interface FontFamily {
+  label: string;
+  stack: string;
+}
+
+export interface FontWeightOption {
+  value: number;
+  label: string;
+}
+
+// 排版设置控件：顺序、标签、单位与选项全部来自 reader-config.json，界面只按描述渲染
+export type SettingControlKey =
+  | "fontSize"
+  | "fontFamily"
+  | "fontWeight"
+  | "lineHeight"
+  | "letterSpacing"
+  | "paragraphGap"
+  | "readingWidth"
+  | "gutter"
+  | "textAlign";
+
+export type SelectSettingKey = "fontFamily" | "fontWeight" | "textAlign";
+
+export interface SettingOption {
+  value: string;
+  label: string;
+}
+
+export interface RangeSettingControl {
+  key: Exclude<SettingControlKey, SelectSettingKey>;
+  label: string;
+  kind: "range";
+  range: SettingRange;
+}
+
+export interface SelectSettingControl {
+  key: SelectSettingKey;
+  label: string;
+  kind: "select";
+  options: readonly SettingOption[];
+}
+
+export type SettingControl = RangeSettingControl | SelectSettingControl;
 
 export interface ReaderConfig {
   settingsKey: string;
   focusKey: string;
   defaults: ReaderSettings;
   ranges: Record<RangedSettingKey, SettingRange>;
-  fontWeights: number[];
-  fonts: Record<FontFamilyKey, string>;
+  fontWeights: FontWeightOption[];
+  fonts: Record<FontFamilyKey, FontFamily>;
   presets: Record<ReadingPresetKey, ReadingPreset>;
+  controls: readonly SettingControl[];
 }

@@ -20,6 +20,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 
 - 对照真实产物与事件 Schema 的必需字段、定位形态覆盖、分类分组；
 - 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用、单入口页面元信息与 LRU 缓存淘汰；
+- 样式与结构：入口静态加载跨视图组件样式，视图样式表不再承载共享组件；排版设置控件写入带内边距的 `#reader-settings-body`，面板表头与容器不会被清空；
 - 阅读页改写的纯模块：最小改动核、选区与既有事件区间重叠判断、提交前预校验、`ReaderEdit` 组装与分类词表响应解析；
 - 编辑能力探测：JSON/HTML/404/超时分别得到 server / patch / patch / patch，`apply=false` 与未知 mode 按只读；server 模式 apply 失败不自动降级；patch 模式同段合并为一条整段补丁、离线词表不依赖网络；
 - 共享契约转发检查：`web/types/` 必须原样转发 `contracts/`；前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证；词表 JSON 已移至 `contracts/category_map.json`，patch 模式不再引用引擎目录。

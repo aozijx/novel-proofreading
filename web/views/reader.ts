@@ -4,6 +4,7 @@ import readerHtml from "./reader/index.html?raw";
 import { setChapterInHeader } from "../app/workspace/header.js";
 import { announce } from "../app/workspace/status.js";
 import { state } from "../app/store.js";
+import { child } from "../shared/dom.js";
 import { queryReaderDom } from "./reader/dom.js";
 import { renderChapter } from "./reader/chapter.js";
 import { renderContent, updateActiveMark } from "./reader/content.js";
@@ -17,13 +18,23 @@ import { createReaderEdit } from "./reader/edit.js";
 import { revertReaderEdit } from "../core/edit.js";
 import type { AppView } from "../types.js";
 
+// 改写与撤销对话框放在视图骨架的 <template> 里：创建视图时克隆进根节点，DOM 引用照旧按 id 取
+const DIALOG_TEMPLATES = ["reader-edit-dialog-template", "reader-revert-dialog-template"] as const;
+
+function mountDialogs(root: HTMLElement): void {
+  for (const id of DIALOG_TEMPLATES) {
+    root.append(child<HTMLTemplateElement>(root, `#${id}`, "阅读视图模板").content.cloneNode(true));
+  }
+}
+
 export function createReaderView(root: HTMLElement): AppView {
   root.innerHTML = readerHtml;
+  mountDialogs(root);
   const dom = queryReaderDom();
   const controller = new AbortController();
   const { signal } = controller;
   const settings = readSettings();
-  const settingsView = createSettingsView(dom.settingsPanel, settings, signal);
+  const settingsView = createSettingsView(dom.settingsBody, settings, signal);
   const panels = createPanels(dom, settingsView);
   const edit = createReaderEdit(dom, signal);
 

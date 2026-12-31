@@ -1,4 +1,5 @@
-/* 共享工作区：页头、目录、布局外框、工具栏与状态组件。阅读视图与审阅视图共用。 */
+/* 共享工作区：页头、目录、布局外框、工具栏与模式切换。阅读视图与审阅视图共用；
+   跨视图的状态徽章、空状态与对话框在 components.css。 */
 :root {
   --tool-height: 2.25rem;
   --tool-radius: var(--radius-small);
@@ -189,7 +190,6 @@
 }
 
 /* —— 共享控件：工具按钮与模式切换 —— */
-.reader-tool,
 .mode-option {
   display: inline-flex;
   align-items: center;
@@ -211,7 +211,6 @@
   transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
 }
 
-.reader-tool:hover,
 .mode-option:hover {
   color: var(--ink);
   border-color: var(--accent-line);
@@ -219,23 +218,15 @@
 }
 
 /* 选中态：面板展开（aria-expanded）、专注开启（aria-pressed）与当前视图（aria-current）用同一套强调 */
-.reader-tool[aria-expanded="true"],
-.reader-tool[aria-pressed="true"],
 .mode-option[aria-current="page"] {
   color: var(--tool-selected-ink);
   border-color: var(--tool-selected-line);
   background: var(--tool-selected-bg);
 }
 
-.reader-tool:focus-visible,
 .mode-option:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-.reader-tool:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .toc-toggle {
@@ -243,7 +234,6 @@
 }
 
 @media (hover: none) {
-  .reader-tool,
   .mode-option {
     min-height: var(--control-height-touch);
   }
@@ -304,11 +294,6 @@
   height: 100%;
   padding: var(--space-8) clamp(1.5rem, 3vw, 3rem);
   overflow-y: auto;
-}
-
-.view-error .error-state {
-  max-width: 36em;
-  margin: 0 auto;
 }
 
 .workspace-backdrop {
@@ -374,10 +359,6 @@ volume-tree {
   overscroll-behavior: contain;
   scrollbar-color: var(--line-strong) transparent;
   scrollbar-width: thin;
-}
-
-.book-list .loading-copy {
-  padding: 0.3125rem var(--space-2) 0.3125rem 0.625rem;
 }
 
 .book-item {
@@ -495,12 +476,6 @@ volume-tree {
   background: var(--selected-bg);
 }
 
-/* 导航里的空目录用紧凑空状态，不占整块高度 */
-.volume-list .empty-state {
-  min-height: 0;
-  padding: var(--space-4) var(--space-3);
-}
-
 .chapter-link-title {
   display: -webkit-box;
   min-width: 0;
@@ -551,12 +526,6 @@ volume-tree {
   line-height: 1.3;
 }
 
-.count-badge {
-  color: var(--ink-soft);
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
-}
-
 .unassigned-link {
   display: flex;
   align-items: center;
@@ -578,157 +547,6 @@ volume-tree {
   color: var(--selected-ink);
   border-color: var(--selected-line);
   background: var(--selected-bg);
-}
-
-/* —— 章节翻页 —— */
-.chapter-pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-block-start: var(--space-3);
-  font-size: var(--text-small);
-}
-
-.chapter-pager:empty {
-  display: none;
-}
-
-.chapter-pager a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-height);
-  padding: 0 var(--control-padding);
-  color: var(--ink);
-  border: 1px solid var(--control-border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-  font-size: var(--text-small);
-  text-decoration: none;
-}
-
-.chapter-pager .pager-next {
-  margin-inline-start: auto;
-}
-
-/* —— 状态徽章：列表、详情与导航共用 —— */
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  min-height: 1.375rem;
-  padding: 1px 0.4375rem;
-  border: 1px solid var(--status-line, transparent);
-  border-radius: var(--radius-small);
-  background: var(--status-bg, transparent);
-  color: var(--status-ink, var(--ink-soft));
-  font-size: var(--text-caption);
-  font-weight: 500;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-/* 语义状态：待处理（待审阅 / 待复核 / 待作者）、已处理（已通过）、
-   保留（有意保留）、驳回（已驳回 / 误报），以及列表里的定位异常与敏感内容 */
-.status-pending,
-.status-needs_review,
-.status-needs_author {
-  --status-ink: var(--status-pending-ink);
-  --status-bg: var(--status-pending-bg);
-  --status-line: var(--status-pending-line);
-}
-
-.status-approved {
-  --status-ink: var(--status-done-ink);
-  --status-bg: var(--status-done-bg);
-  --status-line: var(--status-done-line);
-}
-
-.status-retained {
-  --status-ink: var(--status-neutral-ink);
-  --status-bg: var(--status-neutral-bg);
-  --status-line: var(--status-neutral-line);
-}
-
-.status-rejected,
-.status-false_positive {
-  --status-ink: var(--status-error-ink);
-  --status-bg: var(--status-error-bg);
-  --status-line: var(--status-error-line);
-}
-
-.status-unresolved {
-  --status-ink: var(--status-error-ink);
-  --status-bg: var(--status-error-bg);
-  --status-line: var(--status-error-line);
-}
-
-.status-sensitive {
-  --status-ink: var(--status-sensitive-ink);
-  --status-bg: var(--status-sensitive-bg);
-  --status-line: var(--status-sensitive-line);
-}
-
-/* —— 空状态与载入失败 —— */
-.empty-state {
-  display: grid;
-  min-height: 22.5rem;
-  place-content: center;
-  justify-items: center;
-  padding: var(--space-8);
-  color: var(--ink-soft);
-  text-align: center;
-}
-
-.empty-state.compact {
-  min-height: 15rem;
-  padding: var(--space-6);
-}
-
-.empty-state h2,
-.empty-state p {
-  margin: 0;
-}
-
-.empty-state h2 {
-  color: var(--ink);
-  font-family: var(--font-serif);
-  font-size: var(--text-title);
-}
-
-.empty-state p {
-  max-width: 40ch;
-  margin-block-start: var(--space-2);
-}
-
-.error-state {
-  padding: var(--space-6);
-  border: 1px solid var(--status-error-line);
-  background: var(--status-error-bg);
-}
-
-.error-state h2 {
-  margin: 0 0 var(--space-2);
-  color: var(--status-error-ink);
-  font-family: var(--font-serif);
-  font-size: var(--text-title);
-}
-
-.error-state p {
-  margin: 0 0 var(--space-4);
-  color: var(--ink-soft);
-  overflow-wrap: anywhere;
-}
-
-.empty-state.no-results {
-  min-height: 15rem;
-  padding: var(--space-6);
-}
-
-.loading-copy {
-  padding: var(--space-3);
-  color: var(--ink-soft);
-  font-size: var(--text-small);
 }
 
 /* —— 响应式外框 —— */
@@ -914,10 +732,6 @@ volume-tree {
   .unassigned-link {
     margin-inline: var(--space-4);
   }
-
-  .empty-state {
-    min-height: 16.25rem;
-  }
 }
 
 @media (max-width: 32rem) {
@@ -931,11 +745,6 @@ volume-tree {
     color: var(--ink);
     border-color: var(--accent-line);
     background: var(--surface-hover);
-  }
-
-  .chapter-pager a:hover {
-    color: var(--ink);
-    background: var(--wash);
   }
 
   .theme-toggle:hover {
@@ -999,68 +808,4 @@ volume-tree {
     padding: 0;
     overflow: visible;
   }
-}
-
-/* 待导出补丁对话框（patch 模式） */
-.patch-dialog {
-  width: min(56rem, 92vw);
-  max-width: min(56rem, 92vw);
-}
-
-.patch-dialog-body {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  max-height: 80vh;
-  overflow: auto;
-}
-
-.patch-list {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.patch-item {
-  display: grid;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  background: var(--surface);
-}
-
-.patch-item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.patch-item-title {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--ink-faint);
-  word-break: break-all;
-}
-
-.patch-status {
-  flex: none;
-  padding: 0.1rem 0.45rem;
-  border: 1px solid var(--amber-line);
-  border-radius: 999px;
-  background: var(--amber-soft);
-  color: var(--amber);
-  font-size: 0.75rem;
-}
-
-.patch-status.exported {
-  border-color: var(--green-line);
-  background: var(--green-soft);
-  color: var(--green);
-}
-
-.patch-item-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
 }

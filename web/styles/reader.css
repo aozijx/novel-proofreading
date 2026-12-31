@@ -18,6 +18,8 @@
   --reader-sensitive-ink: var(--ink-faint);
   --reader-issues-width: 21rem;
   --reader-measure: 42em;
+  /* 页边距默认 2rem（等于 --space-8）；设置面板写入同名的内联变量后覆盖这里 */
+  --reader-gutter: 2rem;
 }
 
 .reader-view {
@@ -49,7 +51,7 @@
 .reader-chapter-header {
   max-width: var(--reading-width);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-8) var(--space-5);
+  padding: var(--space-8) var(--reader-gutter) var(--space-5);
   border-bottom: 1px solid var(--line);
 }
 
@@ -65,7 +67,7 @@
 .reader-content {
   max-width: var(--reading-width);
   margin: 0 auto;
-  padding: var(--space-8) var(--space-8) var(--space-10);
+  padding: var(--space-8) var(--reader-gutter) var(--space-10);
 }
 
 .reader-content.reader-content-end {
@@ -203,47 +205,6 @@
   font-size: var(--text-small);
   line-height: 1.75;
   overflow-wrap: anywhere;
-}
-
-.inspector-change {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-2);
-  margin-block: var(--space-3);
-}
-
-.inspector-value {
-  min-width: 0;
-  margin: 0;
-  padding: var(--space-2);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-small);
-  background: var(--paper);
-  font-family: var(--font-serif);
-  font-size: var(--text-body);
-  line-height: 1.7;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.inspector-arrow {
-  padding-block-start: var(--space-2);
-  color: var(--ink-faint);
-}
-
-.inspector-reference {
-  margin-block-start: var(--space-3);
-  color: var(--ink-soft);
-  font-size: var(--text-small);
-}
-
-.inspector-reference strong {
-  display: block;
-  margin-block-end: var(--space-1);
-  color: var(--ink-faint);
-  font-weight: 500;
 }
 
 .inspector-actions {
@@ -617,202 +578,12 @@
   outline-offset: 2px;
 }
 
-.edit-dialog {
-  width: min(calc(100% - 2rem), 46rem);
-  max-height: calc(100dvh - 2rem);
-  padding: 0;
-  color: var(--ink);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-dialog);
-}
-
-.edit-dialog::backdrop {
-  background: var(--overlay);
-  backdrop-filter: blur(2px);
-}
-
-.edit-form {
-  display: grid;
-  gap: var(--space-3);
-  max-height: calc(100dvh - 2rem);
-  padding: var(--space-8);
-  overflow-y: auto;
-}
-
-.edit-form h2 {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--text-display);
-}
-
-.edit-hint {
-  margin: 0;
-  color: var(--ink-soft);
-  font-size: var(--text-small);
-  line-height: 1.7;
-}
-
-.edit-compare {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
 /* 两栏共用一个行高：标签各自一行，正文块撑满剩余高度，左右始终等高 */
-.edit-reference-block,
-.edit-after-block {
+.edit-reference-block {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: var(--space-1);
   min-width: 0;
-}
-
-.edit-label {
-  color: var(--ink-faint);
-  font-size: var(--text-caption);
-  font-weight: 600;
-}
-
-.edit-reference-text {
-  margin: 0;
-  padding: var(--space-3);
-  min-height: 9rem;
-  max-height: 16rem;
-  overflow-y: auto;
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--wash);
-  font-family: var(--font-serif);
-  font-size: var(--text-body);
-  line-height: 1.8;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.edit-after-block textarea {
-  width: 100%;
-  min-height: 9rem;
-  max-height: 16rem;
-  padding: var(--space-3);
-  color: var(--ink);
-  border: 1px solid var(--control-border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-  font-family: var(--font-serif);
-  font-size: var(--text-body);
-  line-height: 1.8;
-  /* 高度由两栏共用行高决定，手动拖拽会立刻破坏左右等高 */
-  resize: none;
-}
-
-.edit-after-block textarea:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.edit-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.edit-field {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  color: var(--ink-soft);
-  font-size: var(--text-small);
-}
-
-.edit-field select,
-.edit-field input,
-.edit-field textarea {
-  width: 100%;
-  min-height: var(--control-height);
-  padding: 0 var(--space-2);
-  color: var(--ink);
-  border: 1px solid var(--control-border);
-  border-radius: var(--control-radius);
-  background: var(--surface);
-  font-family: inherit;
-  font-size: var(--text-body);
-}
-
-.edit-field textarea {
-  min-height: 4rem;
-  padding: var(--space-2);
-  line-height: 1.7;
-  resize: vertical;
-}
-
-/* 分类下拉框与应用内其它下拉框同规格：自绘箭头，不跟随浏览器原生灰底；
-   聚焦时只保留边框，不加彩色外框 */
-.edit-field select {
-  appearance: none;
-  padding-inline: var(--space-2) var(--space-8);
-  background-color: var(--surface);
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--ink-faint) 50%),
-    linear-gradient(135deg, var(--ink-faint) 50%, transparent 50%);
-  background-position: calc(100% - 1.0625rem) 53%, calc(100% - 0.75rem) 53%;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
-  cursor: pointer;
-}
-
-.edit-field select:hover {
-  border-color: var(--accent-line);
-}
-
-.edit-field select:focus-visible {
-  outline: none;
-}
-
-.edit-extra {
-  color: var(--ink-soft);
-  font-size: var(--text-small);
-}
-
-.edit-extra summary {
-  cursor: pointer;
-  padding: var(--space-1) 0;
-}
-
-.edit-extra .edit-field {
-  margin-block-start: var(--space-2);
-}
-
-.edit-error {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  color: var(--danger);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--control-radius);
-  background: var(--wash);
-  font-size: var(--text-small);
-  line-height: 1.7;
-}
-
-.edit-error[hidden] {
-  display: none;
-}
-
-.edit-form .dialog-actions {
-  margin-block-start: 0;
-}
-
-@media (max-width: 38.75rem) {
-  .edit-compare,
-  .edit-fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .edit-form {
-    padding: var(--space-6);
-  }
 }
 
 /* —— 宽屏：右侧栏按需展开，展开后与正文并排 —— */
@@ -874,7 +645,8 @@
 
   .reader-chapter-header,
   .reader-content {
-    padding-inline: var(--space-5);
+    /* 小屏优先保住行宽：页边距再大也不超过窄屏的固定留白 */
+    padding-inline: min(var(--reader-gutter), var(--space-5));
   }
 
   .reader-chapter-header {
@@ -893,15 +665,7 @@
 @media (max-width: 32rem) {
   .reader-chapter-header,
   .reader-content {
-    padding-inline: var(--space-4);
-  }
-
-  .inspector-change {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .inspector-arrow {
-    display: none;
+    padding-inline: min(var(--reader-gutter), var(--space-4));
   }
 }
 
@@ -942,6 +706,7 @@
 }
 
 @media print {
+  /* 打印时侧栏与翻页必须让位给正文，只在这里用 !important 压过视图布局 */
   .reader-issues,
   .reader-chapter-header .chapter-pager,
   .chapter-pager-end {

@@ -15,6 +15,7 @@ export interface ReaderDom {
   chapterEvents: HTMLElement;
   inspector: HTMLElement;
   settingsPanel: HTMLElement;
+  settingsBody: HTMLElement;
   editTools: HTMLElement;
   editDialog: HTMLDialogElement;
   editForm: HTMLFormElement;
@@ -53,6 +54,7 @@ export function queryReaderDom(): ReaderDom {
     chapterEvents: "#chapter-events",
     inspector: "#event-inspector",
     settingsPanel: "#reader-settings",
+    settingsBody: "#reader-settings-body",
     editTools: "#reader-edit-tools",
     editDialog: "#edit-dialog",
     editForm: "#edit-form",

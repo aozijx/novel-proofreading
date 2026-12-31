@@ -12,6 +12,7 @@ import {
   isEditableSettingKey,
   persistSettings,
 } from "./settings-model.js";
+import { renderSettingControls } from "./settings-controls.js";
 import type { ReaderSettings, ReadingPresetName } from "../../types.js";
 
 export interface SettingsView {
@@ -20,14 +21,16 @@ export interface SettingsView {
   reset(): void;
 }
 
-export function createSettingsView(panel: HTMLElement, settings: ReaderSettings, signal: AbortSignal): SettingsView {
+export function createSettingsView(body: HTMLElement, settings: ReaderSettings, signal: AbortSignal): SettingsView {
+  // 控件渲染进 #reader-settings-body，面板表头与其内边距容器保持不变；之后再统一收集输入与输出节点
+  renderSettingControls(body);
   const root = document.documentElement;
-  const settingInputs = Array.from(panel.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-setting]"));
+  const settingInputs = Array.from(body.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-setting]"));
   const outputMap = new Map<string, HTMLElement>();
-  for (const output of panel.querySelectorAll<HTMLElement>("[data-output]")) {
+  for (const output of body.querySelectorAll<HTMLElement>("[data-output]")) {
     if (output.dataset.output) outputMap.set(output.dataset.output, output);
   }
-  const presetButtons = Array.from(panel.querySelectorAll<HTMLButtonElement>("[data-preset]"));
+  const presetButtons = Array.from(body.querySelectorAll<HTMLButtonElement>("[data-preset]"));
 
   const appliedVars = new Map<string, string>();
   let appliedPreset = "";
@@ -85,6 +88,7 @@ export function createSettingsView(panel: HTMLElement, settings: ReaderSettings,
   function formatOutput(key: string, value: string | number): string {
     if (key === "letterSpacing") return `${value}em`;
     if (key === "readingWidth") return `${value} 字`;
+    if (key === "gutter") return `${value}rem`;
     return String(value);
   }
 
@@ -132,6 +136,7 @@ export function createSettingsView(panel: HTMLElement, settings: ReaderSettings,
       "--reader-letter-spacing": `${settings.letterSpacing}em`,
       "--reader-paragraph-gap": `${settings.paragraphGap}em`,
       "--reader-measure": `${settings.readingWidth}em`,
+      "--reader-gutter": `${settings.gutter}rem`,
       "--reader-text-align": settings.textAlign === "left" ? "left" : "justify",
     };
     // 预设配色的文字、背景与高亮全部由 tokens.css 提供；只有自定义颜色才写这两个内联变量

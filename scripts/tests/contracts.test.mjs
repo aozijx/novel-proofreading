@@ -318,6 +318,7 @@ test("阅读设置：默认值、范围收敛、非法值与持久化", () => {
           letterSpacing: -9,
           paragraphGap: 99,
           readingWidth: 1,
+          gutter: 99,
           fontFamily: "comic",
           textAlign: "center",
           color: "red",
@@ -330,6 +331,7 @@ test("阅读设置：默认值、范围收敛、非法值与持久化", () => {
     });
     const clamped = settingsModel.readSettings();
     assert.equal(clamped.fontSize, 28);
+    assert.equal(clamped.gutter, 6);
     assert.equal(clamped.fontWeight, 400);
     assert.equal(clamped.lineHeight, 2.4);
     assert.equal(clamped.letterSpacing, -0.02);
@@ -352,6 +354,8 @@ test("阅读设置：默认值、范围收敛、非法值与持久化", () => {
     assert.equal(settings.fontFamily, "kai");
     settingsModel.applySetting(settings, "fontFamily", "comic");
     assert.equal(settings.fontFamily, "kai");
+    settingsModel.applySetting(settings, "gutter", "3.5");
+    assert.equal(settings.gutter, 3.5);
     settingsModel.clampSettings(settings);
     settingsModel.persistSettings(settings);
     assert.deepEqual(JSON.parse(globalThis.localStorage.getItem(config.SETTINGS_KEY)), settings);
@@ -373,21 +377,34 @@ test("阅读配置结构检查：缺失或类型错误会直接报出字段路�
       letterSpacing: 0.01,
       paragraphGap: 1,
       readingWidth: 40,
+      gutter: 2,
       textAlign: "justify",
       color: "",
       backgroundColor: "",
       preset: "theme",
     },
     ranges: {
-      fontSize: { min: 15, max: 28 },
-      lineHeight: { min: 1.6, max: 2.4 },
-      letterSpacing: { min: -0.02, max: 0.08 },
-      paragraphGap: { min: 0.8, max: 2.4 },
-      readingWidth: { min: 28, max: 56 },
+      fontSize: { min: 15, max: 28, step: 1 },
+      lineHeight: { min: 1.6, max: 2.4, step: 0.05 },
+      letterSpacing: { min: -0.02, max: 0.08, step: 0.005 },
+      paragraphGap: { min: 0.8, max: 2.4, step: 0.1 },
+      readingWidth: { min: 28, max: 56, step: 2 },
+      gutter: { min: 0.5, max: 6, step: 0.25 },
     },
-    fontWeights: [400, 500, 600],
+    fontWeights: [
+      { value: 400, label: "常规" },
+      { value: 500, label: "中等" },
+      { value: 600, label: "加粗" },
+    ],
     fonts: {
-      serif: "a", kai: "a", fangsong: "a", sans: "a", yahei: "a", youyuan: "a", dengxian: "a", system: "a",
+      serif: { label: "宋体", stack: "var(--font-serif)" },
+      kai: { label: "楷体", stack: "var(--font-kai)" },
+      fangsong: { label: "仿宋", stack: "var(--font-fangsong)" },
+      sans: { label: "黑体", stack: "var(--font-hei)" },
+      yahei: { label: "雅黑", stack: "var(--font-sans)" },
+      youyuan: { label: "幼圆", stack: "var(--font-youyuan)" },
+      dengxian: { label: "等线", stack: "var(--font-dengxian)" },
+      system: { label: "系统", stack: "var(--font-system)" },
     },
     presets: {
       theme: { label: "主题", color: "", backgroundColor: "" },
@@ -396,18 +413,85 @@ test("阅读配置结构检查：缺失或类型错误会直接报出字段路�
       green: { label: "护眼", color: "#000", backgroundColor: "#fff" },
       night: { label: "夜间", color: "#fff", backgroundColor: "#000" },
     },
+    controls: [
+      { key: "fontSize", label: "字号", kind: "range" },
+      { key: "fontFamily", label: "字体", kind: "select" },
+      { key: "fontWeight", label: "字重", kind: "select" },
+      { key: "lineHeight", label: "行高", kind: "range" },
+      { key: "letterSpacing", label: "字间距", kind: "range" },
+      { key: "paragraphGap", label: "段间距", kind: "range" },
+      { key: "readingWidth", label: "每行字数", kind: "range" },
+      { key: "gutter", label: "页边距", kind: "range" },
+      {
+        key: "textAlign",
+        label: "对齐方式",
+        kind: "select",
+        options: [
+          { value: "justify", label: "两端对齐" },
+          { value: "left", label: "左对齐" },
+        ],
+      },
+    ],
   };
-  assert.equal(config.parseReaderConfig(valid).settingsKey, "k");
+
+  const parsed = config.parseReaderConfig(valid);
+  assert.equal(parsed.settingsKey, "k");
+  assert.equal(parsed.ranges.fontSize.step, 1);
+  assert.deepEqual(parsed.controls.map((control) => control.key), [
+    "fontSize", "fontFamily", "fontWeight", "lineHeight", "letterSpacing", "paragraphGap", "readingWidth", "gutter", "textAlign",
+  ]);
+  const fontControl = parsed.controls.find((control) => control.key === "fontFamily");
+  assert.deepEqual(fontControl.options[0], { value: "serif", label: "宋体" });
+  const weightControl = parsed.controls.find((control) => control.key === "fontWeight");
+  assert.deepEqual(weightControl.options, [
+    { value: "400", label: "常规" },
+    { value: "500", label: "中等" },
+    { value: "600", label: "加粗" },
+  ]);
+
   assert.throws(() => config.parseReaderConfig({ ...valid, settingsKey: 1 }), /settingsKey 应为字符串/);
-  assert.throws(() => config.parseReaderConfig({ ...valid, fontWeights: [] }), /fontWeights 应为非空数字数组/);
+  assert.throws(() => config.parseReaderConfig({ ...valid, fontWeights: [] }), /fontWeights 应为非空数组/);
   assert.throws(() => config.parseReaderConfig({
     ...valid,
-    ranges: { ...valid.ranges, fontSize: { min: 30, max: 20 } },
+    fontWeights: [{ value: 400, label: "常规" }, { value: 400, label: "重复" }],
+  }), /fontWeights 的字重不能重复/);
+  assert.throws(() => config.parseReaderConfig({
+    ...valid,
+    ranges: { ...valid.ranges, fontSize: { min: 30, max: 20, step: 1 } },
   }), /ranges\.fontSize\.min 不能大于 max/);
+  assert.throws(() => config.parseReaderConfig({
+    ...valid,
+    ranges: { ...valid.ranges, fontSize: { min: 15, max: 28, step: 0 } },
+  }), /ranges\.fontSize\.step 应为正数/);
   assert.throws(() => config.parseReaderConfig({
     ...valid,
     defaults: { ...valid.defaults, fontFamily: "comic" },
   }), /defaults\.fontFamily/);
+  assert.throws(() => config.parseReaderConfig({
+    ...valid,
+    controls: [...valid.controls, { key: "fontSize", label: "字号", kind: "range" }],
+  }), /controls\[9\]\.key 重复：fontSize/);
+  assert.throws(() => config.parseReaderConfig({
+    ...valid,
+    controls: [{ key: "texture", label: "纹理", kind: "range" }],
+  }), /controls\[0\]\.key 应为/);
+  assert.throws(() => config.parseReaderConfig({
+    ...valid,
+    controls: [{ key: "fontWeight", label: "字重", kind: "range" }],
+  }), /controls\[0\]\.key 没有对应范围：fontWeight/);
+  assert.throws(() => config.parseReaderConfig({
+    ...valid,
+    controls: [{ key: "fontSize", label: "字号", kind: "select" }],
+  }), /controls\[0\]\.key 不能作为下拉控件：fontSize/);
+  assert.throws(() => config.parseReaderConfig({
+    ...valid,
+    controls: [{
+      key: "textAlign",
+      label: "对齐方式",
+      kind: "select",
+      options: [{ value: "center", label: "居中" }],
+    }],
+  }), /controls\[0\]\.options 的取值/);
 });
 
 test("请求闸门：快速切章时旧请求晚到不能覆盖新页面，并中止旧信号", async () => {
@@ -762,6 +846,7 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
   assert.match(html, /name="theme-color"/, "index.html 缺少 theme-color");
   assert.match(html, /shared\/theme-bootstrap\.js/, "index.html 缺少主题预置脚本");
   assert.match(html, /shared\/reader-bootstrap\.js/, "index.html 缺少阅读设置预置脚本");
+  assert.match(html, /styles\/components\.css/, "index.html 缺少跨视图组件样式");
   assert.match(html, /styles\/workspace\.css/, "index.html 缺少共享工作区样式");
   assert.match(html, /<script type="module" src="app\.ts"><\/script>/, "index.html 应只加载应用入口");
   assert.equal(existsSync(join(webRoot, "reader", "index.html")), false, "阅读页不应再有独立入口");
@@ -769,6 +854,44 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
   const reviewView = readFileSync(join(webRoot, "views", "review.ts"), "utf8");
   assert.match(readerView, /styles\/reader\.css/, "阅读视图应动态加载自身样式");
   assert.match(reviewView, /styles\/review\.css/, "审阅视图应动态加载自身样式");
+});
+
+test("排版面板：设置控件渲染进带内边距的 body 容器，不覆盖面板表头", () => {
+  const html = readFileSync(join(webRoot, "views", "reader", "index.html"), "utf8");
+  assert.match(
+    html,
+    /<div id="reader-settings"[^>]*>[\s\S]*?<header class="reader-issues-header">[\s\S]*?<div id="reader-settings-body" class="reader-settings-body"><\/div>/,
+    "排版面板应保留表头与独立的控件容器",
+  );
+  const readerView = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
+  assert.match(readerView, /createSettingsView\(dom\.settingsBody/, "设置控件必须渲染进 #reader-settings-body");
+  const domSource = readFileSync(join(webRoot, "views", "reader", "dom.ts"), "utf8");
+  assert.match(domSource, /settingsBody: "#reader-settings-body"/, "阅读视图 DOM 引用应包含控件容器");
+  const css = readFileSync(join(webRoot, "styles", "reader.css"), "utf8");
+  assert.match(css, /\.reader-settings-body\s*\{[^}]*padding:/, "控件容器应保留内边距");
+});
+
+test("样式分层：跨视图组件样式由入口静态加载，视图样式表不再承载共享件", () => {
+  const html = readFileSync(join(webRoot, "index.html"), "utf8");
+  for (const name of ["tokens", "base", "components", "workspace"]) {
+    assert.match(html, new RegExp(`styles/${name}\\.css`), `index.html 应静态加载 ${name}.css`);
+  }
+  const components = readFileSync(join(webRoot, "styles", "components.css"), "utf8");
+  const workspace = readFileSync(join(webRoot, "styles", "workspace.css"), "utf8");
+  const reader = readFileSync(join(webRoot, "styles", "reader.css"), "utf8");
+  const review = readFileSync(join(webRoot, "styles", "review.css"), "utf8");
+  for (const selector of [".change-block", ".diff-delete", ".diff-insert", ".status-badge", ".edit-dialog", ".patch-dialog"]) {
+    assert.ok(components.includes(selector), `components.css 应包含 ${selector}`);
+    assert.equal(workspace.includes(selector), false, `workspace.css 不应再定义 ${selector}`);
+    assert.equal(reader.includes(selector), false, `reader.css 不应再定义 ${selector}`);
+    assert.equal(review.includes(selector), false, `review.css 不应再定义 ${selector}`);
+  }
+  assert.equal(workspace.includes("no-results"), false, "no-results 样式已删除");
+  const patches = readFileSync(join(webRoot, "app", "workspace", "patches.ts"), "utf8");
+  assert.equal(patches.includes("styles/review.css"), false, "补丁列表不应运行时加载审阅样式");
+  assert.equal(html.includes('id="patch-dialog"'), false, "shell 不再内嵌补丁对话框");
+  const patchTemplate = readFileSync(join(webRoot, "components", "patch-dialog", "index.html"), "utf8");
+  assert.match(patchTemplate, /<template id="patch-dialog-template">/, "补丁对话框应作为组件模板提供");
 });
 
 test("编辑能力：前端不依赖构建期注入标记，改为探测后端 capabilities", () => {

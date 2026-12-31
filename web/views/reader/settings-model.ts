@@ -21,6 +21,7 @@ const NUMERIC_KEYS: readonly NumericSettingKey[] = [
   "letterSpacing",
   "paragraphGap",
   "readingWidth",
+  "gutter",
 ];
 const EDITABLE_KEYS: readonly EditableSettingKey[] = [
   "fontSize",
@@ -30,6 +31,7 @@ const EDITABLE_KEYS: readonly EditableSettingKey[] = [
   "letterSpacing",
   "paragraphGap",
   "readingWidth",
+  "gutter",
   "textAlign",
   "color",
   "backgroundColor",
@@ -95,6 +97,7 @@ export function clampSettings(settings: ReaderSettings): void {
   settings.letterSpacing = clampNumber(settings.letterSpacing, RANGES.letterSpacing, DEFAULT_SETTINGS.letterSpacing);
   settings.paragraphGap = clampNumber(settings.paragraphGap, RANGES.paragraphGap, DEFAULT_SETTINGS.paragraphGap);
   settings.readingWidth = Math.round(clampNumber(settings.readingWidth, RANGES.readingWidth, DEFAULT_SETTINGS.readingWidth));
+  settings.gutter = clampNumber(settings.gutter, RANGES.gutter, DEFAULT_SETTINGS.gutter);
   if (settings.textAlign !== "left") settings.textAlign = DEFAULT_SETTINGS.textAlign;
   if (!isFontFamilyKey(settings.fontFamily)) settings.fontFamily = DEFAULT_SETTINGS.fontFamily;
   if (!isPresetName(settings.preset)) settings.preset = "";

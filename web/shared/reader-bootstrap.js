@@ -25,16 +25,22 @@
     var letterSpacing = clampNumber(saved.letterSpacing, ranges.letterSpacing, defaults.letterSpacing);
     var paragraphGap = clampNumber(saved.paragraphGap, ranges.paragraphGap, defaults.paragraphGap);
     var readingWidth = Math.round(clampNumber(saved.readingWidth, ranges.readingWidth, defaults.readingWidth));
+    var gutter = clampNumber(saved.gutter, ranges.gutter, defaults.gutter);
     var fontWeight = Number(saved.fontWeight);
-    if (!config.fontWeights || config.fontWeights.indexOf(fontWeight) < 0) fontWeight = defaults.fontWeight;
+    var weightValues = (config.fontWeights || []).map(function (item) { return item.value; });
+    if (weightValues.indexOf(fontWeight) < 0) fontWeight = defaults.fontWeight;
+
+    // fonts 的每一项是 { label, stack }，首屏只需要字体栈
+    var font = fonts[saved.fontFamily] || fonts[defaults.fontFamily];
 
     root.style.setProperty("--reader-font-size", fontSize / 16 + "rem");
-    root.style.setProperty("--reader-font-family", fonts[saved.fontFamily] || fonts[defaults.fontFamily]);
+    root.style.setProperty("--reader-font-family", font.stack);
     root.style.setProperty("--reader-font-weight", String(fontWeight));
     root.style.setProperty("--reader-line-height", String(lineHeight));
     root.style.setProperty("--reader-letter-spacing", letterSpacing + "em");
     root.style.setProperty("--reader-paragraph-gap", paragraphGap + "em");
     root.style.setProperty("--reader-measure", readingWidth + "em");
+    root.style.setProperty("--reader-gutter", gutter + "rem");
     root.style.setProperty("--reader-text-align", saved.textAlign === "left" ? "left" : "justify");
 
     var presetName = typeof saved.preset === "string" ? saved.preset : "";

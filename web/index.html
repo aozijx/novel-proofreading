@@ -11,6 +11,7 @@
   <script src="shared/reader-bootstrap.js"></script>
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/components.css">
   <link rel="stylesheet" href="styles/workspace.css">
   <script type="module" src="app.ts"></script>
 </head>
@@ -56,20 +57,6 @@
   <button id="workspace-backdrop" class="workspace-backdrop" type="button" data-action="close-panels" aria-label="关闭侧栏" hidden></button>
 
   <sensitive-gate id="sensitive-dialog"></sensitive-gate>
-
-  <dialog id="patch-dialog" class="edit-dialog patch-dialog" aria-labelledby="patch-title">
-    <div class="patch-dialog-body">
-      <p class="eyebrow">待导出补丁</p>
-      <h2 id="patch-title">待导出补丁</h2>
-      <p class="edit-hint">这些改动只保存在本机浏览器，尚未写入正文。回到仓库后导出文件，用 <code>npm run engine -- patch &lt;文件&gt; --apply</code> 导入。</p>
-      <div id="patch-list" class="patch-list"></div>
-      <p id="patch-error" class="edit-error" role="alert" hidden></p>
-      <div class="dialog-actions">
-        <button class="button secondary" type="button" data-action="close-patches">关闭</button>
-        <button class="button" type="button" data-action="patch-download-all">下载全部</button>
-      </div>
-    </div>
-  </dialog>
 
   <p id="app-status" class="visually-hidden" role="status" aria-live="polite"></p>
   <noscript>
