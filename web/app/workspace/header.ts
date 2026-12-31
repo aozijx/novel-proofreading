@@ -2,7 +2,6 @@
 import { bookHash, chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
 import { workspaceDom } from "./dom.js";
-import { DEV_DETAIL } from "../../shared/dev-detail.js";
 
 function setModeLink(link: HTMLAnchorElement, href: string, current: boolean): void {
   link.href = href;
@@ -43,9 +42,8 @@ export function renderHeaderTitle(): void {
     return;
   }
   d.bookTitle.textContent = book.title;
-  // 数据版本属于排障信息：只在开发环境挂在作者后面，线上只显示作者
-  d.bookAuthor.textContent = DEV_DETAIL ? `${book.author} · 数据 ${index.content_version.slice(0, 8)}` : book.author;
-  d.bookAuthor.title = DEV_DETAIL ? `数据版本（内容）${index.content_version}` : "";
+  d.bookAuthor.textContent = book.author;
+  d.bookAuthor.title = "";
 }
 
 export function setChapterInHeader(active: boolean): void {

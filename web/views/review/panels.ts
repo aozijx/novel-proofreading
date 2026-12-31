@@ -11,6 +11,7 @@ import {
   SENSITIVE_PLACEHOLDER,
   basisLabel,
   referenceSourceOf,
+  COPY,
 } from "../../shared/labels.js";
 import { state } from "../../app/store.js";
 import { element, reviewBadge, sectionHeading, statusBadge } from "../../shared/dom.js";
@@ -59,7 +60,7 @@ export function renderSensitivePanel(compliance: Compliance, hidden: boolean): H
   const copy = element("div");
   copy.append(
     element("h3", "", `敏感内容 · 风险${labelOf(RISK_LABELS, compliance.risk_level)}`),
-    element("p", "", hidden ? "原文、上下文与处理说明未写入当前页面。" : "已在当前会话显示；保留不等于允许公开。"),
+    element("p", "", hidden ? COPY.sensitiveHiddenNow : COPY.sensitiveShownNotice),
   );
   const button = element("button", "button danger compact", hidden ? "查看敏感原文" : "重新隐藏");
   button.type = "button";

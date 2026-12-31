@@ -195,6 +195,20 @@ volume-tree {
   border-inline-start: 1px solid var(--line-strong);
 }
 
+/* 数据版本只是排障信息：整行、等宽小字，只在开发环境出现 */
+.stat-dev {
+  grid-column: 1 / -1;
+  padding-inline-start: 0;
+  border-inline-start: 0;
+  border-top: 1px dashed var(--line);
+}
+
+.stat-dev dd {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+}
+
 .stat-item dt {
   color: var(--ink-soft);
   font-size: var(--text-caption);

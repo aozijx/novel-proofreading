@@ -1,7 +1,7 @@
 // 审阅视图 · 详情面板：修改前后 → 正文上下文 → 参照原文 → 合规/冲突/来源
 import { isSensitiveHidden, state } from "../../app/store.js";
 import { element } from "../../shared/dom.js";
-import { basisLabel, referenceSourceOf } from "../../shared/labels.js";
+import { COPY, basisLabel, referenceSourceOf } from "../../shared/labels.js";
 import { showEmpty } from "./shared.js";
 import { eventTitle } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view.js";
@@ -20,7 +20,7 @@ import type { ReviewDom } from "./dom.js";
 export function renderDetail(dom: ReviewDom): void {
   const event = state.event;
   if (!event) {
-    showEmpty(dom.eventDetail, "选择一条校对事件", "查看修改前后内容、正文定位与来源对照。", false);
+    showEmpty(dom.eventDetail, COPY.detailEmptyTitle, COPY.detailEmptyHint, false);
     return;
   }
 
@@ -37,8 +37,8 @@ export function renderDetail(dom: ReviewDom): void {
   headingLine.append(headingGroup);
   header.append(headingLine);
   header.append(element("p", "detail-description", hidden
-    ? "此事件包含敏感内容，原文、上下文与处理说明已默认隐藏。"
-    : event.problem.description || "未记录修改理由。"));
+    ? COPY.sensitiveHiddenReview
+    : event.problem.description || COPY.noReason));
   // 缺省语义：tags 已在载入边界归一化为数组（缺失即空数组）
   const tagsText = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
   if (tagsText.length) {

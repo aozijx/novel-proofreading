@@ -1,5 +1,8 @@
 // 路由加载：按地址取数、判断要不要整页重绘，并把结果播报给读屏
 import { element, errorState } from "../shared/dom.js";
+import { COPY } from "../shared/labels.js";
+import { devSuffix } from "../shared/dev-detail.js";
+import { errorCopy } from "../shared/errors.js";
 import { loadWorkspaceRoute } from "./loader.js";
 import { bookHash, chapterHash, parseRoute, unassignedHash } from "./router.js";
 import {
@@ -28,13 +31,13 @@ function canonicalHash(): string {
 }
 
 function renderError(error: unknown): void {
-  const message = error instanceof Error ? error.message : String(error);
-  announce(`内容没能打开：${message}`);
+  const { message, detail } = errorCopy(error);
+  announce(detail ? `${message}${devSuffix(detail)}` : message);
   destroyView();
   // 工作区可能还没挂上（例如书目本身取不到）：那就把错误态直接放进外壳的页面容器
   const host = currentWorkspaceDom()?.viewRoot ?? shellDom().pageRoot;
   const holder = element("div", "view-error");
-  holder.append(errorState("内容没能打开", message));
+  holder.append(errorState(COPY.loadFailedTitle, message, { detail }));
   host.replaceChildren(holder);
 }
 

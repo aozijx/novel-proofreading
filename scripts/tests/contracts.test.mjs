@@ -29,6 +29,7 @@ const settingsModel = await server.ssrLoadModule("/views/reader/settings-model.t
 const { createRequestGate } = await server.ssrLoadModule("/core/request-gate.ts");
 const { createDataClient } = await server.ssrLoadModule("/core/data-client.ts");
 const { groupEventsByCategory, isLocated } = await server.ssrLoadModule("/core/event-model.ts");
+const { errorCopy } = await server.ssrLoadModule("/shared/errors.ts");
 const { locateChapter } = await server.ssrLoadModule("/core/book-model.ts");
 const { loadWorkspaceRoute } = await server.ssrLoadModule("/app/loader.ts");
 const { parseRoute, bookHash, chapterHash, unassignedHash } = await server.ssrLoadModule("/app/router.ts");
@@ -838,6 +839,20 @@ test("过期请求中止：AbortSignal 取消后不污染缓存，新请求重�
   });
 });
 
+test("错误文案：英文原始报错换成一句人话，中文领域提示原样留给用户", () => {
+  const network = errorCopy(new TypeError("Failed to fetch"));
+  assert.equal(network.message, "没能连上服务器，检查网络后再试。");
+  assert.equal(network.detail, "Failed to fetch", "原始信息留作技术细节");
+  const serverError = errorCopy(new Error("HTTP 500"));
+  assert.equal(serverError.message, "服务器这次没给出内容，稍后重试。");
+  const domain = errorCopy(new Error("没有这一章"));
+  assert.deepEqual(domain, { message: "没有这一章", detail: "" }, "中文领域提示不应被替换");
+  const unknown = errorCopy(new Error("Boom"));
+  assert.match(unknown.message, /再试一次|刷新页面/);
+  assert.equal(unknown.detail, "Boom");
+  assert.equal(errorCopy(null).detail, "");
+});
+
 test("页面元信息：单入口带 favicon、theme-color 与共享外框资源", () => {
   const html = readFileSync(join(webRoot, "index.html"), "utf8");
   assert.match(html, /rel="icon"/, "index.html 缺少 favicon");
@@ -1256,9 +1271,22 @@ test("界面文案：技术细节只在开发环境出现，动作词与人话�
   assert.match(patchTemplate, /id="patch-dev-hint" class="edit-detail" hidden/, "补丁对话框要留一行开发环境细节");
   assert.equal(patchTemplate.includes("npm run"), false, "补丁对话框模板不应硬写命令");
 
-  // 作者行不再挂数据指纹，重试入口与撤销按钮统一取词表
+  // 作者行不挂数据指纹：它挪到侧栏统计末尾，且只在开发环境出现
   const header = readFileSync(join(webRoot, "app", "workspace", "header.ts"), "utf8");
-  assert.match(header, /DEV_DETAIL \?/, "数据版本只在开发环境拼进作者行");
+  assert.equal(header.includes("DEV_DETAIL"), false, "页头作者行不应再拼数据版本");
+  assert.match(header, /d\.bookAuthor\.textContent = book\.author;/, "页头作者行只显示作者");
+  const sidebar = readFileSync(join(webRoot, "app", "workspace", "sidebar.ts"), "utf8");
+  assert.match(sidebar, /if \(DEV_DETAIL\)/, "数据版本只在开发环境出现");
+  assert.match(sidebar, /stat-item stat-dev/, "数据版本应排在书目统计末尾");
+  // 开发提示排在按钮之后，不再挤在对话框顶部
+  const editTemplate = readFileSync(join(webRoot, "components", "edit-dialog", "index.html"), "utf8");
+  const submitAt = editTemplate.indexOf('id="edit-submit"');
+  const hintAt = editTemplate.indexOf('id="edit-dev-hint"');
+  assert.ok(submitAt > 0 && hintAt > submitAt, "改写对话框的开发提示应排在保存按钮之后");
+  // 错误文案分层：原始信息只进开发环境的技术细节
+  const errors = readFileSync(join(webRoot, "shared", "errors.ts"), "utf8");
+  assert.match(errors, /export function errorCopy/, "错误应统一换成一句人话");
+  assert.match(errors, /DEV_DETAIL && copy\.detail/, "原始信息只在开发环境补出来");
   const dom = readFileSync(join(webRoot, "shared", "dom.ts"), "utf8");
   assert.match(dom, /retryLabel = COPY\.retry/, "重试入口应统一取词表");
   const editDialog = readFileSync(join(webRoot, "components", "edit-dialog", "index.ts"), "utf8");

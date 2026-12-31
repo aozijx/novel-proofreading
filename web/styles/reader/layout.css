@@ -1,4 +1,4 @@
-/* 阅读视图：正文排版、随章校记、排版设置与专注模式；随视图按需加载 */
+/* 阅读视图：正文排版、本章校记、排版设置与专注模式；随视图按需加载 */
 :root {
   --reader-font-size: var(--text-reading, 1.125rem);
   --reader-font-family: var(--font-serif);

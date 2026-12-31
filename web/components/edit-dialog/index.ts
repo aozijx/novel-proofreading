@@ -4,6 +4,7 @@ import editDialogHtml from "./index.html?raw";
 import { announce } from "../../app/workspace/status.js";
 import { state } from "../../app/store.js";
 import { COPY } from "../../shared/labels.js";
+import { saveErrorCopy } from "../../shared/errors.js";
 import { devNote, devSuffix } from "../../shared/dev-detail.js";
 import {
   applyReaderEdit,
@@ -340,7 +341,7 @@ async function submit(): Promise<void> {
       window.dispatchEvent(new CustomEvent("proofread:data-changed"));
     }
   } catch (error) {
-    showError(error instanceof Error ? error.message : String(error));
+    showError(saveErrorCopy(error));
   } finally {
     busy = false;
     dialog.submit.disabled = false;
@@ -363,7 +364,7 @@ async function submitRevert(): Promise<void> {
     announce("已撤销改写，数据已刷新");
     window.dispatchEvent(new CustomEvent("proofread:data-changed"));
   } catch (error) {
-    showRevertError(error instanceof Error ? error.message : String(error));
+    showRevertError(saveErrorCopy(error));
   } finally {
     reverting = false;
     dialog.revertSubmit.disabled = false;

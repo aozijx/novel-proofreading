@@ -1,4 +1,4 @@
-// 阅读视图：章节正文、随章校记、排版设置与专注模式；路由、书籍数据与事件选择来自共享应用状态
+// 阅读视图：章节正文、本章校记、排版设置与专注模式；路由、书籍数据与事件选择来自共享应用状态
 import "../styles/reader/layout.css";
 import "../styles/reader/inspector.css";
 import "../styles/reader/settings.css";

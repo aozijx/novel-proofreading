@@ -129,6 +129,11 @@
 }
 
 /* 开发环境才出现的技术细节行 */
+/* 开发提示排在按钮之后：留一点间距，不与操作按钮粘在一起 */
+.dialog-actions + .edit-detail {
+  margin-top: var(--space-3);
+}
+
 .edit-detail {
   margin: 0;
   color: var(--ink-faint);

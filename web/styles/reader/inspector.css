@@ -1,4 +1,4 @@
-/* —— 右侧栏：随章校记与排版设置 —— */
+/* —— 右侧栏：本章校记与排版设置 —— */
 .reader-issues {
   display: flex;
   flex-direction: column;
@@ -9,7 +9,7 @@
   transition: transform 220ms ease, visibility 220ms ease;
 }
 
-/* 右侧栏两个视图互斥：随章校记（默认）与排版设置（点「排版」后替换） */
+/* 右侧栏两个视图互斥：本章校记（默认）与排版设置（点「排版」后替换） */
 .issues-view {
   display: flex;
   flex: 1;
@@ -88,7 +88,7 @@
   font-size: var(--text-small);
 }
 
-/* 修改前后对照块（随章校记里定位事件用） */
+/* 修改前后对照块（本章校记里定位事件用） */
 .inspector-change {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

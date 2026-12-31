@@ -1,5 +1,6 @@
 // 公共 DOM 小件：阅读视图与审阅视图共用
 import { COPY } from "./labels.js";
+import { DEV_DETAIL } from "./dev-detail.js";
 import { reviewLabel } from "./labels.js";
 
 // 面板内首个可聚焦元素：目录抽屉、纠错栏与排版侧栏共用同一条规则
@@ -61,10 +62,20 @@ export function emptyState(title: string, copy: string, compact = false): HTMLDi
 export function errorState(
   title: string,
   message: string,
-  { className = "error-state", retryLabel = COPY.retry }: { className?: string; retryLabel?: string } = {},
+  {
+    className = "error-state",
+    retryLabel = COPY.retry,
+    detail = "",
+  }: { className?: string; retryLabel?: string; detail?: string } = {},
 ): HTMLElement {
   const panel = element("section", className === "error-state" ? className : `error-state ${className}`);
   panel.append(element("h2", "", title), element("p", "", message));
+  // 原始报错默认收起：线上不出现，开发环境点开才看
+  if (DEV_DETAIL && detail) {
+    const box = element("details", "error-detail");
+    box.append(element("summary", "", COPY.techDetail), element("p", "", detail));
+    panel.append(box);
+  }
   const retry = element("button", "button secondary", retryLabel);
   retry.type = "button";
   retry.dataset.action = "retry";

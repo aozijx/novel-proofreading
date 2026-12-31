@@ -2,6 +2,7 @@
 import { formatNumber } from "../../shared/format.js";
 import { chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
+import { DEV_DETAIL } from "../../shared/dev-detail.js";
 import type { BookEntry, IndexData } from "../../types.js";
 import type { WorkspaceDom } from "./dom.js";
 
@@ -47,6 +48,18 @@ export function renderStats(d: WorkspaceDom, index: IndexData): void {
     term.textContent = label;
     const detail = document.createElement("dd");
     detail.textContent = formatNumber(value);
+    group.append(term, detail);
+    fragment.append(group);
+  }
+  // 数据版本属于排障信息：放在统计最下面，只在开发环境出现
+  if (DEV_DETAIL) {
+    const group = document.createElement("div");
+    group.className = "stat-item stat-dev";
+    const term = document.createElement("dt");
+    term.textContent = "数据版本";
+    const detail = document.createElement("dd");
+    detail.textContent = index.content_version.slice(0, 8);
+    detail.title = `内容版本 ${index.content_version}`;
     group.append(term, detail);
     fragment.append(group);
   }

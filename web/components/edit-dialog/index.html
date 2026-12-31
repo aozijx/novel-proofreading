@@ -4,7 +4,6 @@
       <p class="eyebrow">阅读页改写</p>
       <h2 id="edit-title">改这段</h2>
       <p id="edit-mode-hint" class="edit-hint">保存后会直接改正文，并记下改动前后的文字。</p>
-      <p id="edit-dev-hint" class="edit-detail" hidden></p>
       <p id="edit-scope-hint" class="edit-hint"></p>
       <section class="edit-compare">
         <div class="edit-reference-block">
@@ -46,6 +45,7 @@
         <button class="button secondary" type="button" id="edit-cancel">取消</button>
         <button class="button" type="submit" id="edit-submit">保存</button>
       </div>
+      <p id="edit-dev-hint" class="edit-detail" hidden></p>
     </form>
   </dialog>
 </template>
@@ -56,13 +56,13 @@
       <p class="eyebrow">撤销改写</p>
       <h2 id="revert-title">撤销这条改写？</h2>
       <p class="edit-hint">正文会还原成改之前的样子，当时追加的那条记录一并删除。</p>
-      <p id="revert-dev-hint" class="edit-detail" hidden></p>
       <p id="revert-scope" class="edit-hint"></p>
       <p id="revert-error" class="edit-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="button secondary" type="button" id="revert-cancel">取消</button>
         <button class="button" type="submit" id="revert-submit">撤销改写</button>
       </div>
+      <p id="revert-dev-hint" class="edit-detail" hidden></p>
     </form>
   </dialog>
 </template>

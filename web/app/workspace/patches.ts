@@ -12,6 +12,7 @@ import {
 import { element } from "../../shared/dom.js";
 import { COPY } from "../../shared/labels.js";
 import { devNote } from "../../shared/dev-detail.js";
+import { saveErrorCopy } from "../../shared/errors.js";
 import { announce } from "./status.js";
 
 let count = 0;
@@ -95,7 +96,7 @@ async function renderList(): Promise<void> {
   try {
     patches = await listReaderPatches();
   } catch (error) {
-    patchError(error instanceof Error ? error.message : String(error));
+    patchError(saveErrorCopy(error));
     return;
   }
   if (patches.length === 0) {
@@ -127,8 +128,11 @@ async function renderList(): Promise<void> {
     download.type = "button";
     download.dataset.action = "patch-download";
     download.dataset.key = key;
-    const remove = element("button", "button secondary compact", "删除");
+    // 删除是破坏性动作：降成图标按钮，压到下载之后，不和大按钮抢注意力
+    const remove = element("button", "button secondary compact patch-remove");
     remove.type = "button";
+    remove.setAttribute("aria-label", "删除这条待导出改动");
+    remove.title = "删除这条待导出改动";
     remove.dataset.action = "patch-delete";
     remove.dataset.key = key;
     actions.append(download, remove);
@@ -177,7 +181,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       await removeReaderPatch(key);
       announce("已删除这条待导出改动");
     } catch (error) {
-      patchError(error instanceof Error ? error.message : String(error));
+      patchError(saveErrorCopy(error));
     }
     await refreshPatchCount();
     await renderList();
@@ -192,7 +196,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       await markReaderPatchExported(key);
       announce("已导出补丁文件");
     } catch (error) {
-      patchError(error instanceof Error ? error.message : String(error));
+      patchError(saveErrorCopy(error));
     }
     await refreshPatchCount();
     await renderList();
@@ -206,7 +210,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       for (const item of patches) await markReaderPatchExported(patchKey(item.patch));
       announce("已导出全部待导出改动");
     } catch (error) {
-      patchError(error instanceof Error ? error.message : String(error));
+      patchError(saveErrorCopy(error));
     }
     await refreshPatchCount();
     await renderList();

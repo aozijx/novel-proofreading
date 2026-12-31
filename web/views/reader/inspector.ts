@@ -1,5 +1,5 @@
 // 阅读视图 · 纠错详情与正文定位
-import { ACTION_LABELS, basisLabel, referenceSourceOf } from "../../shared/labels.js";
+import { ACTION_LABELS, COPY, basisLabel, referenceSourceOf } from "../../shared/labels.js";
 import { clear, element, reviewBadge } from "../../shared/dom.js";
 import { categoryLabel, isLocated } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view.js";
@@ -39,8 +39,8 @@ export function renderInspector(dom: ReaderDom): void {
     compact: true,
   }));
   fragment.append(element("p", "inspector-description", hidden
-    ? "此事件包含敏感内容，修改前后与处理说明均已隐藏。"
-    : event.problem.description || "未记录修改理由。"));
+    ? COPY.sensitiveHiddenRead
+    : event.problem.description || COPY.noReason));
 
   if (!readerEdit && event.reference_text && !hidden) {
     const source = referenceSourceOf(event, state.index?.reference_sources);
@@ -55,7 +55,7 @@ export function renderInspector(dom: ReaderDom): void {
   }
 
   if (!isLocated(event)) {
-    fragment.append(element("p", "inspector-notice", "本条没有可唯一定位的正文区间，请在审阅视图核查来源。"));
+    fragment.append(element("p", "inspector-notice", COPY.noLocatedRange));
   }
 
   fragment.append(renderEventActions(event, "read"));
