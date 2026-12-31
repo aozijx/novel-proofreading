@@ -81,6 +81,7 @@ export interface EditCapabilities {
   api_version: number;
   apply: boolean;
   revert: boolean;
+  drop: boolean;
   patches: boolean;
   vocabulary: boolean;
 }
@@ -98,21 +99,45 @@ export interface EditPatchBase {
 
 export interface EditPatch {
   version: 1;
+  kind: "edit";
   id: string;
   base: EditPatchBase;
   edit: ReaderEdit;
   created_at: string;
 }
 
+// 删除补丁：patch 模式（静态站、本地 dev 无写服务）落成补丁，导入时删记录，已落地的改动一并改回正文
+export interface DropPatch {
+  version: 1;
+  kind: "drop";
+  id: string;
+  book: string;
+  content_version: string;
+  event_id: string;
+  // 展示用：这条记录属于哪一章哪一段，可能为空（章级、未定位等）
+  chapter_id: string;
+  paragraph_id: string;
+  before: string;
+  after: string;
+  created_at: string;
+}
+
+// 一条补丁要么是整段改写，要么是删一条记录
+export type PatchEntry = EditPatch | DropPatch;
+
+export function isDropPatch(entry: PatchEntry): entry is DropPatch {
+  return entry.kind === "drop";
+}
+
 export interface StoredEditPatch {
-  patch: EditPatch;
+  patch: PatchEntry;
   status: PatchStatus;
 }
 
 // 导出文件与 HTTP 导入共用：单文件可含多条补丁
 export interface EditPatchFile {
   version: 1;
-  patches: EditPatch[];
+  patches: PatchEntry[];
 }
 
 export interface ChangeCore {

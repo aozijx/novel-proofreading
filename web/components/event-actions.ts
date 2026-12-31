@@ -3,7 +3,7 @@ import { element } from "../shared/dom.js";
 import { chapterHash } from "../app/router.js";
 import { isSensitiveHidden, state } from "../app/store.js";
 import { isLocated } from "../core/event-model.js";
-import { canApplyEdit, canRevertEdit } from "../core/edit.js";
+import { canApplyEdit, canDropEvent, canRevertEdit, editMode } from "../core/edit.js";
 import type { ProofEvent } from "../types.js";
 
 export type EventActionsMode = "read" | "review";
@@ -36,13 +36,34 @@ export function renderEventActions(event: ProofEvent, mode: EventActionsMode): H
     actions.append(edit);
   }
 
-  if (located) {
+  // 审阅视图不给「定位正文」：这里点它也只是跳去阅读视图同一处，和下面的换视图入口重复
+  if (mode === "read" && located) {
     const locate = actionButton("定位正文", "locate-event", event);
-    locate.title = mode === "review" ? "到阅读页跳到这一处" : "在正文里跳到这一处";
+    locate.title = "在正文里跳到这一处";
     actions.append(locate);
   }
 
-  if (readerEdit && canRevertEdit()) actions.append(actionButton("撤销改写", "revert-edit", event));
+  if (readerEdit && canRevertEdit()) {
+    const revert = actionButton("撤销改写", "revert-edit", event);
+    revert.title = "把正文改回原文，并删掉这条改写记录与它的审阅状态";
+    actions.append(revert);
+  }
+
+  // 存错的记录可以直接删掉：已经落到正文的改动会先改回原文，不留半截
+  if (canDropEvent()) {
+    const landed = event.execution.status === "applied" || event.execution.status === "verified";
+    const patchMode = editMode() === "patch";
+    const drop = actionButton("删除这条", "drop-event", event, "button danger");
+    // 没有写服务时删除只能存成待导出的一步，提示要说清此刻正文不动
+    drop.title = patchMode
+      ? readerEdit || landed
+        ? "存成待导出的一步，导入时把正文改回原文并删掉这条记录"
+        : "存成待导出的一步，导入时删掉这条记录与它的审阅状态"
+      : readerEdit || landed
+        ? "把正文改回原文，并删掉这条记录与它的审阅状态"
+        : "删掉这条记录与它的审阅状态，正文不再标出这一处";
+    actions.append(drop);
+  }
 
   if (event.compliance) {
     actions.append(actionButton(hidden ? "查看敏感原文" : "重新隐藏", hidden ? "request-sensitive" : "hide-sensitive", event,

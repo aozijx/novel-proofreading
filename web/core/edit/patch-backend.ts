@@ -4,8 +4,10 @@ import { categoryVocabularyFromMap } from "../../../contracts/edit.ts";
 import type {
   CategoryMapData,
   CategoryVocabulary,
+  DropPatch,
   EditPatch,
   EditPatchFile,
+  PatchEntry,
   ReaderEdit,
 } from "../../../contracts/edit.ts";
 
@@ -44,6 +46,7 @@ export function createParagraphPatch(input: ParagraphPatchInput): EditPatch {
   };
   return {
     version: 1,
+    kind: "edit",
     id: `${input.book}:${input.chapterId}:${input.paragraphId}`,
     base: {
       book: input.book,
@@ -57,12 +60,39 @@ export function createParagraphPatch(input: ParagraphPatchInput): EditPatch {
   };
 }
 
-export function patchFileJson(patches: readonly EditPatch[]): string {
+// 删除补丁：只带书、内容版本与事件 ID，章节与前后文字用于列表展示
+export interface DropPatchInput {
+  book: string;
+  contentVersion: string;
+  eventId: string;
+  chapterId: string;
+  paragraphId: string;
+  before: string;
+  after: string;
+}
+
+export function createDropPatch(input: DropPatchInput): DropPatch {
+  return {
+    version: 1,
+    kind: "drop",
+    id: `${input.book}:drop:${input.eventId}`,
+    book: input.book,
+    content_version: input.contentVersion,
+    event_id: input.eventId,
+    chapter_id: input.chapterId,
+    paragraph_id: input.paragraphId,
+    before: input.before,
+    after: input.after,
+    created_at: new Date().toISOString(),
+  };
+}
+
+export function patchFileJson(patches: readonly PatchEntry[]): string {
   const file: EditPatchFile = { version: 1, patches: [...patches] };
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 
-export function downloadPatchFile(patches: readonly EditPatch[], filename: string): void {
+export function downloadPatchFile(patches: readonly PatchEntry[], filename: string): void {
   const blob = new Blob([patchFileJson(patches)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

@@ -6,6 +6,7 @@ import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../contracts
 
 export {
   canApplyEdit,
+  canDropEvent,
   canRevertEdit,
   currentEditCapabilities,
   detectCapabilities,
@@ -16,6 +17,7 @@ export {
 } from "./edit/capabilities.js";
 
 export {
+  createDropPatch,
   createParagraphPatch,
   downloadPatchFile,
   offlineCategoryVocabulary,
@@ -44,6 +46,14 @@ export async function applyReaderEdit(book: string, edit: ReaderEdit): Promise<E
     throw new Error("当前不能直接写入");
   }
   return http.applyReaderEdit(book, edit);
+}
+
+export async function dropReaderEvent(book: string, eventId: string): Promise<EditResult> {
+  const capabilities = await getEditCapabilities();
+  if (capabilities.mode !== "server" || !capabilities.drop) {
+    throw new Error("当前不能删除记录");
+  }
+  return http.dropReaderEvent(book, eventId);
 }
 
 export async function revertReaderEdit(book: string, eventId: string): Promise<EditResult> {

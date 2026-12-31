@@ -1,11 +1,12 @@
 // 统一编辑接口路由：能力探测、分类词表、应用/撤销与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
-import { applyEdit, revertEdit } from "../engine/ops/edit.ts";
+import { applyEdit, dropEdit, revertEdit } from "../engine/ops/edit.ts";
 import { EditError } from "../engine/write/errors.ts";
 import { parseReaderEdit } from "../engine/write/input.ts";
 import { applyPatch, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
 import { isWithin, resolveBook } from "../engine/common/paths.ts";
+import { isDropPatch } from "../../contracts/edit.ts";
 import type { ReaderEdit } from "../../contracts/edit.ts";
 import type { ServerConfig } from "./config.ts";
 import { authorized } from "./auth.ts";
@@ -126,6 +127,20 @@ export async function handleEditApi(
     }
     return true;
   }
+  if (route === "drop") {
+    if (!authorized(req, res, config)) return true;
+    const body = await readPostBody(req, res);
+    if (!body) return true;
+    const bookDir = resolveBookOrSend(body.book, res, config);
+    if (!bookDir) return true;
+    try {
+      const result = await enqueue(() => dropEdit(bookDir, { eventId: body.eventId }, { apply: true, outDir: config.distDir }));
+      sendSuccess(res, result);
+    } catch (error) {
+      sendEditError(res, error);
+    }
+    return true;
+  }
   if (route === "patches") {
     if (!config.patchHttp) {
       sendFail(res, 404, "未知的编辑接口");
@@ -148,14 +163,16 @@ export async function handleEditApi(
     const results: Array<{ id: string; eventId: string; decisionId: string; dataVersion: string }> = [];
     const versions = new Map<string, string>();
     for (const patch of patches) {
-      const bookDir = resolveBookOrSend(patch.base.book, res, config);
+      // 删除补丁没有 base，书与版本直接挂在条目上
+      const slug = isDropPatch(patch) ? patch.book : patch.base.book;
+      const bookDir = resolveBookOrSend(slug, res, config);
       if (!bookDir) return true;
       try {
-        let baseVersion = versions.get(patch.base.book);
+        let baseVersion = versions.get(slug);
         if (baseVersion === undefined) {
-          const version = currentContentVersion(config.distDir, patch.base.book);
+          const version = currentContentVersion(config.distDir, slug);
           if (version !== null) {
-            versions.set(patch.base.book, version);
+            versions.set(slug, version);
             baseVersion = version;
           }
         }
@@ -167,7 +184,7 @@ export async function handleEditApi(
         results.push({
           id: patch.id,
           eventId: result.eventId,
-          decisionId: result.decisionId,
+          decisionId: "decisionId" in result ? result.decisionId : "",
           dataVersion: result.dataVersion,
         });
       } catch (error) {

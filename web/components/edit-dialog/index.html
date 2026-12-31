@@ -12,7 +12,7 @@
         </div>
         <label class="edit-after-block">
           <span class="edit-label">改写后（after）</span>
-          <textarea id="edit-after" rows="8" spellcheck="false" required></textarea>
+          <textarea id="edit-after" spellcheck="false" required></textarea>
         </label>
       </section>
       <div class="edit-fields">
@@ -62,7 +62,22 @@
         <button class="button secondary" type="button" id="revert-cancel">取消</button>
         <button class="button" type="submit" id="revert-submit">撤销改写</button>
       </div>
-      <p id="revert-dev-hint" class="edit-detail" hidden></p>
+    </form>
+  </dialog>
+</template>
+
+<template id="edit-drop-template">
+  <dialog id="drop-dialog" class="edit-dialog" aria-labelledby="drop-title">
+    <form id="drop-form" class="edit-form" novalidate>
+      <p class="eyebrow">删除记录</p>
+      <h2 id="drop-title">删除这条校对记录？</h2>
+      <p id="drop-note" class="edit-hint">这条记录和它的审阅状态都会删掉，正文里不再标出这一处。</p>
+      <p id="drop-scope" class="edit-hint"></p>
+      <p id="drop-error" class="edit-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button secondary" type="button" id="drop-cancel">取消</button>
+        <button class="button danger" type="submit" id="drop-submit">删除</button>
+      </div>
     </form>
   </dialog>
 </template>

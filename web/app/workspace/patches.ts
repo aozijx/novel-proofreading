@@ -104,22 +104,30 @@ async function renderList(): Promise<void> {
     return;
   }
   for (const item of patches) {
+    const entry = item.patch;
+    const drop = entry.kind === "drop";
     const section = element("section", "patch-item");
     const head = element("div", "patch-item-head");
-    const paragraph = /-p(\d+)$/.exec(item.patch.base.paragraph_id);
-    const title = element("p", "patch-item-title", paragraph ? `第 ${Number(paragraph[1])} 段` : item.patch.base.book);
-    title.title = item.patch.base.paragraph_id;
+    const paragraphId = drop ? entry.paragraph_id : entry.base.paragraph_id;
+    const paragraph = /-p(\d+)$/.exec(paragraphId);
+    const where = paragraph ? `第 ${Number(paragraph[1])} 段` : "";
+    const title = element(
+      "p",
+      "patch-item-title",
+      drop ? (where ? `删掉一条记录 · ${where}` : "删掉一条记录") : where || entry.base.book,
+    );
+    title.title = drop ? "导入后这条记录不再出现" : where || entry.base.paragraph_id;
     const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
     head.append(title, status);
     section.append(
       head,
       renderDiffView({
-        before: item.patch.base.paragraph_text,
-        after: item.patch.edit.after,
+        before: drop ? entry.before : entry.base.paragraph_text,
+        after: drop ? entry.after : entry.edit.after,
         action: "replace",
-        heading: "修改前后",
-        beforeLabel: "原文",
-        afterLabel: "改写后",
+        heading: drop ? "要删掉的这条记录" : "修改前后",
+        beforeLabel: drop ? "这条的原文" : "原文",
+        afterLabel: drop ? "这条的改写后" : "改写后",
       }),
     );
     const actions = element("div", "patch-item-actions");
@@ -148,7 +156,7 @@ export async function openPatchDialog(): Promise<void> {
   await import("../../styles/components/dialog.css");
   const devHint = document.getElementById("patch-dev-hint");
   if (devHint) {
-    devHint.textContent = devNote("导入命令：npm run engine -- patch <文件> --apply（按整段合并）");
+    devHint.textContent = devNote("导入命令：npm run engine -- patch <文件> --apply（改写按整段合并，删除按记录执行）");
     devHint.hidden = devHint.textContent === "";
   }
   dialog.showModal();
@@ -192,7 +200,9 @@ export async function handlePatchAction(action: string, key: string | null): Pro
     try {
       const item = await findPatch(key);
       if (!item) return true;
-      downloadPatchFile([item.patch], `proofread-patch-${item.patch.base.paragraph_id}.json`);
+      const entry = item.patch;
+      const name = entry.kind === "drop" ? `proofread-drop-${entry.event_id}.json` : `proofread-patch-${entry.base.paragraph_id}.json`;
+      downloadPatchFile([entry], name);
       await markReaderPatchExported(key);
       announce("已导出补丁文件");
     } catch (error) {

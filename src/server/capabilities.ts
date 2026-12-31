@@ -9,6 +9,7 @@ export function capabilitiesFor(config: ServerConfig): EditCapabilities {
     api_version: EDIT_API_VERSION,
     apply: true,
     revert: true,
+    drop: true,
     patches: config.patchHttp,
     vocabulary: true,
   };

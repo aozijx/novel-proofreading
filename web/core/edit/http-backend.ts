@@ -125,3 +125,21 @@ export async function revertReaderEdit(book: string, eventId: string): Promise<E
     stats: (result.stats as EditResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
   };
 }
+
+export async function dropReaderEvent(book: string, eventId: string): Promise<EditResult> {
+  const result = await postEdit("drop", { book, eventId });
+  if (
+    typeof result.applied !== "number"
+    || typeof result.eventId !== "string"
+    || typeof result.dataVersion !== "string"
+  ) {
+    throw new Error("删除接口返回格式不正确");
+  }
+  return {
+    applied: result.applied,
+    eventId: result.eventId,
+    decisionId: "",
+    dataVersion: result.dataVersion,
+    stats: (result.stats as EditResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+  };
+}

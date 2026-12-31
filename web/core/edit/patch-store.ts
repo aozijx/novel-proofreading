@@ -1,5 +1,5 @@
 // 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再编辑覆盖合并
-import type { EditPatch, PatchStatus, StoredEditPatch } from "../../../contracts/edit.ts";
+import type { PatchEntry, PatchStatus, StoredEditPatch } from "../../../contracts/edit.ts";
 import { devSuffix } from "../../shared/dev-detail.js";
 
 const DB_NAME = "proofread-patches";
@@ -10,13 +10,17 @@ interface PatchRecord extends StoredEditPatch {
   key: string;
 }
 
-export function patchKey(patch: EditPatch): string {
+export function patchKey(patch: PatchEntry): string {
+  // 删除补丁一条记录一条，不能和同段的改写补丁互相覆盖
+  if (patch.kind === "drop") return `${patch.book}:drop:${patch.event_id}`;
   return `${patch.base.book}:${patch.base.chapter_id}:${patch.base.paragraph_id}`;
 }
 
 // 同段多次编辑合并为一条整段改写：before 永远保持第一次的原段，after 取最新整段
-export function mergePatch(existing: EditPatch | null, next: EditPatch): EditPatch {
+export function mergePatch(existing: PatchEntry | null, next: PatchEntry): PatchEntry {
   if (!existing) return next;
+  // 删除补丁不参与整段合并：键已按事件区分，同一条再删就替换
+  if (next.kind === "drop" || existing.kind === "drop") return next;
   // 原段已变（例如数据已重建）：旧补丁不再是同一基线，直接用新补丁替换
   if (existing.base.paragraph_text !== next.base.paragraph_text) return next;
   return {
@@ -125,7 +129,7 @@ async function putRecord(record: PatchRecord): Promise<void> {
   });
 }
 
-export async function saveStoredPatch(patch: EditPatch): Promise<EditPatch> {
+export async function saveStoredPatch(patch: PatchEntry): Promise<PatchEntry> {
   const key = patchKey(patch);
   const existing = await getRecord(key);
   const merged = mergePatch(existing?.patch ?? null, patch);
@@ -133,10 +137,14 @@ export async function saveStoredPatch(patch: EditPatch): Promise<EditPatch> {
   return merged;
 }
 
+function patchBook(patch: PatchEntry): string {
+  return patch.kind === "drop" ? patch.book : patch.base.book;
+}
+
 export async function listStoredPatches(book?: string): Promise<StoredEditPatch[]> {
   const records = await getAllRecords();
   return records
-    .filter((record) => !book || record.patch.base.book === book)
+    .filter((record) => !book || patchBook(record.patch) === book)
     .toSorted((left, right) => left.patch.created_at.localeCompare(right.patch.created_at))
     .map((record) => ({ patch: record.patch, status: record.status }));
 }

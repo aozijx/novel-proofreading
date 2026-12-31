@@ -135,4 +135,13 @@ export const COPY = {
   editSubmitPatch: "存为待导出",
   editBusy: "正在保存…",
   revertSubmit: "撤销改写",
+  revertNote: "这条由阅读页改写写入：撤销会把正文改回原文，这条记录与它的审阅状态一并删掉。",
+  dropSubmit: "删除",
+  dropNote: "这条记录和它的审阅状态都会删掉，正文里不再标出这一处。",
+  dropNoteRestore: "这条由阅读页改写写入：删掉它会把正文改回原文，这条记录与它的审阅状态一并消失。",
+  dropNoteApplied: "这次改动已经落到正文：删掉它会把正文里这一处改回原文，记录与审阅状态一并消失。",
+  // 没有写服务时（静态站、本地 dev）删除只能存成待导出的一步，正文此刻不动
+  dropSubmitPatch: "存为待导出",
+  dropNotePatch: "会存成待导出的一步：正文此刻不动，导入后这条记录与它的审阅状态才消失。",
+  dropNotePatchRestore: "这条改动已经落到正文：会存成待导出的一步，导入时把正文里这一处改回原文，再删掉记录与审阅状态。",
 } as const;

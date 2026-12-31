@@ -9,21 +9,25 @@ import { devNote, devSuffix } from "../../shared/dev-detail.js";
 import {
   applyReaderEdit,
   canApplyEdit,
+  createDropPatch,
   createParagraphPatch,
   currentEditCapabilities,
+  editMode,
   downloadPatchFile,
   fetchCategoryVocabulary,
   revertReaderEdit,
+  dropReaderEvent,
   saveReaderPatch,
 } from "../../core/edit.js";
 import { buildReaderEdit, validateEditInput } from "../../core/edit/edit-model.js";
+import { eventTitle } from "../../core/event-model.js";
 import type { EditInput, EditRange } from "../../core/edit/edit-model.js";
 import type { CategoryVocabulary } from "../../../contracts/edit.ts";
 import type { ProofEvent } from "../../types.js";
 
 type DialogMode = "server" | "patch";
 
-const templates = templatesFromHTML(["edit-dialog-template", "edit-revert-template"], editDialogHtml);
+const templates = templatesFromHTML(["edit-dialog-template", "edit-revert-template", "edit-drop-template"], editDialogHtml);
 
 interface EditDialogDom {
   dialog: HTMLDialogElement;
@@ -44,10 +48,16 @@ interface EditDialogDom {
   revertDialog: HTMLDialogElement;
   revertForm: HTMLFormElement;
   revertScope: HTMLElement;
-  revertDevHint: HTMLElement;
   revertError: HTMLElement;
   revertSubmit: HTMLButtonElement;
   revertCancel: HTMLButtonElement;
+  dropDialog: HTMLDialogElement;
+  dropForm: HTMLFormElement;
+  dropNote: HTMLElement;
+  dropScope: HTMLElement;
+  dropError: HTMLElement;
+  dropSubmit: HTMLButtonElement;
+  dropCancel: HTMLButtonElement;
 }
 
 export interface EditDialogHooks {
@@ -66,6 +76,8 @@ let vocabularyError: string | null = null;
 
 let revertPending: string | null = null;
 let reverting = false;
+let dropPending: ProofEvent | null = null;
+let dropping = false;
 
 function requireElement<T extends Element>(root: ParentNode, selector: string): T {
   const node = root.querySelector<T>(selector);
@@ -93,10 +105,16 @@ function createDom(root: HTMLElement): EditDialogDom {
     revertDialog: requireElement<HTMLDialogElement>(root, "#revert-dialog"),
     revertForm: requireElement<HTMLFormElement>(root, "#revert-form"),
     revertScope: requireElement(root, "#revert-scope"),
-    revertDevHint: requireElement(root, "#revert-dev-hint"),
     revertError: requireElement(root, "#revert-error"),
     revertSubmit: requireElement<HTMLButtonElement>(root, "#revert-submit"),
     revertCancel: requireElement<HTMLButtonElement>(root, "#revert-cancel"),
+    dropDialog: requireElement<HTMLDialogElement>(root, "#drop-dialog"),
+    dropForm: requireElement<HTMLFormElement>(root, "#drop-form"),
+    dropNote: requireElement(root, "#drop-note"),
+    dropScope: requireElement(root, "#drop-scope"),
+    dropError: requireElement(root, "#drop-error"),
+    dropSubmit: requireElement<HTMLButtonElement>(root, "#drop-submit"),
+    dropCancel: requireElement<HTMLButtonElement>(root, "#drop-cancel"),
   };
 }
 
@@ -174,6 +192,22 @@ function closeEdit(): void {
   current = null;
 }
 
+function closeDrop(): void {
+  dom?.dropDialog.close();
+}
+
+function showDropError(message: string): void {
+  if (!dom) return;
+  dom.dropError.textContent = message;
+  dom.dropError.hidden = false;
+}
+
+function hideDropError(): void {
+  if (!dom) return;
+  dom.dropError.textContent = "";
+  dom.dropError.hidden = true;
+}
+
 function closeRevert(): void {
   if (dom?.revertDialog.open) dom.revertDialog.close();
   revertPending = null;
@@ -193,9 +227,10 @@ function setHintTexts(range: EditRange): void {
     : (range.scope === "paragraph"
       ? "整段改写：前后文字都按整段记录。"
       : "只改选中的文字：前后文字都按选区记录。");
+  // 只读站点要告诉用户补丁怎么带走，其余写入细节不展示
   dom.devHint.textContent = devNote(patchMode
     ? "导入命令：npm run engine -- patch <文件> --apply（补丁按整段合并保存）"
-    : "写入 events.csv、review_decisions.csv 后重建本书数据");
+    : "");
   dom.devHint.hidden = dom.devHint.textContent === "";
   dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
 }
@@ -206,7 +241,7 @@ function ensureDialog(): EditDialogDom {
     dialogHost = document.createElement("edit-dialog");
     document.body.append(dialogHost);
   }
-  for (const id of ["edit-dialog-template", "edit-revert-template"] as const) {
+  for (const id of ["edit-dialog-template", "edit-revert-template", "edit-drop-template"] as const) {
     dialogHost.append(templates[id].content.cloneNode(true));
   }
   dom = createDom(dialogHost);
@@ -217,7 +252,10 @@ function ensureDialog(): EditDialogDom {
     current = null;
     hideError();
   });
-  dialog.after.addEventListener("input", hideError);
+  dialog.after.addEventListener("input", () => {
+    hideError();
+    syncCompareHeight();
+  });
   dialog.category.addEventListener("change", () => {
     if (vocabulary) populateSecondaries(vocabulary, dialog.category.value);
     hideError();
@@ -234,7 +272,32 @@ function ensureDialog(): EditDialogDom {
     event.preventDefault();
     void submitRevert();
   });
+  dialog.dropCancel.addEventListener("click", () => closeDrop());
+  dialog.dropDialog.addEventListener("close", () => {
+    dropPending = null;
+    hideDropError();
+  });
+  dialog.dropForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitDrop();
+  });
   return dom;
+}
+
+// 改前、改后两栏用同一套高度规则：取两侧内容高度里更高的那个，再夹到 min/max 之间，一起设成同一个值
+function syncCompareHeight(): void {
+  const dialog = dom;
+  if (!dialog) return;
+  const { reference, after } = dialog;
+  reference.style.height = "";
+  after.style.height = "";
+  const style = getComputedStyle(after);
+  const min = Number.parseFloat(style.minHeight) || 0;
+  const max = Number.parseFloat(style.maxHeight) || Number.POSITIVE_INFINITY;
+  const content = Math.max(reference.scrollHeight, after.scrollHeight);
+  const height = `${Math.round(Math.min(Math.max(content, min), max))}px`;
+  reference.style.height = height;
+  after.style.height = height;
 }
 
 export function editDialogOpen(): boolean {
@@ -244,6 +307,7 @@ export function editDialogOpen(): boolean {
 export function closeEditDialogs(): void {
   closeEdit();
   closeRevert();
+  closeDrop();
 }
 
 export function openEditDialog(range: EditRange, hooks: EditDialogHooks = {}): void {
@@ -263,6 +327,7 @@ export function openEditDialog(range: EditRange, hooks: EditDialogHooks = {}): v
   else hideError();
   hooks.onBeforeOpen?.();
   dialog.dialog.showModal();
+  syncCompareHeight();
   // 只把光标放到末尾，不整段选中：避免一打开就整块选中底色
   dialog.after.focus();
   dialog.after.setSelectionRange(range.before.length, range.before.length);
@@ -276,8 +341,6 @@ export function openRevertDialog(event: ProofEvent, hooks: EditDialogHooks = {})
   hideRevertError();
   dialog.revertSubmit.disabled = false;
   dialog.revertSubmit.textContent = COPY.revertSubmit;
-  dialog.revertDevHint.textContent = devNote("删除 events.csv、review_decisions.csv 中对应的行后重建本书数据");
-  dialog.revertDevHint.hidden = dialog.revertDevHint.textContent === "";
   hooks.onBeforeOpen?.();
   dialog.revertDialog.showModal();
 }
@@ -346,6 +409,85 @@ async function submit(): Promise<void> {
     busy = false;
     dialog.submit.disabled = false;
     dialog.submit.textContent = mode === "patch" ? COPY.editSubmitPatch : COPY.editSubmitServer;
+  }
+}
+
+export function openDropDialog(event: ProofEvent, hooks: EditDialogHooks = {}): void {
+  const dialog = ensureDialog();
+  if (dialog.dropDialog.open) return;
+  const readerEdit = event.problem.tags.includes("阅读页改写");
+  const landed = event.execution.status === "applied" || event.execution.status === "verified";
+  const patchMode = editMode() === "patch";
+  dropPending = event;
+  dialog.dropNote.textContent = patchMode
+    ? readerEdit || landed ? COPY.dropNotePatchRestore : COPY.dropNotePatch
+    : readerEdit ? COPY.dropNoteRestore : landed ? COPY.dropNoteApplied : COPY.dropNote;
+  dialog.dropScope.textContent = `「${eventTitle(event)}」·「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
+  hideDropError();
+  dialog.dropSubmit.disabled = false;
+  dialog.dropSubmit.textContent = patchMode ? COPY.dropSubmitPatch : COPY.dropSubmit;
+  hooks.onBeforeOpen?.();
+  dialog.dropDialog.showModal();
+}
+
+async function submitDrop(): Promise<void> {
+  const dialog = dom;
+  const event = dropPending;
+  const book = state.book;
+  if (!dialog || !event || !book || dropping) return;
+  const eventId = event.eid;
+  dropping = true;
+  dialog.dropSubmit.disabled = true;
+  dialog.dropSubmit.textContent = COPY.editBusy;
+  hideDropError();
+  try {
+    if (editMode() === "patch") {
+      await saveDroppedPatch(event);
+      dialog.dropDialog.close();
+      announce("已存为待导出的一步，正文没动");
+      window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+      return;
+    }
+    const result = await dropReaderEvent(book.slug, eventId);
+    dialog.dropDialog.close();
+    announce(result.applied > 0 ? "已删除这条记录，数据已刷新" : "没有改动");
+    window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+  } catch (error) {
+    showDropError(saveErrorCopy(error));
+  } finally {
+    dropping = false;
+    dialog.dropSubmit.disabled = false;
+    dialog.dropSubmit.textContent = editMode() === "patch" ? COPY.dropSubmitPatch : COPY.dropSubmit;
+  }
+}
+
+// patch 模式删除：把「删这条」存成待导出的一步，正文此刻不动，导入时由引擎执行同一套删除
+async function saveDroppedPatch(event: ProofEvent): Promise<void> {
+  const book = state.book;
+  if (!book) throw new Error("没有可编辑的书籍");
+  const contentVersion = state.index?.content_version;
+  if (!contentVersion) throw new Error(`缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
+  const location = event.location;
+  const paragraphId = location.kind === "single" || location.kind === "deletion"
+    ? location.pid
+    : location.kind === "multi"
+      ? location.parts[0]?.pid ?? ""
+      : "";
+  const patch = createDropPatch({
+    book: book.slug,
+    contentVersion,
+    eventId: event.eid,
+    chapterId: state.chapterRef?.id ?? "",
+    paragraphId,
+    before: event.change.before ?? "",
+    after: event.change.after ?? "",
+  });
+  try {
+    await saveReaderPatch(patch);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    downloadPatchFile([patch], `proofread-drop-${event.eid}.json`);
+    throw new Error(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
   }
 }
 

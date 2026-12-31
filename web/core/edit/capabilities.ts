@@ -10,6 +10,8 @@ export const PATCH_CAPABILITIES: EditCapabilities = {
   api_version: EDIT_API_VERSION,
   apply: true,
   revert: false,
+  // 删除在 patch 模式也开放：落成待导出补丁，导入时再动台账与正文
+  drop: true,
   patches: true,
   vocabulary: true,
 };
@@ -19,6 +21,7 @@ export const OFF_CAPABILITIES: EditCapabilities = {
   api_version: EDIT_API_VERSION,
   apply: false,
   revert: false,
+  drop: false,
   patches: false,
   vocabulary: false,
 };
@@ -43,6 +46,7 @@ export function normalizeCapabilities(value: unknown): EditCapabilities {
       api_version: EDIT_API_VERSION,
       apply: body.apply === true,
       revert: body.revert === true,
+      drop: body.drop === true,
       patches: body.patches === true,
       vocabulary: body.vocabulary === true,
     };
@@ -104,6 +108,13 @@ export function editMode(): EditMode {
 
 export function canRevertEdit(): boolean {
   return loadedCapabilities?.mode === "server" && loadedCapabilities.revert === true;
+}
+
+export function canDropEvent(): boolean {
+  const capabilities = loadedCapabilities;
+  if (!capabilities || capabilities.drop !== true) return false;
+  // server 直接删，patch 模式存成待导出补丁；只读模式不出现按钮
+  return capabilities.mode === "server" || capabilities.mode === "patch";
 }
 
 export function canApplyEdit(): boolean {
