@@ -34,6 +34,7 @@ import type {
   WireChapterRef,
   WireEventLocation,
   WireProofEvent,
+  WireVolumeRef,
 } from "../../../contracts/index.ts";
 
 const COVER_BUDGET = 24 * 1024;
@@ -436,6 +437,30 @@ function chapterShardPaths(chapterRef: WireChapterRef, dataDir: string): string[
   return [join(dataDir, chapterRef.file), join(dataDir, chapterRef.text_file)];
 }
 
+// 按索引逐卷遍历章节：检查章重复归属与卷 chapter_count，逐章回调；全量与差量校验共用同一套账
+function scanIndexChapters(
+  index: BookIndex,
+  errors: string[],
+  onChapter: (volumeRef: WireVolumeRef, chapterRef: WireChapterRef) => void,
+): Set<string> {
+  const chapterIds = new Set<string>();
+  for (const volumeRef of index.volumes ?? []) {
+    const volumeChapterIds = new Set<string>();
+    for (const chapterRef of volumeRef.chapters ?? []) {
+      if (chapterIds.has(chapterRef.id)) {
+        errors.push(`章节重复归属：${chapterRef.id}`);
+      }
+      chapterIds.add(chapterRef.id);
+      volumeChapterIds.add(chapterRef.id);
+      onChapter(volumeRef, chapterRef);
+    }
+    if (volumeRef.chapter_count !== volumeChapterIds.size) {
+      errors.push(`index.json 卷 ${volumeRef.id}: chapter_count 与章节数不一致`);
+    }
+  }
+  return chapterIds;
+}
+
 // 按索引遍历章节：volumes/ 取事件与章元数据，texts/ 取正文段落；分片先并发预读，校验顺序与顺序读盘一致
 async function loadChapters(
   index: BookIndex,
@@ -449,38 +474,25 @@ async function loadChapters(
   }
   const reads = await readFilesConcurrently(paths);
   const events: WireProofEvent[] = [];
-  const chapterIds = new Set<string>();
   const expectedFiles = new Set<string>();
   const expectedTextFiles = new Set<string>();
-  for (const volumeRef of index.volumes ?? []) {
-    const volumeChapterIds = new Set<string>();
-    for (const chapterRef of volumeRef.chapters ?? []) {
-      const chapterId = chapterRef.id;
-      if (chapterIds.has(chapterId)) {
-        errors.push(`章节重复归属：${chapterId}`);
-      }
-      chapterIds.add(chapterId);
-      volumeChapterIds.add(chapterId);
-      if (!checkChapterRef(chapterRef, errors)) continue;
-      expectedFiles.add(resolve(join(dataDir, chapterRef.file)));
-      expectedTextFiles.add(resolve(join(dataDir, chapterRef.text_file)));
-      const shard = readChapterShard(chapterRef, dataDir, reads, errors);
-      if (shard === null) continue;
-      events.push(...checkChapterPayload(
-        chapterRef,
-        volumeRef.id,
-        shard.chapter,
-        shard.text,
-        shard.chapterPath,
-        shard.textPath,
-        checker,
-        errors,
-      ));
-    }
-    if (volumeRef.chapter_count !== volumeChapterIds.size) {
-      errors.push(`index.json 卷 ${volumeRef.id}: chapter_count 与章节数不一致`);
-    }
-  }
+  const chapterIds = scanIndexChapters(index, errors, (volumeRef, chapterRef) => {
+    if (!checkChapterRef(chapterRef, errors)) return;
+    expectedFiles.add(resolve(join(dataDir, chapterRef.file)));
+    expectedTextFiles.add(resolve(join(dataDir, chapterRef.text_file)));
+    const shard = readChapterShard(chapterRef, dataDir, reads, errors);
+    if (shard === null) return;
+    events.push(...checkChapterPayload(
+      chapterRef,
+      volumeRef.id,
+      shard.chapter,
+      shard.text,
+      shard.chapterPath,
+      shard.textPath,
+      checker,
+      errors,
+    ));
+  });
   const actualFiles = new Set(globChapterFiles(dataDir, "volumes"));
   for (const path of [...actualFiles].filter((item) => !expectedFiles.has(item)).toSorted(compareCodePoints)) {
     errors.push(`失效或未被索引的章节产物：${path}`);
@@ -616,34 +628,22 @@ export async function validateBookDelta({ bookDir, dataDir, changedChapterIds, e
     }
   }
   const reads = await readFilesConcurrently(changedPaths);
-  const chapterIds = new Set<string>();
-  for (const volumeRef of index.volumes ?? []) {
-    const volumeChapterIds = new Set<string>();
-    for (const chapterRef of volumeRef.chapters ?? []) {
-      if (chapterIds.has(chapterRef.id)) {
-        errors.push(`章节重复归属：${chapterRef.id}`);
-      }
-      chapterIds.add(chapterRef.id);
-      volumeChapterIds.add(chapterRef.id);
-      if (!changedChapterIds.has(chapterRef.id)) continue;
-      if (!checkChapterRef(chapterRef, errors)) continue;
-      const shard = readChapterShard(chapterRef, dataDir, reads, errors);
-      if (shard === null) continue;
-      checkChapterPayload(
-        chapterRef,
-        volumeRef.id,
-        shard.chapter,
-        shard.text,
-        shard.chapterPath,
-        shard.textPath,
-        checker,
-        errors,
-      );
-    }
-    if (volumeRef.chapter_count !== volumeChapterIds.size) {
-      errors.push(`index.json 卷 ${volumeRef.id}: chapter_count 与章节数不一致`);
-    }
-  }
+  const chapterIds = scanIndexChapters(index, errors, (volumeRef, chapterRef) => {
+    if (!changedChapterIds.has(chapterRef.id)) return;
+    if (!checkChapterRef(chapterRef, errors)) return;
+    const shard = readChapterShard(chapterRef, dataDir, reads, errors);
+    if (shard === null) return;
+    checkChapterPayload(
+      chapterRef,
+      volumeRef.id,
+      shard.chapter,
+      shard.text,
+      shard.chapterPath,
+      shard.textPath,
+      checker,
+      errors,
+    );
+  });
   const chapterEvents = events.filter((event) => chapterIds.has(event.location?.chapter_id ?? ""));
   validateEventGraph(chapterEvents, index, checker, errors);
   const expected = validateStats(index, chapterEvents, chapterIds, errors);

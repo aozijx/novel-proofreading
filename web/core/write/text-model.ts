@@ -1,5 +1,5 @@
 // 阅读页改写：客户端预校验与请求构造
-import { changeCore } from "../../../contracts/write.ts";
+import { changeCore, locateSegment } from "../../../contracts/write.ts";
 import { isLocated } from "../event-model.js";
 import type { TextChange } from "../../../contracts/write.ts";
 import type { ProofEvent } from "../../types.js";
@@ -125,19 +125,15 @@ export function eventEditRange(event: ProofEvent, paragraphText: string): TextRa
   if (!segment) return null;
   const chars = Array.from(paragraphText);
   const core = changeCore(oldBefore, oldAfter);
-  const spanStart = location.span[0];
-  const segmentChars = Array.from(segment);
-  const start = [spanStart - core.prefixLength, spanStart].find((point) => point >= 0
-    && point + segmentChars.length <= chars.length
-    && chars.slice(point, point + segmentChars.length).join("") === segment);
-  if (start === undefined) return null;
+  const range = locateSegment(chars, segment, location.span[0], core.prefixLength);
+  if (!range) return null;
   return {
     chapterId: location.chapter_id,
     chapterTitle: "",
     paragraphId: location.pid,
     paragraphText,
-    start,
-    end: start + segmentChars.length,
+    start: range.start,
+    end: range.end,
     before: segment,
     scope: "range",
   };

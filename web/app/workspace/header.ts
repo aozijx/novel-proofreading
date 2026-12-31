@@ -1,5 +1,6 @@
 // 页头书目信息：模式切换与随滚动切换的标题（挂在页头槽位里，随工作区一起卸载）
 import { bookHash, chapterHash, unassignedHash } from "../router.js";
+import { locateChapter } from "../../core/book-model.js";
 import { state } from "../store.js";
 import { workspaceDom } from "./dom.js";
 
@@ -35,7 +36,7 @@ export function renderHeaderTitle(): void {
   if (!book || !index) return;
   if (state.mode === "read" && d.workspace.classList.contains("chapter-in-header") && state.chapterData) {
     const chapter = state.chapterData.chapter;
-    const volume = state.volumes.find((candidate) => candidate.chapters.some((item) => item.id === chapter.id));
+    const volume = locateChapter(state.volumes, chapter.id)?.volume;
     d.bookAuthor.textContent = volume?.title || chapter.volume_id;
     d.bookAuthor.title = "";
     d.bookTitle.textContent = chapter.title;

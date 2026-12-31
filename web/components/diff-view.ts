@@ -26,11 +26,20 @@ function paragraphBreakMarker(): HTMLElement {
   return marker;
 }
 
-function appendWithBreaks(container: Element, text: unknown): void {
-  String(text ?? "").split(PARA_BREAK).forEach((piece, index) => {
+// 按换段标记拆段：标记照画，空片段跳过，每段内容交给调用方决定怎么落节点
+function appendBroken(
+  container: Element,
+  text: string,
+  appendPiece: (container: Element, piece: string) => void,
+): void {
+  text.split(PARA_BREAK).forEach((piece, index) => {
     if (index > 0) container.append(paragraphBreakMarker());
-    if (piece) container.append(document.createTextNode(piece));
+    if (piece) appendPiece(container, piece);
   });
+}
+
+function appendWithBreaks(container: Element, text: unknown): void {
+  appendBroken(container, String(text ?? ""), (parent, piece) => parent.append(document.createTextNode(piece)));
 }
 
 function appendFoldableText(container: Element, text: string): void {
@@ -55,11 +64,9 @@ function appendDiffSide(container: Element, operations: DiffOperation[], side: D
     if (operation.type === "delete" && side !== "left") continue;
     if (operation.type === "insert" && side !== "right") continue;
     const className = operation.type === "delete" ? "diff-delete" : operation.type === "insert" ? "diff-insert" : null;
-    operation.text.split(PARA_BREAK).forEach((piece, index) => {
-      if (index > 0) container.append(paragraphBreakMarker());
-      if (!piece) return;
-      if (className) container.append(element("mark", className, piece));
-      else appendFoldableText(container, piece);
+    appendBroken(container, operation.text, (parent, piece) => {
+      if (className) parent.append(element("mark", className, piece));
+      else appendFoldableText(parent, piece);
     });
   }
 }

@@ -11,13 +11,14 @@ import { chapterIndexKeys, decisionIndexKeys, eventIndexKeys, splitTags } from "
 import { indexRows } from "../ledger/row-index.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { OUT, resolveInside } from "../common/paths.ts";
-import { changeCore } from "../../../contracts/write.ts";
+import { changeCore, locateSegment } from "../../../contracts/write.ts";
 import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { idsFor } from "./event.ts";
 import { WriteError } from "../write/errors.ts";
 import { parseTextChange, parseEventIdInput, parseEventUpdate } from "../write/input.ts";
 import { writeAndRebuild } from "../write/transaction.ts";
-import { trimAscii, normalizeSentence, defaultDescription, nowIsoUtcSeconds, deletionWindow, prepareSourceChange } from "../write/text.ts";
+import { trimAscii, normalizeSentence, defaultDescription, deletionWindow, prepareSourceChange } from "../write/text.ts";
+import { nowIsoUtcSeconds } from "../common/time.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { BookConfig, BookIndex, BookManifest, VolumePayload } from "../../../contracts/index.ts";
 import type { ChangeCore, WriteResult, WriteStats, TextChange } from "../../../contracts/write.ts";
@@ -78,6 +79,17 @@ function editableIndex(dataDir: string, contentVersion: string): BookIndex {
     throw new WriteError("state", "当前数据不是最新构建，请先执行 npm run build:data");
   }
   return currentIndex;
+}
+
+// 台账表按源文本现读：事件表与决策表在各写操作里都走同一套解析
+function loadLedgerTable(
+  bookDir: string,
+  book: BookConfig,
+  files: SourceFiles,
+  source: "events_csv" | "review_csv",
+): { path: string; table: ReturnType<typeof parseCsvTable>; rows: CsvRecord[] } {
+  const table = parseCsvTable(sourceText(files, book, source));
+  return { path: resolveInside(bookDir, book.sources[source]), table, rows: rowsAsRecords(table) };
 }
 
 function validateCategory(category: string, subcategory: string): void {
@@ -239,10 +251,7 @@ export async function writeText(
     throw new WriteError("conflict", "选区与既有校对记录重叠，请先处理已有记录或缩小范围");
   }
 
-  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
-  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
-  const events = rowsAsRecords(eventsTable);
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
   const newRow: CsvRecord = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
   const now = nowIsoUtcSeconds();
   newRow.chapter_id = chapter.id;
@@ -260,15 +269,8 @@ export async function writeText(
   newRow.end_offset = String(span[1]);
   newRow.occurrence = String(occurrence);
   newRow.reference_text = edit.before;
-  newRow.reference_source = "";
-  newRow.reference_note = "";
   newRow.reference_status = "editorial";
   newRow.rule_source = "editorial";
-  newRow.risk_level = "";
-  newRow.visibility = "";
-  newRow.target_platform = "";
-  newRow.change_origin = "";
-  newRow.event_id = "";
   events.push(newRow);
   const ids = idsFor(events);
   const [eventId, decisionId] = ids[ids.length - 1] as [string, string];
@@ -286,8 +288,7 @@ export async function writeText(
   }
   newRow.event_id = eventId;
 
-  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
-  const decisions = rowsAsRecords(decisionsTable);
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
   const newDecision: CsvRecord = Object.fromEntries(decisionsTable.fields.map((field) => [field, ""]));
   Object.assign(newDecision, {
     decision_id: decisionId,
@@ -336,10 +337,7 @@ export async function updateEvent(
   const dataDir = join(outDir, "data", book.slug);
   const currentIndex = editableIndex(dataDir, contentVersion);
 
-  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
-  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
-  const events = rowsAsRecords(eventsTable);
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(edit.event_id);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要改的记录");
   const row = events[rowIndex] as CsvRecord;
@@ -361,8 +359,7 @@ export async function updateEvent(
 
   validateCategory(edit.category, edit.subcategory);
 
-  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
-  const decisions = rowsAsRecords(decisionsTable);
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
   const decisionIndex = indexRows(decisions, decisionIndexKeys).indexOf(edit.event_id);
   if (decisionIndex < 0) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
   const decision = decisions[decisionIndex] as CsvRecord;
@@ -388,25 +385,22 @@ export async function updateEvent(
     if (!oldSegment) {
       throw new WriteError("conflict", landed ? "这条记录是删字，改不了；先删掉这条再改写" : "这条记录没有改前文字，改不了");
     }
-    const segmentChars = codePointArray(oldSegment);
-    const segmentStart = [startOffset - oldCore.prefixLength, startOffset].find((point) => point >= 0
-      && point + segmentChars.length <= chars.length
-      && chars.slice(point, point + segmentChars.length).join("") === oldSegment);
-    if (segmentStart === undefined) throw new WriteError("conflict", "正文里这一处已经和记录对不上，改不了");
+    const segment = locateSegment(chars, oldSegment, startOffset, oldCore.prefixLength);
+    if (!segment) throw new WriteError("conflict", "正文里这一处已经和记录对不上，改不了");
 
     const afterChars = codePointArray(edit.after);
-    const bodyChars = [...chars.slice(0, segmentStart), ...afterChars, ...chars.slice(segmentStart + segmentChars.length)];
+    const bodyChars = [...chars.slice(0, segment.start), ...afterChars, ...chars.slice(segment.end)];
     newBody = bodyChars.join("");
     if (stripUnicodeSpace(newBody) === "") throw new WriteError("invalid", "不能删掉整段文字");
 
-    const { anchor, span, occurrence } = locateChange(bodyChars, newBody, segmentStart + newCore.prefixLength, newCore);
+    const { anchor, span, occurrence } = locateChange(bodyChars, newBody, segment.start + newCore.prefixLength, newCore);
 
     const volume = loadVolumeShard(dataDir, currentIndex, chapterId);
     const delta = bodyChars.length - chars.length;
     const adjusted: Span[] = [];
     for (const other of existingSpans(volume, paragraph.pid, edit.event_id)) {
-      if (other.end <= segmentStart) adjusted.push(other);
-      else if (other.start >= segmentStart + segmentChars.length) {
+      if (other.end <= segment.start) adjusted.push(other);
+      else if (other.start >= segment.end) {
         adjusted.push({ start: other.start + delta, end: other.end + delta });
       } else {
         throw new WriteError("conflict", "这条记录旁边还有别的记录，改它会让那一条对不上，先处理相邻记录");
@@ -494,17 +488,9 @@ function planRestore(
   const spanStart = Number(row.start_offset);
   if (!Number.isInteger(spanStart)) return { ok: false, code: "state", message: messages.noSpan };
   const chars = codePointArray(paragraph.text);
-  const width = codePointLength(after);
-  // 台账里两种区间口径并存：阅读页改写存的是改动核起点（要减公共前缀），历史行存的是整段 after 起点。
-  // 按「哪一种能在正文里对上 after」取用，不靠猜。
-  const candidates = [spanStart - core.prefixLength, spanStart];
-  const start = candidates.find((point) => {
-    if (point < 0 || point + width > chars.length) return false;
-    return chars.slice(point, point + width).join("") === after;
-  });
-  if (start === undefined) return { ok: false, code: "stale", message: messages.mismatch };
-  const end = start + width;
-  const newText = chars.slice(0, start).join("") + before + chars.slice(end).join("");
+  const segment = locateSegment(chars, after, spanStart, core.prefixLength);
+  if (!segment) return { ok: false, code: "stale", message: messages.mismatch };
+  const newText = chars.slice(0, segment.start).join("") + before + chars.slice(segment.end).join("");
   if (stripUnicodeSpace(newText) === "") return { ok: false, code: "invalid", message: messages.empty };
   return { ok: true, chapterId, paragraphIndex, newText };
 }
@@ -541,9 +527,7 @@ export async function deleteEvent(
   const { write, outDir, updateCatalog } = writeSettings(options);
 
   const { book, files, contentVersion } = loadInputs(bookDir);
-  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
-  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
-  const events = rowsAsRecords(eventsTable);
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要删除的事件");
   const row = events[rowIndex] as CsvRecord;
@@ -561,9 +545,7 @@ export async function deleteEvent(
     };
   }
 
-  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
-  const decisions = rowsAsRecords(decisionsTable);
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
   const decision = indexRows(decisions, decisionIndexKeys).find(eventId);
   if (!decision) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
   const landed = decision.execution_status === "applied" || decision.execution_status === "verified";
@@ -640,10 +622,7 @@ export async function restoreText(
   const dataDir = join(outDir, "data", book.slug);
   const currentIndex = editableIndex(dataDir, contentVersion);
 
-  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
-  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
-  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
-  const events = rowsAsRecords(eventsTable);
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要撤销的事件");
   const row = events[rowIndex] as CsvRecord;
@@ -661,14 +640,12 @@ export async function restoreText(
   });
   if (!restore.ok) throw new WriteError(restore.code, restore.message);
 
-  removeRowStable(events, rowIndex, "删除这条记录会改变其他事件的 ID，已取消撤销");
+  const remaining = removeRowStable(events, rowIndex, "删除这条记录会改变其他事件的 ID，已取消撤销");
 
-  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
-  const decisions = rowsAsRecords(decisionsTable);
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
   const decisionIndex = indexRows(decisions, decisionIndexKeys).indexOf(eventId);
   if (decisionIndex < 0) throw new WriteError("state", "找不到对应的决策行，请先修复台账");
   decisions.splice(decisionIndex, 1);
-  events.splice(rowIndex, 1);
 
   const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, restore.chapterId, restore.paragraphIndex, restore.newText);
   if (!write) return { applied: 0, eventId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
@@ -680,7 +657,7 @@ export async function restoreText(
     conflictMessage: "撤销后既有校对记录无法定位或产生冲突，已取消。",
     write: () => {
       writeSourceEdit(sourceEdit);
-      writeCsv(eventsPath, eventsTable.fields, events);
+      writeCsv(eventsPath, eventsTable.fields, remaining);
       writeCsv(reviewPath, decisionsTable.fields, decisions);
     },
   });

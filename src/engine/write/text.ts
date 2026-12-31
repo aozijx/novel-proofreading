@@ -30,10 +30,6 @@ export function defaultDescription(core: ChangeCore): string {
   return `补入「${truncateCore(core.afterCore)}」。`;
 }
 
-export function nowIsoUtcSeconds(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-}
-
 const SENTENCE_ENDS = new Set(["。", "！", "？", "…"]);
 
 // 纯删字：正文里已没有可定位的字，取删除点起、到句末标点或 40 码点为止的窗口作 anchor

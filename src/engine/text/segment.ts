@@ -55,8 +55,7 @@ export function tokens(text: string): TokenSpan[] {
 }
 
 // 单个 wordLike token 完整覆盖区间且长度不超过 6 时，返回该 token
-export function covers(text: string, span: [number, number]): TokenSpan | null {
-  const spans = tokens(text);
+function coveringToken(spans: readonly TokenSpan[], span: [number, number]): TokenSpan | null {
   const matches = spans.filter(
     (item) => item.wordLike && item.start <= span[0] && span[1] <= item.end,
   );
@@ -66,6 +65,10 @@ export function covers(text: string, span: [number, number]): TokenSpan | null {
   return token;
 }
 
+export function covers(text: string, span: [number, number]): TokenSpan | null {
+  return coveringToken(tokens(text), span);
+}
+
 // 区间切断正文里的一个词时，把候选词范围交给人工判断；条件不满足返回 null
 export function grow(text: string, span: [number, number], core: [number, number]): [number, number] | null {
   const spans = tokens(text);
@@ -73,7 +76,7 @@ export function grow(text: string, span: [number, number], core: [number, number
   if (!spans.some((item) => (item.start < start && start < item.end) || (item.start < end && end < item.end))) {
     return null;
   }
-  const token = covers(text, core);
+  const token = coveringToken(spans, core);
   if (!token) return null;
   if (token.start === start && token.end === end) return null;
   return [token.start, token.end];

@@ -2,7 +2,7 @@
 import { formatNumber } from "../../shared/format.js";
 import { renderChapterPager } from "../../components/chapter-pager.js";
 import { state } from "../../app/store.js";
-import { allChapters } from "../../core/book-model.js";
+import { allChapters, locateChapter } from "../../core/book-model.js";
 import type { ReaderDom } from "./dom.js";
 
 export function renderChapter(dom: ReaderDom): void {
@@ -10,7 +10,7 @@ export function renderChapter(dom: ReaderDom): void {
   const book = state.book;
   if (!chapterData || !book) return;
   const chapter = chapterData.chapter;
-  const volume = state.volumes.find((candidate) => candidate.chapters.some((item) => item.id === chapter.id));
+  const volume = locateChapter(state.volumes, chapter.id)?.volume;
   dom.chapterKicker.textContent = volume?.title || chapter.volume_id;
   dom.chapterTitle.textContent = chapter.title;
   dom.chapterEventCount.textContent = formatNumber(chapterData.events.length);

@@ -61,6 +61,7 @@ test("构建指纹：输入清单快照（含 contracts 词表与 common 目录�
     "src/engine/common/display.ts",
     "src/engine/common/paths.ts",
     "src/engine/common/regex.ts",
+    "src/engine/common/time.ts",
     "src/engine/io/csv.ts",
     "src/engine/io/fs.ts",
     "src/engine/io/hash.ts",

@@ -13,6 +13,7 @@ import { element, setNotice } from "../../shared/dom.js";
 import { COPY } from "../../shared/labels.js";
 import { devNote } from "../../shared/dev-detail.js";
 import { saveErrorCopy } from "../../shared/errors.js";
+import { paragraphNumber } from "../../core/event-model.js";
 import { announce } from "./status.js";
 
 let count = 0;
@@ -110,8 +111,8 @@ async function renderList(): Promise<void> {
     const head = element("div", "patch-item-head");
     const isText = entry.kind === "text";
     const paragraphId = isText ? entry.base.paragraph_id : entry.paragraph_id;
-    const paragraph = /-p(\d+)$/.exec(paragraphId);
-    const where = paragraph ? `第 ${Number(paragraph[1])} 段` : "";
+    const paragraph = paragraphNumber(paragraphId);
+    const where = paragraph === null ? "" : `第 ${paragraph} 段`;
     const recordLabel = entry.kind === "delete-event" ? "删记录" : entry.kind === "update-event" ? "改记录" : "";
     const titleText = isText ? where || entry.base.book : where ? `${recordLabel} · ${where}` : recordLabel;
     const title = element("p", "patch-item-title", titleText);

@@ -1,5 +1,6 @@
 // 产物排版：统计、章分片、对照、索引、清单与封面，都只负责把已有数据算成载荷或文本
 import { SCHEMA_VERSION } from "../common/constants/index.ts";
+import { nowIsoUtcSeconds } from "../common/time.ts";
 import { jsonText } from "../io/json.ts";
 import { lineGaps } from "../text/parse.ts";
 import { compareCodePoints } from "../text/unicode.ts";
@@ -137,10 +138,6 @@ export function buildIndex(
     stats,
     unassigned_events: unassigned.toSorted((left, right) => compareCodePoints(left.eid, right.eid)),
   };
-}
-
-function nowIsoUtcSeconds(): string {
-  return new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 // manifest.json：数据没变就沿用上次的生成时间，避免无意义抖动

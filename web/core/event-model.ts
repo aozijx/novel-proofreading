@@ -16,7 +16,7 @@ export function eventTitle(event: ProofEvent): string {
 }
 
 // 段落编号：列表里只说「第几段」，不露内部段落 ID 与码点区间
-function paragraphNumber(pid: string): number | null {
+export function paragraphNumber(pid: string): number | null {
   const matched = /-p(\d+)$/.exec(pid);
   return matched ? Number(matched[1]) : null;
 }

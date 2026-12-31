@@ -23,20 +23,26 @@ import {
   fail,
 } from "./shared.js";
 
-function parseBookEntry(value: unknown, path: string): BookEntry {
-  const obj = asObject(value, path);
-  const entry: BookEntry = {
+// 书目入口与索引里的书籍信息共用同一组字段；索引不重复记 data_path / data_version
+function parseBookMeta(obj: Record<string, unknown>, path: string): Omit<BookEntry, "data_path" | "data_version"> {
+  const meta: Omit<BookEntry, "data_path" | "data_version"> = {
     slug: asString(obj.slug, `${path}.slug`),
     title: asString(obj.title, `${path}.title`),
     author: asString(obj.author, `${path}.author`),
     visibility: asString(obj.visibility, `${path}.visibility`),
-    data_path: asString(obj.data_path, `${path}.data_path`),
-    data_version: asString(obj.data_version, `${path}.data_version`),
     cover_text: asString(obj.cover_text, `${path}.cover_text`),
   };
   const cover = asOptionalString(obj.cover, `${path}.cover`);
-  if (cover !== undefined) entry.cover = cover;
-  return entry;
+  return cover === undefined ? meta : { ...meta, cover };
+}
+
+function parseBookEntry(value: unknown, path: string): BookEntry {
+  const obj = asObject(value, path);
+  return {
+    ...parseBookMeta(obj, path),
+    data_path: asString(obj.data_path, `${path}.data_path`),
+    data_version: asString(obj.data_version, `${path}.data_version`),
+  };
 }
 
 export function parseCatalog(value: unknown): Catalog {
@@ -46,17 +52,7 @@ export function parseCatalog(value: unknown): Catalog {
 }
 
 function parseIndexBook(value: unknown, path: string): IndexBook {
-  const obj = asObject(value, path);
-  const book: IndexBook = {
-    slug: asString(obj.slug, `${path}.slug`),
-    title: asString(obj.title, `${path}.title`),
-    author: asString(obj.author, `${path}.author`),
-    visibility: asString(obj.visibility, `${path}.visibility`),
-    cover_text: asString(obj.cover_text, `${path}.cover_text`),
-  };
-  const cover = asOptionalString(obj.cover, `${path}.cover`);
-  if (cover !== undefined) book.cover = cover;
-  return book;
+  return parseBookMeta(asObject(value, path), path);
 }
 
 function parseStats(value: unknown, path: string): BookStats {

@@ -178,6 +178,27 @@ export interface ChangeCore {
   afterCore: string;
 }
 
+export interface SegmentRange {
+  start: number;
+  end: number;
+}
+
+// 台账区间有两种口径：阅读页改写存改动核起点，历史行存整段 after 起点。
+// 按哪一种能在正文里对上 segment 取落点，返回码点区间；都对不上返回 null。
+export function locateSegment(
+  chars: readonly string[],
+  segment: string,
+  spanStart: number,
+  prefixLength: number,
+): SegmentRange | null {
+  const width = Array.from(segment).length;
+  for (const start of [spanStart - prefixLength, spanStart]) {
+    if (start < 0 || start + width > chars.length) continue;
+    if (chars.slice(start, start + width).join("") === segment) return { start, end: start + width };
+  }
+  return null;
+}
+
 // 按 Unicode 码点去掉公共前缀与公共后缀，得到真正改动的核
 export function changeCore(before: string, after: string): ChangeCore {
   const left = Array.from(before);

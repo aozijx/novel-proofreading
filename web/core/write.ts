@@ -41,34 +41,29 @@ export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
   return http.fetchCategoryVocabulary();
 }
 
-export async function writeText(book: string, edit: TextChange): Promise<WriteResult> {
+type ServerCapability = "write_text" | "delete_event" | "restore_text";
+
+async function requireServerCapability(capability: ServerCapability, message: string): Promise<void> {
   const capabilities = await getWriteCapabilities();
-  if (capabilities.mode !== "server" || !capabilities.write_text) {
-    throw new Error("当前不能直接写入");
-  }
+  if (capabilities.mode !== "server" || !capabilities[capability]) throw new Error(message);
+}
+
+export async function writeText(book: string, edit: TextChange): Promise<WriteResult> {
+  await requireServerCapability("write_text", "当前不能直接写入");
   return http.writeText(book, edit);
 }
 
 export async function updateEvent(book: string, update: EventUpdate): Promise<WriteResult> {
-  const capabilities = await getWriteCapabilities();
-  if (capabilities.mode !== "server" || !capabilities.write_text) {
-    throw new Error("当前不能直接写入");
-  }
+  await requireServerCapability("write_text", "当前不能直接写入");
   return http.updateEvent(book, update);
 }
 
 export async function deleteEvent(book: string, eventId: string): Promise<WriteResult> {
-  const capabilities = await getWriteCapabilities();
-  if (capabilities.mode !== "server" || !capabilities.delete_event) {
-    throw new Error("当前不能删除记录");
-  }
+  await requireServerCapability("delete_event", "当前不能删除记录");
   return http.deleteEvent(book, eventId);
 }
 
 export async function restoreText(book: string, eventId: string): Promise<WriteResult> {
-  const capabilities = await getWriteCapabilities();
-  if (capabilities.mode !== "server" || !capabilities.restore_text) {
-    throw new Error("当前不能撤销");
-  }
+  await requireServerCapability("restore_text", "当前不能撤销");
   return http.restoreText(book, eventId);
 }

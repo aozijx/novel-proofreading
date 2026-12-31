@@ -43,7 +43,7 @@ function parseBase(value: unknown): TextPatchBase {
     book: requireString(value.book, "base.book"),
     chapter_id: requireString(value.chapter_id, "base.chapter_id"),
     paragraph_id: requireString(value.paragraph_id, "base.paragraph_id"),
-    paragraph_text: typeof value.paragraph_text === "string" ? value.paragraph_text : requireString(value.paragraph_text, "base.paragraph_text"),
+    paragraph_text: stringField(value.paragraph_text, "base.paragraph_text"),
     content_version: requireString(value.content_version, "base.content_version"),
   };
 }
@@ -72,19 +72,34 @@ export function parseTextPatch(value: unknown): TextPatch {
   };
 }
 
+// 删除与替换记录补丁共用的头部字段：书、内容版本、事件 ID 与展示用位置
+function parseEventPatchHeader<K extends "delete-event" | "update-event">(
+  value: unknown,
+  kind: K,
+  typeMessage: string,
+) {
+  const record = parsePatchRecord(value, kind, typeMessage);
+  return {
+    record,
+    header: {
+      version: PATCH_VERSION as 2,
+      kind,
+      id: requireString(record.id, "id"),
+      book: requireString(record.book, "book"),
+      content_version: requireString(record.content_version, "content_version"),
+      event_id: requireString(record.event_id, "event_id"),
+      chapter_id: optionalText(record, "chapter_id"),
+      paragraph_id: optionalText(record, "paragraph_id"),
+      before: optionalText(record, "before"),
+    },
+  };
+}
+
 // 删除记录补丁：只需要书、内容版本与事件 ID；章节与段落只用于展示
 export function parseDeleteEventPatch(value: unknown): DeleteEventPatch {
-  const record = parsePatchRecord(value, "delete-event", "补丁类型不是删除记录");
+  const { record, header } = parseEventPatchHeader(value, "delete-event", "补丁类型不是删除记录");
   return {
-    version: PATCH_VERSION,
-    kind: "delete-event",
-    id: requireString(record.id, "id"),
-    book: requireString(record.book, "book"),
-    content_version: requireString(record.content_version, "content_version"),
-    event_id: requireString(record.event_id, "event_id"),
-    chapter_id: optionalText(record, "chapter_id"),
-    paragraph_id: optionalText(record, "paragraph_id"),
-    before: optionalText(record, "before"),
+    ...header,
     after: optionalText(record, "after"),
     created_at: requireString(record.created_at, "created_at"),
   };
@@ -92,17 +107,9 @@ export function parseDeleteEventPatch(value: unknown): DeleteEventPatch {
 
 // 替换记录补丁：带记录 ID、新的改正文字与分类说明；正文位置由引擎按原记录反查
 export function parseUpdateEventPatch(value: unknown): UpdateEventPatch {
-  const record = parsePatchRecord(value, "update-event", "补丁类型不是替换记录");
+  const { record, header } = parseEventPatchHeader(value, "update-event", "补丁类型不是替换记录");
   return {
-    version: PATCH_VERSION,
-    kind: "update-event",
-    id: requireString(record.id, "id"),
-    book: requireString(record.book, "book"),
-    content_version: requireString(record.content_version, "content_version"),
-    event_id: requireString(record.event_id, "event_id"),
-    chapter_id: optionalText(record, "chapter_id"),
-    paragraph_id: optionalText(record, "paragraph_id"),
-    before: optionalText(record, "before"),
+    ...header,
     after: stringField(record.after, "after"),
     category: optionalText(record, "category"),
     subcategory: optionalText(record, "subcategory"),

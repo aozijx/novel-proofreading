@@ -12,7 +12,7 @@ import {
   renderGroupedEvents,
   syncEventSelection,
 } from "../../components/event-item.js";
-import { allChapters } from "../../core/book-model.js";
+import { allChapters, locateChapter } from "../../core/book-model.js";
 import { chapterHash, unassignedHash } from "../../app/router.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import { showEmpty } from "./shared.js";
@@ -36,7 +36,7 @@ export function renderChapterHeader(dom: ReviewDom): void {
     return;
   }
   const volume = state.volumes.find((candidate) => candidate.id === state.currentVolumeId)
-    || state.volumes.find((candidate) => candidate.chapters.some((item) => item.id === chapter.id));
+    || locateChapter(state.volumes, chapter.id)?.volume;
   dom.chapterKicker.textContent = volume?.title || "";
   dom.chapterTitle.textContent = chapter.title;
   renderChapterPager(dom.chapterPager, {
