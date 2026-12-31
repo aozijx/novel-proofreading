@@ -1,9 +1,9 @@
-// 导航组件：原生自定义元素 book-list / volume-tree，模板在 nav.html 中共享
+// 导航组件：原生自定义元素 book-list / volume-tree，模板在 index.html 中共享
 import { child, emptyState } from "../../shared/dom.js";
 import { formatNumber } from "../../shared/format.js";
 import { templatesFromHTML } from "../../shared/templates.js";
 import type { BookListOptions, VolumeTreeOptions } from "../../types.js";
-import navHtml from "./nav.html?raw";
+import navHtml from "./index.html?raw";
 
 const TEMPLATE_IDS = ["book-item-template", "volume-group-template", "chapter-link-template"];
 

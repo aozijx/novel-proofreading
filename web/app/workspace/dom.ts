@@ -1,5 +1,5 @@
 // 共享工作区壳层 DOM 结构：一次性收齐页头、目录、遮罩与状态元素
-import { whenHeaderReady } from "../../components/app-header.js";
+import { whenHeaderReady } from "../../components/app-header/index.js";
 import { requireElements } from "../../shared/dom.js";
 import type {
   BookListElement,
