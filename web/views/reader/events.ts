@@ -10,34 +10,13 @@ import {
 } from "../../components/event-item.js";
 import { chapterHash } from "../../app/router.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
-import { assertNever } from "../../shared/never.js";
+import { locationLabel } from "../../core/event-model.js";
 import type { ProofEvent } from "../../types.js";
 import type { ReaderDom } from "./dom.js";
 
 // 同一章内切换事件时只切换列表项的选中态，不重建整个列表
 export function updateActiveEvent(dom: ReaderDom, eid: string | null): void {
   syncEventSelection(dom.chapterEvents, ".reader-event-item", eid, "true");
-}
-
-function locationLabel(event: ProofEvent): string {
-  const location = event.location;
-  switch (location.kind) {
-    case "single":
-      return `${location.pid} · [${location.span.join(", ")})`;
-    case "multi":
-      return `${location.parts.length} 段跨段改动`;
-    case "deletion":
-      return `${location.pid} · 删除点 ${location.deletion.at}`;
-    case "chapter_only":
-      return "章级记录";
-    case "revised":
-      return "作者改稿后";
-    case "unresolved":
-    case "unassigned":
-      return "未定位到正文区间";
-    default:
-      return assertNever(location);
-  }
 }
 
 function createEventItem(event: ProofEvent, chapterId: string, showCategory: boolean): HTMLAnchorElement {

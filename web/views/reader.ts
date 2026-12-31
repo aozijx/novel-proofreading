@@ -20,7 +20,7 @@ import { isFocusMode, restoreFocus, toggleFocus } from "./reader/focus.js";
 import { createPanels } from "./reader/panels.js";
 import { renderReaderTools } from "./reader/tools.js";
 import { createReaderEdit } from "./reader/edit/index.js";
-import { openEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
+import { openDropDialog, openEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
 import { eventParagraphRange } from "../shared/event-edit.js";
 import type { AppView } from "../types.js";
 
@@ -128,6 +128,9 @@ export function createReaderView(root: HTMLElement): AppView {
     else if (action === "revert-edit") {
       const event = state.event;
       if (event && event.eid === control.dataset.eid) openRevertDialog(event);
+    } else if (action === "drop-event") {
+      const event = state.event;
+      if (event && event.eid === control.dataset.eid) openDropDialog(event);
     }
   }, { signal });
 

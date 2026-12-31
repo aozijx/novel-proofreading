@@ -34,23 +34,25 @@ export function renderDetail(dom: ReviewDom): void {
     element("h2", "", eventTitle(event)),
   );
   header.dataset.eid = event.eid;
-  headingLine.append(headingGroup);
+  // 行动区放在标题行右端：标题左侧只占一行宽度，右侧不留整块空白
+  headingLine.append(headingGroup, renderEventActions(event, "review"));
   header.append(headingLine);
   header.append(element("p", "detail-description", hidden
     ? COPY.sensitiveHiddenReview
     : event.problem.description || COPY.noReason));
   // 缺省语义：tags 已在载入边界归一化为数组（缺失即空数组）
+  const readerEdit = event.problem.tags.includes("阅读页改写");
+  // 改写写入的记录能整体撤回：正文改回原文、这条记录与它的审阅状态一并消失
+  if (readerEdit) header.append(element("p", "detail-revert-note", COPY.revertNote));
   const tagsText = event.problem.tags.filter((tag) => tag !== "保留" && tag !== "敏感保留");
   if (tagsText.length) {
     const tags = element("div", "detail-tags");
     for (const tag of tagsText) tags.append(element("span", "tag", tag));
     header.append(tags);
   }
-  header.append(renderEventActions(event, "review"));
   fragment.append(header, renderReviewStrip(event));
 
   if (event.compliance) fragment.append(renderSensitivePanel(event.compliance, hidden));
-  const readerEdit = event.problem.tags.includes("阅读页改写");
   fragment.append(
     renderDiffView({
       before: readerEdit ? event.reference_text ?? event.change.before : event.change.before,

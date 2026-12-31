@@ -11,6 +11,17 @@
   gap: var(--space-4);
 }
 
+/* 行动区跟标题同一行、贴右端：这一行右侧不再空着 */
+.detail-heading-line .event-actions {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  margin-block-start: 0;
+}
+
+.detail-heading-line > div:first-child {
+  min-width: 0;
+}
+
 .detail-header h2 {
   margin: var(--space-1) 0 0;
   font-family: var(--font-serif);
@@ -27,6 +38,14 @@
   line-height: 1.85;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.detail-revert-note {
+  max-width: 72ch;
+  margin: var(--space-4) 0 0;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  line-height: 1.75;
 }
 
 .detail-tags {

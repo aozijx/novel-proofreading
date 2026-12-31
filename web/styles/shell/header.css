@@ -85,9 +85,12 @@
   white-space: nowrap;
 }
 
+/* 占位决定尺寸，真封面绝对定位盖在上面：加载中透出的就是占位，不留空白 */
 .book-cover {
-  width: 2.625rem;
-  height: 3.5rem;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   flex: 0 0 auto;
   object-fit: cover;
   border: 1px solid var(--line-strong);
@@ -99,15 +102,23 @@
   display: none;
 }
 
+/* 占位本身是一本书的尺寸：真封面绝对定位盖在它上面，加载中透出的就是这块 */
 .book-cover-fallback {
   display: grid;
+  width: 2.625rem;
+  height: 3.5rem;
+  flex: 0 0 auto;
   place-items: center;
   color: var(--ink-faint);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper-deep);
   font-family: var(--font-serif);
   font-size: var(--text-title);
 }
 
 .book-cover-button {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   padding: 0;
@@ -129,6 +140,7 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
 
 .header-actions {
   display: flex;

@@ -1,7 +1,7 @@
 // 正文上下文展示组件：高亮单段/跨段改动、纯删字空格与行号说明
 import { element, sectionHeading } from "../shared/dom.js";
 import { COPY, SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
-import { devSuffix } from "../shared/dev-detail.js";
+import { devNote, devSuffix } from "../shared/dev-detail.js";
 import { deriveDisplayHunks } from "../shared/change-hunks.js";
 import { paragraphLineNumber } from "../core/book-model.js";
 import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../types.js";
@@ -107,7 +107,7 @@ export function renderContextView({
         return previous !== undefined && value === previous + 1;
       });
       const caption = element("p", "location-caption", contiguous ? label : `${label}（跨段）`);
-      caption.title = `${location.parts.length} 段改动 · ${location.parts.map((part) => part.pid).join(" → ")}`;
+      caption.title = `这次改动横跨 ${location.parts.length} 段`;
       section.append(caption);
     }
     return section;
@@ -136,7 +136,7 @@ export function renderContextView({
     const [start, end] = location.span;
     const line = paragraphLineNumber(chapter, paragraphIndex);
     const caption = element("p", "location-caption", line ? `第 ${line} 行` : "正文行号未记录");
-    caption.title = `${paragraph.pid} · span [${start}, ${end}) · occurrence ${location.occurrence ?? "—"}`;
+    caption.title = devNote(`${paragraph.pid} · span [${start}, ${end}) · occurrence ${location.occurrence ?? "—"}`);
     section.append(caption);
   } else {
     const notice = element("div", "notice");

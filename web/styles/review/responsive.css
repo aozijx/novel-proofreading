@@ -90,6 +90,17 @@
   .compliance-field.full {
     grid-column: auto;
   }
+
+  /* 窄屏放不下并排：行动区回到标题下面，左端对齐 */
+  .detail-heading-line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .detail-heading-line .event-actions {
+    justify-content: flex-start;
+    margin-block-start: var(--space-3);
+  }
 }
 
 @media (hover: hover) {

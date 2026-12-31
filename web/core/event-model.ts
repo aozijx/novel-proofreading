@@ -1,4 +1,5 @@
 // 事件字段解释：两个页面共用的只读语义
+import { assertNever } from "../shared/never.js";
 import type { LocatedEventLocation, ProofEvent } from "../types.js";
 
 export type LocatedEvent = ProofEvent & { location: LocatedEventLocation };
@@ -12,6 +13,37 @@ export function eventTitle(event: ProofEvent): string {
   return event.problem.category.secondary
     || event.problem.category.primary
     || "校对事件";
+}
+
+// 段落编号：列表里只说「第几段」，不露内部段落 ID 与码点区间
+function paragraphNumber(pid: string): number | null {
+  const matched = /-p(\d+)$/.exec(pid);
+  return matched ? Number(matched[1]) : null;
+}
+
+export function locationLabel(event: ProofEvent): string {
+  const location = event.location;
+  switch (location.kind) {
+    case "single": {
+      const number = paragraphNumber(location.pid);
+      return number === null ? "已定位到正文" : `第 ${number} 段`;
+    }
+    case "multi":
+      return `跨 ${location.parts.length} 段的改动`;
+    case "deletion": {
+      const number = paragraphNumber(location.pid);
+      return number === null ? "正文里删掉一处" : `第 ${number} 段 · 删掉一处`;
+    }
+    case "chapter_only":
+      return "整章记录";
+    case "revised":
+      return "作者改稿后";
+    case "unresolved":
+    case "unassigned":
+      return "没落到正文区间";
+    default:
+      return assertNever(location);
+  }
 }
 
 export function isEventSensitiveHidden(event: ProofEvent, revealed: Set<string>): boolean {

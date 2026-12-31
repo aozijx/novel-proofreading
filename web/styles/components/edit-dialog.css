@@ -40,8 +40,12 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--space-3);
+  /* 改前、改后两栏共用同一套高度规则：同一个最小/最大高度，实际高度按两栏内容一起算 */
+  --edit-box-min: 9rem;
+  --edit-box-max: 16rem;
 }
 
+.edit-reference-block,
 .edit-after-block {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -58,8 +62,9 @@
 .edit-reference-text {
   margin: 0;
   padding: var(--space-3);
-  min-height: 9rem;
-  max-height: 16rem;
+  height: var(--edit-box-min);
+  min-height: var(--edit-box-min);
+  max-height: var(--edit-box-max);
   overflow-y: auto;
   color: var(--ink);
   border: 1px solid var(--line);
@@ -74,8 +79,9 @@
 
 .edit-after-block textarea {
   width: 100%;
-  min-height: 9rem;
-  max-height: 16rem;
+  height: var(--edit-box-min);
+  min-height: var(--edit-box-min);
+  max-height: var(--edit-box-max);
   padding: var(--space-3);
   color: var(--ink);
   border: 1px solid var(--control-border);

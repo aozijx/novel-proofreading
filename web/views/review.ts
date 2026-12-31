@@ -7,7 +7,7 @@ import { formatNumber } from "../shared/format.js";
 import { state } from "../app/store.js";
 import { chapterHash } from "../app/router.js";
 import { announce } from "../app/workspace/status.js";
-import { openEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
+import { openDropDialog, openEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
 import { eventParagraphRange } from "../shared/event-edit.js";
 import { queryReviewDom } from "./review/dom.js";
 import { renderChapterHeader, renderEventList, updateEventSelection } from "./review/render.js";
@@ -45,7 +45,7 @@ export function createReviewView(root: HTMLElement): AppView {
     const control = (event.target as Element | null)?.closest<HTMLElement>("[data-action]");
     if (!control) return;
     const action = control.dataset.action;
-    if (action === "edit-event" || action === "revert-edit" || action === "locate-event") {
+    if (action === "edit-event" || action === "revert-edit" || action === "drop-event" || action === "locate-event") {
       const current = state.event;
       if (!current || current.eid !== control.dataset.eid) return;
       const book = state.book;
@@ -60,6 +60,8 @@ export function createReviewView(root: HTMLElement): AppView {
           return;
         }
         openEditDialog(range);
+      } else if (action === "drop-event") {
+        openDropDialog(current);
       } else {
         openRevertDialog(current);
       }
