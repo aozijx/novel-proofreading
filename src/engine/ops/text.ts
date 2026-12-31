@@ -7,7 +7,8 @@ import type { SourceFiles } from "../build/inputs.ts";
 import { sourceManifestFromFiles } from "../build/manifest.ts";
 import { parseCsvTable, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { readJsonFile } from "../io/json.ts";
-import { splitTags } from "../ledger/rows.ts";
+import { chapterIndexKeys, decisionIndexKeys, eventIndexKeys, splitTags } from "../ledger/rows.ts";
+import { indexRows } from "../ledger/row-index.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { OUT, resolveInside } from "../common/paths.ts";
 import { changeCore } from "../../../contracts/write.ts";
@@ -229,7 +230,7 @@ export async function writeText(
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
   const chapterRows = rowsAsRecords(chaptersTable);
-  const chapterRow = chapterRows.find((row) => row.chapter_id === chapter.id);
+  const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(chapter.id);
   if (!chapterRow) throw new WriteError("state", "chapters.csv 中找不到该章节");
   chapterRow.content_hash = sourceChange.hash;
 
@@ -355,7 +356,7 @@ export async function deleteEvent(
   const eventsPath = resolveInside(bookDir, book.sources.events_csv);
   const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
   const events = rowsAsRecords(eventsTable);
-  const rowIndex = events.findIndex((row) => row.event_id === eventId);
+  const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要删除的事件");
   const row = events[rowIndex] as CsvRecord;
 
@@ -375,7 +376,7 @@ export async function deleteEvent(
   const reviewPath = resolveInside(bookDir, book.sources.review_csv);
   const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
   const decisions = rowsAsRecords(decisionsTable);
-  const decision = decisions.find((item) => item.event_id === eventId);
+  const decision = indexRows(decisions, decisionIndexKeys).find(eventId);
   if (!decision) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
   const landed = decision.execution_status === "applied" || decision.execution_status === "verified";
 
@@ -435,7 +436,7 @@ export async function deleteEvent(
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
   const chapterRows = rowsAsRecords(chaptersTable);
-  const chapterRow = chapterRows.find((item) => item.chapter_id === restore.chapterId);
+  const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(restore.chapterId);
   if (!chapterRow) throw new WriteError("state", "找不到这一章的分片信息");
   chapterRow.content_hash = sourceChange.hash;
 
@@ -487,7 +488,7 @@ export async function restoreText(
   const reviewPath = resolveInside(bookDir, book.sources.review_csv);
   const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
   const events = rowsAsRecords(eventsTable);
-  const rowIndex = events.findIndex((row) => row.event_id === eventId);
+  const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要撤销的事件");
   const row = events[rowIndex] as CsvRecord;
   if (!splitTags(row.tags).includes("阅读页改写")) {
@@ -518,7 +519,7 @@ export async function restoreText(
 
   const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
   const decisions = rowsAsRecords(decisionsTable);
-  const decisionIndex = decisions.findIndex((item) => item.event_id === eventId);
+  const decisionIndex = indexRows(decisions, decisionIndexKeys).indexOf(eventId);
   if (decisionIndex < 0) throw new WriteError("state", "找不到对应的决策行，请先修复台账");
   decisions.splice(decisionIndex, 1);
   events.splice(rowIndex, 1);
@@ -528,7 +529,7 @@ export async function restoreText(
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
   const chapterRows = rowsAsRecords(chaptersTable);
-  const chapterRow = chapterRows.find((item) => item.chapter_id === restore.chapterId);
+  const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(restore.chapterId);
   if (!chapterRow) throw new WriteError("state", "chapters.csv 中找不到该章节");
   chapterRow.content_hash = sourceChange.hash;
 

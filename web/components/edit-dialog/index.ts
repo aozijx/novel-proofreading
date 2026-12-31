@@ -220,13 +220,9 @@ function setHintTexts(range: TextRange): void {
   dom.modeHint.textContent = patchMode
     ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
     : "保存后会直接改正文，并记下改动前后的文字。";
-  dom.scopeHint.textContent = patchMode
-    ? (range.scope === "paragraph"
-      ? "这是只读站点：保存后生成待导出补丁，不会改正文。"
-      : "这是只读站点：下面填这段改完的样子，保存时并进同一段补丁。")
-    : (range.scope === "paragraph"
-      ? "整段改写：前后文字都按整段记录。"
-      : "只改选中的文字：前后文字都按选区记录。");
+  dom.scopeHint.textContent = range.scope === "paragraph"
+    ? "整段改写：前后文字都按整段记录。"
+    : "只改选中的文字：前后文字都按选区记录。";
   // 只读站点要告诉用户补丁怎么带走，其余写入细节不展示
   dom.devHint.textContent = devNote(patchMode
     ? "导入命令：npm run engine -- import-patch <文件> --write（补丁按整段合并保存）"

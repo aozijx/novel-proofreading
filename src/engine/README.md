@@ -10,7 +10,7 @@ src/engine/
 ├── write/                          # 阅读页写回支撑库：请求解析、错误码、文本辅助、事务与补丁
 ├── books/                          # 封面（Sharp 转码）、参照来源字典
 ├── text/                           # Unicode 码点/分行/空白、标点集合、正文解析、jieba 分词（segment.ts）
-├── ledger/                         # 三表模型与校验（词表读 contracts/category_map.json）
+├── ledger/                         # 三表模型、行索引与校验（词表读 contracts/category_map.json）
 ├── proofread/                      # 事件铸造、定位、匹配、冲突
 ├── build/                          # 输入、分片、清单、指纹、构建编排
 ├── validate/                       # Ajv Schema 校验、产物校验、正文编码检查

@@ -45,6 +45,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `paths.test.mjs` | 仓库路径与书目解析（目录名/slug） |
 | `unicode.test.mjs` | Unicode 码点长度/切片/比较、分行与空白裁剪、标点集合 |
 | `rows.test.mjs` | 三表行模型、字段读取与问题定位 |
+| `row-index.test.mjs` | 行索引：主键取行与行号、重复主键取首条、分组取行保序、缺列与未知键落空 |
 | `schemas.test.mjs` | Schema、词表与共享契约枚举对齐 |
 | `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |
 | `ops.test.mjs` | 交互命令（`locate` / `review` / `scan` / `trim` / `event`）；分词 `tokens` / `covers` / `grow` 与拼接不变；trim 只读候选、白名单写回、重复锚点与重叠跳过 |

@@ -204,6 +204,11 @@ export const chapterRowModel: RowModel<ChapterRow> = { fields: CHAPTER_FIELDS, p
 export const eventRowModel: RowModel<EventRow> = { fields: EVENT_FIELDS, parse: parseEventRow };
 export const decisionRowModel: RowModel<DecisionRow> = { fields: DECISION_FIELDS, parse: parseDecisionRow };
 
+// 三表建索引的键：章节按 chapter_id，事件按 event_id 且按 chapter_id 分章，决策按 event_id 对齐事件
+export const chapterIndexKeys = { id: "chapter_id" } as const;
+export const eventIndexKeys = { id: "event_id", group: "chapter_id" } as const;
+export const decisionIndexKeys = { id: "event_id" } as const;
+
 // 读取并解析一张表；允许新增列，但不允许缺少模型需要的列
 export function loadCsvRows<T>(path: string, model: RowModel<T>, table: string): { rows: T[]; issues: RowIssue[] } {
   const { fields, rows } = readCsvFields(path);

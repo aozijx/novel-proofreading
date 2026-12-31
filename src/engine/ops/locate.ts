@@ -5,6 +5,8 @@
 //   3. span / anchor 只在这一段里核对，对不上就报「区间与锚不一致」。
 import { loadBook, loadChapters, loadSourceFiles } from "../build/inputs.ts";
 import { readCsvValues } from "../io/csv.ts";
+import { indexRows } from "../ledger/row-index.ts";
+import { eventIndexKeys } from "../ledger/rows.ts";
 import { CONFIG } from "../common/config.ts";
 import { quoteText } from "../common/display.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
@@ -24,10 +26,10 @@ function loadChapter(bookDir: string, chapterId: string): { chapter: ParsedChapt
 }
 
 function findEvent(bookDir: string, book: BookConfig, eventId: string): Record<string, string | null> {
-  for (const row of readCsvValues(resolveInside(bookDir, book.sources.events_csv))) {
-    if (row.event_id === eventId) return row;
-  }
-  throw new Error(`events.csv 里没有 ${eventId}`);
+  const rows = readCsvValues(resolveInside(bookDir, book.sources.events_csv));
+  const event = indexRows(rows, eventIndexKeys).find(eventId);
+  if (event === undefined) throw new Error(`events.csv 里没有 ${eventId}`);
+  return event;
 }
 
 export function main(argv: string[] = []): number {

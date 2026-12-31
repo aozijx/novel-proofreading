@@ -44,7 +44,8 @@ src/engine/
 │   ├── textunits.ts     # 标点与空白集合、收窄用的 trim/opener 判断
 │   └── parse.ts         # 正文分卷分章分段、行号偏移、解析结果类型
 ├── ledger/
-│   ├── rows.ts          # 三表行模型、字段读取与问题定位
+│   ├── rows.ts          # 三表行模型、字段读取、索引键列与问题定位
+│   ├── row-index.ts     # 表行内存索引：按主键与分组列取行（整表读入后建 Map，不跨请求缓存）
 │   ├── vocabulary.ts    # 读 contracts/category_map.json 的词表与 labels
 │   └── tables.ts        # 三表自身校验（表头、ID、引用、状态机）
 ├── proofread/
