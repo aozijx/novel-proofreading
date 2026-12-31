@@ -48,6 +48,7 @@
 @media (hover: none) {
   .reader-tool {
     min-height: var(--control-height-touch);
+    padding-inline: var(--space-4);
   }
 }
 

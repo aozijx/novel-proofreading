@@ -64,8 +64,11 @@
     margin-inline-end: var(--space-2);
   }
 
+  /* 窄屏页头放不下触屏那档高度：按钮收小一号，左右内边距跟着高度一起收，上下左右留白仍相等 */
+  .toc-toggle,
   .mode-option {
-    padding-inline: var(--space-1);
+    min-height: var(--control-height-compact);
+    padding-inline: 0.625rem;
   }
 
   .workspace {
@@ -112,16 +115,8 @@
     padding-inline: var(--space-2);
   }
 
-  .toc-toggle {
-    padding-inline: 0.125rem;
-  }
-
   .mode-switch {
     gap: 0;
-  }
-
-  .mode-option {
-    padding-inline: 0.125rem;
   }
 
   .book-cover {

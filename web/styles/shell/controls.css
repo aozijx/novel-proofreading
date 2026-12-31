@@ -45,6 +45,7 @@
 @media (hover: none) {
   .mode-option {
     min-height: var(--control-height-touch);
+    padding-inline: var(--space-4);
   }
 }
 
