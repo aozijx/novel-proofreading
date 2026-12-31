@@ -97,7 +97,8 @@ function rawStats(overrides = {}) {
 
 function rawIndex(overrides = {}) {
   return {
-    schema_version: "3.1.0",
+    schema_version: "3.2.0",
+    content_version: "c1",
     data_version: "v1",
     book: { slug: "b", title: "书", author: "人", visibility: "public", cover_text: "书" },
     reference_sources: {},
@@ -275,9 +276,9 @@ test("缺省字段与错误类型解析", () => {
   assert.throws(() => validate.parseCatalog({ books: {} }), /books\.json\.books/);
   assert.throws(() => validate.parseCatalog({ books: [{ slug: "b", title: "书", author: "人", visibility: "public", data_path: "data/b/index.json", data_version: "v1" }] }), /cover_text/);
   assert.throws(() => validate.parseIndex(rawIndex({ schema_version: undefined })), /index\.json\.schema_version/);
-  assert.equal(validate.parseIndex(rawIndex()).schema_version, "3.1.0");
+  assert.equal(validate.parseIndex(rawIndex()).schema_version, "3.2.0");
   assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.0.0" })), /低于最低支持版本/);
-  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.2.0" })), /高于最高支持版本/);
+  assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "3.3.0" })), /高于最高支持版本/);
   assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "4.0.0" })), /高于最高支持版本/);
   assert.throws(() => validate.parseIndex(rawIndex({ schema_version: "v1" })), /主\.次\.补丁/);
   assert.throws(() => validate.parseIndex(rawIndex({ stats: {} })), /index\.json\.stats\.events/);

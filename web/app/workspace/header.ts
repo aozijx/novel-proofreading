@@ -94,8 +94,8 @@ export function renderHeaderTitle(): void {
     return;
   }
   d.bookTitle.textContent = book.title;
-  d.bookAuthor.textContent = `${book.author} · 数据 ${index.data_version.slice(0, 8)}`;
-  d.bookAuthor.title = `数据版本 ${index.data_version}`;
+  d.bookAuthor.textContent = `${book.author} · 数据 ${index.content_version.slice(0, 8)}`;
+  d.bookAuthor.title = `数据版本（内容）${index.content_version}`;
 }
 
 export function setChapterInHeader(active: boolean): void {

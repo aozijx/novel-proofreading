@@ -20,7 +20,7 @@ export interface ParagraphPatchInput {
   paragraphId: string;
   paragraphText: string;
   afterText: string;
-  dataVersion: string;
+  contentVersion: string;
   category: string;
   subcategory: string;
   description: string;
@@ -50,7 +50,7 @@ export function createParagraphPatch(input: ParagraphPatchInput): EditPatch {
       chapter_id: input.chapterId,
       paragraph_id: input.paragraphId,
       paragraph_text: input.paragraphText,
-      data_version: input.dataVersion,
+      content_version: input.contentVersion,
     },
     edit,
     created_at: new Date().toISOString(),

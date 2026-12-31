@@ -61,7 +61,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `check all` | 构建前 + 构建后检查（`pre` → `post`） | 上述全部 | 无 |
 | `check tables` | 只查三表 | `ledger/`、`review/` | 无 |
 | `check products [书]` | 统一产物校验：manifest/索引/分片/事件/定位/统计 | `dist/data/`、`book.json` | 无 |
-| `patch <文件> [--apply]` | 导入阅读页补丁：先核对 `base.data_version`，再走 `applyEdit`；默认干跑 | 补丁 JSON、台账、正文 | `--apply` 时正文与三张表，并重建 |
+| `patch <文件> [--apply]` | 导入阅读页补丁：先核对 `base.content_version`，再走 `applyEdit`；默认干跑 | 补丁 JSON、台账、正文 | `--apply` 时正文与三张表，并重建 |
 | `check hygiene` | 只查正文 `.txt` 的 BOM 与 UTF-8 编码 | 正文文本 | 无 |
 | `locate 书 事件` | 按章/段/区间取正文 | `ledger/`、正文 | 无 |
 | `review 书` | 句级复核 | 三表 + 正文 + `reference/qidian/` | `-o` 时写 CSV |

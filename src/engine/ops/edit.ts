@@ -64,7 +64,7 @@ function editableIndex(dataDir: string, bookDir: string, book: BookConfig): Book
     }
   }
   const currentIndex = readJsonFile<BookIndex>(indexPath);
-  if (currentIndex.data_version !== sourceManifest(bookDir, book, false).dataVersion) {
+  if (currentIndex.content_version !== sourceManifest(bookDir, book, false).contentVersion) {
     throw new EditError("state", "当前数据不是最新构建，请先执行 npm run build:data");
   }
   return currentIndex;

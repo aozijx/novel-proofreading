@@ -23,12 +23,17 @@ function requireString(value: unknown, name: string): string {
 
 function parseBase(value: unknown): EditPatchBase {
   if (!isRecord(value)) throw new EditError("invalid", "补丁缺少 base");
+  // base 版本按内容版本判定：只随 schema/book.json/三表正文变化，不受代码指纹影响
+  // 旧格式补丁只带 data_version（旧口径含代码指纹），无法映射到内容版本，按过期处理
+  if (value.content_version === undefined && value.data_version !== undefined) {
+    throw new EditError("stale", "补丁来自旧版构建协议（缺少 base.content_version），请基于最新正文重新编辑导出");
+  }
   return {
     book: requireString(value.book, "base.book"),
     chapter_id: requireString(value.chapter_id, "base.chapter_id"),
     paragraph_id: requireString(value.paragraph_id, "base.paragraph_id"),
     paragraph_text: typeof value.paragraph_text === "string" ? value.paragraph_text : requireString(value.paragraph_text, "base.paragraph_text"),
-    data_version: requireString(value.data_version, "base.data_version"),
+    content_version: requireString(value.content_version, "base.content_version"),
   };
 }
 
@@ -66,18 +71,18 @@ export function parsePatchFile(value: unknown): EditPatch[] {
 }
 
 export interface ApplyPatchOptions extends ApplyEditOptions {
-  // 批量导入时以批次开始时的构建版本为准；单条导入不传，按当前构建校验
-  baseDataVersion?: string;
+  // 批量导入时以批次开始时的内容版本为准；单条导入不传，按当前构建校验
+  baseContentVersion?: string;
 }
 
-// 读当前构建的 data_version；缺少构建数据时返回 null，由 applyPatch 报 state
-export function currentDataVersion(outDir: string, slug: string): string | null {
+// 读当前构建的 content_version；缺少构建数据时返回 null，由 applyPatch 报 state
+export function currentContentVersion(outDir: string, slug: string): string | null {
   const indexPath = join(outDir, "data", slug, "index.json");
   if (!existsSync(indexPath)) return null;
-  return readJsonFile<BookIndex>(indexPath).data_version;
+  return readJsonFile<BookIndex>(indexPath).content_version;
 }
 
-// 导入一条补丁：先核对 base.data_version，再交给 applyEdit 做正文精确比对与结构校验
+// 导入一条补丁：先核对 base.content_version，再交给 applyEdit 做正文精确比对与结构校验
 export async function applyPatch(
   bookDir: string,
   input: unknown,
@@ -91,8 +96,8 @@ export async function applyPatch(
   const indexPath = join(dataDir, "index.json");
   if (!existsSync(indexPath)) throw new EditError("state", "缺少构建数据，请先执行 npm run build:data");
   const currentIndex = readJsonFile<BookIndex>(indexPath);
-  const expectedVersion = options.baseDataVersion ?? currentIndex.data_version;
-  if (patch.base.data_version !== expectedVersion) {
+  const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
+  if (patch.base.content_version !== expectedVersion) {
     throw new EditError("stale", "补丁基于旧构建，请重新基于最新正文再编辑");
   }
   return applyEdit(bookDir, patch.edit, options);

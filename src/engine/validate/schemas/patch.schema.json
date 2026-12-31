@@ -10,14 +10,14 @@
     "created_at": { "type": "string", "minLength": 1 },
     "base": {
       "type": "object",
-      "required": ["book", "chapter_id", "paragraph_id", "paragraph_text", "data_version"],
+      "required": ["book", "chapter_id", "paragraph_id", "paragraph_text", "content_version"],
       "additionalProperties": false,
       "properties": {
         "book": { "type": "string", "minLength": 1 },
         "chapter_id": { "type": "string", "minLength": 1 },
         "paragraph_id": { "type": "string", "minLength": 1 },
         "paragraph_text": { "type": "string" },
-        "data_version": { "type": "string", "minLength": 1 }
+        "content_version": { "type": "string", "minLength": 1 }
       }
     },
     "edit": {

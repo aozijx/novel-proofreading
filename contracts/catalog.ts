@@ -5,7 +5,7 @@ import type { ProofEvent, WireProofEvent } from "./event.ts";
 
 // 产物协议版本：引擎写入 index.json / manifest.json；前端只接受 [最低支持, 最高支持] 窗口内的版本
 // 字段增删改、缺省语义或偏移单位（当前固定为 Unicode 码点）变化时必须递增，并同步前端支持窗口
-export const ARTIFACT_SCHEMA_VERSION = "3.1.0";
+export const ARTIFACT_SCHEMA_VERSION = "3.2.0";
 export const MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION = ARTIFACT_SCHEMA_VERSION;
 export const MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION = ARTIFACT_SCHEMA_VERSION;
 
@@ -67,6 +67,9 @@ export type WireBookStats = BookStats;
 // 前端读取的索引形态（事件与卷引用为归一化类型）
 export interface IndexData {
   schema_version: string;
+  // 内容版本：只由 schema/构建开关/book.json 与三表正文决定，用于判断内容是否变化
+  content_version: string;
+  // 数据版本：hash(content_version + build_version)，仅用作分片缓存键，随代码指纹变化
   data_version: string;
   book: IndexBook;
   volumes: VolumeRef[];
@@ -85,6 +88,7 @@ export interface SourceManifestEntry {
 
 export interface BookIndex {
   schema_version: string;
+  content_version: string;
   data_version: string;
   book: IndexBook;
   reference_sources: Record<string, ReferenceSourceInfo>;
@@ -96,6 +100,7 @@ export interface BookIndex {
 export interface BookManifest {
   schema_version: string;
   build_version: string;
+  content_version: string;
   data_version: string;
   generated_at: string;
   build_flags: { only_with_events: boolean };

@@ -145,7 +145,7 @@ server 模式（`npm run dev` 或 `npm run serve`）的阅读页改写（`src/en
 - 新行追加到两张表末尾（与 `event add` 一致），不改既有行的顺序与区间；正文改动后既有事件按各自 `anchor_text` 由构建重定位，`event_id` 不漂移。
 - 撤销（阅读页纠错栏的「撤销改写」，或 `POST /api/edit/revert`）会把正文按同一改动核改回，并删除这条事件行与对应决策行；删除前会核对其余事件 ID 不因 `dup_index` 前移而变化，改不回去（正文已被改动）时整条拒绝。
 - 写入是事务：正文只改目标段落那一行并重算该章 `content_hash`，同时快照正文、三张表与本书产物；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。
-- patch 模式（静态站、`npm run preview`）不写服务器：页面把同段多次编辑合并成一条整段补丁（`before` 为原段、`after` 为当前整段）存在浏览器 IndexedDB，回到仓库后用 `npm run engine -- patch <文件> --apply` 导入。导入仍走同一套 `applyEdit`，按整段生成事件与决策行，因此台账口径与「编辑整段」一致；补丁的 `base.data_version` 不匹配或正文已变化时拒绝导入（409），不覆盖文件。
+- patch 模式（静态站、`npm run preview`）不写服务器：页面把同段多次编辑合并成一条整段补丁（`before` 为原段、`after` 为当前整段）存在浏览器 IndexedDB，回到仓库后用 `npm run engine -- patch <文件> --apply` 导入。导入仍走同一套 `applyEdit`，按整段生成事件与决策行，因此台账口径与「编辑整段」一致；补丁的 `base.content_version` 不匹配或正文已变化时拒绝导入（409），不覆盖文件。
 
 ### 起点证据
 

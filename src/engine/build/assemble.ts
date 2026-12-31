@@ -43,7 +43,7 @@ export async function buildBook(bookDir: string, options: BuildBookOptions = {})
   const book = loadBook(bookDir);
   const dataRoot = join(outDir, "data");
   const labels = labelsOf(loadCategoryMap());
-  const { sources, dataVersion } = sourceManifest(bookDir, book, onlyWithEvents);
+  const { sources, contentVersion, dataVersion } = sourceManifest(bookDir, book, onlyWithEvents);
   const { volumes, chapters, chapterById } = loadChapters(bookDir, book);
   const { decisions, rows } = loadEventRows(bookDir, book);
 
@@ -71,10 +71,10 @@ export async function buildBook(bookDir: string, options: BuildBookOptions = {})
   let removed = 0;
   try {
     const volumeRefs = await writeVolumes(tempDir, book, volumes, onlyWithEvents);
-    index = writeIndex(tempDir, book, bookDir, dataVersion, volumeRefs, stats, unassigned);
+    index = writeIndex(tempDir, book, bookDir, contentVersion, dataVersion, volumeRefs, stats, unassigned);
     writeNeedsReview(join(tempDir, "needs_review.csv"), issues);
     await writeCover(tempDir, book, bookDir);
-    writeManifest(tempDir, book, sources, dataVersion, stats, onlyWithEvents, oldManifest);
+    writeManifest(tempDir, book, sources, contentVersion, dataVersion, stats, onlyWithEvents, oldManifest);
 
     const { errors } = validateBook(bookDir, tempDir);
     if (errors.length > 0) {

@@ -55,7 +55,7 @@ src/engine/
 ├── build/
 │   ├── inputs.ts        # 读 book.json、正文、三表并与 chapters.csv 对齐
 │   ├── payload.ts       # 统计、章节分片、索引、清单、封面
-│   ├── manifest.ts      # 源摘要与 data_version
+│   ├── manifest.ts      # 源摘要与 content_version / data_version
 │   ├── meta.ts          # build_version（构建入口可达模块与 JSON 指纹）
 │   └── assemble.ts      # 构建编排：临时目录 → 校验 → 同步 → 书目
 ├── validate/
@@ -136,7 +136,7 @@ src/server/
 - 鉴权：`EDIT_AUTH_MODE=none`（默认，只能绑定 loopback，且只接受 loopback `Host` 直连，检测到 `X-Forwarded-*` / `Forwarded` 代理头直接拒绝）、`token`（`Authorization: Bearer <EDIT_TOKEN>`）、`basic`（`EDIT_BASIC_USER` / `EDIT_BASIC_PASSWORD`，401 带 `WWW-Authenticate`）；`none` 绑定非 loopback 地址、`token`/`basic` 缺凭据时启动直接失败。启动时打印实际监听地址与鉴权模式；非 loopback 明文 HTTP 会打印 TLS 代理警告。请求体超过 1 MB 时读完并回 413 JSON，不重置连接；认证失败按来源限速（20 次/分钟）。写队列深度 8，批补丁最多 50 条。
 - 路径安全：`book.json` 的 `sources.*` / `cover` 与书目解析都走 `resolveInside`，拒绝绝对路径、`..` 与符号链接；静态服务拒绝 dotfile、符号链接、未知扩展名、`manifest.json` 与 `needs_review.csv`，并输出 `nosniff` / `frame-ancestors 'none'`。
 - 静态服务：`/data/books.json` 为 `no-store`，`/data/*` 与 `/assets/*` 为长缓存（`?v=` 失效），`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表；顺序为 API → 静态 → SPA fallback。
-- 补丁导入：`src/engine/write/patch.ts` 的 `applyPatch` 先核对 `base.data_version`，再交给 `applyEdit` 做 `paragraph_text` 精确比对与整段结构校验；`npm run engine -- patch <文件> [--apply]` 与 `POST /api/edit/patches` 都是薄壳，默认干跑。
+- 补丁导入：`src/engine/write/patch.ts` 的 `applyPatch` 先核对 `base.content_version`，再交给 `applyEdit` 做 `paragraph_text` 精确比对与整段结构校验；`npm run engine -- patch <文件> [--apply]` 与 `POST /api/edit/patches` 都是薄壳，默认干跑。
 - 写入：`ops/edit.ts` 的 `applyEdit` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后在临时目录快照正文、三张表与 `dist/data/<slug>`、`books.json`，改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再 `buildBook` + `writeBooksIndex`；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。
 - 撤销：`ops/edit.ts` 的 `revertEdit` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的编辑范围，校验当前段落仍是改写后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
 - 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。
@@ -146,7 +146,7 @@ src/server/
 
 `baseline/artifacts.json` 记录当前引擎产物的结构化快照，用于保证后续重构与改动前后一致：
 
-- 书级：`data_version`、`build_version`、`stats`、`counts`（事件/章节/正文分片/未分章事件）、文件数、整树摘要 `tree_sha256`
+- 书级：`content_version`、`data_version`、`build_version`、`stats`、`counts`（事件/章节/正文分片/未分章事件）、文件数、整树摘要 `tree_sha256`
 - 分类摘要：`events`（章内事件 + 未分章事件）、`locations`（按 `eid` 排序的定位对象，含 `pid`/`span`/`parts`/`deletion`/`status`）、`texts`（章节正文段落）、`chapters`（章元数据）、`index`、`manifest`
 - 整体摘要 `overall` 与 `books_json`
 - 清单的 `generated_at` 不参与比较（重建时间不同不应算差异）；其余文件按字节哈希，清单按去掉时间戳后的规范化哈希
@@ -168,7 +168,7 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 - 配置（`src/engine/common/config.ts`）在加载时整体校验，未知键、类型或范围不符都报错；错误信息带键路径并一次性列出。
 - 状态规则、配置与枚举用 `as const` / `satisfies` 约束（如 `config.ts` 的 `DEFAULTS satisfies ProofConfig`、`web/shared/labels.ts` 的状态标签表按契约联合穷尽）；适合不可变排序的代码统一用 ES2023 `toSorted()`。
 - 判别联合继续按 `kind` 穷尽处理：前端 `web/shared/never.ts` 的 `assertNever()` 用于 `location.kind` 的 switch 默认分支，新增形态时由编译器指出漏处理的分支。
-- 前端只接受现行分片与阅读设置：`ChapterRef.text_file` 必填，卷分片不含 `paragraphs`，阅读视图并行读取 `volumes/` 与 `texts/`；阅读设置缺失或非法字段按默认值容错，缺 `preset` 的旧存储按空串处理，由页面按颜色反推配色。产物必填字段在 `web/core/validate/` 与事件 Schema 中对齐（事件含 `compliance`/`conflict`/`source.chapter`/`location.volume_id`，索引含 `schema_version`/`book`/`reference_sources`/`unassigned_events` 与完整 `stats`）。`parseIndex` 只接受 `schema_version` 落在 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与 `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 之间（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建；协议变更时同步调整这两个常量。已退役字段（`source.origin`/`raw_type`、`reference_label`/`reference_official`、`compliance_note`、`location.offset_unit`、`book_slug`）不输出也不读取。偏移单位固定为 Unicode 码点（`span`、`parts[].span`、`deletion.at`），由 `schema_version` 管理，见 [../reference/artifacts.md](../reference/artifacts.md)。
+- 前端只接受现行分片与阅读设置：`ChapterRef.text_file` 必填，卷分片不含 `paragraphs`，阅读视图并行读取 `volumes/` 与 `texts/`；阅读设置缺失或非法字段按默认值容错，缺 `preset` 的旧存储按空串处理，由页面按颜色反推配色。产物必填字段在 `web/core/validate/` 与事件 Schema 中对齐（事件含 `compliance`/`conflict`/`source.chapter`/`location.volume_id`，索引含 `schema_version`/`book`/`reference_sources`/`unassigned_events` 与完整 `stats`）。`parseIndex` 只接受 `schema_version` 落在 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与 `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 之间（当前均为 `3.2.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建；协议变更时同步调整这两个常量。已退役字段（`source.origin`/`raw_type`、`reference_label`/`reference_official`、`compliance_note`、`location.offset_unit`、`book_slug`）不输出也不读取。偏移单位固定为 Unicode 码点（`span`、`parts[].span`、`deletion.at`），由 `schema_version` 管理，见 [../reference/artifacts.md](../reference/artifacts.md)。
 - 配置正则 `src/engine/common/regex.ts` 统一按 JS RegExp 语法编译：`compileConfigMatch` 包裹 `^(?:…)` 实现行首匹配；行首内联标志（`(?i)`、`(?m)`、`(?s)` 等）与无法编译的模式给出明确报错。
 - 测试入口与分层见 [testing.md](testing.md)。
 - 模块注释只说明职责与口径，不写用法，也不引用文档路径；文档维护规则见 [../README.md](../README.md)。

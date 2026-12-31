@@ -87,13 +87,13 @@ export interface EditCapabilities {
 
 export type PatchStatus = "pending" | "exported";
 
-// 补丁粒度是整段：base 是编辑时的原段与构建版本，edit 是整段改写请求
+// 补丁粒度是整段：base 是编辑时的原段与内容版本，edit 是整段改写请求
 export interface EditPatchBase {
   book: string;
   chapter_id: string;
   paragraph_id: string;
   paragraph_text: string;
-  data_version: string;
+  content_version: string;
 }
 
 export interface EditPatch {

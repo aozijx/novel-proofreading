@@ -55,15 +55,24 @@ function validateManifest(
       `构建工具已变：产物记的是 ${displayText(manifest.build_version)}，当前指纹是 ${currentFingerprint}，需要重建`,
     );
   }
-  const expectedDataVersion = canonicalHash({
+  const expectedContentVersion = canonicalHash({
     schema_version: manifest.schema_version ?? null,
-    build_version: manifest.build_version ?? null,
     build_flags: manifest.build_flags ?? {},
     book,
     sources: manifest.sources ?? {},
   }).slice(0, 20);
+  if (manifest.content_version !== expectedContentVersion) {
+    errors.push("manifest.json 的 content_version 与源摘要重算结果不一致（数据内容已变，需要重建）");
+  }
+  const expectedDataVersion = canonicalHash({
+    content_version: manifest.content_version ?? null,
+    build_version: manifest.build_version ?? null,
+  }).slice(0, 20);
   if (manifest.data_version !== expectedDataVersion) {
-    errors.push("manifest.json 的 data_version 与源摘要重算结果不一致（构建产物过期）");
+    errors.push("manifest.json 的 data_version 与内容版本/代码指纹重算结果不一致");
+  }
+  if (index.content_version !== manifest.content_version) {
+    errors.push("index.json 与 manifest.json 的 content_version 不一致");
   }
   if (index.data_version !== manifest.data_version) {
     errors.push("index.json 与 manifest.json 的 data_version 不一致");

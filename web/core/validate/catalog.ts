@@ -126,6 +126,7 @@ export function parseIndex(value: unknown): IndexData {
   const obj = asObject(value, "index.json");
   return {
     schema_version: parseSchemaVersion(obj.schema_version, "index.json.schema_version"),
+    content_version: asString(obj.content_version, "index.json.content_version"),
     data_version: asString(obj.data_version, "index.json.data_version"),
     book: parseIndexBook(obj.book, "index.json.book"),
     reference_sources: parseReferenceSources(obj.reference_sources, "index.json.reference_sources"),

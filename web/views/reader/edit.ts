@@ -203,9 +203,9 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
     dom.editSubmit.textContent = mode === "patch" ? "正在保存…" : "正在写入并重建…";
     try {
       if (mode === "patch") {
-        const dataVersion = state.index?.data_version;
-        if (!dataVersion) {
-          showError("当前缺少构建版本，无法保存补丁。");
+        const contentVersion = state.index?.content_version;
+        if (!contentVersion) {
+          showError("当前缺少内容版本，无法保存补丁。");
           return;
         }
         const chars = Array.from(range.paragraphText);
@@ -216,7 +216,7 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
           paragraphId: range.paragraphId,
           paragraphText: range.paragraphText,
           afterText,
-          dataVersion,
+          contentVersion,
           category: input.category,
           subcategory: input.subcategory,
           description: input.description,

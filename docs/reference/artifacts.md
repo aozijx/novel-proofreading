@@ -62,8 +62,9 @@ dist/data/
 
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| `schema_version` | string | 产物协议版本，当前 `3.1.0`；管理字段契约与偏移单位（Unicode 码点）等协议语义，变更须递增版本。前端只接受最低支持版本与最高支持版本之间的产物（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错 |
-| `data_version` | string | 源摘要前 20 位，前端后续请求的缓存键 |
+| `schema_version` | string | 产物协议版本，当前 `3.2.0`；管理字段契约与偏移单位（Unicode 码点）等协议语义，变更须递增版本。前端只接受最低支持版本与最高支持版本之间的产物（当前均为 `3.2.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错 |
+| `content_version` | string | 内容版本：`{schema_version, build_flags, book, sources}` 的规范化哈希前 20 位，只随数据（`book.json` 与三表/正文）变化，不受代码指纹影响；用于判补丁是否过期、判数据是否最新 |
+| `data_version` | string | 缓存键：`{content_version, build_version}` 的规范化哈希前 20 位，前端后续请求的 `?v=` 用它；代码升级后分片内容可能变，靠它让旧缓存失效 |
 | `book` | object | `slug` / `title` / `author` / `visibility` / `cover`（可选） / `cover_text` |
 | `reference_sources` | object | 书级来源字典：`{来源 ID: {source_id, label, official}}`，事件只留 `reference_source_id`，显示名与「正版」标记由前端查这张表 |
 | `volumes` | array | 卷目录，卷内章节全部内联 |
@@ -241,7 +242,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `location.relocated` | `false` | 仅自动挪回原位时写出 |
 | `location.occurrence` | `null` | 无区间或未记录时为 `null` |
 
-**产物协议最低支持版本为 `3.1.0`**：`index.json` 的 `schema_version` 必填，前端只接受落在支持窗口 `[MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION, MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION]` 内的产物（当前最低与最高均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象。偏移单位已提升为协议级固定约定——`span`、`parts[].span`、`deletion.at` 一律为 Unicode 码点偏移，由 `schema_version` 管理，语义见「偏移单位（Unicode 码点）」，不逐事件重复声明。
+**产物协议最低支持版本为 `3.2.0`**：`index.json` 的 `schema_version` 必填，前端只接受落在支持窗口 `[MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION, MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION]` 内的产物（当前最低与最高均为 `3.2.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建，缺失或格式不符直接报错。已退役字段（`book_slug`、`source.origin`、`source.raw_type`、`reference_label`、`reference_official`、`compliance_note`、`location.offset_unit`）不再输出也不再读取，事件 Schema 会拒绝包含这些字段的对象。偏移单位已提升为协议级固定约定——`span`、`parts[].span`、`deletion.at` 一律为 Unicode 码点偏移，由 `schema_version` 管理，语义见「偏移单位（Unicode 码点）」，不逐事件重复声明。
 
 ## manifest.json
 
@@ -249,8 +250,9 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 |---|---|
 | `schema_version` | 产物协议版本（与 `index.json` 相同，管理字段契约与偏移单位等协议语义） |
 | `build_version` | 构建工具的指纹（数据构建入口 `build/assemble.ts` 可达的模块（含仓库根 `contracts/`）、`src/engine/**/*.json` 与 `contracts/category_map.json`，按相对路径排序后的内容哈希，8 位），只随参与数据构建的代码与配置变化，CLI 与交互命令等改动不影响该值 |
-| `data_version` | 必须与 `index.json` 相同 |
-| `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
+| `content_version` | 必须与 `index.json` 相同，且等于按 `{schema_version, build_flags, book, sources}` 重算的结果 |
+| `data_version` | 必须与 `index.json` 相同，且等于按 `{content_version, build_version}` 重算的结果 |
+| `generated_at` | ISO8601 UTC；`content_version` 未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |
 | `stats` | 必须与 `index.json` 的 `stats` 逐字相同 |
 

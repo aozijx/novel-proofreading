@@ -127,7 +127,7 @@ test("补丁契约：整段补丁 Schema 接受合法样本并拒绝缺字段或
       chapter_id: "ch1",
       paragraph_id: "ch1-p001",
       paragraph_text: "有点累",
-      data_version: "v1",
+      content_version: "c1",
     },
     edit: {
       chapter_id: "ch1",
@@ -145,8 +145,8 @@ test("补丁契约：整段补丁 Schema 接受合法样本并拒绝缺字段或
   };
   assert.deepEqual(validatePatchObject(patch), []);
   const missing = structuredClone(patch);
-  delete missing.base.data_version;
-  assert.ok(validatePatchObject(missing).some((issue) => issue.message.includes("data_version")));
+  delete missing.base.content_version;
+  assert.ok(validatePatchObject(missing).some((issue) => issue.message.includes("content_version")));
   const extra = structuredClone(patch);
   extra.extra = 1;
   assert.ok(validatePatchObject(extra).some((issue) => issue.message.includes("additional properties")));

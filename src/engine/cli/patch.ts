@@ -1,6 +1,6 @@
 // patch 命令入口：导入阅读页补丁文件（默认干跑，--apply 落盘）
 import { readFileSync } from "node:fs";
-import { applyPatch, currentDataVersion, parsePatchFile } from "../write/patch.ts";
+import { applyPatch, currentContentVersion, parsePatchFile } from "../write/patch.ts";
 import { CONFIG } from "../common/config.ts";
 import { outputDir, resolveBook } from "../common/paths.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
@@ -34,7 +34,7 @@ export async function main(argv: string[] = []): Promise<number> {
   }
   const apply = optionFlag(parsed, "apply");
   const outDir = outputDir(optionString(parsed, "out"));
-  // 同一批补丁来自同一构建：第一条落盘后 data_version 会变，后续补丁仍按批次起始版本校验
+  // 同一批补丁来自同一内容版本：第一条落盘后 content_version 会变，后续补丁仍按批次起始版本校验
   const versions = new Map<string, string>();
   let failed = false;
   for (const patch of patches) {
@@ -42,7 +42,7 @@ export async function main(argv: string[] = []): Promise<number> {
       const bookDir = resolveBook(patch.base.book);
       let baseVersion = versions.get(bookDir);
       if (baseVersion === undefined) {
-        const version = currentDataVersion(outDir, patch.base.book);
+        const version = currentContentVersion(outDir, patch.base.book);
         if (version !== null) {
           versions.set(bookDir, version);
           baseVersion = version;
@@ -51,7 +51,7 @@ export async function main(argv: string[] = []): Promise<number> {
       const result = await applyPatch(bookDir, patch, {
         apply,
         outDir,
-        ...(baseVersion !== undefined ? { baseDataVersion: baseVersion } : {}),
+        ...(baseVersion !== undefined ? { baseContentVersion: baseVersion } : {}),
       });
       console.log(
         apply

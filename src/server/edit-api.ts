@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { applyEdit, revertEdit } from "../engine/ops/edit.ts";
 import { EditError } from "../engine/write/errors.ts";
 import { parseReaderEdit } from "../engine/write/input.ts";
-import { applyPatch, currentDataVersion, parsePatchFile } from "../engine/write/patch.ts";
+import { applyPatch, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
 import { isWithin, resolveBook } from "../engine/common/paths.ts";
 import type { ReaderEdit } from "../../contracts/edit.ts";
 import type { ServerConfig } from "./config.ts";
@@ -150,7 +150,7 @@ export async function handleEditApi(
       try {
         let baseVersion = versions.get(patch.base.book);
         if (baseVersion === undefined) {
-          const version = currentDataVersion(config.distDir, patch.base.book);
+          const version = currentContentVersion(config.distDir, patch.base.book);
           if (version !== null) {
             versions.set(patch.base.book, version);
             baseVersion = version;
@@ -159,7 +159,7 @@ export async function handleEditApi(
         const result = await enqueue(() => applyPatch(bookDir, patch, {
           apply: true,
           outDir: config.distDir,
-          ...(baseVersion !== undefined ? { baseDataVersion: baseVersion } : {}),
+          ...(baseVersion !== undefined ? { baseContentVersion: baseVersion } : {}),
         }));
         results.push({
           id: patch.id,

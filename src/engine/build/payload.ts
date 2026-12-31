@@ -135,6 +135,7 @@ export function writeIndex(
   tempDir: string,
   book: BookConfig,
   bookDir: string,
+  contentVersion: string,
   dataVersion: string,
   volumeRefs: WireVolumeRef[],
   stats: WireBookStats,
@@ -150,6 +151,7 @@ export function writeIndex(
   if (findCover(book, bookDir)) bookMetadata.cover = "cover.webp";
   const index: BookIndex = {
     schema_version: SCHEMA_VERSION,
+    content_version: contentVersion,
     data_version: dataVersion,
     book: bookMetadata,
     // 参照来源字典放书级：事件只留 reference_source_id，label/official 由前端查这张表
@@ -171,18 +173,21 @@ export function writeManifest(
   tempDir: string,
   _book: BookConfig,
   sources: Record<string, SourceManifestEntry>,
+  contentVersion: string,
   dataVersion: string,
   stats: WireBookStats,
   onlyWithEvents: boolean,
   oldManifest: BookManifest | null,
 ): void {
   let generatedAt = nowIsoUtcSeconds();
-  if (oldManifest && oldManifest.data_version === dataVersion) {
+  // 判定依据是内容版本：只有代码指纹变化时内容没变，不该刷新生成时间
+  if (oldManifest && oldManifest.content_version === contentVersion) {
     generatedAt = oldManifest.generated_at;
   }
   writeJson(join(tempDir, "manifest.json"), {
     schema_version: SCHEMA_VERSION,
     build_version: BUILD_VERSION,
+    content_version: contentVersion,
     data_version: dataVersion,
     generated_at: generatedAt,
     build_flags: { only_with_events: onlyWithEvents },

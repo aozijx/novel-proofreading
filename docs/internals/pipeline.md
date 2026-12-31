@@ -89,13 +89,14 @@
 6. `--only-with-events`：没有事件的章节在 `texts/` 分片中的 `paragraphs` 写为空数组（`chapter.paragraph_count`、`line_gaps` 仍如实给出）。校对台不会在这些章节中展示正文，保留正文只会浪费带宽。默认仍输出全量。
 7. 落盘的 JSON 一律紧凑，不缩进。封面 `data/<slug>/cover.webp` 是高度缩至 168px 的缩略图（页面按 56px 显示），书目录中的原图保持不变。
 
-## 三个版本号
+## 四个版本号
 
-- `schema_version`（`3.1.0`）：载荷**契约**的人工语义版本，管理字段增删改、缺省语义以及偏移单位（当前固定为 Unicode 码点，覆盖 `span`、`parts[].span`、`deletion.at`）等协议语义；这些内容有任何变化都必须递增版本，并同步前端支持窗口 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` / `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION`，旧产物需重建，高于当前版本的产物需更新前端。
+- `schema_version`（`3.2.0`）：载荷**契约**的人工语义版本，管理字段增删改、缺省语义以及偏移单位（当前固定为 Unicode 码点，覆盖 `span`、`parts[].span`、`deletion.at`）等协议语义；这些内容有任何变化都必须递增版本，并同步前端支持窗口 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` / `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION`，旧产物需重建，高于当前版本的产物需更新前端。
 - `build_version`：**构建工具**的指纹，由数据构建入口 `build/assemble.ts` 沿相对导入遍历到的模块（含仓库根 `contracts/`）、`src/engine/**/*.json`（Schema 等）与 `contracts/category_map.json` 按仓库相对路径排序后逐文件内容哈希取前 8 位。参与数据构建的代码或配置修改后自动变化，无需人工维护版本号；修改 CLI 入口、交互命令或校验工具不会改变该值。`node src/engine/cli/main.ts check products` 将其与产物比对，构建相关源码修改后未重建时会报「构建工具已变，需要重建」。
-- `data_version`：**产物**的版本，见下文。
+- `content_version`：**数据内容**的版本，sha256(`{schema_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算；不含代码指纹，因此改引擎代码不会让它变。补丁是否过期、基线内容差异、阅读页改写前的「数据是否最新」都以它判定。
+- `data_version`：**分片缓存键**，sha256(`{content_version, build_version}`) 前 20 位。代码指纹变化时它跟着变，保证「分片内容可能变了，URL 一定变」——`/data/*` 按 immutable 长缓存，这是让浏览器失效旧分片的唯一手段。前端 `?v=` 与 `books.json` 的 `data_version` 继续用它。
 
-`data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算。源未变化时，重建产物逐字节一致，`generated_at` 也不变。
+两个字段的分工：`content_version` 回答「数据变了吗」，`data_version` 回答「缓存能复用吗」。源未变化时重建，`content_version` 与 `generated_at` 都保持不变；只改构建代码时 `content_version` 不变，只有 `build_version` 与 `data_version` 会变。
 
 ## 自测校验
 
