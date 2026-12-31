@@ -28,10 +28,10 @@
   - **DOM 引用与初始化检查**：应用入口调用 `initWorkspace()`，内部先 `await whenHeaderReady()`，再由 `workspace/dom.ts` 的 `initWorkspaceDom()` 用 `requireElements<T>(spec)` 一次收齐所有外框元素，业务模块通过 `workspaceDom()` 取到带类型的 `WorkspaceDom`；视图创建时各自用 `queryReaderDom()` / `queryReviewDom()` 收齐视图内元素，缺失时列出全部缺项；组件模板内取子节点用 `child(root, selector, label)`，不再到处写可能为空的 `querySelector`。
   - **设置单一来源**：`shared/reader-config.json` 保存 `settingsKey`、`focusKey`、默认值、各设置项范围与步长、字体标签与字体栈、字重列表（`fontWeights`）、配色预设与排版控件描述（`controls`）。`reader-config.ts` 导入并做结构检查；`reader-bootstrap.js` 由 Vite 插件在注入前拼接 `var __READER_CONFIG__ = …`，两处共用同一份数据，不再各维护一套默认值与范围。排版面板的控件顺序、标签、滑块 `min`/`max`/`step` 与下拉选项全部来自配置，HTML 里只留容器，改范围不会漏改界面。配置字段检查用 `Object.hasOwn()`。
   - **事件分类分组与不可变排序**：`core/event-model.ts` 的 `groupEventsByCategory()` 按主/二级分类分组，组与组内事件都保持原相对顺序，返回新数组、不改动传入列表。审阅与阅读的事件列表在超过一个分类时显示分类标题与条数，单分类保持平铺。排序统一用 ES2023 的 `toSorted()`（正文区间与边界排序），保留原始数组。
-- **Vite 管前端**：`vite.config.js` 以 `web/` 为根，`appType: "spa"`，只保留 `index.html` 一个入口，资源用相对 `base: "./"`。路由通过动态 `import()` 加载两个视图，对应 JS 与 CSS 按需拆包；JSON 分片仍由引擎生成在 `dist/data/`。组件模板通过 `?raw` 内联进脚本；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏。开发服务器预热入口与两个视图入口。
+- **Vite 管前端**：`vite.config.js` 以 `web/` 为根，`appType: "spa"`，只保留 `index.html` 一个入口，`base` 由部署挂载点 `EDIT_BASE` 决定（缺省 `./`，资源随页面相对；应用/子路径部署写 `/novel/`）。路由通过动态 `import()` 加载两个视图，对应 JS 与 CSS 按需拆包；JSON 分片仍由引擎生成在 `dist/data/`。组件模板通过 `?raw` 内联进脚本；首屏主题与阅读设置脚本由 Vite 插件直接内联进 HTML，保持同步执行、避免闪屏。开发服务器预热入口与两个视图入口。
 - **拆包现状**：入口 `index` 约 63.7 kB JS（gzip 22.3 kB）与共享样式约 38.2 kB CSS（gzip 7.9 kB，含 `components.css`）；阅读视图约 40.6 kB JS（gzip 13.9 kB）+ 12.9 kB CSS；审阅视图约 11.5 kB JS + 7.0 kB CSS，另有共享的 `reference-view` 约 4.0 kB JS。跨视图共用的 diff-view、对话框与徽章样式放在入口静态加载的 `components.css`，不再随视图拆包，避免「有没有样式取决于访问顺序」。审阅默认选中事件即渲染详情，详情不单独拆出，避免多一次异步请求与渲染竞态。
 - **数据路径**：前端用相对路径请求 `data/books.json` 与分片，与子路径部署兼容；`books.json` 里的 `data_path` 为 `data/<slug>/index.json`。
-- **开发服务器**：`/data/*` 由 Vite 中间件映射到 `dist/data/*`，开发前先执行一次 `npm run build:data`；`/api/edit/*` 由同一服务器的 `editApi()` 插件转给 `src/server/edit-api.ts`，只在 `npm run dev` 时存在。自托管 `npm run serve` 提供同一套 `/api/edit/*` 与静态服务，见 [deploy.md](../guide/deploy.md)。
+- **开发服务器**：`/data/*` 由 Vite 中间件映射到 `dist/data/*`，开发前先执行一次 `npm run build:data`；接口由同一服务器的 `editApi()` 插件转给 `src/server/edit-api.ts`，地址是「挂载点 + `api/edit/`」，只在 `npm run dev` 时存在。自托管 `npm run serve` 提供同一套 `/api/edit/*` 与静态服务，见 [deploy.md](../guide/deploy.md)。
 
 ## 页面展示口径
 
@@ -60,7 +60,7 @@
 
 ## 阅读页改写（server / patch 模式）
 
-前端启动时探测 `GET /api/edit/capabilities`（一次性、2 秒超时，按 `Content-Type` 而非状态码判断）：JSON 且 JSend `status=success` 的 `data.mode=server` 为服务端写入；`200 + HTML`、`404`、超时或 fetch 抛错为 patch 模式（待导出补丁）；`mode=off` 或 `apply=false` 为只读。`npm run dev` 与 `npm run serve` 是 server 模式；静态站与 `npm run preview` 是 patch 模式。写入口径见 [data-model.md](data-model.md) 的「阅读页改写生成的行」。
+前端启动时探测「挂载点 + `api/edit/capabilities`」（接口基址来自 `import.meta.env.BASE_URL`，与页面所在路径无关，见 `web/core/edit/api-base.ts`）（一次性、2 秒超时，按 `Content-Type` 而非状态码判断）：JSON 且 JSend `status=success` 的 `data.mode=server` 为服务端写入；`200 + HTML`、`404`、超时或 fetch 抛错为 patch 模式（待导出补丁）；`mode=off` 或 `apply=false` 为只读。`npm run dev` 与 `npm run serve` 是 server 模式；静态站与 `npm run preview` 是 patch 模式。写入口径见 [data-model.md](data-model.md) 的「阅读页改写生成的行」。
 
 - **入口**：只在 `#reader-content` 内、同一 `.reader-paragraph`、段落未标 `data-masked`、且选中了段内文字（非折叠）时显示浮动按钮「改写选区」与「编辑整段」。点进段落（折叠光标）、跨段、跨容器、空选区都不显示。点按钮前先记下选区，滚动正文、切章或打开对话框时收起按钮。
 - **偏移口径**：用 `Range` 从段落起点量到选区端点，按码点计数，再与 `state.chapterData.text.paragraphs` 的权威段落文本逐字比对；对不上（例如正文已被外部修改）就不提交。

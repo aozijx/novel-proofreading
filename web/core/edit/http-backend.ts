@@ -1,13 +1,13 @@
 // server 模式：HTTP 写接口、分类词表与鉴权头
+import { editApiHref } from "./api-base.ts";
 import { parseCategoryVocabulary } from "../validate/vocabulary.js";
 import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../../contracts/edit.ts";
 
-const API_PREFIX = "api/edit";
 const EDIT_HEADER = "X-Proofread-Edit";
 const TOKEN_KEY = "proofread:edit-token";
 
 function apiUrl(path: string): string {
-  return new URL(`${API_PREFIX}/${path}`, window.location.href).href;
+  return editApiHref(path);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

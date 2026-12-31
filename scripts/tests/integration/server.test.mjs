@@ -159,6 +159,40 @@ test("自带静态服务：缓存头、MIME、SPA fallback 与无目录列表", 
   });
 });
 
+test("子路径部署：EDIT_BASE 一处决定静态前缀与接口基址", async () => {
+  await withTempDirAsync(async (dir) => {
+    mkdirSync(join(dir, "dist", "assets"), { recursive: true });
+    writeFileSync(join(dir, "dist", "index.html"), "<!doctype html><title>站</title>");
+    writeFileSync(join(dir, "dist", "assets", "app.js"), "console.log(1)");
+
+    const config = loadServerConfig({ EDIT_ROOT: dir, EDIT_DIST_DIR: "dist", EDIT_BASE: "/novel/" }, dir);
+    assert.equal(config.siteBase, "/novel");
+    assert.equal(config.apiBase, "/novel/api/edit");
+
+    await withServer(config, async (base) => {
+      // 接口：挂载点下的基址可用，旧根路径不再命中 JSON
+      const capabilities = await fetch(`${base}/novel/api/edit/capabilities`);
+      assert.equal(capabilities.status, 200);
+      assert.match(capabilities.headers.get("content-type"), /application\/json/);
+      const stale = await fetch(`${base}/api/edit/capabilities`);
+      assert.doesNotMatch(stale.headers.get("content-type") ?? "", /application\/json/);
+
+      // 静态：前缀内可访问，前缀外 404
+      assert.match((await fetch(`${base}/novel/`)).headers.get("content-type"), /text\/html/);
+      assert.equal((await fetch(`${base}/novel/assets/app.js`)).status, 200);
+      assert.equal((await fetch(`${base}/assets/app.js`)).status, 404);
+      assert.equal((await fetch(`${base}/`)).status, 404);
+      // SPA fallback 也只在挂载点内生效
+      assert.equal((await fetch(`${base}/novel/book/some-route`)).status, 200);
+    });
+  });
+
+  // 缺尾斜杠按目录补齐；非法挂载点在启动配置阶段就失败
+  assert.equal(loadServerConfig({ EDIT_ROOT: ROOT, EDIT_BASE: "/novel" }, ROOT).siteBase, "/novel");
+  assert.throws(() => loadServerConfig({ EDIT_ROOT: ROOT, EDIT_BASE: "/api/../etc" }, ROOT), /不能包含/);
+  assert.throws(() => loadServerConfig({ EDIT_ROOT: ROOT, EDIT_BASE: "novel/" }, ROOT), /EDIT_BASE/);
+});
+
 test("符号链接：静态服务与书目解析都拒绝逃逸", async (t) => {
   await withTempDirAsync(async (dir) => {
     mkdirSync(join(dir, "dist"), { recursive: true });

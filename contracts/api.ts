@@ -28,3 +28,40 @@ export interface JsendError {
   code?: number;
   data?: unknown;
 }
+
+// ---- 部署挂载点 ----
+// 站点挂在哪个路径下只声明一处（EDIT_BASE）：vite 的 base、自托管服务端的静态前缀与接口前缀都由它推出。
+// 前端从 import.meta.env.BASE_URL 读同一个值，不从页面位置（location / document.baseURI）推导。
+
+export const SITE_BASE_DEFAULT = "./";
+
+// 接口相对挂载点的固定段：基址 = 挂载点 + api/edit
+export const EDIT_API_SEGMENT = "api/edit";
+
+// 规范化挂载点：留空取默认；接受 "./"、"/"、"/novel/"（缺尾斜杠补齐）；拒绝协议地址与 ..
+export function normalizeSiteBase(raw: string | undefined): string {
+  const value = (raw ?? "").trim();
+  if (value === "" || value === "." || value === "./") return SITE_BASE_DEFAULT;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) {
+    throw new Error(`EDIT_BASE 只能是站内路径，当前为：${value}`);
+  }
+  if (!value.startsWith("/")) {
+    throw new Error(`EDIT_BASE 必须以 / 开头或写作 ./，当前为：${value}`);
+  }
+  if (value.split("/").some((part) => part === "..")) {
+    throw new Error(`EDIT_BASE 不能包含 ..，当前为：${value}`);
+  }
+  const trimmed = value.replace(/\/+$/, "");
+  return trimmed === "" ? "/" : `${trimmed}/`;
+}
+
+// 挂载点的路径前缀形式，供服务端匹配与剥离 URL 前缀：根站点为 ""
+export function siteBasePath(raw: string | undefined): string {
+  const base = normalizeSiteBase(raw);
+  return base === SITE_BASE_DEFAULT ? "" : base.replace(/\/+$/, "");
+}
+
+// 编辑接口基址 = 挂载点 + api/edit（根站点即 /api/edit，/novel/ 站点即 /novel/api/edit）
+export function editApiBasePath(raw: string | undefined): string {
+  return `${siteBasePath(raw)}/${EDIT_API_SEGMENT}`;
+}

@@ -66,13 +66,16 @@ export async function handleEditApi(
   config: ServerConfig,
 ): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
-  if (url.pathname !== "/api/edit" && !url.pathname.startsWith("/api/edit/")) return false;
+  // 基址由挂载点推出（根站点 /api/edit，/novel/ 站点 /novel/api/edit），不硬编码
+  const base = config.apiBase;
+  if (url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return false;
+  const route = url.pathname === base ? "" : url.pathname.slice(base.length + 1);
   if (config.authMode === "none" && (viaProxy(req) || !isLoopbackHost(req.headers.host))) {
     sendFail(res, 403, "Host 不允许：none 模式只接受 loopback 直连");
     return true;
   }
 
-  if (url.pathname === "/api/edit/capabilities") {
+  if (route === "capabilities") {
     if (req.method !== "GET") {
       sendFail(res, 405, "只支持 GET");
       return true;
@@ -80,7 +83,7 @@ export async function handleEditApi(
     sendSuccess(res, capabilitiesFor(config));
     return true;
   }
-  if (url.pathname === "/api/edit/vocabulary") {
+  if (route === "vocabulary") {
     if (req.method !== "GET") {
       sendFail(res, 405, "只支持 GET");
       return true;
@@ -88,7 +91,7 @@ export async function handleEditApi(
     sendSuccess(res, vocabulary());
     return true;
   }
-  if (url.pathname === "/api/edit/apply") {
+  if (route === "apply") {
     if (!authorized(req, res, config)) return true;
     const body = await readPostBody(req, res);
     if (!body) return true;
@@ -109,7 +112,7 @@ export async function handleEditApi(
     }
     return true;
   }
-  if (url.pathname === "/api/edit/revert") {
+  if (route === "revert") {
     if (!authorized(req, res, config)) return true;
     const body = await readPostBody(req, res);
     if (!body) return true;
@@ -123,7 +126,7 @@ export async function handleEditApi(
     }
     return true;
   }
-  if (url.pathname === "/api/edit/patches") {
+  if (route === "patches") {
     if (!config.patchHttp) {
       sendFail(res, 404, "未知的编辑接口");
       return true;

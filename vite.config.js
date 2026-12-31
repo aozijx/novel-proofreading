@@ -2,7 +2,8 @@
 import { createReadStream, existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+import { EDIT_API_SEGMENT, normalizeSiteBase, siteBasePath } from "./contracts/api.ts";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 const webRoot = resolve(projectRoot, "web");
@@ -114,18 +115,30 @@ function generatedData() {
 }
 
 // 本地编辑接口：只在开发服务器挂载；构建与静态托管不提供写入口
-function editApi() {
+function editApi(apiBase, mountPrefix, mountBase) {
   const apiEntry = pathToFileURL(resolve(projectRoot, "src/server/edit-api.ts")).href;
   const configEntry = pathToFileURL(resolve(projectRoot, "src/server/config.ts")).href;
+  // 子路径开发时 vite 可能先剥掉 base 再进插件中间件，两种形态都接受，统一改写成完整基址
+  const candidates = mountPrefix !== "" && apiBase.startsWith(mountPrefix)
+    ? [apiBase, apiBase.slice(mountPrefix.length)]
+    : [apiBase];
   return {
     name: "proofread-edit-api",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        if (!(req.url || "").startsWith("/api/edit")) {
+        const raw = req.url || "";
+        const pathname = raw.split("?")[0];
+        const match = candidates
+          .map((candidate) => (pathname === candidate
+            ? { rest: "" }
+            : pathname.startsWith(`${candidate}/`) ? { rest: pathname.slice(candidate.length) } : null))
+          .find((hit) => hit !== null);
+        if (!match) {
           next();
           return;
         }
+        req.url = `${apiBase}${match.rest}${raw.slice(pathname.length)}`;
         try {
           const { handleEditApi } = await import(apiEntry);
           const { loadServerConfig } = await import(configEntry);
@@ -133,6 +146,7 @@ function editApi() {
             ...process.env,
             EDIT_ROOT: projectRoot,
             EDIT_HOST: "127.0.0.1",
+            EDIT_BASE: mountBase,
           }, projectRoot);
           const handled = await handleEditApi(req, res, config);
           if (!handled) next();
@@ -156,41 +170,49 @@ function editApi() {
   };
 }
 
-export default defineConfig({
-  root: webRoot,
-  base: "./",
-  publicDir: false,
-  appType: "spa",
-  plugins: [inlineBootstraps(), generatedData(), editApi()],
-  server: {
-    open: true,
-    port: 5173,
-    fs: {
-      allow: [projectRoot],
+// 部署挂载点：vite 的 base 与接口基址都由 EDIT_BASE 一处推出（缺省 ./，即随页面相对）。
+// 前端只用 import.meta.env.BASE_URL 读同一真源，不再从页面位置推导接口地址。
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, projectRoot, "");
+  const base = normalizeSiteBase(env.EDIT_BASE);
+  const mountPrefix = siteBasePath(env.EDIT_BASE);
+  const apiBase = `${mountPrefix}/${EDIT_API_SEGMENT}`;
+  return {
+    root: webRoot,
+    base,
+    publicDir: false,
+    appType: "spa",
+    plugins: [inlineBootstraps(), generatedData(), editApi(apiBase, mountPrefix, base)],
+    server: {
+      open: true,
+      port: 5173,
+      fs: {
+        allow: [projectRoot],
+      },
+      // 启动时预热应用入口与两个按需加载的视图，首次打开少等模块转换
+      warmup: {
+        clientFiles: [
+          resolve(webRoot, "app.ts"),
+          resolve(webRoot, "views/reader.ts"),
+          resolve(webRoot, "views/review.ts"),
+          resolve(webRoot, "shared/templates.ts"),
+        ],
+      },
     },
-    // 启动时预热应用入口与两个按需加载的视图，首次打开少等模块转换
-    warmup: {
-      clientFiles: [
-        resolve(webRoot, "app.ts"),
-        resolve(webRoot, "views/reader.ts"),
-        resolve(webRoot, "views/review.ts"),
-        resolve(webRoot, "shared/templates.ts"),
-      ],
+    preview: {
+      open: true,
+      port: 4173,
     },
-  },
-  preview: {
-    open: true,
-    port: 4173,
-  },
-  build: {
-    outDir,
-    emptyOutDir: true,
-    // Vite 8 默认基线：Chrome/Edge 111+、Firefox 114+、Safari 16.4+（比 es2022 新）
-    target: "baseline-widely-available",
-    // 页面只有图标与封面，小资源内联成 data URI，减少首屏请求
-    assetsInlineLimit: 4096,
-    rollupOptions: {
-      input: resolve(webRoot, "index.html"),
+    build: {
+      outDir,
+      emptyOutDir: true,
+      // Vite 8 默认基线：Chrome/Edge 111+、Firefox 114+、Safari 16.4+（比 es2022 新）
+      target: "baseline-widely-available",
+      // 页面只有图标与封面，小资源内联成 data URI，减少首屏请求
+      assetsInlineLimit: 4096,
+      rollupOptions: {
+        input: resolve(webRoot, "index.html"),
+      },
     },
-  },
+  };
 });

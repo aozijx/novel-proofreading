@@ -1,4 +1,5 @@
 // 编辑能力探测：一次性、带超时，按 Content-Type 判断；未知 mode 一律按 off
+import { editApiHref } from "./api-base.ts";
 import { EDIT_API_VERSION } from "../../../contracts/edit.ts";
 import type { EditCapabilities, EditMode } from "../../../contracts/edit.ts";
 
@@ -58,11 +59,12 @@ export interface DetectOptions {
 
 export async function detectCapabilities(options: DetectOptions = {}): Promise<EditCapabilities> {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const baseUrl = options.baseUrl ?? window.location.href;
+  // 接口地址由构建期基址决定，与页面所在路径无关；baseUrl 仅供测试覆盖
+  const target = editApiHref("capabilities", options.baseUrl);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DETECT_TIMEOUT_MS);
   try {
-    const response = await fetchImpl(new URL("api/edit/capabilities", baseUrl).href, {
+    const response = await fetchImpl(target, {
       cache: "no-store",
       signal: controller.signal,
     });

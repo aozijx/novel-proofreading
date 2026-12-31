@@ -93,14 +93,22 @@ export async function handleStatic(
     return true;
   }
 
+  // 站点挂载点：子路径部署时先剥离前缀再查文件，前缀之外一律 404
+  const siteBase = config.siteBase;
+  if (siteBase !== "" && pathname !== siteBase && !pathname.startsWith(`${siteBase}/`)) {
+    sendText(res, 404, "未找到");
+    return true;
+  }
+  const mountPath = siteBase === "" ? pathname : pathname.slice(siteBase.length) || "/";
+
   let target: string;
   try {
-    target = resolveInside(config.distDir, pathname.replace(/^\/+/, "") || ".");
+    target = resolveInside(config.distDir, mountPath.replace(/^\/+/, "") || ".");
   } catch {
     sendText(res, 403, "禁止访问该路径");
     return true;
   }
-  if (pathname.startsWith("/data/") || pathname.startsWith("/assets/")) {
+  if (mountPath.startsWith("/data/") || mountPath.startsWith("/assets/")) {
     const normalized = pathname.replace(/\/+/g, "/").toLowerCase();
     if (/^\/data\/[^/]+\/(?:manifest\.json|needs_review\.csv)$/.test(normalized)) {
       sendText(res, 404, "未找到");
@@ -118,7 +126,7 @@ export async function handleStatic(
 
   if (stat?.isDirectory()) {
     // 无目录列表：只有站点根落到 index.html，其余目录直接 404
-    if (pathname === "/") {
+    if (mountPath === "/") {
       try {
         filePath = resolveInside(config.distDir, "index.html");
         stat = statSync(filePath);
@@ -133,8 +141,8 @@ export async function handleStatic(
   }
 
   if (!stat || !stat.isFile()) {
-    const isDataOrAsset = pathname.startsWith("/data/") || pathname.startsWith("/assets/");
-    if (isDataOrAsset || extname(pathname) !== "") {
+    const isDataOrAsset = mountPath.startsWith("/data/") || mountPath.startsWith("/assets/");
+    if (isDataOrAsset || extname(mountPath) !== "") {
       sendText(res, 404, "未找到");
       return true;
     }
@@ -159,6 +167,6 @@ export async function handleStatic(
     sendText(res, 404, "未找到");
     return true;
   }
-  serveFile(req, res, filePath, pathname);
+  serveFile(req, res, filePath, mountPath);
   return true;
 }

@@ -104,11 +104,13 @@ brotli_types application/json text/css application/javascript text/plain image/s
 - 只发布 `npm run build` 生成的 `dist/`，不启动任何服务端；没有 `/api/edit`，前端探测不到能力后进入 patch 模式。
 - 阅读页改写只保存在访问者浏览器的 IndexedDB，不写服务器；需要改数据时下载补丁文件，回到仓库执行 `npm run engine -- patch <文件> --apply`。
 - 缓存、压缩按上文「静态托管与缓存」「压缩」配置；不需要任何 `EDIT_*` 环境变量。
-- 其他静态托管若使用自有域名/子路径，前端全部用相对路径，不需要改构建配置；不要给 `/api/edit` 配假接口，否则会干扰能力探测。
+- 其他静态托管若使用自有域名/子路径，缺省 `EDIT_BASE=./` 已按相对路径工作，不用改构建配置；只有需要固定前缀（例如同一域名下多站点）时才设 `EDIT_BASE=/novel/` 重新构建。不要给接口路径配假接口，否则会干扰能力探测。
 
 ### 自托管写服务 `npm run serve`
 
 先 `npm run build`，再启动（Node 24+；读取根目录 `.env`，配置样例见 [`.env.example`](../../.env.example)）：
+
+站点挂载点只声明一处：`EDIT_BASE` 同时决定构建的 `base`、服务端的静态前缀和接口基址（根站点 `/api/edit`，`EDIT_BASE=/novel/` 则为 `/novel/api/edit`）。子路径部署时构建与服务必须用同一个值，否则前端探测不到接口、退回 patch 模式。
 
 ```bash
 npm run build
@@ -171,6 +173,7 @@ server {
         add_header Cache-Control "public, max-age=31536000, immutable";
         try_files $uri =404;
     }
+    # 子路径部署时前缀与 EDIT_BASE 一致，例如 EDIT_BASE=/novel/ 时改为 location /novel/api/edit/
     location /api/edit/ {
         proxy_pass http://127.0.0.1:4174;
         proxy_set_header Host $http_host;

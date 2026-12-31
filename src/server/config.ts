@@ -2,6 +2,7 @@
 import { resolve } from "node:path";
 import { existsSync, realpathSync } from "node:fs";
 import { ROOT, isWithin } from "../engine/common/paths.ts";
+import { editApiBasePath, siteBasePath } from "../../contracts/api.ts";
 
 export type AuthMode = "none" | "token" | "basic";
 
@@ -15,6 +16,10 @@ export interface ServerConfig {
   basicUser: string;
   basicPassword: string;
   patchHttp: boolean;
+  // 站点挂载点前缀（"" = 根，"/novel" = 子路径），静态服务按它剥离 URL 前缀
+  siteBase: string;
+  // 编辑接口基址（挂载点 + api/edit）；与前端 import.meta.env.BASE_URL 推出的值必然一致
+  apiBase: string;
 }
 
 export const DEFAULT_PORT = 4174;
@@ -69,10 +74,14 @@ export function loadServerConfig(
   }
 
   const patchHttp = (env.EDIT_PATCH_HTTP || "off").trim().toLowerCase() === "on";
+  // 挂载点一处配置决定两端：静态前缀与接口基址都由 EDIT_BASE 推出
+  const siteBase = siteBasePath(env.EDIT_BASE);
 
   return {
     root,
     distDir,
+    siteBase,
+    apiBase: editApiBasePath(env.EDIT_BASE),
     host,
     port,
     authMode,

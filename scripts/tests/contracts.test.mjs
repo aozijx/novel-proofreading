@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { changeCore } from "../../contracts/edit.ts";
+import { EDIT_API_SEGMENT, editApiBasePath, normalizeSiteBase, siteBasePath } from "../../contracts/api.ts";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const webRoot = join(root, "web");
@@ -994,6 +995,41 @@ test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch�
   assert.equal(normalizeCapabilities(success({ ...serverBody, api_version: 99 })).mode, "off");
   assert.equal(normalizeCapabilities(success({ mode: "patch", api_version: 1, apply: true })).mode, "off", "patch 模式只由探测失败分支给出");
   assert.equal(normalizeCapabilities(serverBody).mode, "off", "裸能力对象不再被接受");
+});
+
+test("部署挂载点：一处声明决定 vite base 与接口基址，页面位置不参与", async () => {
+  const { detectCapabilities, API_BASE, editApiHref } = await server.ssrLoadModule("/core/edit/capabilities.ts")
+    .then(async (mod) => ({ ...mod, ...(await server.ssrLoadModule("/core/edit/api-base.ts")) }));
+
+  // 测试构建的 base 为 "./"，接口基址落在站点根
+  assert.equal(API_BASE, `/${EDIT_API_SEGMENT}`);
+
+  const seen = [];
+  await detectCapabilities({
+    fetchImpl: async (url) => {
+      seen.push(String(url));
+      return new Response("", { status: 404 });
+    },
+  });
+  assert.deepEqual(seen, [`/${EDIT_API_SEGMENT}/capabilities`], "接口地址只由基址决定");
+
+  // 页面挂在子路径 / 无尾斜杠 / 带 hash，都不再让接口跑到上一级目录
+  for (const page of ["http://example.test/novel", "http://example.test/novel/index.html#/book/b/x"]) {
+    assert.equal(editApiHref("capabilities", page), "http://example.test/api/edit/capabilities");
+  }
+
+  // 挂载点规范化：尾斜杠、根、相对值；拒绝协议地址与 ..
+  assert.equal(normalizeSiteBase(undefined), "./");
+  assert.equal(normalizeSiteBase("/"), "/");
+  assert.equal(normalizeSiteBase("/novel"), "/novel/");
+  assert.equal(normalizeSiteBase("/novel/"), "/novel/");
+  assert.equal(siteBasePath("./"), "");
+  assert.equal(siteBasePath("/novel/"), "/novel");
+  assert.equal(editApiBasePath(undefined), "/api/edit");
+  assert.equal(editApiBasePath("/novel/"), "/novel/api/edit");
+  assert.throws(() => normalizeSiteBase("novel/"), /必须以 \/ 开头/);
+  assert.throws(() => normalizeSiteBase("/api/../etc"), /不能包含 \.\./);
+  assert.throws(() => normalizeSiteBase("https://cdn.example.test/novel/"), /只能是站内路径/);
 });
 
 test("patch 模式：同段多次编辑合并为一条整段补丁，离线词表不依赖网络", () => {
