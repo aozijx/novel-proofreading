@@ -66,7 +66,7 @@
     gap: 0.125rem;
   }
 
-  .reader-tools .reader-tool {
+  .reader-tools-bar .reader-tool {
     min-height: var(--control-height-compact);
     padding-inline: 0.625rem;
   }
@@ -131,8 +131,7 @@
 @media print {
   /* 打印时侧栏与翻页必须让位给正文，只在这里用 !important 压过视图布局 */
   .reader-issues,
-  .reader-chapter-header .chapter-pager,
-  .chapter-pager-end {
+  .reader-tools-bar .chapter-pager {
     display: none !important;
   }
 

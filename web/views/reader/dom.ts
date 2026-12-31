@@ -6,10 +6,10 @@ export interface ReaderDom {
   main: HTMLElement;
   chapterKicker: HTMLElement;
   chapterTitle: HTMLElement;
-  chapterPager: HTMLElement;
+  chapterPagerPrev: HTMLElement;
   toolsBar: HTMLElement;
   tools: HTMLElement;
-  chapterPagerEnd: HTMLElement;
+  chapterPagerNext: HTMLElement;
   content: HTMLElement;
   issues: HTMLElement;
   issuesView: HTMLElement;
@@ -27,10 +27,10 @@ export function queryReaderDom(): ReaderDom {
     main: "#reader-main",
     chapterKicker: "#chapter-kicker",
     chapterTitle: "#chapter-title",
-    chapterPager: "#chapter-pager",
+    chapterPagerPrev: "#chapter-pager-prev",
     toolsBar: ".reader-tools-bar",
     tools: "#reader-tools",
-    chapterPagerEnd: "#chapter-pager-end",
+    chapterPagerNext: "#chapter-pager-next",
     content: "#reader-content",
     issues: "#issues-panel",
     issuesView: "#issues-view",

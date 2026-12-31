@@ -21,6 +21,6 @@ export function renderChapter(dom: ReaderDom): void {
     slug: book.slug,
     mode: "read" as const,
   };
-  renderChapterPager(dom.chapterPager, options);
-  renderChapterPager(dom.chapterPagerEnd, options);
+  renderChapterPager(dom.chapterPagerPrev, { ...options, side: "previous" });
+  renderChapterPager(dom.chapterPagerNext, { ...options, side: "next" });
 }

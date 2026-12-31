@@ -29,6 +29,7 @@
   z-index: 6;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   padding: 0.5rem var(--reader-gutter);
   border-block-end: 1px solid var(--line);
@@ -43,6 +44,14 @@
 /* 键盘焦点进到工具条时一定要露面，不被收起挡住 */
 .reader-tools-bar:focus-within {
   transform: none;
+}
+
+/* 工具条里的上一章 / 下一章：与工具按钮同高，空容器不占位，整组一起居中 */
+.reader-tools-bar .chapter-pager {
+  margin: 0;
+  gap: 0;
+  flex: 0 0 auto;
+  font-size: inherit;
 }
 
 .reader-tools {
@@ -99,10 +108,6 @@
   max-width: var(--reading-width);
   margin: 0 auto;
   padding: var(--space-8) var(--reader-gutter) var(--space-10);
-}
-
-.reader-content.reader-content-end {
-  padding-block-start: 0;
 }
 
 .reader-content-inner {

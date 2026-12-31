@@ -12,7 +12,7 @@
   display: none;
 }
 
-.chapter-pager a {
+.chapter-pager a:not(.reader-tool) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -26,7 +26,7 @@
   text-decoration: none;
 }
 
-.chapter-pager .pager-next {
+.chapter-pager .pager-next:not(.reader-tool) {
   margin-inline-start: auto;
 }
 
