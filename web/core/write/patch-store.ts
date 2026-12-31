@@ -1,4 +1,5 @@
 // 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再写入覆盖合并
+import { patchBook } from "../../../contracts/write.ts";
 import type { PatchEntry, PatchStatus, StoredPatch } from "../../../contracts/write.ts";
 import { devSuffix } from "../../shared/dev-detail.js";
 
@@ -136,10 +137,6 @@ export async function saveStoredPatch(patch: PatchEntry): Promise<PatchEntry> {
   const merged = mergePatch(existing?.patch ?? null, patch);
   await putRecord({ key, patch: merged, status: "pending" });
   return merged;
-}
-
-function patchBook(patch: PatchEntry): string {
-  return patch.kind === "text" ? patch.base.book : patch.book;
 }
 
 export async function listStoredPatches(book?: string): Promise<StoredPatch[]> {

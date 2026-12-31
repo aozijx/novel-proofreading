@@ -156,14 +156,6 @@ export interface UpdateEventPatch {
 // 一条补丁：整段文本改动、删一条记录或替换一条记录
 export type PatchEntry = TextPatch | DeleteEventPatch | UpdateEventPatch;
 
-export function isDeleteEventPatch(entry: PatchEntry): entry is DeleteEventPatch {
-  return entry.kind === "delete-event";
-}
-
-export function isUpdateEventPatch(entry: PatchEntry): entry is UpdateEventPatch {
-  return entry.kind === "update-event";
-}
-
 export function patchBook(entry: PatchEntry): string {
   return entry.kind === "text" ? entry.base.book : entry.book;
 }

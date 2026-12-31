@@ -28,6 +28,17 @@ function stringField(value: unknown, name: string): string {
   return value;
 }
 
+function optionalText(record: Record<string, unknown>, key: string): string {
+  return typeof record[key] === "string" ? record[key] as string : "";
+}
+
+function parsePatchRecord(value: unknown, kind: string, typeMessage: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
+  if (value.version !== PATCH_VERSION) throw new WriteError("invalid", `不支持的补丁版本：仅支持 ${PATCH_VERSION}`);
+  if (value.kind !== kind) throw new WriteError("invalid", typeMessage);
+  return value;
+}
+
 function parseBase(value: unknown): TextPatchBase {
   if (!isRecord(value)) throw new WriteError("invalid", "补丁缺少 base");
   // base 版本按内容版本判定：只随 schema/book.json/三表正文变化，不受代码指纹影响
@@ -42,11 +53,9 @@ function parseBase(value: unknown): TextPatchBase {
 
 // 文本改动补丁只接受整段提交：before=原段、after=当前段、区间覆盖整段
 export function parseTextPatch(value: unknown): TextPatch {
-  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
-  if (value.version !== PATCH_VERSION) throw new WriteError("invalid", `不支持的补丁版本：仅支持 ${PATCH_VERSION}`);
-  if (value.kind !== "text") throw new WriteError("invalid", "补丁类型不是文本改动");
-  const base = parseBase(value.base);
-  const change = parseTextChange(value.change);
+  const record = parsePatchRecord(value, "text", "补丁类型不是文本改动");
+  const base = parseBase(record.base);
+  const change = parseTextChange(record.change);
   if (base.chapter_id !== change.chapter_id || base.paragraph_id !== change.paragraph_id) {
     throw new WriteError("invalid", "补丁的段落与 base 不一致");
   }
@@ -59,55 +68,50 @@ export function parseTextPatch(value: unknown): TextPatch {
   return {
     version: PATCH_VERSION,
     kind: "text",
-    id: requireString(value.id, "id"),
+    id: requireString(record.id, "id"),
     base,
     change,
-    created_at: requireString(value.created_at, "created_at"),
+    created_at: requireString(record.created_at, "created_at"),
   };
 }
 
 // 删除记录补丁：只需要书、内容版本与事件 ID；章节与段落只用于展示
 export function parseDeleteEventPatch(value: unknown): DeleteEventPatch {
-  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
-  if (value.version !== PATCH_VERSION) throw new WriteError("invalid", `不支持的补丁版本：仅支持 ${PATCH_VERSION}`);
-  if (value.kind !== "delete-event") throw new WriteError("invalid", "补丁类型不是删除记录");
+  const record = parsePatchRecord(value, "delete-event", "补丁类型不是删除记录");
   return {
     version: PATCH_VERSION,
     kind: "delete-event",
-    id: requireString(value.id, "id"),
-    book: requireString(value.book, "book"),
-    content_version: requireString(value.content_version, "content_version"),
-    event_id: requireString(value.event_id, "event_id"),
-    chapter_id: typeof value.chapter_id === "string" ? value.chapter_id : "",
-    paragraph_id: typeof value.paragraph_id === "string" ? value.paragraph_id : "",
-    before: typeof value.before === "string" ? value.before : "",
-    after: typeof value.after === "string" ? value.after : "",
-    created_at: requireString(value.created_at, "created_at"),
+    id: requireString(record.id, "id"),
+    book: requireString(record.book, "book"),
+    content_version: requireString(record.content_version, "content_version"),
+    event_id: requireString(record.event_id, "event_id"),
+    chapter_id: optionalText(record, "chapter_id"),
+    paragraph_id: optionalText(record, "paragraph_id"),
+    before: optionalText(record, "before"),
+    after: optionalText(record, "after"),
+    created_at: requireString(record.created_at, "created_at"),
   };
 }
 
 // 替换记录补丁：带记录 ID、新的改正文字与分类说明；正文位置由引擎按原记录反查
 export function parseUpdateEventPatch(value: unknown): UpdateEventPatch {
-  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
-  if (value.version !== PATCH_VERSION) throw new WriteError("invalid", `不支持的补丁版本：仅支持 ${PATCH_VERSION}`);
-  if (value.kind !== "update-event") throw new WriteError("invalid", "补丁类型不是替换记录");
-  const optionalString = (key: string): string => (typeof value[key] === "string" ? value[key] as string : "");
+  const record = parsePatchRecord(value, "update-event", "补丁类型不是替换记录");
   return {
     version: PATCH_VERSION,
     kind: "update-event",
-    id: requireString(value.id, "id"),
-    book: requireString(value.book, "book"),
-    content_version: requireString(value.content_version, "content_version"),
-    event_id: requireString(value.event_id, "event_id"),
-    chapter_id: optionalString("chapter_id"),
-    paragraph_id: optionalString("paragraph_id"),
-    before: optionalString("before"),
-    after: stringField(value.after, "after"),
-    category: optionalString("category"),
-    subcategory: optionalString("subcategory"),
-    description: optionalString("description"),
-    reason: optionalString("reason"),
-    created_at: requireString(value.created_at, "created_at"),
+    id: requireString(record.id, "id"),
+    book: requireString(record.book, "book"),
+    content_version: requireString(record.content_version, "content_version"),
+    event_id: requireString(record.event_id, "event_id"),
+    chapter_id: optionalText(record, "chapter_id"),
+    paragraph_id: optionalText(record, "paragraph_id"),
+    before: optionalText(record, "before"),
+    after: stringField(record.after, "after"),
+    category: optionalText(record, "category"),
+    subcategory: optionalText(record, "subcategory"),
+    description: optionalText(record, "description"),
+    reason: optionalText(record, "reason"),
+    created_at: requireString(record.created_at, "created_at"),
   };
 }
 
@@ -142,64 +146,32 @@ export function currentContentVersion(outDir: string, slug: string): string | nu
   return readJsonFile<BookIndex>(indexPath).content_version;
 }
 
-// 导入一条补丁：先核对 base.content_version，再交给 writeText / deleteEvent 做正文精确比对与结构校验
+function assertPatchBase(bookDir: string, slug: string, contentVersion: string, options: ImportPatchOptions): void {
+  const book = loadBook(bookDir);
+  if (slug !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
+  const outDir = options.outDir ?? OUT;
+  const indexPath = join(outDir, "data", book.slug, "index.json");
+  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
+  const currentIndex = readJsonFile<BookIndex>(indexPath);
+  const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
+  if (contentVersion !== expectedVersion) {
+    throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑");
+  }
+}
+
+// 导入一条补丁：先核对 content_version，再交给 writeText / deleteEvent / updateEvent 做正文校验
 export async function importPatchEntry(
   bookDir: string,
   input: unknown,
   options: ImportPatchOptions = {},
 ): Promise<WriteResult | DeleteEventResult> {
   const patch = parsePatchEntry(input);
-  if (patch.kind === "delete-event") return importDeleteEventPatch(bookDir, patch, options);
-  if (patch.kind === "update-event") return importUpdateEventPatch(bookDir, patch, options);
-  const book = loadBook(bookDir);
-  if (patch.base.book !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
-  const outDir = options.outDir ?? OUT;
-  const dataDir = join(outDir, "data", book.slug);
-  const indexPath = join(dataDir, "index.json");
-  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
-  const currentIndex = readJsonFile<BookIndex>(indexPath);
-  const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
-  if (patch.base.content_version !== expectedVersion) {
-    throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑");
+  if (patch.kind === "text") {
+    assertPatchBase(bookDir, patch.base.book, patch.base.content_version, options);
+    return writeText(bookDir, patch.change, options);
   }
-  return writeText(bookDir, patch.change, options);
-}
-
-// 删除记录补丁按当前构建校验内容版本，再走与服务器同一套删除逻辑（已落地的改动先改回正文）
-async function importDeleteEventPatch(
-  bookDir: string,
-  patch: DeleteEventPatch,
-  options: ImportPatchOptions,
-): Promise<DeleteEventResult> {
-  const book = loadBook(bookDir);
-  if (patch.book !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
-  const outDir = options.outDir ?? OUT;
-  const indexPath = join(outDir, "data", book.slug, "index.json");
-  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
-  const currentIndex = readJsonFile<BookIndex>(indexPath);
-  const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
-  if (patch.content_version !== expectedVersion) {
-    throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑导出");
-  }
-  return deleteEvent(bookDir, { eventId: patch.event_id }, options);
-}
-
-// 替换记录补丁按当前构建校验内容版本，再走与服务器同一套记录替换逻辑
-async function importUpdateEventPatch(
-  bookDir: string,
-  patch: UpdateEventPatch,
-  options: ImportPatchOptions,
-): Promise<WriteResult> {
-  const book = loadBook(bookDir);
-  if (patch.book !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
-  const outDir = options.outDir ?? OUT;
-  const indexPath = join(outDir, "data", book.slug, "index.json");
-  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
-  const currentIndex = readJsonFile<BookIndex>(indexPath);
-  const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
-  if (patch.content_version !== expectedVersion) {
-    throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑导出");
-  }
+  assertPatchBase(bookDir, patch.book, patch.content_version, options);
+  if (patch.kind === "delete-event") return deleteEvent(bookDir, { eventId: patch.event_id }, options);
   return updateEvent(bookDir, {
     event_id: patch.event_id,
     after: patch.after,

@@ -40,10 +40,11 @@ export async function main(argv: string[] = []): Promise<number> {
   let failed = false;
   for (const patch of patches) {
     try {
-      const bookDir = resolveBook(patchBook(patch));
+      const slug = patchBook(patch);
+      const bookDir = resolveBook(slug);
       let baseVersion = versions.get(bookDir);
       if (baseVersion === undefined) {
-        const version = currentContentVersion(outDir, patchBook(patch));
+        const version = currentContentVersion(outDir, slug);
         if (version !== null) {
           versions.set(bookDir, version);
           baseVersion = version;

@@ -20,7 +20,7 @@ import { writeAndRebuild } from "../write/transaction.ts";
 import { trimAscii, normalizeSentence, defaultDescription, nowIsoUtcSeconds, deletionWindow, prepareSourceChange } from "../write/text.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { BookConfig, BookIndex, BookManifest, VolumePayload } from "../../../contracts/index.ts";
-import type { WriteResult, WriteStats, TextChange } from "../../../contracts/write.ts";
+import type { ChangeCore, WriteResult, WriteStats, TextChange } from "../../../contracts/write.ts";
 
 export interface WriteTextOptions {
   write?: boolean;
@@ -80,6 +80,49 @@ function editableIndex(dataDir: string, contentVersion: string): BookIndex {
   return currentIndex;
 }
 
+function validateCategory(category: string, subcategory: string): void {
+  const { primaries, secondaries, parents } = loadVocabulary();
+  if (!category || !primaries.has(category)) throw new WriteError("invalid", "请选择有效的分类");
+  if (!subcategory) return;
+  if (!secondaries.has(subcategory)) throw new WriteError("invalid", "二级分类不在词表内");
+  if (parents[subcategory] !== category) throw new WriteError("invalid", "二级分类与一级分类不匹配");
+}
+
+interface ChangeAnchor {
+  anchor: string;
+  span: [number, number];
+  occurrence: number;
+}
+
+// 按改动核在新正文里的位置取定位锚点与区间；纯删字取删除点到句末的窗口
+function locateChange(chars: readonly string[], text: string, coreStart: number, core: ChangeCore): ChangeAnchor {
+  let anchor: string;
+  let span: [number, number];
+  if (core.afterCore) {
+    anchor = core.afterCore;
+    span = [coreStart, coreStart + codePointLength(anchor)];
+    if (span[1] > chars.length) throw new WriteError("invalid", "改写范围越界");
+  } else {
+    const window = deletionWindow(chars, coreStart);
+    if (window === null) throw new WriteError("invalid", "暂不支持删除段尾文字");
+    anchor = window;
+    span = [coreStart, coreStart + codePointLength(window)];
+    if (text.includes(core.beforeCore)) throw new WriteError("conflict", "被删文字在本段其他位置仍出现，无法按纯删字登记");
+  }
+  const occurrence = countCodePoints(chars.slice(0, span[0]), codePointArray(anchor)) + 1;
+  return { anchor, span, occurrence };
+}
+
+function loadVolumeShard(dataDir: string, currentIndex: BookIndex, chapterId: string): VolumePayload {
+  const chapterRef = currentIndex.volumes.flatMap((volume) => volume.chapters).find((item) => item.id === chapterId);
+  if (!chapterRef) throw new WriteError("state", "构建数据中找不到该章节");
+  try {
+    return readJsonFile<VolumePayload>(join(dataDir, chapterRef.file));
+  } catch {
+    throw new WriteError("state", "构建数据缺少该章节的事件分片，请先执行 npm run build:data");
+  }
+}
+
 export async function writeText(
   bookDir: string,
   input: TextChange,
@@ -117,44 +160,14 @@ export async function writeText(
   const newText = chars.slice(0, edit.start).join("") + edit.after + chars.slice(edit.end).join("");
   if (stripUnicodeSpace(newText) === "") throw new WriteError("invalid", "不能删掉整段文字");
 
-  const { primaries, secondaries, parents } = loadVocabulary();
-  if (!edit.category || !primaries.has(edit.category)) throw new WriteError("invalid", "请选择有效的分类");
-  if (edit.subcategory) {
-    if (!secondaries.has(edit.subcategory)) throw new WriteError("invalid", "二级分类不在词表内");
-    if (parents[edit.subcategory] !== edit.category) {
-      throw new WriteError("invalid", "二级分类与一级分类不匹配");
-    }
-  }
+  validateCategory(edit.category, edit.subcategory);
 
   const core = changeCore(edit.before, edit.after);
   if (!core.beforeCore && !core.afterCore) throw new WriteError("invalid", "改写前后没有变化");
   const newChars = codePointArray(newText);
-  const coreStart = edit.start + core.prefixLength;
-  let anchor: string;
-  let span: [number, number];
-  if (core.afterCore) {
-    anchor = core.afterCore;
-    span = [coreStart, coreStart + codePointLength(anchor)];
-    if (span[1] > newChars.length) throw new WriteError("invalid", "改写范围越界");
-  } else {
-    const window = deletionWindow(newChars, coreStart);
-    if (window === null) throw new WriteError("invalid", "暂不支持删除段尾文字");
-    anchor = window;
-    span = [coreStart, coreStart + codePointLength(window)];
-    if (newText.includes(core.beforeCore)) {
-      throw new WriteError("conflict", "被删文字在本段其他位置仍出现，无法按纯删字登记");
-    }
-  }
-  const occurrence = countCodePoints(newChars.slice(0, span[0]), codePointArray(anchor)) + 1;
+  const { anchor, span, occurrence } = locateChange(newChars, newText, edit.start + core.prefixLength, core);
 
-  const chapterRef = currentIndex.volumes.flatMap((volume) => volume.chapters).find((item) => item.id === chapter.id);
-  if (!chapterRef) throw new WriteError("state", "构建数据中找不到该章节");
-  let volume: VolumePayload;
-  try {
-    volume = readJsonFile<VolumePayload>(join(dataDir, chapterRef.file));
-  } catch {
-    throw new WriteError("state", "构建数据缺少该章节的事件分片，请先执行 npm run build:data");
-  }
+  const volume = loadVolumeShard(dataDir, currentIndex, chapter.id);
   const oldCoreStart = edit.start + core.prefixLength;
   const oldCoreEnd = oldCoreStart + codePointLength(core.beforeCore);
   if (overlapsCore(existingSpans(volume, paragraph.pid), oldCoreStart, oldCoreEnd)) {
@@ -310,14 +323,7 @@ export async function updateEvent(
   if (paragraphIndex < 0) throw new WriteError("invalid", "这条记录标注的段落已不存在");
   const paragraph = chapter.paragraphs[paragraphIndex] as { pid: string; text: string; source_line: number };
 
-  const { primaries, secondaries, parents } = loadVocabulary();
-  if (!edit.category || !primaries.has(edit.category)) throw new WriteError("invalid", "请选择有效的分类");
-  if (edit.subcategory) {
-    if (!secondaries.has(edit.subcategory)) throw new WriteError("invalid", "二级分类不在词表内");
-    if (parents[edit.subcategory] !== edit.category) {
-      throw new WriteError("invalid", "二级分类与一级分类不匹配");
-    }
-  }
+  validateCategory(edit.category, edit.subcategory);
 
   const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
   const decisions = rowsAsRecords(decisionsTable);
@@ -357,32 +363,9 @@ export async function updateEvent(
     newBody = bodyChars.join("");
     if (stripUnicodeSpace(newBody) === "") throw new WriteError("invalid", "不能删掉整段文字");
 
-    const coreStart = segmentStart + newCore.prefixLength;
-    let anchor: string;
-    let span: [number, number];
-    if (newCore.afterCore) {
-      anchor = newCore.afterCore;
-      span = [coreStart, coreStart + codePointLength(anchor)];
-      if (span[1] > bodyChars.length) throw new WriteError("invalid", "改写范围越界");
-    } else {
-      const window = deletionWindow(bodyChars, coreStart);
-      if (window === null) throw new WriteError("invalid", "暂不支持删除段尾文字");
-      anchor = window;
-      span = [coreStart, coreStart + codePointLength(window)];
-      if (newBody.includes(newCore.beforeCore)) {
-        throw new WriteError("conflict", "被删文字在本段其他位置仍出现，无法按纯删字登记");
-      }
-    }
-    const occurrence = countCodePoints(bodyChars.slice(0, span[0]), codePointArray(anchor)) + 1;
+    const { anchor, span, occurrence } = locateChange(bodyChars, newBody, segmentStart + newCore.prefixLength, newCore);
 
-    const chapterRef = currentIndex.volumes.flatMap((volume) => volume.chapters).find((item) => item.id === chapterId);
-    if (!chapterRef) throw new WriteError("state", "构建数据中找不到该章节");
-    let volume: VolumePayload;
-    try {
-      volume = readJsonFile<VolumePayload>(join(dataDir, chapterRef.file));
-    } catch {
-      throw new WriteError("state", "构建数据缺少该章节的事件分片，请先执行 npm run build:data");
-    }
+    const volume = loadVolumeShard(dataDir, currentIndex, chapterId);
     const delta = bodyChars.length - chars.length;
     const adjusted: Span[] = [];
     for (const other of existingSpans(volume, paragraph.pid, edit.event_id)) {

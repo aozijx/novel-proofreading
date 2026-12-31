@@ -105,15 +105,14 @@ async function renderList(): Promise<void> {
   }
   for (const item of patches) {
     const entry = item.patch;
-    const recordPatch = entry.kind === "text" ? null : entry;
     const section = element("section", "patch-item");
     const head = element("div", "patch-item-head");
-    const paragraphId = recordPatch ? recordPatch.paragraph_id : entry.kind === "text" ? entry.base.paragraph_id : "";
+    const isText = entry.kind === "text";
+    const paragraphId = isText ? entry.base.paragraph_id : entry.paragraph_id;
     const paragraph = /-p(\d+)$/.exec(paragraphId);
     const where = paragraph ? `第 ${Number(paragraph[1])} 段` : "";
-    let titleText = where || (entry.kind === "text" ? entry.base.book : "");
-    if (entry.kind === "delete-event") titleText = where ? `删掉一条记录 · ${where}` : "删掉一条记录";
-    else if (entry.kind === "update-event") titleText = where ? `改一条记录 · ${where}` : "改一条记录";
+    const recordLabel = entry.kind === "delete-event" ? "删掉一条记录" : entry.kind === "update-event" ? "改一条记录" : "";
+    const titleText = isText ? where || entry.base.book : where ? `${recordLabel} · ${where}` : recordLabel;
     const title = element("p", "patch-item-title", titleText);
     title.title = entry.kind === "delete-event"
       ? "导入后这条记录不再出现"
@@ -122,29 +121,21 @@ async function renderList(): Promise<void> {
         : where || entry.base.paragraph_id;
     const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
     head.append(title, status);
-    const diff = entry.kind === "delete-event"
+    const diff = isText
       ? {
+          before: entry.base.paragraph_text,
+          after: entry.change.after,
+          heading: "修改前后",
+          beforeLabel: "原文",
+          afterLabel: "改正",
+        }
+      : {
           before: entry.before,
           after: entry.after,
-          heading: "要删掉的这条记录",
+          heading: entry.kind === "delete-event" ? "要删掉的这条记录" : "要改的这条记录",
           beforeLabel: "这条的原文",
           afterLabel: "这条的改正",
-        }
-      : entry.kind === "update-event"
-        ? {
-            before: entry.before,
-            after: entry.after,
-            heading: "要改的这条记录",
-            beforeLabel: "这条的原文",
-            afterLabel: "这条的改正",
-          }
-        : {
-            before: entry.base.paragraph_text,
-            after: entry.change.after,
-            heading: "修改前后",
-            beforeLabel: "原文",
-            afterLabel: "改正",
-          };
+        };
     section.append(head, renderDiffView({ ...diff, action: "replace" }));
     const actions = element("div", "patch-item-actions");
     const key = patchKey(item.patch);

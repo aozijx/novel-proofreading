@@ -167,11 +167,11 @@ export function validateEventUpdate(
   if (input.after.includes("\n") || input.after.includes("\r")) {
     return { ok: false, message: "改写内容不能包含换行。" };
   }
-  if (isLocated(event) && event.location.kind === "deletion") {
-    return { ok: false, message: "这条记录是删字，改不了；先删掉这条再改写。" };
-  }
-  if (isLocated(event) && event.location.kind === "multi") {
-    return { ok: false, message: "跨段记录暂时改不了。" };
+  if (isLocated(event) && event.location.kind !== "single") {
+    return {
+      ok: false,
+      message: event.location.kind === "deletion" ? "这条记录是删字，改不了；先删掉这条再改写。" : "跨段记录暂时改不了。",
+    };
   }
   const range = eventEditRange(event, paragraphText);
   if (!range) return { ok: false, message: "正文里这一处已经和记录对不上，改不了。" };

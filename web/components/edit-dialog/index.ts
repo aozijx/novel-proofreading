@@ -24,7 +24,7 @@ import {
 import { buildTextChange, validateEventUpdate, validateTextInput } from "../../core/write/text-model.js";
 import { eventTitle } from "../../core/event-model.js";
 import type { TextInput, TextRange } from "../../core/write/text-model.js";
-import type { CategoryVocabulary } from "../../../contracts/write.ts";
+import type { CategoryVocabulary, PatchEntry } from "../../../contracts/write.ts";
 import type { ProofEvent } from "../../types.js";
 
 type DialogMode = "server" | "patch";
@@ -401,17 +401,23 @@ function eventParagraphText(event: ProofEvent): string {
 }
 
 // 补丁存不进浏览器时退成下载文件，保证改动不丢
-async function saveEventPatchOrDownload(event: ProofEvent, patch: ReturnType<typeof createUpdateEventPatch>): Promise<string | null> {
-  const book = state.book;
-  if (!book) throw new Error("没有可编辑的书籍");
+async function persistPatch(patch: PatchEntry, filename: string): Promise<boolean> {
   try {
     await savePatch(patch);
-    return null;
+    return true;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    downloadPatchFile([patch], `proofread-update-event-${event.eid}.json`);
-    return `存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`;
+    downloadPatchFile([patch], filename);
+    showError(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
+    return false;
   }
+}
+
+function finishEdit(message: string, eventName: "proofread:patch-added" | "proofread:data-changed"): void {
+  closeEdit();
+  window.getSelection()?.removeAllRanges();
+  announce(message);
+  window.dispatchEvent(new CustomEvent(eventName));
 }
 
 async function submit(): Promise<void> {
@@ -441,10 +447,18 @@ async function submit(): Promise<void> {
         showError(`缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
         return;
       }
+      const fields = {
+        category: input.category,
+        subcategory: input.subcategory,
+        description: input.description,
+        reason: input.reason,
+      };
+      let patch: PatchEntry;
+      let filename: string;
       if (target.kind === "event") {
         const event = target.event;
         const location = event.location;
-        const patch = createUpdateEventPatch({
+        patch = createUpdateEventPatch({
           book: book.slug,
           contentVersion,
           eventId: event.eid,
@@ -452,49 +466,25 @@ async function submit(): Promise<void> {
           paragraphId: location.pid ?? "",
           before: event.change.before ?? "",
           after: input.after,
-          category: input.category,
-          subcategory: input.subcategory,
-          description: input.description,
-          reason: input.reason,
+          ...fields,
         });
-        const failed = await saveEventPatchOrDownload(event, patch);
-        if (failed) {
-          showError(failed);
-          return;
-        }
-        closeEdit();
-        window.getSelection()?.removeAllRanges();
-        announce("已存为待导出补丁，正文没动");
-        window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+        filename = `proofread-update-event-${event.eid}.json`;
       } else {
         const range = target.range;
         const chars = Array.from(range.paragraphText);
-        const afterText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
-        const patch = createTextPatch({
+        patch = createTextPatch({
           book: book.slug,
           chapterId: range.chapterId,
           paragraphId: range.paragraphId,
           paragraphText: range.paragraphText,
-          afterText,
+          afterText: chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join(""),
           contentVersion,
-          category: input.category,
-          subcategory: input.subcategory,
-          description: input.description,
-          reason: input.reason,
+          ...fields,
         });
-        try {
-          await savePatch(patch);
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
-          downloadPatchFile([patch], `proofread-patch-${book.slug}-${range.paragraphId}.json`);
-          showError(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
-          return;
-        }
-        closeEdit();
-        window.getSelection()?.removeAllRanges();
-        announce("已存为待导出补丁，正文没动");
-        window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+        filename = `proofread-patch-${book.slug}-${range.paragraphId}.json`;
       }
+      if (!(await persistPatch(patch, filename))) return;
+      finishEdit("已存为待导出补丁，正文没动", "proofread:patch-added");
     } else if (target.kind === "event") {
       await updateEvent(book.slug, {
         event_id: target.event.eid,
@@ -504,16 +494,10 @@ async function submit(): Promise<void> {
         description: input.description,
         reason: input.reason,
       });
-      closeEdit();
-      window.getSelection()?.removeAllRanges();
-      announce("已替换这条记录，数据已刷新");
-      window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+      finishEdit("已替换这条记录，数据已刷新", "proofread:data-changed");
     } else {
       await writeText(book.slug, buildTextChange(target.range, input));
-      closeEdit();
-      window.getSelection()?.removeAllRanges();
-      announce("已写入改写，数据已刷新");
-      window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+      finishEdit("已写入改写，数据已刷新", "proofread:data-changed");
     }
   } catch (error) {
     showError(saveErrorCopy(error));
