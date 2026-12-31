@@ -138,6 +138,8 @@ export interface BuildCommitResult {
   mode: "full" | "incremental";
   written: number;
   removed: number;
+  // 本次实际重写分片的章节 ID（按正文顺序），全量未变或仅全书级文件变化时为空
+  changedChapters: string[];
 }
 
 // 装载并决定落盘方式：增量不满足前置条件（无构建状态、代码或开关变了、章节结构变了）时回落全量
@@ -172,6 +174,8 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
   const keep = new Set<string>();
   // 章节分片文本既要落盘比较，也是构建状态里的章节摘要来源，只生成一次
   const digests: Record<string, string> = {};
+  const chapterOrder: string[] = [];
+  const chapterPathIds = new Map<string, string>();
   for (const volume of model.volumes) {
     for (const chapter of volume.chapters) {
       const eventsFile = `volumes/${volume.id}/${chapter.id}.json`;
@@ -179,8 +183,13 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
       const chapterPayload = chapterPayloadText(chapter);
       const textPayload = textPayloadText(chapter, model.onlyWithEvents);
       digests[chapter.id] = chapterDigestFromPayloads(chapterPayload, textPayload);
-      updates.push({ path: join(dataDir, eventsFile), content: chapterPayload });
-      updates.push({ path: join(dataDir, textFile), content: textPayload });
+      const eventsPath = join(dataDir, eventsFile);
+      const textPath = join(dataDir, textFile);
+      chapterPathIds.set(eventsPath, chapter.id);
+      chapterPathIds.set(textPath, chapter.id);
+      chapterOrder.push(chapter.id);
+      updates.push({ path: eventsPath, content: chapterPayload });
+      updates.push({ path: textPath, content: textPayload });
       keep.add(eventsFile);
       keep.add(textFile);
     }
@@ -213,7 +222,9 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
       }
     }
     writeFullBuildState(model, outDir, digests);
-    return { index: model.index, mode: "full", written, removed };
+    const writtenChapters = new Set(writtenResult.writtenPaths.map((path) => chapterPathIds.get(path)));
+    const changedChapters = chapterOrder.filter((id) => writtenChapters.has(id));
+    return { index: model.index, mode: "full", written, removed, changedChapters };
   } catch (error) {
     restoreOutputBackups(backups);
     pruneEmptyDirs(dataDir);
@@ -229,8 +240,20 @@ export async function commitBuild(prepared: PreparedBuild): Promise<BuildCommitR
   return commitFull(model, outDir, dataDir);
 }
 
-function logBuild(model: BookModel, dataDir: string, result: BuildCommitResult): void {
+function chapterLabel(model: BookModel, chapterId: string): string {
+  const chapter = model.chapterById.get(chapterId);
+  return chapter ? `${chapter.title}（${chapterId}）` : chapterId;
+}
+
+export function logBuild(model: BookModel, dataDir: string, result: BuildCommitResult): void {
   console.log(`[构建] ${model.book.title}${result.mode === "incremental" ? "（增量）" : ""}`);
+  if (result.changedChapters.length === 0) {
+    console.log("  章节  无（未改动章节分片）");
+  } else {
+    const shown = result.changedChapters.slice(0, 10).map((id) => chapterLabel(model, id));
+    const more = result.changedChapters.length > 10 ? ` …等共 ${result.changedChapters.length} 章` : "";
+    console.log(`  章节  ${shown.join("、")}${more}`);
+  }
   console.log(
     `  事件  ${model.stats.events} 条（已定位 ${model.stats.located} · 章级 ${model.stats.chapter_only} · 改稿 ${model.stats.revised} · 未定位 ${model.stats.unresolved} · 未分章 ${model.stats.unassigned}）`,
   );

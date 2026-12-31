@@ -26,9 +26,12 @@ function nextBytes(content: string | Buffer): Buffer {
 }
 
 // 逐个文件与磁盘旧内容比较：相同跳过，不同则先记旧字节再原子替换；旧内容先并发读出来
-export async function applyOutputUpdates(updates: readonly OutputUpdate[]): Promise<{ backups: FileBackup[]; written: number }> {
+export async function applyOutputUpdates(
+  updates: readonly OutputUpdate[],
+): Promise<{ backups: FileBackup[]; written: number; writtenPaths: string[] }> {
   const reads = await readFilesConcurrently(updates.map((update) => update.path));
   const backups: FileBackup[] = [];
+  const writtenPaths: string[] = [];
   let written = 0;
   try {
     for (const update of updates) {
@@ -42,12 +45,13 @@ export async function applyOutputUpdates(updates: readonly OutputUpdate[]): Prom
       if (typeof update.content === "string") writeTextAtomic(update.path, update.content);
       else writeBytesAtomic(update.path, update.content);
       written += 1;
+      writtenPaths.push(update.path);
     }
   } catch (error) {
     restoreOutputBackups(backups);
     throw error;
   }
-  return { backups, written };
+  return { backups, written, writtenPaths };
 }
 
 // 删掉 dataDir 里不在 keep 清单中的文件（相对 dataDir 的 posix 路径），并清掉留下的空目录

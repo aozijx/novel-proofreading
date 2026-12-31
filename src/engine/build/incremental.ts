@@ -235,5 +235,5 @@ export async function commitIncremental(
     throw error;
   }
   writeState(statePath, model, plan.digests, plan.coverDigest);
-  return { index: model.index, mode: "incremental", written, removed: 0 };
+  return { index: model.index, mode: "incremental", written, removed: 0, changedChapters: [...plan.chapters] };
 }

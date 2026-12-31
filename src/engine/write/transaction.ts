@@ -2,7 +2,7 @@
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { commitBuild, prepareBuild, writeBooksIndex } from "../build/assemble.ts";
+import { commitBuild, logBuild, prepareBuild, writeBooksIndex } from "../build/assemble.ts";
 import { restoreOutputBackups } from "../build/commit.ts";
 import type { FileBackup } from "../build/commit.ts";
 import { stateFileFor } from "../build/incremental.ts";
@@ -89,7 +89,8 @@ export async function writeAndRebuild(options: {
     outputSnapshot = prepared.incremental === null
       ? snapshotDataDir(dataDir, [booksPath, statePath])
       : snapshotFiles([...prepared.incremental.files, booksPath, statePath]);
-    await commitBuild(prepared);
+    const result = await commitBuild(prepared);
+    logBuild(prepared.model, dataDir, result);
     if (updateCatalog) writeBooksIndex(outDir);
     outputSnapshot.cleanup();
     return {
