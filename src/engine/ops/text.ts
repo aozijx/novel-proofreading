@@ -123,15 +123,71 @@ function loadVolumeShard(dataDir: string, currentIndex: BookIndex, chapterId: st
   }
 }
 
+function writeSettings(options: WriteTextOptions): { write: boolean; outDir: string; updateCatalog: boolean } {
+  return {
+    write: options.write ?? true,
+    outDir: options.outDir ?? OUT,
+    updateCatalog: options.updateCatalog ?? true,
+  };
+}
+
+function statsOf(index: BookIndex): WriteStats {
+  return {
+    unresolved: index.stats.unresolved,
+    needs_review: index.stats.needs_review,
+    conflicts: index.stats.conflicts,
+  };
+}
+
+interface SourceEdit {
+  rawPath: string;
+  chaptersPath: string;
+  text: string;
+  chaptersTable: ReturnType<typeof parseCsvTable>;
+  chapterRows: CsvRecord[];
+}
+
+// 写回正文前先在内存里改好这一章与 chapters.csv 的内容哈希，供各写操作共用
+function prepareSourceEdit(
+  bookDir: string,
+  book: BookConfig,
+  files: SourceFiles,
+  chapters: ReturnType<typeof loadChapters>["chapters"],
+  chapterId: string,
+  paragraphIndex: number,
+  newText: string,
+): SourceEdit {
+  const rawPath = resolveInside(bookDir, book.sources.main_text);
+  const sourceChange = prepareSourceChange(book, chapters, chapterId, paragraphIndex, sourceRawText(files, book, "main_text"), newText);
+  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
+  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
+  const chapterRows = rowsAsRecords(chaptersTable);
+  const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(chapterId);
+  if (!chapterRow) throw new WriteError("state", "chapters.csv 中找不到该章节");
+  chapterRow.content_hash = sourceChange.hash;
+  return { rawPath, chaptersPath, text: sourceChange.text, chaptersTable, chapterRows };
+}
+
+// 删行不能让其余行的 ID 漂移（同 payload 兄弟行的 dup_index 会前移）
+function removeRowStable(events: readonly CsvRecord[], rowIndex: number, message: string): CsvRecord[] {
+  const remaining = events.filter((_, index) => index !== rowIndex);
+  const idsBefore = idsFor(events);
+  const idsAfter = idsFor(remaining);
+  for (let index = 0; index < events.length; index += 1) {
+    if (index === rowIndex) continue;
+    const target = index < rowIndex ? index : index - 1;
+    if (idsBefore[index]?.[0] !== idsAfter[target]?.[0]) throw new WriteError("conflict", message);
+  }
+  return remaining;
+}
+
 export async function writeText(
   bookDir: string,
   input: TextChange,
   options: WriteTextOptions = {},
 ): Promise<WriteResult> {
   const edit = parseTextChange(input);
-  const write = options.write ?? true;
-  const outDir = options.outDir ?? OUT;
-  const updateCatalog = options.updateCatalog ?? true;
+  const { write, outDir, updateCatalog } = writeSettings(options);
 
   const { book, files, contentVersion } = loadInputs(bookDir);
   const { chapters, chapterById } = loadChapters(bookDir, book, files);
@@ -239,37 +295,17 @@ export async function writeText(
   });
   decisions.push(newDecision);
 
-  const rawPath = resolveInside(bookDir, book.sources.main_text);
-  const sourceChange = prepareSourceChange(book, chapters, chapter.id, paragraphIndex, sourceRawText(files, book, "main_text"), newText);
-  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
-  const chapterRows = rowsAsRecords(chaptersTable);
-  const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(chapter.id);
-  if (!chapterRow) throw new WriteError("state", "chapters.csv 中找不到该章节");
-  chapterRow.content_hash = sourceChange.hash;
-
-  if (!write) {
-    return {
-      applied: 0,
-      eventId,
-      decisionId,
-      dataVersion: currentIndex.data_version,
-      stats: {
-        unresolved: currentIndex.stats.unresolved,
-        needs_review: currentIndex.stats.needs_review,
-        conflicts: currentIndex.stats.conflicts,
-      },
-    };
-  }
+  const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, chapter.id, paragraphIndex, newText);
+  if (!write) return { applied: 0, eventId, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
   const result = await writeAndRebuild({
-    files: [rawPath, chaptersPath, eventsPath, reviewPath],
+    files: [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapter.id],
     conflictMessage: "此改动会使既有校对记录无法定位或产生冲突，已取消写入。",
     write: () => {
-      writeFileSync(rawPath, sourceChange.text, "utf8");
-      writeCsv(chaptersPath, chaptersTable.fields, chapterRows);
+      writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
+      writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
       writeCsv(eventsPath, eventsTable.fields, events);
       writeCsv(reviewPath, decisionsTable.fields, decisions);
     },
@@ -277,23 +313,15 @@ export async function writeText(
   return { applied: 1, eventId, decisionId, ...result };
 }
 
-export interface UpdateEventOptions {
-  write?: boolean;
-  outDir?: string;
-  updateCatalog?: boolean;
-}
-
 // 替换一条既有校对记录：改正文字与分类说明就地更新，正文按这条记录原来的落点跟着换字，
 // 不新增事件行，也不改这条记录的 event_id 与决策行归属。
 export async function updateEvent(
   bookDir: string,
   input: unknown,
-  options: UpdateEventOptions = {},
+  options: WriteTextOptions = {},
 ): Promise<WriteResult> {
   const edit = parseEventUpdate(input);
-  const write = options.write ?? true;
-  const outDir = options.outDir ?? OUT;
-  const updateCatalog = options.updateCatalog ?? true;
+  const { write, outDir, updateCatalog } = writeSettings(options);
 
   const { book, files, contentVersion } = loadInputs(bookDir);
   const { chapters, chapterById } = loadChapters(bookDir, book, files);
@@ -403,51 +431,27 @@ export async function updateEvent(
     || defaultDescription(newCore.beforeCore || newCore.afterCore ? newCore : oldCore);
   row.reason = trimAscii(edit.reason).replace(/\s*\n\s*/g, " ") || (row.reason ?? "") || "本地自判";
 
-  if (!write) {
-    return {
-      applied: 0,
-      eventId: edit.event_id,
-      decisionId: decision.decision_id ?? "",
-      dataVersion: currentIndex.data_version,
-      stats: {
-        unresolved: currentIndex.stats.unresolved,
-        needs_review: currentIndex.stats.needs_review,
-        conflicts: currentIndex.stats.conflicts,
-      },
-    };
-  }
+  const decisionId = decision.decision_id ?? "";
+  if (!write) return { applied: 0, eventId: edit.event_id, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
-  const filesToWrite: string[] = [eventsPath];
-  let chapterRows: CsvRecord[] | null = null;
-  let chaptersTable: ReturnType<typeof parseCsvTable> | null = null;
-  let sourceTextOut: string | null = null;
-  if (textChanged && newBody !== null) {
-    const rawPath = resolveInside(bookDir, book.sources.main_text);
-    const sourceChange = prepareSourceChange(book, chapters, chapterId, paragraphIndex, sourceRawText(files, book, "main_text"), newBody);
-    const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-    chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
-    chapterRows = rowsAsRecords(chaptersTable);
-    const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(chapterId);
-    if (!chapterRow) throw new WriteError("state", "chapters.csv 中找不到该章节");
-    chapterRow.content_hash = sourceChange.hash;
-    sourceTextOut = sourceChange.text;
-    filesToWrite.push(rawPath, chaptersPath, reviewPath);
-  }
+  const sourceEdit = textChanged && newBody !== null
+    ? prepareSourceEdit(bookDir, book, files, chapters, chapterId, paragraphIndex, newBody)
+    : null;
   const result = await writeAndRebuild({
-    files: filesToWrite,
+    files: sourceEdit ? [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath] : [eventsPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapterId],
     conflictMessage: "这次改动会使既有校对记录无法定位或产生冲突，已取消写入。",
     write: () => {
-      if (sourceTextOut !== null) writeFileSync(resolveInside(bookDir, book.sources.main_text), sourceTextOut, "utf8");
-      if (chaptersTable && chapterRows) {
-        writeCsv(resolveInside(bookDir, book.sources.chapters_csv), chaptersTable.fields, chapterRows);
+      if (sourceEdit) {
+        writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
+        writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
       }
       writeCsv(eventsPath, eventsTable.fields, events);
       if (textChanged) writeCsv(reviewPath, decisionsTable.fields, decisions);
     },
   });
-  return { applied: 1, eventId: edit.event_id, decisionId: decision.decision_id ?? "", ...result };
+  return { applied: 1, eventId: edit.event_id, decisionId, ...result };
 }
 
 interface RestoreMessages {
@@ -500,12 +504,6 @@ function planRestore(
   return { ok: true, chapterId, paragraphIndex, newText };
 }
 
-export interface DeleteEventOptions {
-  write?: boolean;
-  outDir?: string;
-  updateCatalog?: boolean;
-}
-
 export interface DeleteEventResult {
   applied: number;
   eventId: string;
@@ -532,12 +530,10 @@ const DROP_MESSAGES: RestoreMessages = {
 export async function deleteEvent(
   bookDir: string,
   input: unknown,
-  options: DeleteEventOptions = {},
+  options: WriteTextOptions = {},
 ): Promise<DeleteEventResult> {
   const { eventId } = parseEventIdInput(input);
-  const write = options.write ?? true;
-  const outDir = options.outDir ?? OUT;
-  const updateCatalog = options.updateCatalog ?? true;
+  const { write, outDir, updateCatalog } = writeSettings(options);
 
   const { book, files, contentVersion } = loadInputs(bookDir);
   const eventsPath = resolveInside(bookDir, book.sources.events_csv);
@@ -571,17 +567,7 @@ export async function deleteEvent(
   const plan = landed ? planRestore(chapterById, row, DROP_MESSAGES) : null;
   const restore = plan !== null && plan.ok ? plan : null;
 
-  // 删行不能让其余行的 ID 漂移（同 payload 兄弟行的 dup_index 会前移）
-  const remaining = events.filter((_, index) => index !== rowIndex);
-  const idsBefore = idsFor(events);
-  const idsAfter = idsFor(remaining);
-  for (let index = 0; index < events.length; index += 1) {
-    if (index === rowIndex) continue;
-    const target = index < rowIndex ? index : index - 1;
-    if (idsBefore[index]?.[0] !== idsAfter[target]?.[0]) {
-      throw new WriteError("conflict", "删除这条记录会改变其他事件的 ID，已取消删除");
-    }
-  }
+  const remaining = removeRowStable(events, rowIndex, "删除这条记录会改变其他事件的 ID，已取消删除");
 
   const kept = decisions.filter((item) => item.event_id !== eventId);
   const keptEvents = remaining;
@@ -593,11 +579,7 @@ export async function deleteEvent(
       applied: 0,
       eventId,
       dataVersion: currentIndex.data_version,
-      stats: {
-        unresolved: currentIndex.stats.unresolved,
-        needs_review: currentIndex.stats.needs_review,
-        conflicts: currentIndex.stats.conflicts,
-      },
+      stats: statsOf(currentIndex),
       restoredText: false,
       restorePlanned: restore !== null,
     };
@@ -618,34 +600,20 @@ export async function deleteEvent(
     return { applied: 1, eventId, dataVersion: result.dataVersion, stats: result.stats, restoredText: false, restorePlanned: false };
   }
 
-  const rawPath = resolveInside(bookDir, book.sources.main_text);
-  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, sourceRawText(files, book, "main_text"), restore.newText);
-  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
-  const chapterRows = rowsAsRecords(chaptersTable);
-  const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(restore.chapterId);
-  if (!chapterRow) throw new WriteError("state", "找不到这一章的分片信息");
-  chapterRow.content_hash = sourceChange.hash;
-
+  const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, restore.chapterId, restore.paragraphIndex, restore.newText);
   const result = await writeAndRebuild({
-    files: [rawPath, chaptersPath, eventsPath, reviewPath],
+    files: [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [restore.chapterId],
     conflictMessage: "改回原文后既有校对记录无法定位或产生冲突，已取消删除",
     write: () => {
-      writeFileSync(rawPath, sourceChange.text, "utf8");
-      writeCsv(chaptersPath, chaptersTable.fields, chapterRows);
+      writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
+      writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
       writeCsv(eventsPath, eventsTable.fields, keptEvents);
       writeCsv(reviewPath, decisionsTable.fields, kept);
     },
   });
   return { applied: 1, eventId, dataVersion: result.dataVersion, stats: result.stats, restoredText: true, restorePlanned: true };
-}
-
-export interface RestoreTextOptions {
-  write?: boolean;
-  outDir?: string;
-  updateCatalog?: boolean;
 }
 
 export interface RestoreTextResult {
@@ -659,12 +627,10 @@ export interface RestoreTextResult {
 export async function restoreText(
   bookDir: string,
   input: unknown,
-  options: RestoreTextOptions = {},
+  options: WriteTextOptions = {},
 ): Promise<RestoreTextResult> {
   const { eventId } = parseEventIdInput(input);
-  const write = options.write ?? true;
-  const outDir = options.outDir ?? OUT;
-  const updateCatalog = options.updateCatalog ?? true;
+  const { write, outDir, updateCatalog } = writeSettings(options);
 
   const { book, files, contentVersion } = loadInputs(bookDir);
   const { chapters, chapterById } = loadChapters(bookDir, book, files);
@@ -692,17 +658,7 @@ export async function restoreText(
   });
   if (!restore.ok) throw new WriteError(restore.code, restore.message);
 
-  // 删行不能让其余行的 ID 漂移（同 payload 兄弟行的 dup_index 会前移）
-  const remaining = events.filter((_, index) => index !== rowIndex);
-  const idsBefore = idsFor(events);
-  const idsAfter = idsFor(remaining);
-  for (let index = 0; index < events.length; index += 1) {
-    if (index === rowIndex) continue;
-    const target = index < rowIndex ? index : index - 1;
-    if (idsBefore[index]?.[0] !== idsAfter[target]?.[0]) {
-      throw new WriteError("conflict", "删除这条记录会改变其他事件的 ID，已取消撤销");
-    }
-  }
+  removeRowStable(events, rowIndex, "删除这条记录会改变其他事件的 ID，已取消撤销");
 
   const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
   const decisions = rowsAsRecords(decisionsTable);
@@ -711,36 +667,17 @@ export async function restoreText(
   decisions.splice(decisionIndex, 1);
   events.splice(rowIndex, 1);
 
-  const rawPath = resolveInside(bookDir, book.sources.main_text);
-  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, sourceRawText(files, book, "main_text"), restore.newText);
-  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
-  const chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
-  const chapterRows = rowsAsRecords(chaptersTable);
-  const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(restore.chapterId);
-  if (!chapterRow) throw new WriteError("state", "chapters.csv 中找不到该章节");
-  chapterRow.content_hash = sourceChange.hash;
-
-  if (!write) {
-    return {
-      applied: 0,
-      eventId,
-      dataVersion: currentIndex.data_version,
-      stats: {
-        unresolved: currentIndex.stats.unresolved,
-        needs_review: currentIndex.stats.needs_review,
-        conflicts: currentIndex.stats.conflicts,
-      },
-    };
-  }
+  const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, restore.chapterId, restore.paragraphIndex, restore.newText);
+  if (!write) return { applied: 0, eventId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
   const result = await writeAndRebuild({
-    files: [rawPath, chaptersPath, eventsPath, reviewPath],
+    files: [sourceEdit.rawPath, sourceEdit.chaptersPath, eventsPath, reviewPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [restore.chapterId],
     conflictMessage: "撤销后既有校对记录无法定位或产生冲突，已取消。",
     write: () => {
-      writeFileSync(rawPath, sourceChange.text, "utf8");
-      writeCsv(chaptersPath, chaptersTable.fields, chapterRows);
+      writeFileSync(sourceEdit.rawPath, sourceEdit.text, "utf8");
+      writeCsv(sourceEdit.chaptersPath, sourceEdit.chaptersTable.fields, sourceEdit.chapterRows);
       writeCsv(eventsPath, eventsTable.fields, events);
       writeCsv(reviewPath, decisionsTable.fields, decisions);
     },

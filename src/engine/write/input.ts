@@ -1,10 +1,7 @@
 // 正文改动与事件 ID 请求的解析
+import { isRecord } from "../../../contracts/json.ts";
 import type { TextChange, EventUpdate } from "../../../contracts/write.ts";
 import { WriteError } from "./errors.ts";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 // 请求形状校验：字段类型不对直接拒绝，不把半截数据带进后面的比较
 export function parseTextChange(value: unknown): TextChange {

@@ -10,12 +10,9 @@ import { parseTextChange } from "./input.ts";
 import { writeText, deleteEvent, updateEvent } from "../ops/text.ts";
 import type { WriteTextOptions, DeleteEventResult } from "../ops/text.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
+import { isRecord } from "../../../contracts/json.ts";
 import { PATCH_VERSION } from "../../../contracts/write.ts";
 import type { DeleteEventPatch, UpdateEventPatch, TextPatch, TextPatchBase, WriteResult, PatchEntry } from "../../../contracts/write.ts";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function requireString(value: unknown, name: string): string {
   if (typeof value !== "string" || value === "") throw new WriteError("invalid", `补丁缺少字段：${name}`);

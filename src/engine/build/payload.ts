@@ -3,6 +3,7 @@ import { SCHEMA_VERSION } from "../common/constants/index.ts";
 import { jsonText } from "../io/json.ts";
 import { lineGaps } from "../text/parse.ts";
 import { compareCodePoints } from "../text/unicode.ts";
+import { countBySorted } from "../common/counts.ts";
 import { findCover, coverTextOf } from "../books/cover.ts";
 import { BUILD_VERSION } from "./meta.ts";
 import { sourcesOf } from "../books/reference.ts";
@@ -28,34 +29,21 @@ export function buildStats(
   volumes: ParsedVolume[],
   issues: NeedsReviewRow[],
 ): WireBookStats {
-  const statuses = new Map<string, number>();
-  for (const event of events) {
-    const status = event.location.status;
-    statuses.set(status, (statuses.get(status) ?? 0) + 1);
-  }
-  const sortedCounts = (keys: string[]): Record<string, number> => {
-    const counts = new Map<string, number>();
-    for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
-    const result: Record<string, number> = {};
-    for (const key of [...counts.keys()].toSorted(compareCodePoints)) {
-      result[key] = counts.get(key) as number;
-    }
-    return result;
-  };
+  const statuses = countBySorted(events.map((event) => event.location.status));
   return {
     events: events.length,
     chapters: chapters.length,
     volumes: volumes.length,
-    located: statuses.get("located") ?? 0,
-    unresolved: statuses.get("unresolved") ?? 0,
-    chapter_only: statuses.get("chapter_only") ?? 0,
-    revised: statuses.get("revised") ?? 0,
-    unassigned: statuses.get("unassigned") ?? 0,
+    located: statuses.located ?? 0,
+    unresolved: statuses.unresolved ?? 0,
+    chapter_only: statuses.chapter_only ?? 0,
+    revised: statuses.revised ?? 0,
+    unassigned: statuses.unassigned ?? 0,
     conflicts: events.filter((event) => event.conflict !== null).length,
     needs_review: issues.length,
     sensitive: events.filter((event) => event.compliance !== null).length,
-    by_review_status: sortedCounts(events.map((event) => event.review.status)),
-    by_execution_status: sortedCounts(events.map((event) => event.execution.status)),
+    by_review_status: countBySorted(events.map((event) => event.review.status)),
+    by_execution_status: countBySorted(events.map((event) => event.execution.status)),
   };
 }
 

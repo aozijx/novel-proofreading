@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { listFilesRecursive } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
+import { isRecord } from "../../../contracts/json.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { displayPath, outputDir, ROOT } from "../common/paths.ts";
 import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
@@ -232,12 +233,8 @@ export function captureSnapshot(outDir: string): ArtifactSnapshot {
   return { schema_version: SNAPSHOT_SCHEMA_VERSION, books_json: booksJson, books, overall };
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function diffValue(path: string, left: unknown, right: unknown, diffs: SnapshotDiff[]): void {
-  if (isPlainObject(left) && isPlainObject(right)) {
+  if (isRecord(left) && isRecord(right)) {
     const keys = Array.from(new Set([...Object.keys(left), ...Object.keys(right)])).toSorted(compareCodePoints);
     for (const key of keys) {
       const hasLeft = Object.hasOwn(left, key);

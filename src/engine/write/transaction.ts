@@ -1,35 +1,20 @@
 // 写入事务：备份源文件与将被改写的产物，重建或复核不通过时整体恢复，供阅读页应用、撤销与删除共用
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { commitBuild, prepareBuild, writeBooksIndex } from "../build/assemble.ts";
+import { restoreOutputBackups } from "../build/commit.ts";
+import type { FileBackup } from "../build/commit.ts";
 import { stateFileFor } from "../build/incremental.ts";
 import { WriteError } from "./errors.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
 import type { WriteStats } from "../../../contracts/write.ts";
-
-interface FileBackup {
-  path: string;
-  // null 表示原文件不存在，恢复时删掉
-  bytes: Buffer | null;
-}
 
 function readFileBackups(paths: readonly string[]): FileBackup[] {
   return [...new Set(paths)].map((path) => ({
     path,
     bytes: existsSync(path) ? readFileSync(path) : null,
   }));
-}
-
-function restoreFileBackups(backups: readonly FileBackup[]): void {
-  for (const backup of backups) {
-    if (backup.bytes === null) {
-      rmSync(backup.path, { force: true });
-      continue;
-    }
-    mkdirSync(dirname(backup.path), { recursive: true });
-    writeFileSync(backup.path, backup.bytes);
-  }
 }
 
 interface OutputSnapshot {
@@ -45,7 +30,7 @@ function snapshotDataDir(dataDir: string, files: readonly string[]): OutputSnaps
   const fileBackups = readFileBackups(files);
   return {
     restore: () => {
-      restoreFileBackups(fileBackups);
+      restoreOutputBackups(fileBackups);
       rmSync(dataDir, { recursive: true, force: true });
       if (hadData) cpSync(join(dir, "book-data"), dataDir, { recursive: true });
       rmSync(dir, { recursive: true, force: true });
@@ -58,7 +43,7 @@ function snapshotDataDir(dataDir: string, files: readonly string[]): OutputSnaps
 function snapshotFiles(paths: readonly string[]): OutputSnapshot {
   const backups = readFileBackups(paths);
   return {
-    restore: () => restoreFileBackups(backups),
+    restore: () => restoreOutputBackups(backups),
     cleanup: () => {},
   };
 }
@@ -116,7 +101,7 @@ export async function writeAndRebuild(options: {
       },
     };
   } catch (error) {
-    restoreFileBackups(sourceBackups);
+    restoreOutputBackups(sourceBackups);
     outputSnapshot?.restore();
     if (error instanceof WriteError) throw error;
     const message = error instanceof Error ? error.message : String(error);

@@ -191,10 +191,6 @@ export function needsReviewCsvText(rows: ReadonlyArray<NeedsReviewRecord>): stri
   return csvText(NEEDS_REVIEW_FIELDS, rows);
 }
 
-export function writeNeedsReviewCsv(path: string, rows: ReadonlyArray<NeedsReviewRecord>): void {
-  writeCsv(path, NEEDS_REVIEW_FIELDS, rows);
-}
-
 export function checkCsvFields(path: string, actual: readonly string[], required: readonly string[]): void {
   const missing = required.filter((name) => !actual.includes(name));
   if (missing.length > 0) {

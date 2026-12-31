@@ -12,6 +12,7 @@ import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { dataDirFor, resolveInside } from "../common/paths.ts";
 import { listText, quoteText, displayText } from "../common/display.ts";
+import { countBySorted } from "../common/counts.ts";
 import { trimSpace } from "../text/textunits.ts";
 import {
   codePointArray,
@@ -547,18 +548,9 @@ function validateStats(
       errors.push(`index.json stats.${key} 应为 ${value}，实际为 ${displayText(actual)}`);
     }
   }
-  const sortedCounts = (keys: string[]): Record<string, number> => {
-    const counts = new Map<string, number>();
-    for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
-    const result: Record<string, number> = {};
-    for (const key of [...counts.keys()].toSorted(compareCodePoints)) {
-      result[key] = counts.get(key) as number;
-    }
-    return result;
-  };
   const distributions: Array<[string, Record<string, number>]> = [
-    ["by_review_status", sortedCounts(events.map((event) => event.review.status))],
-    ["by_execution_status", sortedCounts(events.map((event) => event.execution.status))],
+    ["by_review_status", countBySorted(events.map((event) => event.review.status))],
+    ["by_execution_status", countBySorted(events.map((event) => event.execution.status))],
   ];
   for (const [key, value] of distributions) {
     const actual = index.stats

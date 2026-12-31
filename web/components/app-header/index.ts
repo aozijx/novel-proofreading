@@ -39,12 +39,3 @@ export function clearHeaderContent(): void {
   child<HTMLElement>(header, "#header-book-slot", "页头").hidden = true;
   child<HTMLElement>(header, "#header-actions-slot", "页头").replaceChildren();
 }
-
-// 页面脚本在取 DOM 前等待页头完成升级与渲染
-export async function whenHeaderReady(): Promise<void> {
-  await customElements.whenDefined("app-header");
-  const header = document.querySelector("app-header");
-  if (!header || !header.querySelector(".app-header")) {
-    throw new Error("页头组件 app-header 未完成初始化");
-  }
-}

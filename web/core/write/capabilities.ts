@@ -1,5 +1,6 @@
 // 写能力探测：一次性、带超时，按 Content-Type 判断；未知 mode 一律按 off
 import { writeApiHref } from "./api-base.ts";
+import { isRecord } from "../../../contracts/json.ts";
 import { WRITE_API_VERSION } from "../../../contracts/write.ts";
 import type { WriteCapabilities, WriteMode } from "../../../contracts/write.ts";
 
@@ -27,10 +28,6 @@ export const OFF_CAPABILITIES: WriteCapabilities = {
 
 let capabilitiesPromise: Promise<WriteCapabilities> | null = null;
 let loadedCapabilities: WriteCapabilities | null = null;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function normalizeCapabilities(value: unknown): WriteCapabilities {
   // JSend success 封套：只接受 status=success 且 data 为对象

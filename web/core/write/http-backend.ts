@@ -2,18 +2,11 @@
 import { writeApiHref } from "./api-base.ts";
 import { parseCategoryVocabulary } from "../validate/vocabulary.js";
 import { devSuffix } from "../../shared/dev-detail.js";
+import { isRecord } from "../../../contracts/json.ts";
 import type { CategoryVocabulary, WriteResult, TextChange, EventUpdate } from "../../../contracts/write.ts";
 
 const WRITE_HEADER = "X-Proofread-Write";
 const TOKEN_KEY = "proofread:write-token";
-
-function apiUrl(path: string): string {
-  return writeApiHref(path);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function storedToken(): string {
   try {
@@ -43,7 +36,7 @@ async function readJson(response: Response): Promise<unknown> {
 
 // 401 时：Basic 交给浏览器；token 模式提示输入一次并保存到 localStorage
 async function requestWithAuth(path: string, init: RequestInit): Promise<Response> {
-  const url = apiUrl(path);
+  const url = writeApiHref(path);
   const token = storedToken();
   const headers: Record<string, string> = { ...(init.headers as Record<string, string> | undefined) };
   if (token) headers.Authorization = `Bearer ${token}`;

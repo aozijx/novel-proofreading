@@ -37,18 +37,6 @@ export function paragraphRange(
   };
 }
 
-// 从一条已定位的事件换算成它所在段落的整段范围；段落取不到时返回 null
-export function paragraphRangeOfEvent(
-  event: ProofEvent,
-  chapter: { id: string; title: string },
-  paragraphs: readonly { pid: string; text: string }[],
-): TextRange | null {
-  if (!isLocated(event)) return null;
-  const paragraph = paragraphs.find((item) => item.pid === event.location.pid);
-  if (!paragraph) return null;
-  return paragraphRange(chapter.id, chapter.title, paragraph.pid, paragraph.text);
-}
-
 export interface TextInput {
   after: string;
   category: string;

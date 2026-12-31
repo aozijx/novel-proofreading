@@ -7,7 +7,6 @@ import { parseTextChange } from "../engine/write/input.ts";
 import { importPatchEntry, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
 import { isWithin, resolveBook } from "../engine/common/paths.ts";
 import { patchBook } from "../../contracts/write.ts";
-import type { TextChange } from "../../contracts/write.ts";
 import type { ServerConfig } from "./config.ts";
 import { authorized } from "./auth.ts";
 import { capabilitiesFor } from "./capabilities.ts";
@@ -61,6 +60,26 @@ function sendWriteError(res: ServerResponse, error: unknown): void {
   sendError(res, 500, "服务端内部错误");
 }
 
+// 需要书目录的写接口共用鉴权、JSON 请求校验、书目解析与串行写队列
+async function handleBookWrite(
+  req: IncomingMessage,
+  res: ServerResponse,
+  config: ServerConfig,
+  run: (bookDir: string, body: Record<string, unknown>) => Promise<unknown>,
+): Promise<boolean> {
+  if (!authorized(req, res, config)) return true;
+  const body = await readPostBody(req, res);
+  if (!body) return true;
+  const bookDir = resolveBookOrSend(body.book, res, config);
+  if (!bookDir) return true;
+  try {
+    sendSuccess(res, await enqueue(() => run(bookDir, body)));
+  } catch (error) {
+    sendWriteError(res, error);
+  }
+  return true;
+}
+
 export async function handleWriteApi(
   req: IncomingMessage,
   res: ServerResponse,
@@ -76,84 +95,29 @@ export async function handleWriteApi(
     return true;
   }
 
-  if (route === "capabilities") {
+  if (route === "capabilities" || route === "vocabulary") {
     if (req.method !== "GET") {
       sendFail(res, 405, "只支持 GET");
       return true;
     }
-    sendSuccess(res, capabilitiesFor(config));
-    return true;
-  }
-  if (route === "vocabulary") {
-    if (req.method !== "GET") {
-      sendFail(res, 405, "只支持 GET");
-      return true;
-    }
-    sendSuccess(res, vocabulary());
+    sendSuccess(res, route === "capabilities" ? capabilitiesFor(config) : vocabulary());
     return true;
   }
   if (route === "text") {
-    if (!authorized(req, res, config)) return true;
-    const body = await readPostBody(req, res);
-    if (!body) return true;
-    const bookDir = resolveBookOrSend(body.book, res, config);
-    if (!bookDir) return true;
-    let change: TextChange;
-    try {
-      change = parseTextChange(body.change);
-    } catch (error) {
-      sendWriteError(res, error);
-      return true;
-    }
-    try {
-      const result = await enqueue(() => writeText(bookDir, change, { write: true, outDir: config.distDir }));
-      sendSuccess(res, result);
-    } catch (error) {
-      sendWriteError(res, error);
-    }
-    return true;
+    return handleBookWrite(req, res, config, (bookDir, body) =>
+      writeText(bookDir, parseTextChange(body.change), { write: true, outDir: config.distDir }));
   }
   if (route === "restore-text") {
-    if (!authorized(req, res, config)) return true;
-    const body = await readPostBody(req, res);
-    if (!body) return true;
-    const bookDir = resolveBookOrSend(body.book, res, config);
-    if (!bookDir) return true;
-    try {
-      const result = await enqueue(() => restoreText(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
-      sendSuccess(res, result);
-    } catch (error) {
-      sendWriteError(res, error);
-    }
-    return true;
+    return handleBookWrite(req, res, config, (bookDir, body) =>
+      restoreText(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
   }
   if (route === "update-event") {
-    if (!authorized(req, res, config)) return true;
-    const body = await readPostBody(req, res);
-    if (!body) return true;
-    const bookDir = resolveBookOrSend(body.book, res, config);
-    if (!bookDir) return true;
-    try {
-      const result = await enqueue(() => updateEvent(bookDir, body.update, { write: true, outDir: config.distDir }));
-      sendSuccess(res, result);
-    } catch (error) {
-      sendWriteError(res, error);
-    }
-    return true;
+    return handleBookWrite(req, res, config, (bookDir, body) =>
+      updateEvent(bookDir, body.update, { write: true, outDir: config.distDir }));
   }
   if (route === "delete-event") {
-    if (!authorized(req, res, config)) return true;
-    const body = await readPostBody(req, res);
-    if (!body) return true;
-    const bookDir = resolveBookOrSend(body.book, res, config);
-    if (!bookDir) return true;
-    try {
-      const result = await enqueue(() => deleteEvent(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
-      sendSuccess(res, result);
-    } catch (error) {
-      sendWriteError(res, error);
-    }
-    return true;
+    return handleBookWrite(req, res, config, (bookDir, body) =>
+      deleteEvent(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
   }
   if (route === "import-patches") {
     if (!config.patchHttp) {
@@ -177,7 +141,7 @@ export async function handleWriteApi(
     const results: Array<{ id: string; eventId: string; decisionId: string; dataVersion: string }> = [];
     const versions = new Map<string, string>();
     for (const patch of patches) {
-      // 删除记录补丁没有 base，书与版本直接挂在条目上
+      // 文本补丁的书在 base 里，删除/替换记录补丁直接挂在条目上
       const slug = patchBook(patch);
       const bookDir = resolveBookOrSend(slug, res, config);
       if (!bookDir) return true;

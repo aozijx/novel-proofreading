@@ -83,18 +83,6 @@ export function indexOfCodePoints(
   return -1;
 }
 
-export function startsWithCodePoints(
-  haystack: readonly string[],
-  needle: readonly string[],
-  at: number,
-): boolean {
-  if (at < 0 || at + needle.length > haystack.length) return false;
-  for (let offset = 0; offset < needle.length; offset += 1) {
-    if (haystack[at + offset] !== needle[offset]) return false;
-  }
-  return true;
-}
-
 export function includesCodePoints(haystack: readonly string[], needle: readonly string[]): boolean {
   return indexOfCodePoints(haystack, needle) !== -1;
 }

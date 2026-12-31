@@ -1,5 +1,5 @@
 // 错误文案分层：线上只留一句能据以行动的话，原始信息只在开发环境作为技术细节展示
-import { DEV_DETAIL } from "./dev-detail.js";
+import { DEV_DETAIL, detailText } from "./dev-detail.js";
 
 const CJK = /[\u4e00-\u9fa5]/;
 
@@ -15,15 +15,9 @@ export interface ErrorCopy {
   detail: string;
 }
 
-function rawText(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  return error ? String(error) : "";
-}
-
 /** 把任意错误换成「人话 + 技术细节」；已经是中文人话的（校验、领域规则）原样返回 */
 export function errorCopy(error: unknown, fallback: string = LOAD_FAILED_TIP): ErrorCopy {
-  const raw = rawText(error).trim();
+  const raw = detailText(error).trim();
   if (!raw) return { message: fallback, detail: "" };
   if (CJK.test(raw)) return { message: raw, detail: "" };
   if (/fetch|network|load failed|timeout|timed out/i.test(raw)) return { message: NETWORK_TIP, detail: raw };

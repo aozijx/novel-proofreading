@@ -1,5 +1,6 @@
 // 集中配置：默认值只写在这里，命令行的默认参数一律引用本文件
 import { readFileSync } from "node:fs";
+import { isRecord } from "../../../contracts/json.ts";
 
 interface ProofConfig {
   paths: {
@@ -45,16 +46,12 @@ export const DEFAULTS = {
 
 type ConfigObject = Record<string, unknown>;
 
-function isPlainObject(value: unknown): value is ConfigObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export function mergeConfig<T extends object>(base: T, over: ConfigObject): ConfigObject {
   const result: ConfigObject = {};
   for (const [key, value] of Object.entries(base)) result[key] = value;
   for (const [key, value] of Object.entries(over)) {
     const current = result[key];
-    result[key] = isPlainObject(value) && isPlainObject(current) ? mergeConfig(current, value) : value;
+    result[key] = isRecord(value) && isRecord(current) ? mergeConfig(current, value) : value;
   }
   return result;
 }
@@ -110,7 +107,7 @@ function readStringMap(
   errors: string[],
 ): Record<string, string> {
   if (raw === undefined) return { ...fallback };
-  if (!isPlainObject(raw)) {
+  if (!isRecord(raw)) {
     errors.push(`${key}：应为字符串映射`);
     return { ...fallback };
   }
@@ -134,7 +131,7 @@ function readSection(
 ): ConfigObject {
   const raw = merged[name];
   if (raw === undefined) return {};
-  if (!isPlainObject(raw)) {
+  if (!isRecord(raw)) {
     errors.push(`${name}：应为对象`);
     return {};
   }
@@ -201,7 +198,7 @@ export function loadConfig(path?: string | null): ProofConfig {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`配置文件不是合法 JSON：${path}（${detail}）`);
   }
-  if (!isPlainObject(parsed)) throw new Error(`配置文件必须是 JSON 对象：${path}`);
+  if (!isRecord(parsed)) throw new Error(`配置文件必须是 JSON 对象：${path}`);
   return readConfig(mergeConfig(DEFAULTS, parsed), path);
 }
 
@@ -210,7 +207,7 @@ export const CONFIG: ProofConfig = loadConfig(process.env.PROOF_CONFIG);
 export function getConfigFrom(config: unknown, dotted: string, fallback: unknown = null): unknown {
   let value: unknown = config;
   for (const part of dotted.split(".")) {
-    if (!isPlainObject(value) || !Object.hasOwn(value, part)) return fallback;
+    if (!isRecord(value) || !Object.hasOwn(value, part)) return fallback;
     value = value[part];
   }
   return value;

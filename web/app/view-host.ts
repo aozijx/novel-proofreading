@@ -30,10 +30,6 @@ export async function mountView(mode: ViewMode, requestId: number): Promise<AppV
   return view;
 }
 
-export function activeWorkspace(): BookWorkspace | null {
-  return workspace;
-}
-
 export function destroyView(): void {
   current?.destroy();
   current = null;
