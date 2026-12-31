@@ -1,0 +1,53 @@
+/* —— 阅读页改写：选区浮动按钮与编辑对话框 —— */
+.reader-edit-tools {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-dialog);
+}
+
+.reader-edit-tools[hidden] {
+  display: none;
+}
+
+.reader-edit-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-compact);
+  padding: 0 var(--space-3);
+  color: var(--ink);
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.reader-edit-button:hover,
+.reader-edit-button:focus-visible {
+  color: var(--selected-ink);
+  background: var(--selected-bg);
+  outline: none;
+}
+
+.reader-edit-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 两栏共用一个行高：标签各自一行，正文块撑满剩余高度，左右始终等高 */
+.edit-reference-block {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-1);
+  min-width: 0;
+}
+

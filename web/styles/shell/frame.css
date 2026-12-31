@@ -1,0 +1,77 @@
+/* —— 工作区外框 —— */
+.workspace {
+  display: grid;
+  grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  height: calc(100vh - var(--header-height));
+  height: calc(100dvh - var(--header-height));
+  min-height: 32rem;
+  transition: grid-template-columns 220ms ease;
+}
+
+.navigation-pane,
+.view-root {
+  min-width: 0;
+  min-height: 0;
+}
+
+.navigation-pane {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-inline-end: 1px solid var(--line-strong);
+  background: var(--paper-deep);
+  transition: transform 220ms ease, opacity 220ms ease, visibility 220ms ease;
+}
+
+/* 专注模式收起目录：栅格列压到 0，目录内容同步淡出并裁到自身盒子内。
+   不用百分比位移——栅格列收缩时百分比跟着变小，目录会停在正文区上留下文字残留 */
+.workspace.focus-mode {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+
+.workspace.focus-mode .navigation-pane {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (min-width: 48.001rem) {
+  .workspace.focus-mode.toc-open {
+    grid-template-columns: var(--nav-width) minmax(0, 1fr);
+  }
+}
+
+.workspace.focus-mode.toc-open .navigation-pane {
+  opacity: 1;
+  visibility: visible;
+}
+
+.view-root {
+  overflow: hidden;
+}
+
+.view-error {
+  height: 100%;
+  padding: var(--space-8) clamp(1.5rem, 3vw, 3rem);
+  overflow-y: auto;
+}
+
+.workspace-backdrop {
+  display: none;
+}
+
+.workspace-backdrop[hidden] {
+  display: none;
+}
+
+.toc-panel-head {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+.toc-panel-head .navigation-label {
+  margin-block-end: 0;
+}
+

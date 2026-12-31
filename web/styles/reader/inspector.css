@@ -1,0 +1,103 @@
+/* —— 右侧栏：随章校记与排版设置 —— */
+.reader-issues {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-inline-start: 1px solid var(--line-strong);
+  background: var(--paper-deep);
+  visibility: hidden;
+  transition: transform 220ms ease, visibility 220ms ease;
+}
+
+/* 右侧栏两个视图互斥：随章校记（默认）与排版设置（点「排版」后替换） */
+.issues-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.issues-view[hidden],
+.reader-settings[hidden] {
+  display: none;
+}
+
+.reader-issues-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.reader-issues-header h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-heading);
+  font-weight: 600;
+}
+
+.panel-close {
+  display: none;
+}
+
+.event-inspector {
+  flex: 0 0 auto;
+  max-height: 55%;
+  padding: var(--space-5);
+  overflow-y: auto;
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.event-inspector[hidden] {
+  display: none;
+}
+
+.inspector-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+
+.inspector-heading h3 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.inspector-description {
+  margin: var(--space-3) 0;
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.inspector-actions .button {
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding);
+  font-size: var(--text-small);
+}
+
+.inspector-notice {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  color: var(--ink-soft);
+  border-inline-start: 2px solid var(--amber);
+  background: var(--amber-soft);
+  font-size: var(--text-small);
+}
+

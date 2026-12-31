@@ -1,5 +1,7 @@
 // 审阅视图：事件列表、详情、正文上下文与敏感/合规；路由、书籍数据与事件选择来自共享应用状态
-import "../styles/review.css";
+import "../styles/review/list.css";
+import "../styles/review/detail.css";
+import "../styles/review/responsive.css";
 import reviewHtml from "./review/index.html?raw";
 import { formatNumber } from "../shared/format.js";
 import { queryReviewDom } from "./review/dom.js";

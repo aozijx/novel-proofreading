@@ -1,0 +1,144 @@
+/* 中文排版的硬规矩：标点不带到行首、段末不落孤字、书引号可悬出边界 */
+.detail-description,
+.sensitive-panel p {
+  line-break: strict;
+  text-wrap: pretty;
+  hanging-punctuation: allow-end;
+}
+
+/* —— 响应式 —— */
+@media (max-width: 73.75rem) {
+  #event-detail {
+    padding-inline: var(--space-6);
+  }
+
+  .review-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .review-field:nth-child(2) {
+    border-inline-end: 0;
+  }
+
+  .review-field:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .review-field:nth-child(3) {
+    padding-inline-start: 0;
+  }
+}
+
+@media (max-width: 53.75rem) {
+  .review-view {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .events-pane {
+    min-height: 32.5rem;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--line-strong);
+  }
+
+  .event-list {
+    max-height: 38.75rem;
+  }
+
+  .detail-pane {
+    overflow: visible;
+  }
+
+  #event-detail {
+    padding-block: var(--space-6) var(--space-10);
+  }
+}
+
+@media (max-width: 38.75rem) {
+  .events-pane {
+    min-height: 30rem;
+  }
+
+  .events-header,
+  .event-item {
+    padding-inline: var(--space-4);
+  }
+
+  .event-list {
+    max-height: 36.25rem;
+  }
+
+  #event-detail {
+    padding: var(--space-6) var(--space-4) var(--space-10);
+  }
+
+  .detail-header h2 {
+    font-size: var(--text-title);
+  }
+
+  .sensitive-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .source-grid,
+  .compliance-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .source-field.full,
+  .compliance-field.full {
+    grid-column: auto;
+  }
+}
+
+@media (hover: hover) {
+  .event-item:hover:not(.active) {
+    background: var(--surface-hover);
+  }
+}
+
+@media (forced-colors: active) {
+  .event-item.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media print {
+  .events-pane {
+    display: none;
+  }
+
+  .review-view {
+    display: block;
+    height: auto;
+  }
+
+  .detail-pane {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  #event-detail {
+    width: auto;
+    max-width: none;
+    padding: 0;
+  }
+
+  .source-grid,
+  .compliance-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-header,
+  .sensitive-panel,
+  .event-item {
+    break-inside: avoid;
+  }
+
+  .detail-header h2 {
+    break-after: avoid;
+  }
+}

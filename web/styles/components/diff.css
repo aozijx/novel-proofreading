@@ -1,0 +1,177 @@
+/* 面板本身已经分色，行内只在字上划线，不再叠底色 */
+.change-text .diff-delete,
+.change-text .diff-insert {
+  background: none;
+}
+
+/* 段首全角缩进只做视觉抵消：文本原样参与 diff，悬挂缩进把缩进推到裁剪框外 */
+.change-text.hanging-indent {
+  overflow: hidden;
+  /* 绝大多数改动文本段首为两个全角空格，直接走样式；其它长度由 JS 写 --hanging-indent 覆盖 */
+  text-indent: calc(-1 * var(--hanging-indent, 2em));
+}
+
+.empty-value {
+  color: var(--ink-faint);
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+}
+
+.context-block {
+  margin: 0;
+  padding: var(--space-5) var(--space-6);
+  border-inline-start: 3px solid var(--line-strong);
+  background: var(--surface);
+  font-family: var(--font-serif);
+  font-size: var(--text-reading);
+  line-height: 2.15;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 跨段改动里的换段记号：⏎ 原样显示，压暗，不抢正文 */
+.para-break {
+  margin: 0 0.1em;
+  color: var(--ink-faint);
+  font-family: var(--font-sans);
+  font-size: 0.9em;
+}
+
+.context-block + .context-block {
+  margin-top: var(--space-3);
+}
+
+.context-block mark {
+  padding: 0.12em 0.06em;
+  color: var(--accent-deep);
+  background: var(--mark-bg);
+  border-bottom: 2px solid var(--accent);
+  font-weight: 600;
+}
+
+.location-caption {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-faint);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  padding: var(--space-4);
+  color: var(--ink-soft);
+  border: 1px solid var(--status-pending-line);
+  border-inline-start: 3px solid var(--status-pending-ink);
+  background: var(--status-pending-bg);
+  font-size: var(--text-body);
+  line-height: 1.8;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.context-block mark.deletion-space {
+  display: inline-block;
+  width: 0.62em;
+  height: 1em;
+  vertical-align: -0.12em;
+  padding: 0;
+  background: var(--del-bg);
+  border-bottom: 2px solid var(--del-ink);
+  border-radius: var(--radius-small);
+}
+
+.diff-delete,
+.diff-insert {
+  padding: 1px 0;
+  border-radius: var(--radius-small);
+}
+
+.diff-delete {
+  color: var(--del-ink);
+  background: var(--del-bg);
+  text-decoration: line-through;
+}
+
+.diff-insert {
+  color: var(--ins-ink);
+  background: var(--ins-bg);
+  border-bottom: 1px solid var(--ins-line);
+}
+
+.fold-button {
+  display: inline-block;
+  margin: var(--space-1) var(--space-2);
+  padding: 1px 0.4375rem;
+  color: var(--ink-soft);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: var(--text-caption);
+  line-height: 1.6;
+  vertical-align: baseline;
+}
+
+.reference-text,
+.change-text,
+.context-block,
+.notice p {
+  line-break: strict;
+  text-wrap: pretty;
+  hanging-punctuation: allow-end;
+}
+
+@media (max-width: 73.75rem) {
+  .change-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 38.75rem) {
+  .context-block {
+    padding: var(--space-4);
+    font-size: var(--text-heading);
+  }
+}
+
+@media (hover: hover) {
+  .fold-button:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+}
+
+@media (forced-colors: active) {
+  .context-block mark,
+  .diff-delete,
+  .diff-insert {
+    border: 1px solid Highlight;
+  }
+}
+
+@media print {
+  .change-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-section,
+  .context-block,
+  .notice {
+    break-inside: avoid;
+  }
+
+  .section-heading h3 {
+    break-after: avoid;
+  }
+
+  /* 黑白打印时靠线型分辨增删，不靠底色 */
+  .diff-delete {
+    text-decoration: line-through;
+  }
+
+  .diff-insert {
+    border-bottom: 1px solid currentColor;
+  }
+}

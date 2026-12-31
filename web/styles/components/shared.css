@@ -1,0 +1,74 @@
+/* 跨视图共享组件：diff-view、edit-dialog、patch-dialog、状态徽章与通用小件。
+由 index.html 静态引入；各视图样式表只保留本视图独有的选择器。 */
+
+.reader-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: var(--tool-height);
+  padding: 0 var(--tool-padding);
+  color: var(--ink-soft);
+  border: 1px solid var(--tool-border);
+  border-radius: var(--tool-radius);
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--tool-font-size);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.reader-tool:hover {
+  color: var(--ink);
+  border-color: var(--accent-line);
+  background: var(--surface-hover);
+}
+
+.reader-tool[aria-expanded="true"],
+.reader-tool[aria-pressed="true"] {
+  color: var(--tool-selected-ink);
+  border-color: var(--tool-selected-line);
+  background: var(--tool-selected-bg);
+}
+
+.reader-tool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.reader-tool:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (hover: none) {
+  .reader-tool {
+    min-height: var(--control-height-touch);
+  }
+}
+
+.view-error .error-state {
+  max-width: 36em;
+  margin: 0 auto;
+}
+
+.book-list .loading-copy {
+  padding: 0.3125rem var(--space-2) 0.3125rem 0.625rem;
+}
+
+/* 导航里的空目录用紧凑空状态，不占整块高度 */
+.volume-list .empty-state {
+  min-height: 0;
+  padding: var(--space-4) var(--space-3);
+}
+
+.count-badge {
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+

@@ -1,0 +1,186 @@
+/* 审阅视图：事件列表、详情、正文上下文与敏感/合规；随视图按需加载 */
+.review-view {
+  display: grid;
+  grid-template-columns: minmax(var(--chapter-pane-min), var(--chapter-pane-max)) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.events-pane,
+.detail-pane {
+  min-width: 0;
+  min-height: 0;
+}
+
+.events-pane {
+  display: flex;
+  flex-direction: column;
+  border-inline-end: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+
+.events-header {
+  position: relative;
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.events-header h2 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.event-list {
+  min-height: 0;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  flex: 1;
+  overflow-y: auto;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.event-group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--line);
+  background: var(--wash-soft);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.event-group-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.event-item {
+  display: block;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.event-item.active {
+  background: var(--selected-bg);
+  box-shadow: inset 2px 0 0 var(--selected-ink);
+}
+
+.event-item.sensitive:not(.active) {
+  background: var(--status-sensitive-bg);
+}
+
+.event-item-topline,
+.event-item-footer,
+.detail-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.event-item-topline {
+  justify-content: space-between;
+  margin-block-end: var(--space-2);
+}
+
+.category-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-change-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: var(--text-body);
+  line-height: 1.7;
+}
+
+.preview-text {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.preview-old {
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  text-decoration-color: var(--strike-line);
+}
+
+.preview-arrow {
+  padding-block-start: 1px;
+  color: var(--ink-faint);
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+}
+
+.event-long-preview {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: var(--text-body);
+  line-height: 1.7;
+}
+
+.event-item-footer {
+  justify-content: space-between;
+  margin-block-start: var(--space-3);
+  color: var(--ink-faint);
+  font-size: var(--text-caption);
+}
+
+.event-source {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-pane {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+#event-detail {
+  width: min(100%, var(--reading-width));
+  min-height: 100%;
+  margin-inline: auto;
+  padding: var(--space-8) clamp(1.5rem, 3vw, 3rem) 4rem;
+}
+
+/* 列数放这里：详情区样式同文件后段，写在那边的列数会把下面的断点整段压掉 */
+.review-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.source-grid,
+.compliance-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+

@@ -1,0 +1,32 @@
+/* —— 章节翻页 —— */
+.chapter-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-block-start: var(--space-3);
+  font-size: var(--text-small);
+}
+
+.chapter-pager:empty {
+  display: none;
+}
+
+.chapter-pager a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding);
+  color: var(--ink);
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+  font-size: var(--text-small);
+  text-decoration: none;
+}
+
+.chapter-pager .pager-next {
+  margin-inline-start: auto;
+}
+

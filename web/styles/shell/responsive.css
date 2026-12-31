@@ -1,0 +1,260 @@
+/* —— 响应式外框 —— */
+@media (max-width: 73.75rem) {
+  :root {
+    --nav-width: 14rem;
+    --chapter-pane-min: 17.5rem;
+    --chapter-pane-max: 20.625rem;
+  }
+
+  .brand {
+    padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 53.75rem) {
+  :root {
+    --nav-width: 13.75rem;
+    --header-height: var(--header-height-mid);
+  }
+
+  .app-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .header-start {
+    display: none;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .book-heading {
+    padding-inline: var(--space-5);
+  }
+
+  .header-actions {
+    margin-inline-end: var(--space-4);
+  }
+}
+
+@media (max-width: 48rem) {
+  .toc-toggle {
+    display: inline-flex;
+  }
+
+  .book-heading {
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
+  }
+
+  .book-heading-copy {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .book-heading .eyebrow {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-actions {
+    gap: var(--space-1);
+    margin-inline-end: var(--space-2);
+  }
+
+  .reader-tools {
+    gap: 0.125rem;
+  }
+
+  .header-tools .reader-tool {
+    padding-inline: var(--space-1);
+  }
+
+  .mode-option {
+    padding-inline: var(--space-1);
+  }
+
+  .workspace {
+    display: block;
+    height: calc(100vh - var(--header-height));
+    height: calc(100dvh - var(--header-height));
+    min-height: 0;
+  }
+
+  .view-root {
+    height: 100%;
+  }
+
+  .navigation-pane {
+    position: fixed;
+    inset: var(--header-height) auto 0 0;
+    z-index: 12;
+    width: min(var(--nav-width), 88vw);
+    max-height: none;
+    border-inline-end: 1px solid var(--line-strong);
+    transform: translateX(-102%);
+    visibility: hidden;
+    opacity: 0;
+    transition: transform 160ms ease, opacity 160ms ease, visibility 160ms ease;
+  }
+
+  .workspace.toc-open .navigation-pane {
+    transform: translateX(0);
+    visibility: visible;
+    opacity: 1;
+  }
+
+  .toc-panel-head {
+    display: flex;
+  }
+}
+
+@media (max-width: 38.75rem) {
+  :root {
+    --header-height: var(--header-height-small);
+  }
+
+  .book-heading {
+    padding-inline: var(--space-2);
+  }
+
+  .header-tools .reader-tool {
+    padding-inline: 0.125rem;
+  }
+
+  .toc-toggle {
+    padding-inline: 0.125rem;
+  }
+
+  .mode-switch {
+    gap: 0;
+  }
+
+  .mode-option {
+    padding-inline: 0.125rem;
+  }
+
+  .tool-label-full {
+    display: none;
+  }
+
+  .tool-label-short {
+    display: inline;
+  }
+
+  .book-cover {
+    width: 2rem;
+    height: 2.75rem;
+  }
+
+  .book-heading h1 {
+    font-size: var(--text-title);
+  }
+
+  .book-control {
+    padding: var(--space-4);
+  }
+
+  .book-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-inline: var(--space-4);
+    margin-block-end: var(--space-4);
+  }
+
+  .stat-item,
+  .stat-item:nth-child(even) {
+    padding: var(--space-2);
+    border-inline-start: 1px solid var(--line);
+    text-align: center;
+  }
+
+  .stat-item:first-child {
+    border-inline-start: 0;
+  }
+
+  .stat-item dd {
+    font-size: var(--text-title);
+  }
+
+  .unassigned-link {
+    margin-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 32rem) {
+  .book-cover-button {
+    display: none;
+  }
+}
+
+@media (hover: hover) {
+  .unassigned-link:hover:not(.active) {
+    color: var(--ink);
+    border-color: var(--accent-line);
+    background: var(--surface-hover);
+  }
+
+  .theme-toggle:hover {
+    color: var(--ink);
+    background: var(--wash);
+  }
+
+  .volume-group summary:hover {
+    background: var(--wash);
+  }
+
+  .chapter-link:hover:not(.active) {
+    color: var(--ink);
+    background: var(--wash);
+  }
+
+  .book-item:hover:not([aria-current="page"]) {
+    color: var(--ink);
+    background: var(--wash);
+  }
+}
+
+@media (forced-colors: active) {
+  .chapter-link.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace,
+  .navigation-pane,
+  .volume-group summary::before {
+    transition: none;
+  }
+}
+
+@media print {
+  .app-header,
+  .navigation-pane,
+  .workspace-backdrop,
+  .skip-link,
+  .sensitive-dialog,
+  #app-status {
+    display: none;
+  }
+
+  .workspace {
+    display: block;
+    height: auto;
+    min-height: 0;
+  }
+
+  .view-root {
+    height: auto;
+    overflow: visible;
+  }
+
+  .view-error {
+    height: auto;
+    padding: 0;
+    overflow: visible;
+  }
+}

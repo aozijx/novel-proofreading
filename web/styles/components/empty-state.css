@@ -1,0 +1,70 @@
+/* —— 空状态与载入失败 —— */
+.empty-state {
+  display: grid;
+  min-height: 22.5rem;
+  place-content: center;
+  justify-items: center;
+  padding: var(--space-8);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.empty-state.compact {
+  min-height: 15rem;
+  padding: var(--space-6);
+}
+
+.empty-state h2,
+.empty-state p {
+  margin: 0;
+}
+
+.empty-state h2 {
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: var(--text-title);
+}
+
+.empty-state p {
+  max-width: 40ch;
+  margin-block-start: var(--space-2);
+}
+
+.error-state {
+  padding: var(--space-6);
+  border: 1px solid var(--status-error-line);
+  background: var(--status-error-bg);
+}
+
+.error-state h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--status-error-ink);
+  font-family: var(--font-serif);
+  font-size: var(--text-title);
+}
+
+.error-state p {
+  margin: 0 0 var(--space-4);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.loading-copy {
+  padding: var(--space-3);
+  color: var(--ink-soft);
+  font-size: var(--text-small);
+}
+
+@media (max-width: 38.75rem) {
+  .empty-state {
+    min-height: 16.25rem;
+  }
+}
+
+@media (hover: hover) {
+  .chapter-pager a:hover {
+    color: var(--ink);
+    background: var(--wash);
+  }
+}
+

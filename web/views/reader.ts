@@ -1,5 +1,10 @@
 // 阅读视图：章节正文、随章校记、排版设置与专注模式；路由、书籍数据与事件选择来自共享应用状态
-import "../styles/reader.css";
+import "../styles/reader/layout.css";
+import "../styles/reader/inspector.css";
+import "../styles/reader/settings.css";
+import "../styles/reader/palette.css";
+import "../styles/reader/editor.css";
+import "../styles/reader/responsive.css";
 import readerHtml from "./reader/index.html?raw";
 import { setChapterInHeader } from "../app/workspace/header.js";
 import { announce } from "../app/workspace/status.js";

@@ -1,0 +1,128 @@
+/* 阅读视图：正文排版、随章校记、排版设置与专注模式；随视图按需加载 */
+:root {
+  --reader-font-size: var(--text-reading, 1.125rem);
+  --reader-font-family: var(--font-serif);
+  --reader-font-weight: 400;
+  --reader-line-height: 2;
+  --reader-letter-spacing: 0.015em;
+  --reader-paragraph-gap: 1.25em;
+  --reader-text-align: justify;
+  --reader-ink: var(--ink);
+  --reader-bg: var(--surface);
+  /* 正文高亮：默认跟随站点主题；阅读配色通过 html[data-reading-preset] 与 data-reading-marks 覆写 */
+  --reader-mark-bg: var(--mark-bg);
+  --reader-mark-line: var(--accent-line-soft);
+  --reader-mark-active: var(--accent);
+  --reader-mark-hover: var(--accent-soft);
+  --reader-sensitive-bg: var(--surface-sensitive);
+  --reader-sensitive-ink: var(--ink-faint);
+  --reader-issues-width: 21rem;
+  --reader-measure: 42em;
+  /* 页边距默认 2rem（等于 --space-8）；设置面板写入同名的内联变量后覆盖这里 */
+  --reader-gutter: 2rem;
+}
+
+.reader-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  transition: grid-template-columns 220ms ease;
+}
+
+.reader-main,
+.reader-issues {
+  min-width: 0;
+  min-height: 0;
+}
+
+.reader-main {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background: var(--reader-bg, var(--surface));
+  scroll-behavior: smooth;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+.reader-chapter-header {
+  max-width: var(--reading-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--reader-gutter) var(--space-5);
+  border-bottom: 1px solid var(--line);
+}
+
+.reader-chapter-header h2 {
+  max-width: 34em;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-display);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.reader-content {
+  max-width: var(--reading-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--reader-gutter) var(--space-10);
+}
+
+.reader-content.reader-content-end {
+  padding-block-start: 0;
+}
+
+.reader-content-inner {
+  max-width: var(--reader-measure);
+  margin: 0 auto;
+  color: var(--reader-ink, var(--ink));
+  font-family: var(--reader-font-family, var(--font-serif));
+  font-size: var(--reader-font-size, 1.125rem);
+  font-weight: var(--reader-font-weight, 400);
+  line-height: var(--reader-line-height, 2);
+  letter-spacing: var(--reader-letter-spacing, 0.015em);
+}
+
+.reader-paragraph {
+  margin: 0 0 var(--reader-paragraph-gap, 1.25em);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: var(--reader-text-align, justify);
+  text-justify: inter-ideograph;
+}
+
+.reader-paragraph:last-child {
+  margin-bottom: 0;
+}
+
+.reader-error-mark {
+  padding: 0;
+  color: inherit;
+  border: 0;
+  border-bottom: 1px solid var(--reader-mark-line, var(--accent-line-soft));
+  border-radius: var(--radius-small);
+  background: var(--reader-mark-bg, var(--mark-bg));
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.reader-error-mark:hover {
+  background: var(--reader-mark-hover, var(--accent-soft));
+}
+
+.reader-error-mark.active {
+  box-shadow: inset 0 -2px 0 var(--reader-mark-active, var(--accent));
+}
+
+.reader-error-mark.sensitive {
+  color: var(--reader-sensitive-ink, var(--ink-faint));
+  border-bottom-style: dashed;
+  background: var(--reader-sensitive-bg, var(--surface-sensitive));
+  font-family: var(--font-sans);
+  font-size: 0.75em;
+  letter-spacing: 0;
+}
+

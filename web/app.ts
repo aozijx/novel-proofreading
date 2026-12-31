@@ -1,4 +1,15 @@
 // 应用入口：统一路由、共享书籍工作区与按模式动态加载的阅读 / 审阅视图
+import "./styles/components/shared.css";
+import "./styles/components/pager.css";
+import "./styles/components/badges.css";
+import "./styles/components/empty-state.css";
+import "./styles/components/forms.css";
+import "./styles/components/diff.css";
+import "./styles/shell/header.css";
+import "./styles/shell/controls.css";
+import "./styles/shell/frame.css";
+import "./styles/shell/navigation.css";
+import "./styles/shell/responsive.css";
 import "./components/app-header/index.js";
 import "./components/navigation/index.js";
 import "./components/patch-dialog/index.js";

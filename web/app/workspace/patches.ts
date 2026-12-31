@@ -134,6 +134,8 @@ async function renderList(): Promise<void> {
 export async function openPatchDialog(): Promise<void> {
   const dialog = patchDialog();
   if (!dialog || dialog.open) return;
+  // 待导出补丁对话框只有 patch 模式会打开：样式随打开动作加载，不进首屏
+  await import("../../styles/components/dialog.css");
   dialog.showModal();
   await renderList();
 }

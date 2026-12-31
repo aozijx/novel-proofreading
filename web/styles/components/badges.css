@@ -1,0 +1,57 @@
+/* —— 状态徽章：列表、详情与导航共用 —— */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.375rem;
+  padding: 1px 0.4375rem;
+  border: 1px solid var(--status-line, transparent);
+  border-radius: var(--radius-small);
+  background: var(--status-bg, transparent);
+  color: var(--status-ink, var(--ink-soft));
+  font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 语义状态：待处理（待审阅 / 待复核 / 待作者）、已处理（已通过）、
+保留（有意保留）、驳回（已驳回 / 误报），以及列表里的定位异常与敏感内容 */
+.status-pending,
+.status-needs_review,
+.status-needs_author {
+  --status-ink: var(--status-pending-ink);
+  --status-bg: var(--status-pending-bg);
+  --status-line: var(--status-pending-line);
+}
+
+.status-approved {
+  --status-ink: var(--status-done-ink);
+  --status-bg: var(--status-done-bg);
+  --status-line: var(--status-done-line);
+}
+
+.status-retained {
+  --status-ink: var(--status-neutral-ink);
+  --status-bg: var(--status-neutral-bg);
+  --status-line: var(--status-neutral-line);
+}
+
+.status-rejected,
+.status-false_positive {
+  --status-ink: var(--status-error-ink);
+  --status-bg: var(--status-error-bg);
+  --status-line: var(--status-error-line);
+}
+
+.status-unresolved {
+  --status-ink: var(--status-error-ink);
+  --status-bg: var(--status-error-bg);
+  --status-line: var(--status-error-line);
+}
+
+.status-sensitive {
+  --status-ink: var(--status-sensitive-ink);
+  --status-bg: var(--status-sensitive-bg);
+  --status-line: var(--status-sensitive-line);
+}
+

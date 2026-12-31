@@ -2,7 +2,7 @@
 // 零额外依赖：用 Vite 的 SSR 模块加载直接跑 web/ 下的 TypeScript 模块
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -848,14 +848,17 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
   assert.match(html, /name="theme-color"/, "index.html 缺少 theme-color");
   assert.match(html, /shared\/theme-bootstrap\.js/, "index.html 缺少主题预置脚本");
   assert.match(html, /shared\/reader-bootstrap\.js/, "index.html 缺少阅读设置预置脚本");
-  assert.match(html, /styles\/components\.css/, "index.html 缺少跨视图组件样式");
-  assert.match(html, /styles\/workspace\.css/, "index.html 缺少共享工作区样式");
+  const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(links, ["styles/tokens.css", "styles/base.css"], "只保留 tokens、base 两个关键样式 link");
   assert.match(html, /<script type="module" src="app\.ts"><\/script>/, "index.html 应只加载应用入口");
   assert.equal(existsSync(join(webRoot, "reader", "index.html")), false, "阅读页不应再有独立入口");
+  const appSource = readFileSync(join(webRoot, "app.ts"), "utf8");
+  assert.match(appSource, /styles\/components\/shared\.css/, "壳层应加载跨视图共享件样式");
+  assert.match(appSource, /styles\/shell\/header\.css/, "壳层应加载页头样式");
   const readerView = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
   const reviewView = readFileSync(join(webRoot, "views", "review.ts"), "utf8");
-  assert.match(readerView, /styles\/reader\.css/, "阅读视图应动态加载自身样式");
-  assert.match(reviewView, /styles\/review\.css/, "审阅视图应动态加载自身样式");
+  assert.match(readerView, /styles\/reader\/layout\.css/, "阅读视图应动态加载自身样式");
+  assert.match(reviewView, /styles\/review\/list\.css/, "审阅视图应动态加载自身样式");
 });
 
 test("排版面板：设置控件渲染进带内边距的 body 容器，不覆盖面板表头", () => {
@@ -869,27 +872,48 @@ test("排版面板：设置控件渲染进带内边距的 body 容器，不覆�
   assert.match(readerView, /createSettingsView\(dom\.settingsBody/, "设置控件必须渲染进 #reader-settings-body");
   const domSource = readFileSync(join(webRoot, "views", "reader", "dom.ts"), "utf8");
   assert.match(domSource, /settingsBody: "#reader-settings-body"/, "阅读视图 DOM 引用应包含控件容器");
-  const css = readFileSync(join(webRoot, "styles", "reader.css"), "utf8");
+  const css = readFileSync(join(webRoot, "styles", "reader", "settings.css"), "utf8");
   assert.match(css, /\.reader-settings-body\s*\{[^}]*padding:/, "控件容器应保留内边距");
 });
 
-test("样式分层：跨视图组件样式由入口静态加载，视图样式表不再承载共享件", () => {
+test("样式分层：关键样式内联、壳层随入口、视图与对话框按需加载", () => {
   const html = readFileSync(join(webRoot, "index.html"), "utf8");
-  for (const name of ["tokens", "base", "components", "workspace"]) {
-    assert.match(html, new RegExp(`styles/${name}\\.css`), `index.html 应静态加载 ${name}.css`);
+  const config = readFileSync(join(root, "vite.config.js"), "utf8");
+  for (const name of ["tokens", "base"]) {
+    assert.match(html, new RegExp(`styles/${name}\\.css`), `index.html 应静态加载关键样式 ${name}.css`);
   }
-  const components = readFileSync(join(webRoot, "styles", "components.css"), "utf8");
-  const workspace = readFileSync(join(webRoot, "styles", "workspace.css"), "utf8");
-  const reader = readFileSync(join(webRoot, "styles", "reader.css"), "utf8");
-  const review = readFileSync(join(webRoot, "styles", "review.css"), "utf8");
+  assert.equal(config.includes("inlineCriticalCss"), false, "关键样式不再内联进 HTML");
+
+  const layer = (dir) => readdirSync(join(webRoot, "styles", dir))
+    .filter((name) => name.endsWith(".css"))
+    .map((name) => readFileSync(join(webRoot, "styles", dir, name), "utf8"))
+    .join("\n");
+  const components = layer("components");
+  const shell = layer("shell");
+  const reader = layer("reader");
+  const review = layer("review");
+
   for (const selector of [".change-block", ".diff-delete", ".diff-insert", ".status-badge", ".edit-dialog", ".patch-dialog"]) {
-    assert.ok(components.includes(selector), `components.css 应包含 ${selector}`);
-    assert.equal(workspace.includes(selector), false, `workspace.css 不应再定义 ${selector}`);
-    assert.equal(reader.includes(selector), false, `reader.css 不应再定义 ${selector}`);
-    assert.equal(review.includes(selector), false, `review.css 不应再定义 ${selector}`);
+    assert.ok(components.includes(selector), `components 层应包含 ${selector}`);
+    assert.equal(shell.includes(selector), false, `shell 层不应再定义 ${selector}`);
+    assert.equal(reader.includes(selector), false, `reader 层不应再定义 ${selector}`);
+    assert.equal(review.includes(selector), false, `review 层不应再定义 ${selector}`);
   }
-  assert.equal(workspace.includes("no-results"), false, "no-results 样式已删除");
+  assert.equal(shell.includes("no-results"), false, "no-results 样式已删除");
+
+  // 单文件过大回归：每一层拆分文件都不超过 300 行
+  for (const dir of ["components", "shell", "reader", "review"]) {
+    for (const name of readdirSync(join(webRoot, "styles", dir)).filter((item) => item.endsWith(".css"))) {
+      const lines = readFileSync(join(webRoot, "styles", dir, name), "utf8").split("\n").length;
+      assert.ok(lines <= 300, `${dir}/${name} 超过 300 行（${lines}），应继续按段落拆分`);
+    }
+  }
+
+  // 对话框样式按需：入口不引入，只有打开补丁对话框时才拉取
+  const appSource = readFileSync(join(webRoot, "app.ts"), "utf8");
+  assert.equal(appSource.includes("styles/components/dialog.css"), false, "首屏不应引入补丁对话框样式");
   const patches = readFileSync(join(webRoot, "app", "workspace", "patches.ts"), "utf8");
+  assert.match(patches, /await import\("\.\.\/\.\.\/styles\/components\/dialog\.css"\)/, "补丁对话框样式应随打开动作加载");
   assert.equal(patches.includes("styles/review.css"), false, "补丁列表不应运行时加载审阅样式");
   assert.equal(html.includes('id="patch-dialog"'), false, "shell 不再内嵌补丁对话框");
   const patchTemplate = readFileSync(join(webRoot, "components", "patch-dialog", "index.html"), "utf8");

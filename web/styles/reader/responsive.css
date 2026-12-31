@@ -1,0 +1,145 @@
+/* —— 宽屏：右侧栏按需展开，展开后与正文并排 —— */
+@media (min-width: 70.001rem) {
+  .workspace.issues-open .reader-view,
+  .workspace.settings-open .reader-view {
+    grid-template-columns: minmax(0, 1fr) var(--reader-issues-width);
+  }
+
+  .workspace.issues-open .reader-issues,
+  .workspace.settings-open .reader-issues {
+    visibility: visible;
+  }
+}
+
+/* —— 窄屏：右侧栏变抽屉 —— */
+@media (max-width: 70rem) {
+  .reader-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reader-issues {
+    position: fixed;
+    inset: var(--header-height) 0 0 auto;
+    z-index: 12;
+    width: min(var(--reader-issues-width), 88vw);
+    border-inline-start: 1px solid var(--line-strong);
+    transform: translateX(102%);
+    visibility: hidden;
+    transition: transform 160ms ease, visibility 160ms ease;
+  }
+
+  .workspace.issues-open .reader-issues,
+  .workspace.settings-open .reader-issues {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  .panel-close {
+    display: inline-flex;
+  }
+
+  .workspace-backdrop:not([hidden]) {
+    position: fixed;
+    inset: var(--header-height) 0 0;
+    z-index: 10;
+    display: block;
+    padding: 0;
+    border: 0;
+    background: var(--overlay);
+  }
+}
+
+@media (max-width: 48rem) {
+  /* 小屏两侧栏已是抽屉、正文占满宽度，布局本身就是专注状态，不再需要专注按钮 */
+  .reader-tool[data-action="toggle-focus"] {
+    display: none;
+  }
+
+  .reader-chapter-header,
+  .reader-content {
+    /* 小屏优先保住行宽：页边距再大也不超过窄屏的固定留白 */
+    padding-inline: min(var(--reader-gutter), var(--space-5));
+  }
+
+  .reader-chapter-header {
+    padding-block-start: var(--space-5);
+  }
+
+  .reader-chapter-header h2 {
+    font-size: var(--text-title);
+  }
+
+  .reader-content {
+    padding-block-start: var(--space-5);
+  }
+}
+
+@media (max-width: 32rem) {
+  .reader-chapter-header,
+  .reader-content {
+    padding-inline: min(var(--reader-gutter), var(--space-4));
+  }
+}
+
+/* —— 专注模式：收起侧栏，呼出时只展开当前那一栏 —— */
+.workspace.focus-mode .reader-view {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
+
+.workspace.focus-mode .reader-issues {
+  transform: translateX(102%);
+  visibility: hidden;
+}
+
+@media (min-width: 70.001rem) {
+  .workspace.focus-mode.issues-open .reader-view,
+  .workspace.focus-mode.settings-open .reader-view {
+    grid-template-columns: minmax(0, 1fr) var(--reader-issues-width);
+  }
+}
+
+.workspace.focus-mode.issues-open .reader-issues,
+.workspace.focus-mode.settings-open .reader-issues {
+  transform: none;
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reader-main {
+    scroll-behavior: auto;
+  }
+
+  .reader-error-mark,
+  .reader-view,
+  .reader-issues {
+    transition: none;
+  }
+}
+
+@media print {
+  /* 打印时侧栏与翻页必须让位给正文，只在这里用 !important 压过视图布局 */
+  .reader-issues,
+  .reader-chapter-header .chapter-pager,
+  .chapter-pager-end {
+    display: none !important;
+  }
+
+  .reader-view,
+  .reader-main {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  .reader-chapter-header,
+  .reader-content {
+    max-width: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .reader-content-inner {
+    max-width: none;
+  }
+}
