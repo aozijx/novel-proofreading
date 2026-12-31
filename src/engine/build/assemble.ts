@@ -1,6 +1,6 @@
 // 构建编排：装载与组装（compose）→ 决定全量或增量（prepare）→ 落盘与校验（commit）
 import { readdirSync, rmSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { validateBook } from "../validate/products.ts";
 import { jsonText, readJsonFile, writeJson } from "../io/json.ts";
 import { isDirectory, isFile, pruneEmptyDirs } from "../io/fs.ts";
@@ -255,18 +255,20 @@ export function writeBooksIndex(outDir: string = OUT): void {
   const books: BooksCatalogEntry[] = [];
   for (const bookDir of discoverBooks()) {
     const book = readJsonFile<BookConfig>(join(bookDir, "book.json"));
-    const indexPath = join(dataRoot, book.slug, "index.json");
-    if (!isFile(indexPath)) continue;
+    const bookDataDir = join(dataRoot, book.slug);
+    if (!isFile(join(bookDataDir, "index.json"))) continue;
+    // 只需版本号：读同目录的小清单 manifest.json，不必解析可能几百 KB 的 index.json
+    const manifest = readJsonFile<Partial<BookManifest>>(join(bookDataDir, "manifest.json"));
     const entry: BooksCatalogEntry = {
       slug: book.slug,
       title: book.title,
       author: book.author,
       visibility: book.visibility,
       data_path: `data/${book.slug}/index.json`,
-      data_version: readJsonFile<Partial<BookIndex>>(indexPath).data_version ?? "",
+      data_version: manifest.data_version ?? "",
       cover_text: coverTextOf(book.title),
     };
-    if (isFile(join(dirname(indexPath), "cover.webp"))) {
+    if (isFile(join(bookDataDir, "cover.webp"))) {
       entry.cover = `data/${book.slug}/cover.webp`;
     }
     books.push(entry);
