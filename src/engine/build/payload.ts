@@ -89,16 +89,27 @@ export function textPayloadText(chapter: ParsedChapter, onlyWithEvents: boolean)
   return jsonText(textPayload(chapter, onlyWithEvents));
 }
 
+// 章的两份分片相对 data 目录的路径：索引、全量落盘与增量落盘共用同一套命名
+export function chapterShardFiles(volumeId: string, chapterId: string): { events: string; text: string } {
+  return {
+    events: `volumes/${volumeId}/${chapterId}.json`,
+    text: `texts/${volumeId}/${chapterId}.json`,
+  };
+}
+
 // 卷与章的引用清单：章名、两份分片路径与事件数
 export function buildVolumeRefs(volumes: ParsedVolume[]): WireVolumeRef[] {
   return volumes.map((volume) => {
-    const chapterRefs: WireChapterRef[] = volume.chapters.map((chapter) => ({
-      id: chapter.id,
-      title: chapter.title,
-      file: `volumes/${volume.id}/${chapter.id}.json`,
-      text_file: `texts/${volume.id}/${chapter.id}.json`,
-      event_count: chapter.events.length,
-    }));
+    const chapterRefs: WireChapterRef[] = volume.chapters.map((chapter) => {
+      const shards = chapterShardFiles(volume.id, chapter.id);
+      return {
+        id: chapter.id,
+        title: chapter.title,
+        file: shards.events,
+        text_file: shards.text,
+        event_count: chapter.events.length,
+      };
+    });
     return {
       id: volume.id,
       title: volume.title,

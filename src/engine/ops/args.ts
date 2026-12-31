@@ -69,6 +69,16 @@ export function parseArgs(argv: readonly string[], specs: readonly OptionSpec[])
   return { options, positionals, help };
 }
 
+// 命令行入口统一错误出口：用法错误按约定退出码 2，其余运行时错误退出码 1
+export function reportCliError(error: unknown): number {
+  if (error instanceof UsageError) {
+    console.error(error.message);
+    return error.code;
+  }
+  console.error(error instanceof Error ? error.message : String(error));
+  return 1;
+}
+
 export function expectPositionals(parsed: ParsedArgs, min: number, max: number, usage: string): string[] {
   if (parsed.positionals.length < min) {
     throw new UsageError(`${usage}\n缺少位置参数`);

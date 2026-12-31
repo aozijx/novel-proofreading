@@ -2,7 +2,7 @@
 // 引擎统一入口：构建、校验与面向人的校对操作
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
-import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
+import { expectPositionals, optionString, parseArgs, reportCliError } from "../ops/args.ts";
 
 const COMMANDS = {
   build: "构建：三表 + 正文 → <out>/data 分片",
@@ -102,12 +102,6 @@ if (import.meta.url === entry) {
       process.exitCode = code;
     })
     .catch((error: unknown) => {
-      if (error instanceof UsageError) {
-        console.error(error.message);
-        process.exitCode = error.code;
-      } else {
-        console.error(error instanceof Error ? error.message : String(error));
-        process.exitCode = 1;
-      }
+      process.exitCode = reportCliError(error);
     });
 }

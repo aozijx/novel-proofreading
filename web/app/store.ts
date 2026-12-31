@@ -75,7 +75,7 @@ export function requestSignal(token: number): AbortSignal | null {
   return requests.signal(token);
 }
 
-interface RouteData {
+export interface RouteData {
   mode: ViewMode;
   book: BookEntry;
   index: IndexData;

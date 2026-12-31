@@ -12,7 +12,7 @@ import { validateBookDelta } from "../validate/products.ts";
 import { applyOutputUpdates, restoreOutputBackups } from "./commit.ts";
 import type { OutputUpdate } from "./commit.ts";
 import { BUILD_VERSION } from "./meta.ts";
-import { chapterPayloadText, textPayloadText } from "./payload.ts";
+import { chapterPayloadText, chapterShardFiles, textPayloadText } from "./payload.ts";
 import type { BookConfig, BookIndex, BookManifest, WireChapterRef, WireVolumeRef } from "../../../contracts/index.ts";
 import type { ParsedChapter } from "../text/parse.ts";
 import type { BookModel, BuildCommitResult } from "./assemble.ts";
@@ -174,12 +174,13 @@ function incrementalFiles(
   for (const volume of model.volumes) {
     for (const chapter of volume.chapters) {
       if (!chapterIds.has(chapter.id)) continue;
+      const shards = chapterShardFiles(volume.id, chapter.id);
       updates.push({
-        path: join(dataDir, "volumes", volume.id, `${chapter.id}.json`),
+        path: join(dataDir, shards.events),
         content: chapterPayloadText(chapter),
       });
       updates.push({
-        path: join(dataDir, "texts", volume.id, `${chapter.id}.json`),
+        path: join(dataDir, shards.text),
         content: textPayloadText(chapter, model.onlyWithEvents),
       });
     }

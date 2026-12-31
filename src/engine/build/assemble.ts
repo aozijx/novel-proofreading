@@ -20,6 +20,7 @@ import {
   buildStats,
   buildVolumeRefs,
   chapterPayloadText,
+  chapterShardFiles,
   textPayloadText,
 } from "./payload.ts";
 import { applyOutputUpdates, deleteStaleOutputs, restoreOutputBackups } from "./commit.ts";
@@ -178,8 +179,9 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
   const chapterPathIds = new Map<string, string>();
   for (const volume of model.volumes) {
     for (const chapter of volume.chapters) {
-      const eventsFile = `volumes/${volume.id}/${chapter.id}.json`;
-      const textFile = `texts/${volume.id}/${chapter.id}.json`;
+      const shards = chapterShardFiles(volume.id, chapter.id);
+      const eventsFile = shards.events;
+      const textFile = shards.text;
       const chapterPayload = chapterPayloadText(chapter);
       const textPayload = textPayloadText(chapter, model.onlyWithEvents);
       digests[chapter.id] = chapterDigestFromPayloads(chapterPayload, textPayload);

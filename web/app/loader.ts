@@ -5,15 +5,12 @@ import { fetchCatalog, findBook } from "../core/catalog.js";
 import { parseChapterData, parseIndex, parseTextPayload } from "../core/validate.js";
 import { detailText } from "../shared/dev-detail.js";
 import { COPY } from "../shared/labels.js";
+import type { RouteData } from "./store.js";
 import type {
   BookEntry,
   ChapterData,
-  ChapterRef,
-  IndexData,
   ProofEvent,
-  ReviewScope,
   RouteInfo,
-  VolumeRef,
 } from "../types.js";
 
 interface WorkspaceLoadOptions {
@@ -23,19 +20,7 @@ interface WorkspaceLoadOptions {
   route: RouteInfo;
 }
 
-interface WorkspacePayload {
-  book: BookEntry;
-  books: BookEntry[];
-  index: IndexData;
-  volumes: VolumeRef[];
-  chapterRef: ChapterRef | null;
-  chapterData: ChapterData | null;
-  events: ProofEvent[];
-  event: ProofEvent | null;
-  scope: ReviewScope;
-  currentVolumeId: string | null;
-  textError: string | null;
-}
+type WorkspacePayload = Omit<RouteData, "mode"> & { books: BookEntry[] };
 
 function selectEvent(events: ProofEvent[], eventId: string | null, mode: RouteInfo["mode"]): ProofEvent | null {
   // 地址里的原事件可能已被删除（例如撤销了阅读页改写）：不报错，退回章节或该章首条

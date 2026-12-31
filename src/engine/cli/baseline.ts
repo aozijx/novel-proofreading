@@ -7,7 +7,7 @@ import { sha256Hex } from "../io/hash.ts";
 import { isRecord } from "../../../contracts/json.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { displayPath, outputDir, ROOT } from "../common/paths.ts";
-import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
+import { expectPositionals, optionString, parseArgs, reportCliError } from "../ops/args.ts";
 import { buildFingerprint } from "../build/meta.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import type { JsonObject } from "../../../contracts/index.ts";
@@ -371,12 +371,6 @@ if (import.meta.url === entry) {
   try {
     process.exitCode = main(process.argv.slice(2));
   } catch (error) {
-    if (error instanceof UsageError) {
-      console.error(error.message);
-      process.exitCode = error.code;
-    } else {
-      console.error(error instanceof Error ? error.message : String(error));
-      process.exitCode = 1;
-    }
+    process.exitCode = reportCliError(error);
   }
 }

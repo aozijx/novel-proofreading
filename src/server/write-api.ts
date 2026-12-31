@@ -97,21 +97,22 @@ export async function handleWriteApi(
     sendSuccess(res, route === "capabilities" ? capabilitiesFor(config) : vocabulary());
     return true;
   }
+  const writeOptions = { write: true, outDir: config.distDir };
   if (route === "text") {
     return handleBookWrite(req, res, config, (bookDir, body) =>
-      writeText(bookDir, parseTextChange(body.change), { write: true, outDir: config.distDir }));
+      writeText(bookDir, parseTextChange(body.change), writeOptions));
   }
   if (route === "restore-text") {
     return handleBookWrite(req, res, config, (bookDir, body) =>
-      restoreText(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
+      restoreText(bookDir, { eventId: body.eventId }, writeOptions));
   }
   if (route === "update-event") {
     return handleBookWrite(req, res, config, (bookDir, body) =>
-      updateEvent(bookDir, body.update, { write: true, outDir: config.distDir }));
+      updateEvent(bookDir, body.update, writeOptions));
   }
   if (route === "delete-event") {
     return handleBookWrite(req, res, config, (bookDir, body) =>
-      deleteEvent(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
+      deleteEvent(bookDir, { eventId: body.eventId }, writeOptions));
   }
   if (route === "import-patches") {
     if (!config.patchHttp) {
