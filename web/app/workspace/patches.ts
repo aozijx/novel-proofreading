@@ -127,7 +127,7 @@ async function renderList(): Promise<void> {
         action: "replace",
         heading: drop ? "要删掉的这条记录" : "修改前后",
         beforeLabel: drop ? "这条的原文" : "原文",
-        afterLabel: drop ? "这条的改写后" : "改写后",
+        afterLabel: drop ? "这条的改正" : "改正",
       }),
     );
     const actions = element("div", "patch-item-actions");

@@ -51,9 +51,9 @@ async function requestWithAuth(path: string, init: RequestInit): Promise<Respons
   if (response.status !== 401) return response;
   const challenge = response.headers.get("www-authenticate") ?? "";
   if (challenge.toLowerCase().startsWith("basic")) {
-    throw new Error("此服务需要浏览器 Basic 认证，请刷新页面后按提示登录");
+    throw new Error("这一页要先登录才能编辑，刷新后会弹出登录框");
   }
-  const entered = window.prompt("此服务需要编辑令牌（EDIT_TOKEN）：");
+  const entered = window.prompt("这一页开启了编辑保护，请输入编辑口令：");
   if (!entered) return response;
   try {
     window.localStorage.setItem(TOKEN_KEY, entered);
