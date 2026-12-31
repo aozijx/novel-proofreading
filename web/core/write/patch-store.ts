@@ -11,11 +11,9 @@ interface PatchRecord extends StoredPatch {
   key: string;
 }
 
+// 补丁 id 已按类型区分：文本按书/章/段，删除与替换按事件，不会互相覆盖
 export function patchKey(patch: PatchEntry): string {
-  // 删除记录、替换记录补丁一条记录一条，不能和同段的文本改动补丁互相覆盖
-  if (patch.kind === "delete-event") return `${patch.book}:delete-event:${patch.event_id}`;
-  if (patch.kind === "update-event") return `${patch.book}:update-event:${patch.event_id}`;
-  return `${patch.base.book}:${patch.base.chapter_id}:${patch.base.paragraph_id}`;
+  return patch.id;
 }
 
 // 同段多次改动合并为一条整段文本改动：before 永远保持第一次的原段，after 取最新整段

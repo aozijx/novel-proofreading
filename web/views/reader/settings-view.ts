@@ -181,13 +181,14 @@ export function createSettingsView(body: HTMLElement, settings: ReaderSettings, 
     { persist = true, notify = true }: { persist?: boolean; notify?: boolean } = {},
   ): void {
     if (!key || !isEditableSettingKey(key)) return;
+    const isColor = key === "color" || key === "backgroundColor";
     applySetting(settings, key, value);
-    if (key === "color" || key === "backgroundColor") settings.preset = "custom";
+    if (isColor) settings.preset = "custom";
     clampSettings(settings);
     if (persist) persistSettings(settings);
     apply();
     syncOutput(key);
-    if (key === "color" || key === "backgroundColor") syncPresets();
+    if (isColor) syncPresets();
     if (notify) announce("阅读设置已更新");
   }
 

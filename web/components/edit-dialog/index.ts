@@ -197,33 +197,22 @@ function closeRevert(): void {
   revertPending = null;
 }
 
+// 只读站点要告诉用户补丁怎么带走，其余写入细节不展示
 function setHintTexts(target: EditTarget): void {
   if (!dom) return;
   const patchMode = mode === "patch";
-  if (target.kind === "event") {
-    dom.title.textContent = COPY.editTitleEvent;
-    dom.modeHint.textContent = patchMode
-      ? "只读站点：改动先存为待导出补丁，回到本机再导入。"
-      : "保存后直接改正文，并替换这条记录。";
-    dom.scopeHint.textContent = "保存后替换这条记录，不新增记录。";
-    setNotice(dom.devHint, devNote(patchMode
-      ? "导入命令：npm run engine -- import-patch <文件> --write（替换记录按原记录更新）"
-      : ""));
-    dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
-    return;
-  }
-  const range = target.range;
-  dom.title.textContent = range.scope === "paragraph" ? COPY.editTitleParagraph : COPY.editTitleRange;
+  const isEvent = target.kind === "event";
+  dom.title.textContent = isEvent
+    ? COPY.editTitleEvent
+    : target.range.scope === "paragraph" ? COPY.editTitleParagraph : COPY.editTitleRange;
   dom.modeHint.textContent = patchMode
     ? "只读站点：改动先存为待导出补丁，回到本机再导入。"
-    : "保存后直接改正文，并记下改动前后文字。";
-  dom.scopeHint.textContent = range.scope === "paragraph"
-    ? "整段改写，前后都按整段记录。"
-    : "只改选中文字，前后都按选区记录。";
-  // 只读站点要告诉用户补丁怎么带走，其余写入细节不展示
-  setNotice(dom.devHint, devNote(patchMode
-    ? "导入命令：npm run engine -- import-patch <文件> --write（补丁按整段合并保存）"
-    : ""));
+    : isEvent ? "保存后直接改正文，并替换这条记录。" : "保存后直接改正文，并记下改动前后文字。";
+  dom.scopeHint.textContent = isEvent
+    ? "保存后替换这条记录，不新增记录。"
+    : target.range.scope === "paragraph" ? "整段改写，前后都按整段记录。" : "只改选中文字，前后都按选区记录。";
+  const importNote = isEvent ? "（替换记录按原记录更新）" : "（补丁按整段合并保存）";
+  setNotice(dom.devHint, devNote(patchMode ? `导入命令：npm run engine -- import-patch <文件> --write${importNote}` : ""));
   dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
 }
 

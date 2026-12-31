@@ -52,6 +52,17 @@ export interface TextValidation {
 
 const VALID: TextValidation = { ok: true, message: "" };
 
+function hasLineBreak(text: string): boolean {
+  return text.includes("\n") || text.includes("\r");
+}
+
+// 纯删字的两种拒绝情形：删到段尾，或删掉的字在本段别处还能找到（无法唯一定位）
+function deletionIssue(newChars: readonly string[], newText: string, coreStart: number, removed: string): string {
+  if (coreStart >= newChars.length) return "暂不支持删除段尾文字。";
+  if (newText.includes(removed)) return "被删文字在本段其他位置仍出现，无法按纯删字登记。";
+  return "";
+}
+
 // 旧正文坐标里的改动核与既有已定位事件比较；纯补入（空区间）落在既有区间内部才算重叠
 export function overlapsExistingEvents(
   events: readonly ProofEvent[],
@@ -89,9 +100,7 @@ export function validateTextInput(
   events: readonly ProofEvent[],
 ): TextValidation {
   if (input.after === range.before) return { ok: false, message: "改写前后没有变化。" };
-  if (input.after.includes("\n") || input.after.includes("\r")) {
-    return { ok: false, message: "改写内容不能包含换行。" };
-  }
+  if (hasLineBreak(input.after)) return { ok: false, message: "改写内容不能包含换行。" };
   if (!input.category) return { ok: false, message: "请选择分类。" };
   const chars = Array.from(range.paragraphText);
   const newText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
@@ -104,12 +113,8 @@ export function validateTextInput(
     return { ok: false, message: "选区与既有校对记录重叠，请先处理已有记录或缩小范围。" };
   }
   if (!core.afterCore) {
-    if (oldStart >= Array.from(newText).length) {
-      return { ok: false, message: "暂不支持删除段尾文字。" };
-    }
-    if (newText.includes(core.beforeCore)) {
-      return { ok: false, message: "被删文字在本段其他位置仍出现，无法按纯删字登记。" };
-    }
+    const issue = deletionIssue(Array.from(newText), newText, oldStart, core.beforeCore);
+    if (issue) return { ok: false, message: issue };
   }
   return VALID;
 }
@@ -148,9 +153,7 @@ export function validateEventUpdate(
 ): TextValidation {
   if (!input.category) return { ok: false, message: "请选择分类。" };
   if (input.after === (event.change.after ?? "")) return VALID;
-  if (input.after.includes("\n") || input.after.includes("\r")) {
-    return { ok: false, message: "改写内容不能包含换行。" };
-  }
+  if (hasLineBreak(input.after)) return { ok: false, message: "改写内容不能包含换行。" };
   if (isLocated(event) && event.location.kind !== "single") {
     return {
       ok: false,
@@ -170,11 +173,8 @@ export function validateEventUpdate(
   const newText = newChars.join("");
   if (newText.trim() === "") return { ok: false, message: "不能删掉整段文字。" };
   if (!core.afterCore) {
-    const coreStart = range.start + core.prefixLength;
-    if (coreStart >= newChars.length) return { ok: false, message: "暂不支持删除段尾文字。" };
-    if (newText.includes(core.beforeCore)) {
-      return { ok: false, message: "被删文字在本段其他位置仍出现，无法按纯删字登记。" };
-    }
+    const issue = deletionIssue(newChars, newText, range.start + core.prefixLength, core.beforeCore);
+    if (issue) return { ok: false, message: issue };
   }
   return VALID;
 }

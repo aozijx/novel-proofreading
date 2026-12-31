@@ -115,8 +115,7 @@ function cmdId(argv: string[]): number {
     row.start_offset = start;
     row.end_offset = end;
   }
-  const first = idsFor([row])[0] as [string, string];
-  const [eid, did] = first;
+  const [eid, did] = idsFor([row])[0] as [string, string];
   console.log(`${eid}\t${did}\t${canonicalJson(payloadOf(row, 0))}`);
   return 0;
 }
@@ -161,10 +160,8 @@ function cmdAdd(argv: string[]): number {
       throw new UsageError(`--json 字段 ${key} 需为字符串、数字或布尔值`);
     }
   }
-  newRow.event_id = "";
   events.push(newRow);
-  const ids = idsFor(events);
-  const [eid, did] = ids[ids.length - 1] as [string, string];
+  const [eid, did] = idsFor(events).at(-1) as [string, string];
   newRow.event_id = eid;
 
   const decisionsTable = readCsvFields(reviewPath);
