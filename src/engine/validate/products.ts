@@ -6,7 +6,8 @@ import { findCover } from "../books/cover.ts";
 import { buildFingerprint } from "../build/meta.ts";
 import { sourcesOf } from "../books/reference.ts";
 import { readCsvValues } from "../io/csv.ts";
-import { isDirectory, isFile, readBytes } from "../io/fs.ts";
+import { isDirectory, isFile, readBytes, readFilesConcurrently } from "../io/fs.ts";
+import type { FileReadResult } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { dataDirFor, resolveInside } from "../common/paths.ts";
@@ -399,17 +400,26 @@ function checkChapterPayload(
   return events;
 }
 
+function readPreloadedJson<T>(reads: ReadonlyMap<string, FileReadResult>, path: string): T {
+  const read = reads.get(path);
+  if (!read) throw new Error(`未读取章节分片：${path}`);
+  if (!read.ok) throw new Error(read.detail);
+  return JSON.parse(read.bytes.toString("utf8")) as T;
+}
+
+// 两份分片从预读结果里解析，报错文案与直接读盘一致
 function readChapterShard(
   chapterRef: WireChapterRef,
   dataDir: string,
+  reads: ReadonlyMap<string, FileReadResult>,
   errors: string[],
 ): { chapter: VolumePayload; text: TextPayload; chapterPath: string; textPath: string } | null {
   const chapterPath = join(dataDir, chapterRef.file);
   const textPath = join(dataDir, chapterRef.text_file);
   try {
     return {
-      chapter: readJsonFile<VolumePayload>(chapterPath),
-      text: readJsonFile<TextPayload>(textPath),
+      chapter: readPreloadedJson<VolumePayload>(reads, chapterPath),
+      text: readPreloadedJson<TextPayload>(reads, textPath),
       chapterPath,
       textPath,
     };
@@ -420,13 +430,23 @@ function readChapterShard(
   }
 }
 
-// 按索引遍历章节：volumes/ 取事件与章元数据，texts/ 取正文段落
-function loadChapters(
+function chapterShardPaths(chapterRef: WireChapterRef, dataDir: string): string[] {
+  if (!chapterRef.file || !chapterRef.text_file) return [];
+  return [join(dataDir, chapterRef.file), join(dataDir, chapterRef.text_file)];
+}
+
+// 按索引遍历章节：volumes/ 取事件与章元数据，texts/ 取正文段落；分片先并发预读，校验顺序与顺序读盘一致
+async function loadChapters(
   index: BookIndex,
   dataDir: string,
   checker: EventChecker,
   errors: string[],
-): { events: WireProofEvent[]; chapterIds: Set<string> } {
+): Promise<{ events: WireProofEvent[]; chapterIds: Set<string> }> {
+  const paths: string[] = [];
+  for (const volumeRef of index.volumes ?? []) {
+    for (const chapterRef of volumeRef.chapters ?? []) paths.push(...chapterShardPaths(chapterRef, dataDir));
+  }
+  const reads = await readFilesConcurrently(paths);
   const events: WireProofEvent[] = [];
   const chapterIds = new Set<string>();
   const expectedFiles = new Set<string>();
@@ -443,7 +463,7 @@ function loadChapters(
       if (!checkChapterRef(chapterRef, errors)) continue;
       expectedFiles.add(resolve(join(dataDir, chapterRef.file)));
       expectedTextFiles.add(resolve(join(dataDir, chapterRef.text_file)));
-      const shard = readChapterShard(chapterRef, dataDir, errors);
+      const shard = readChapterShard(chapterRef, dataDir, reads, errors);
       if (shard === null) continue;
       events.push(...checkChapterPayload(
         chapterRef,
@@ -580,7 +600,7 @@ export interface DeltaValidationInput {
 
 // 差量校验：重读索引、清单、封面、送检章节分片与全书记账。
 // 未改动章节的分片本次没写、上次全量构建已校验，不重读；事件图与统计用内存里的全书事件对账。
-export function validateBookDelta({ bookDir, dataDir, changedChapterIds, events }: DeltaValidationInput): string[] {
+export async function validateBookDelta({ bookDir, dataDir, changedChapterIds, events }: DeltaValidationInput): Promise<string[]> {
   const errors: string[] = [];
   const book = readJsonFile<unknown>(join(bookDir, "book.json"));
   validateBookSchema(book, errors);
@@ -597,6 +617,13 @@ export function validateBookDelta({ bookDir, dataDir, changedChapterIds, events 
   validateManifest(bookDir, book as BookConfig, manifest, index, errors);
   validateCover(book as BookConfig, bookDir, dataDir, index, errors);
   const checker = new EventChecker(sourcesOf(book as BookConfig), errors);
+  const changedPaths: string[] = [];
+  for (const volumeRef of index.volumes ?? []) {
+    for (const chapterRef of volumeRef.chapters ?? []) {
+      if (changedChapterIds.has(chapterRef.id)) changedPaths.push(...chapterShardPaths(chapterRef, dataDir));
+    }
+  }
+  const reads = await readFilesConcurrently(changedPaths);
   const chapterIds = new Set<string>();
   for (const volumeRef of index.volumes ?? []) {
     const volumeChapterIds = new Set<string>();
@@ -608,7 +635,7 @@ export function validateBookDelta({ bookDir, dataDir, changedChapterIds, events 
       volumeChapterIds.add(chapterRef.id);
       if (!changedChapterIds.has(chapterRef.id)) continue;
       if (!checkChapterRef(chapterRef, errors)) continue;
-      const shard = readChapterShard(chapterRef, dataDir, errors);
+      const shard = readChapterShard(chapterRef, dataDir, reads, errors);
       if (shard === null) continue;
       checkChapterPayload(
         chapterRef,
@@ -644,7 +671,7 @@ interface BookValidationResult {
   };
 }
 
-export function validateBook(bookDir: string, dataDir?: string): BookValidationResult {
+export async function validateBook(bookDir: string, dataDir?: string): Promise<BookValidationResult> {
   const resolvedDataDir = dataDir ?? dataDirFor(bookDir);
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -670,7 +697,7 @@ export function validateBook(bookDir: string, dataDir?: string): BookValidationR
   validateCover(book as BookConfig, bookDir, resolvedDataDir, index, errors);
   const referenceSources = sourcesOf(book as BookConfig);
   const checker = new EventChecker(referenceSources, errors);
-  const { events, chapterIds } = loadChapters(index, resolvedDataDir, checker, errors);
+  const { events, chapterIds } = await loadChapters(index, resolvedDataDir, checker, errors);
   validateEventGraph(events, index, checker, errors);
   const expected = validateStats(index, events, chapterIds, errors);
   validateNeedsReview(resolvedDataDir, index, expected, errors);

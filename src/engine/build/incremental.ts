@@ -221,9 +221,9 @@ export async function commitIncremental(
   plan: IncrementalPlan,
 ): Promise<BuildCommitResult> {
   const updates = incrementalFiles(model, dataDir, plan.chapters);
-  const { backups, written } = applyOutputUpdates(updates);
+  const { backups, written } = await applyOutputUpdates(updates);
   try {
-    const errors = validateBookDelta({
+    const errors = await validateBookDelta({
       bookDir: model.bookDir,
       dataDir,
       changedChapterIds: new Set(plan.chapters),

@@ -30,8 +30,8 @@ test("命令行：参数解析错误统一为 UsageError", async () => {
   await assert.rejects(() => build.main(["--chapter", "ch_x"]), UsageError);
   await assert.rejects(() => build.main(["夜明珠", "--changed", "--chapter", "ch_x"]), UsageError);
   await assert.rejects(() => build.main(["夜明珠", "--chapter", " , "]), UsageError);
-  assert.throws(() => products.main(["--bad"]), UsageError);
-  assert.throws(() => products.main(["a", "b"]), UsageError);
+  await assert.rejects(() => products.main(["--bad"]), UsageError);
+  await assert.rejects(() => products.main(["a", "b"]), UsageError);
   await assert.rejects(() => patch.main(["--bad"]), UsageError);
 });
 

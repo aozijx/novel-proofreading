@@ -45,14 +45,14 @@ test("产物快照：当前 dist/data 可生成快照且差异定位有效", NEE
   assert.equal(diffs[0].path, "books.ye-ming-zhu.digests.locations");
 });
 
-test("校验层：三表与统一产物校验在真实仓库通过", NEED_DIST, () => {
+test("校验层：三表与统一产物校验在真实仓库通过", NEED_DIST, async () => {
   assert.deepEqual(checkRegistry(), []);
   assert.deepEqual(checkTablesBook(join(ROOT, "夜明珠")), []);
   assert.deepEqual(checkTablesBook(join(ROOT, "穷鬼的上下两千年")), []);
   for (const slug of ["ye-ming-zhu", "qiong-gui"]) {
     const bookDir = discoverBooks().find((dir) => readJson(join(dir, "book.json")).slug === slug);
     assert.ok(bookDir, slug);
-    const result = validateBook(bookDir);
+    const result = await validateBook(bookDir);
     assert.deepEqual(result.errors, [], slug);
     assert.equal(result.expected.events, slug === "ye-ming-zhu" ? 694 : 691);
     assert.ok(result.metrics.index_bytes > 0 && result.metrics.index_gzip_bytes > 0, slug);

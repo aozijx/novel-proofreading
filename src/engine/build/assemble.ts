@@ -192,7 +192,7 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
   }
 
   // 与目标目录逐文件比对：只原子替换内容有变化的文件，多余的旧产物删掉；任何一步失败都按备份原样还原
-  const writtenResult = applyOutputUpdates(updates);
+  const writtenResult = await applyOutputUpdates(updates);
   const backups = [...writtenResult.backups];
   try {
     const staleResult = deleteStaleOutputs(dataDir, keep);
@@ -201,7 +201,7 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
     const removed = staleResult.removed;
     // 一个文件都没动说明目标目录已是本次构建的产出，上次构建已校验过同一份字节与构建指纹
     if (written > 0 || removed > 0) {
-      const { errors } = validateBook(model.bookDir, dataDir);
+      const { errors } = await validateBook(model.bookDir, dataDir);
       if (errors.length > 0) {
         throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
       }

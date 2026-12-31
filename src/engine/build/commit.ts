@@ -1,7 +1,14 @@
 // 产物写盘事务：只写内容有变化的文件（原子替换），记住旧字节以便失败时原样还原，并清理不再需要的产物
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { isDirectory, isFile, listFilesRecursive, pruneEmptyDirs, writeBytesAtomic, writeTextAtomic } from "../io/fs.ts";
+import {
+  isDirectory,
+  listFilesRecursive,
+  pruneEmptyDirs,
+  readFilesConcurrently,
+  writeBytesAtomic,
+  writeTextAtomic,
+} from "../io/fs.ts";
 
 export interface OutputUpdate {
   path: string;
@@ -18,14 +25,18 @@ function nextBytes(content: string | Buffer): Buffer {
   return typeof content === "string" ? Buffer.from(content, "utf8") : content;
 }
 
-// 逐个文件与磁盘旧内容比较：相同跳过，不同则先记旧字节再原子替换
-export function applyOutputUpdates(updates: readonly OutputUpdate[]): { backups: FileBackup[]; written: number } {
+// 逐个文件与磁盘旧内容比较：相同跳过，不同则先记旧字节再原子替换；旧内容先并发读出来
+export async function applyOutputUpdates(updates: readonly OutputUpdate[]): Promise<{ backups: FileBackup[]; written: number }> {
+  const reads = await readFilesConcurrently(updates.map((update) => update.path));
   const backups: FileBackup[] = [];
   let written = 0;
   try {
     for (const update of updates) {
+      const read = reads.get(update.path);
+      let previous: Buffer | null = null;
+      if (read?.ok) previous = read.bytes;
+      else if (read && read.code !== "ENOENT" && read.code !== "ENOTDIR") throw new Error(read.detail);
       const next = nextBytes(update.content);
-      const previous = isFile(update.path) ? readFileSync(update.path) : null;
       if (previous !== null && previous.equals(next)) continue;
       backups.push({ path: update.path, bytes: previous });
       if (typeof update.content === "string") writeTextAtomic(update.path, update.content);

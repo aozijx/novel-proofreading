@@ -38,9 +38,9 @@ const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
 
 const CHECK_USAGE = "用法：node src/engine/cli/main.ts check <pre|post|all|tables|products|hygiene> [--out <目录>]";
 
-function runCheck(stage: string, rest: string[]): number {
+async function runCheck(stage: string, rest: string[]): Promise<number> {
   if (stage === "tables") return tables.main(rest);
-  if (stage === "products") return products.main(rest);
+  if (stage === "products") return await products.main(rest);
   if (stage === "hygiene") return hygiene.main(rest);
   if (stage === "pre" || stage === "post" || stage === "all") {
     const parsed = parseArgs(rest, [{ name: "out", flags: ["-o", "--out"], takesValue: true }]);
@@ -60,7 +60,7 @@ function runCheck(stage: string, rest: string[]): number {
     }
     if (stage !== "pre") {
       console.log("== 构建后：产物校验 ==");
-      steps.push(["products", products.main(outArgs)]);
+      steps.push(["products", await products.main(outArgs)]);
     }
     const failed = steps.filter(([, code]) => code !== 0).map(([name]) => name);
     if (failed.length > 0) {
@@ -90,7 +90,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
       console.log(CHECK_USAGE);
       return rest.length === 0 ? 2 : 0;
     }
-    return runCheck(rest[0] as string, rest.slice(1));
+    return await runCheck(rest[0] as string, rest.slice(1));
   }
   if (name === "build") return await build.main(rest);
   if (name === "patch") return await patch.main(rest);

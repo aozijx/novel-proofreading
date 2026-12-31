@@ -9,6 +9,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareCodePoints } from "../text/unicode.ts";
 
@@ -99,4 +100,37 @@ export function pruneEmptyDirs(root: string): void {
     if (current !== root && readdirSync(current).length === 0) rmdirSync(current);
   };
   walk(root);
+}
+
+export type FileReadResult =
+  | { ok: true; bytes: Buffer }
+  | { ok: false; code: string | null; detail: string };
+
+// 并发读一批文件（慢盘上串行读几百个 JSON 是秒级开销）：限制并发数，结果按路径取，读失败不抛出
+export async function readFilesConcurrently(
+  paths: readonly string[],
+  concurrency = 16,
+): Promise<Map<string, FileReadResult>> {
+  const unique = [...new Set(paths)];
+  const results = new Map<string, FileReadResult>();
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < unique.length) {
+      const path = unique[next] as string;
+      next += 1;
+      try {
+        results.set(path, { ok: true, bytes: await readFile(path) });
+      } catch (error) {
+        const code = (error as { code?: unknown }).code;
+        results.set(path, {
+          ok: false,
+          code: typeof code === "string" ? code : null,
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  };
+  const workers = Array.from({ length: Math.min(concurrency, unique.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
 }

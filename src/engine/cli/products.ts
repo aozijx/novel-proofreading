@@ -8,7 +8,7 @@ import { validateBook } from "../validate/products.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts check products [书目目录名或 slug] [-o/--out <目录>]";
 
-export function main(argv: string[] = []): number {
+export async function main(argv: string[] = []): Promise<number> {
   const parsed = parseArgs(argv, [
     { name: "out", flags: ["-o", "--out"], takesValue: true, defaultValue: CONFIG.paths.out },
   ]);
@@ -22,7 +22,7 @@ export function main(argv: string[] = []): number {
   let failed = false;
   for (const bookDir of books) {
     const slug = readJsonFile<{ slug: string }>(join(bookDir, "book.json")).slug;
-    const { errors, warnings, expected, metrics } = validateBook(bookDir, join(dataRoot, slug));
+    const { errors, warnings, expected, metrics } = await validateBook(bookDir, join(dataRoot, slug));
     const name = basename(bookDir);
     if (errors.length > 0) {
       failed = true;
