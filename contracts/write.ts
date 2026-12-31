@@ -17,6 +17,16 @@ export interface TextChange {
   reason: string;
 }
 
+// 替换一条既有校对记录的改正文字与说明依据；原文与位置由引擎按记录反查
+export interface EventUpdate {
+  event_id: string;
+  after: string;
+  category: string;
+  subcategory: string;
+  description: string;
+  reason: string;
+}
+
 export interface WriteStats {
   unresolved: number;
   needs_review: number;
@@ -124,11 +134,38 @@ export interface DeleteEventPatch {
   created_at: string;
 }
 
-// 一条补丁要么是整段文本改动，要么是删一条记录
-export type PatchEntry = TextPatch | DeleteEventPatch;
+// 替换记录补丁：patch 模式改写既有记录时落成补丁，导入时在原记录上更新改正与分类
+export interface UpdateEventPatch {
+  version: 2;
+  kind: "update-event";
+  id: string;
+  book: string;
+  content_version: string;
+  event_id: string;
+  chapter_id: string;
+  paragraph_id: string;
+  before: string;
+  after: string;
+  category: string;
+  subcategory: string;
+  description: string;
+  reason: string;
+  created_at: string;
+}
+
+// 一条补丁：整段文本改动、删一条记录或替换一条记录
+export type PatchEntry = TextPatch | DeleteEventPatch | UpdateEventPatch;
 
 export function isDeleteEventPatch(entry: PatchEntry): entry is DeleteEventPatch {
   return entry.kind === "delete-event";
+}
+
+export function isUpdateEventPatch(entry: PatchEntry): entry is UpdateEventPatch {
+  return entry.kind === "update-event";
+}
+
+export function patchBook(entry: PatchEntry): string {
+  return entry.kind === "text" ? entry.base.book : entry.book;
 }
 
 export interface StoredPatch {

@@ -8,9 +8,11 @@ import { saveErrorCopy } from "../../shared/errors.js";
 import { devNote, devSuffix } from "../../shared/dev-detail.js";
 import {
   writeText,
+  updateEvent,
   canWriteText,
   createDeleteEventPatch,
   createTextPatch,
+  createUpdateEventPatch,
   currentWriteCapabilities,
   writeMode,
   downloadPatchFile,
@@ -19,7 +21,7 @@ import {
   deleteEvent,
   savePatch,
 } from "../../core/write.js";
-import { buildTextChange, validateTextInput } from "../../core/write/text-model.js";
+import { buildTextChange, validateEventUpdate, validateTextInput } from "../../core/write/text-model.js";
 import { eventTitle } from "../../core/event-model.js";
 import type { TextInput, TextRange } from "../../core/write/text-model.js";
 import type { CategoryVocabulary } from "../../../contracts/write.ts";
@@ -67,8 +69,12 @@ export interface EditDialogHooks {
 
 let dialogHost: HTMLElement | null = null;
 let dom: EditDialogDom | null = null;
+type EditTarget =
+  | { kind: "text"; range: TextRange }
+  | { kind: "event"; event: ProofEvent };
+
 let mode: DialogMode = "patch";
-let current: TextRange | null = null;
+let current: EditTarget | null = null;
 let busy = false;
 let vocabulary: CategoryVocabulary | null = null;
 let vocabularyPromise: Promise<CategoryVocabulary> | null = null;
@@ -169,12 +175,25 @@ function ensureVocabulary(): void {
     vocabularyError = null;
     populatePrimaries(value);
     if (dom) populateSecondaries(value, dom.category.value);
+    applyEventPrefill();
     if (dom?.dialog.open && !current) hideError();
   }).catch((error: unknown) => {
     vocabularyPromise = null;
     vocabularyError = error instanceof Error ? error.message : String(error);
     if (dom?.dialog.open) showError(vocabularyError);
   });
+}
+
+// 替换记录的对话框把旧记录的分类与说明带进来：词表晚到时就等词表就绪再回填
+function applyEventPrefill(): void {
+  if (!dom || !current || current.kind !== "event" || !vocabulary) return;
+  const { primary, secondary } = current.event.problem.category;
+  const primaryOption = vocabulary.primaries.find((item) => item.label === (primary ?? ""));
+  if (!primaryOption) return;
+  dom.category.value = primaryOption.code;
+  populateSecondaries(vocabulary, primaryOption.code);
+  const secondaryOption = vocabulary.secondaries.find((item) => item.label === (secondary ?? ""));
+  if (secondaryOption && secondaryOption.parent === primaryOption.code) dom.subcategory.value = secondaryOption.code;
 }
 
 function inputOf(): TextInput {
@@ -213,9 +232,23 @@ function closeRevert(): void {
   revertPending = null;
 }
 
-function setHintTexts(range: TextRange): void {
+function setHintTexts(target: EditTarget): void {
   if (!dom) return;
   const patchMode = mode === "patch";
+  if (target.kind === "event") {
+    dom.title.textContent = COPY.editTitleEvent;
+    dom.modeHint.textContent = patchMode
+      ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
+      : "保存后会直接改正文，并替换这条记录。";
+    dom.scopeHint.textContent = "改的是这一条：保存后替换原记录，不会新增记录。";
+    dom.devHint.textContent = devNote(patchMode
+      ? "导入命令：npm run engine -- import-patch <文件> --write（替换记录按原记录更新）"
+      : "");
+    dom.devHint.hidden = dom.devHint.textContent === "";
+    dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
+    return;
+  }
+  const range = target.range;
   dom.title.textContent = range.scope === "paragraph" ? COPY.editTitleParagraph : COPY.editTitleRange;
   dom.modeHint.textContent = patchMode
     ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
@@ -306,7 +339,7 @@ export function closeEditDialogs(): void {
   closeDrop();
 }
 
-export function openEditDialog(range: TextRange, hooks: EditDialogHooks = {}): void {
+function openTarget(target: EditTarget, hooks: EditDialogHooks): void {
   const dialog = ensureDialog();
   if (dialog.dialog.open) return;
   if (!canWriteText()) {
@@ -314,11 +347,23 @@ export function openEditDialog(range: TextRange, hooks: EditDialogHooks = {}): v
     return;
   }
   mode = currentWriteCapabilities()?.mode === "server" ? "server" : "patch";
-  current = range;
+  current = target;
   if (!vocabulary) ensureVocabulary();
-  setHintTexts(range);
-  dialog.reference.textContent = range.before;
-  dialog.after.value = range.before;
+  setHintTexts(target);
+  dialog.category.value = "";
+  populateSecondaries(vocabulary ?? { version: 0, primaries: [], secondaries: [] }, "");
+  dialog.description.value = "";
+  dialog.reason.value = "";
+  if (target.kind === "event") {
+    const { change, problem } = target.event;
+    dialog.reference.textContent = change.before || "（空）";
+    dialog.after.value = change.after ?? "";
+    dialog.description.value = problem.description;
+    applyEventPrefill();
+  } else {
+    dialog.reference.textContent = target.range.before;
+    dialog.after.value = target.range.before;
+  }
   if (vocabularyError) showError(vocabularyError);
   else hideError();
   hooks.onBeforeOpen?.();
@@ -326,7 +371,16 @@ export function openEditDialog(range: TextRange, hooks: EditDialogHooks = {}): v
   syncCompareHeight();
   // 只把光标放到末尾，不整段选中：避免一打开就整块选中底色
   dialog.after.focus();
-  dialog.after.setSelectionRange(range.before.length, range.before.length);
+  const end = dialog.after.value.length;
+  dialog.after.setSelectionRange(end, end);
+}
+
+export function openEditDialog(range: TextRange, hooks: EditDialogHooks = {}): void {
+  openTarget({ kind: "text", range }, hooks);
+}
+
+export function openEventEditDialog(event: ProofEvent, hooks: EditDialogHooks = {}): void {
+  openTarget({ kind: "event", event }, hooks);
 }
 
 export function openRevertDialog(event: ProofEvent, hooks: EditDialogHooks = {}): void {
@@ -341,21 +395,42 @@ export function openRevertDialog(event: ProofEvent, hooks: EditDialogHooks = {})
   dialog.revertDialog.showModal();
 }
 
+function eventParagraphText(event: ProofEvent): string {
+  const pid = event.location.pid ?? "";
+  return state.chapterData?.text?.paragraphs.find((item) => item.pid === pid)?.text ?? "";
+}
+
+// 补丁存不进浏览器时退成下载文件，保证改动不丢
+async function saveEventPatchOrDownload(event: ProofEvent, patch: ReturnType<typeof createUpdateEventPatch>): Promise<string | null> {
+  const book = state.book;
+  if (!book) throw new Error("没有可编辑的书籍");
+  try {
+    await savePatch(patch);
+    return null;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    downloadPatchFile([patch], `proofread-update-event-${event.eid}.json`);
+    return `存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`;
+  }
+}
+
 async function submit(): Promise<void> {
   const dialog = dom;
   if (!dialog || !current || busy) return;
   const input = inputOf();
-  const validation = validateTextInput(current, input, state.chapterData?.events ?? []);
-  if (!validation.ok) {
-    showError(validation.message);
-    return;
-  }
   const book = state.book;
   if (!book) {
     showError("没有可编辑的书籍");
     return;
   }
-  const range = current;
+  const target = current;
+  const validation = target.kind === "event"
+    ? validateEventUpdate(target.event, eventParagraphText(target.event), input, state.chapterData?.events ?? [])
+    : validateTextInput(target.range, input, state.chapterData?.events ?? []);
+  if (!validation.ok) {
+    showError(validation.message);
+    return;
+  }
   busy = true;
   dialog.submit.disabled = true;
   dialog.submit.textContent = COPY.editBusy;
@@ -366,34 +441,75 @@ async function submit(): Promise<void> {
         showError(`缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
         return;
       }
-      const chars = Array.from(range.paragraphText);
-      const afterText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
-      const patch = createTextPatch({
-        book: book.slug,
-        chapterId: range.chapterId,
-        paragraphId: range.paragraphId,
-        paragraphText: range.paragraphText,
-        afterText,
-        contentVersion,
+      if (target.kind === "event") {
+        const event = target.event;
+        const location = event.location;
+        const patch = createUpdateEventPatch({
+          book: book.slug,
+          contentVersion,
+          eventId: event.eid,
+          chapterId: location.chapter_id ?? state.chapterRef?.id ?? "",
+          paragraphId: location.pid ?? "",
+          before: event.change.before ?? "",
+          after: input.after,
+          category: input.category,
+          subcategory: input.subcategory,
+          description: input.description,
+          reason: input.reason,
+        });
+        const failed = await saveEventPatchOrDownload(event, patch);
+        if (failed) {
+          showError(failed);
+          return;
+        }
+        closeEdit();
+        window.getSelection()?.removeAllRanges();
+        announce("已存为待导出补丁，正文没动");
+        window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+      } else {
+        const range = target.range;
+        const chars = Array.from(range.paragraphText);
+        const afterText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
+        const patch = createTextPatch({
+          book: book.slug,
+          chapterId: range.chapterId,
+          paragraphId: range.paragraphId,
+          paragraphText: range.paragraphText,
+          afterText,
+          contentVersion,
+          category: input.category,
+          subcategory: input.subcategory,
+          description: input.description,
+          reason: input.reason,
+        });
+        try {
+          await savePatch(patch);
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : String(error);
+          downloadPatchFile([patch], `proofread-patch-${book.slug}-${range.paragraphId}.json`);
+          showError(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
+          return;
+        }
+        closeEdit();
+        window.getSelection()?.removeAllRanges();
+        announce("已存为待导出补丁，正文没动");
+        window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+      }
+    } else if (target.kind === "event") {
+      await updateEvent(book.slug, {
+        event_id: target.event.eid,
+        after: input.after,
         category: input.category,
         subcategory: input.subcategory,
         description: input.description,
         reason: input.reason,
       });
-      try {
-        await savePatch(patch);
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        downloadPatchFile([patch], `proofread-patch-${book.slug}-${range.paragraphId}.json`);
-        showError(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
-        return;
-      }
       closeEdit();
       window.getSelection()?.removeAllRanges();
-      announce("已存为待导出补丁，正文没动");
-      window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+      announce("已替换这条记录，数据已刷新");
+      window.dispatchEvent(new CustomEvent("proofread:data-changed"));
     } else {
-      await writeText(book.slug, buildTextChange(range, input));
+      await writeText(book.slug, buildTextChange(target.range, input));
       closeEdit();
       window.getSelection()?.removeAllRanges();
       announce("已写入改写，数据已刷新");

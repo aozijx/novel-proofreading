@@ -2,7 +2,7 @@
 import { writeApiHref } from "./api-base.ts";
 import { parseCategoryVocabulary } from "../validate/vocabulary.js";
 import { devSuffix } from "../../shared/dev-detail.js";
-import type { CategoryVocabulary, WriteResult, TextChange } from "../../../contracts/write.ts";
+import type { CategoryVocabulary, WriteResult, TextChange, EventUpdate } from "../../../contracts/write.ts";
 
 const WRITE_HEADER = "X-Proofread-Write";
 const TOKEN_KEY = "proofread:write-token";
@@ -98,6 +98,25 @@ export async function writeText(book: string, change: TextChange): Promise<Write
     || typeof result.dataVersion !== "string"
   ) {
     throw new Error(`写入结果不完整${devSuffix("text 返回缺字段")}`);
+  }
+  return {
+    applied: result.applied,
+    eventId: result.eventId,
+    decisionId: result.decisionId,
+    dataVersion: result.dataVersion,
+    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+  };
+}
+
+export async function updateEvent(book: string, update: EventUpdate): Promise<WriteResult> {
+  const result = await postWrite("update-event", { book, update });
+  if (
+    typeof result.applied !== "number"
+    || typeof result.eventId !== "string"
+    || typeof result.decisionId !== "string"
+    || typeof result.dataVersion !== "string"
+  ) {
+    throw new Error(`写入结果不完整${devSuffix("update-event 返回缺字段")}`);
   }
   return {
     applied: result.applied,

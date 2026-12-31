@@ -7,11 +7,11 @@ import { OUT } from "../common/paths.ts";
 import { codePointLength } from "../text/unicode.ts";
 import { WriteError } from "./errors.ts";
 import { parseTextChange } from "./input.ts";
-import { writeText, deleteEvent } from "../ops/text.ts";
+import { writeText, deleteEvent, updateEvent } from "../ops/text.ts";
 import type { WriteTextOptions, DeleteEventResult } from "../ops/text.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
 import { PATCH_VERSION } from "../../../contracts/write.ts";
-import type { DeleteEventPatch, TextPatch, TextPatchBase, WriteResult, PatchEntry } from "../../../contracts/write.ts";
+import type { DeleteEventPatch, UpdateEventPatch, TextPatch, TextPatchBase, WriteResult, PatchEntry } from "../../../contracts/write.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -19,6 +19,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function requireString(value: unknown, name: string): string {
   if (typeof value !== "string" || value === "") throw new WriteError("invalid", `补丁缺少字段：${name}`);
+  return value;
+}
+
+// 可为空的文本字段：字段本身必须存在，但允许空串（例如纯删字的改正为空）
+function stringField(value: unknown, name: string): string {
+  if (typeof value !== "string") throw new WriteError("invalid", `补丁缺少字段：${name}`);
   return value;
 }
 
@@ -80,11 +86,37 @@ export function parseDeleteEventPatch(value: unknown): DeleteEventPatch {
   };
 }
 
+// 替换记录补丁：带记录 ID、新的改正文字与分类说明；正文位置由引擎按原记录反查
+export function parseUpdateEventPatch(value: unknown): UpdateEventPatch {
+  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
+  if (value.version !== PATCH_VERSION) throw new WriteError("invalid", `不支持的补丁版本：仅支持 ${PATCH_VERSION}`);
+  if (value.kind !== "update-event") throw new WriteError("invalid", "补丁类型不是替换记录");
+  const optionalString = (key: string): string => (typeof value[key] === "string" ? value[key] as string : "");
+  return {
+    version: PATCH_VERSION,
+    kind: "update-event",
+    id: requireString(value.id, "id"),
+    book: requireString(value.book, "book"),
+    content_version: requireString(value.content_version, "content_version"),
+    event_id: requireString(value.event_id, "event_id"),
+    chapter_id: optionalString("chapter_id"),
+    paragraph_id: optionalString("paragraph_id"),
+    before: optionalString("before"),
+    after: stringField(value.after, "after"),
+    category: optionalString("category"),
+    subcategory: optionalString("subcategory"),
+    description: optionalString("description"),
+    reason: optionalString("reason"),
+    created_at: requireString(value.created_at, "created_at"),
+  };
+}
+
 export function parsePatchEntry(value: unknown): PatchEntry {
   if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
   if (value.kind === "text") return parseTextPatch(value);
   if (value.kind === "delete-event") return parseDeleteEventPatch(value);
-  throw new WriteError("invalid", "不支持的补丁类型：仅支持 text 与 delete-event");
+  if (value.kind === "update-event") return parseUpdateEventPatch(value);
+  throw new WriteError("invalid", "不支持的补丁类型：仅支持 text、delete-event 与 update-event");
 }
 
 // 导出文件：单条补丁或 { version: 2, patches: [...] }
@@ -118,6 +150,7 @@ export async function importPatchEntry(
 ): Promise<WriteResult | DeleteEventResult> {
   const patch = parsePatchEntry(input);
   if (patch.kind === "delete-event") return importDeleteEventPatch(bookDir, patch, options);
+  if (patch.kind === "update-event") return importUpdateEventPatch(bookDir, patch, options);
   const book = loadBook(bookDir);
   if (patch.base.book !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
   const outDir = options.outDir ?? OUT;
@@ -149,4 +182,30 @@ async function importDeleteEventPatch(
     throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑导出");
   }
   return deleteEvent(bookDir, { eventId: patch.event_id }, options);
+}
+
+// 替换记录补丁按当前构建校验内容版本，再走与服务器同一套记录替换逻辑
+async function importUpdateEventPatch(
+  bookDir: string,
+  patch: UpdateEventPatch,
+  options: ImportPatchOptions,
+): Promise<WriteResult> {
+  const book = loadBook(bookDir);
+  if (patch.book !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
+  const outDir = options.outDir ?? OUT;
+  const indexPath = join(outDir, "data", book.slug, "index.json");
+  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
+  const currentIndex = readJsonFile<BookIndex>(indexPath);
+  const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
+  if (patch.content_version !== expectedVersion) {
+    throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑导出");
+  }
+  return updateEvent(bookDir, {
+    event_id: patch.event_id,
+    after: patch.after,
+    category: patch.category,
+    subcategory: patch.subcategory,
+    description: patch.description,
+    reason: patch.reason,
+  }, options);
 }

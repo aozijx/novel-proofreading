@@ -131,6 +131,7 @@ export const COPY = {
   detailEmptyHint: "查看修改前后内容、正文定位与来源对照。",
   editTitleRange: "改选中",
   editTitleParagraph: "改这段",
+  editTitleEvent: "改这条记录",
   editSubmitServer: "保存",
   editSubmitPatch: "存为待导出",
   editBusy: "正在保存…",

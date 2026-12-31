@@ -4,6 +4,7 @@ import { importPatchEntry, currentContentVersion, parsePatchFile } from "../writ
 import { CONFIG } from "../common/config.ts";
 import { outputDir, resolveBook } from "../common/paths.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
+import { patchBook } from "../../../contracts/write.ts";
 import type { PatchEntry } from "../../../contracts/write.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts import-patch <补丁文件> [--write] [-o/--out <目录>]";
@@ -39,10 +40,10 @@ export async function main(argv: string[] = []): Promise<number> {
   let failed = false;
   for (const patch of patches) {
     try {
-      const bookDir = resolveBook(patch.kind === "delete-event" ? patch.book : patch.base.book);
+      const bookDir = resolveBook(patchBook(patch));
       let baseVersion = versions.get(bookDir);
       if (baseVersion === undefined) {
-        const version = currentContentVersion(outDir, patch.kind === "delete-event" ? patch.book : patch.base.book);
+        const version = currentContentVersion(outDir, patchBook(patch));
         if (version !== null) {
           versions.set(bookDir, version);
           baseVersion = version;

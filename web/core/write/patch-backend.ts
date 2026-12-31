@@ -6,6 +6,7 @@ import type {
   CategoryMapData,
   CategoryVocabulary,
   DeleteEventPatch,
+  UpdateEventPatch,
   TextPatch,
   PatchFile,
   PatchEntry,
@@ -84,6 +85,41 @@ export function createDeleteEventPatch(input: DeleteEventPatchInput): DeleteEven
     paragraph_id: input.paragraphId,
     before: input.before,
     after: input.after,
+    created_at: new Date().toISOString(),
+  };
+}
+
+// 替换记录补丁：带上新的改正文字与分类说明，正文位置由导入时的引擎按原记录反查
+export interface UpdateEventPatchInput {
+  book: string;
+  contentVersion: string;
+  eventId: string;
+  chapterId: string;
+  paragraphId: string;
+  before: string;
+  after: string;
+  category: string;
+  subcategory: string;
+  description: string;
+  reason: string;
+}
+
+export function createUpdateEventPatch(input: UpdateEventPatchInput): UpdateEventPatch {
+  return {
+    version: PATCH_VERSION,
+    kind: "update-event",
+    id: `${input.book}:update-event:${input.eventId}`,
+    book: input.book,
+    content_version: input.contentVersion,
+    event_id: input.eventId,
+    chapter_id: input.chapterId,
+    paragraph_id: input.paragraphId,
+    before: input.before,
+    after: input.after,
+    category: input.category,
+    subcategory: input.subcategory,
+    description: input.description,
+    reason: input.reason,
     created_at: new Date().toISOString(),
   };
 }

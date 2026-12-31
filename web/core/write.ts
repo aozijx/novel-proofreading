@@ -2,7 +2,7 @@
 import { getWriteCapabilities } from "./write/capabilities.js";
 import * as http from "./write/http-backend.js";
 import * as patch from "./write/patch-backend.js";
-import type { CategoryVocabulary, WriteResult, TextChange } from "../../contracts/write.ts";
+import type { CategoryVocabulary, WriteResult, TextChange, EventUpdate } from "../../contracts/write.ts";
 
 export {
   canWriteText,
@@ -19,6 +19,7 @@ export {
 export {
   createDeleteEventPatch,
   createTextPatch,
+  createUpdateEventPatch,
   downloadPatchFile,
   offlineCategoryVocabulary,
   patchFileJson,
@@ -46,6 +47,14 @@ export async function writeText(book: string, edit: TextChange): Promise<WriteRe
     throw new Error("当前不能直接写入");
   }
   return http.writeText(book, edit);
+}
+
+export async function updateEvent(book: string, update: EventUpdate): Promise<WriteResult> {
+  const capabilities = await getWriteCapabilities();
+  if (capabilities.mode !== "server" || !capabilities.write_text) {
+    throw new Error("当前不能直接写入");
+  }
+  return http.updateEvent(book, update);
 }
 
 export async function deleteEvent(book: string, eventId: string): Promise<WriteResult> {

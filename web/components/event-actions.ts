@@ -29,6 +29,12 @@ export function renderEventActions(event: ProofEvent, mode: EventActionsMode): H
     if (!located) {
       edit.disabled = true;
       edit.title = "这一条没有可唯一定位的正文，改不了";
+    } else if (event.location.kind === "deletion") {
+      edit.disabled = true;
+      edit.title = "这条记录是删字，改不了；先删掉这条再改写";
+    } else if (event.location.kind === "multi") {
+      edit.disabled = true;
+      edit.title = "跨段记录暂时改不了";
     } else if (!editable) {
       edit.disabled = true;
       edit.title = "当前是只读模式，不能改写正文";

@@ -15,7 +15,7 @@ import { changeCore } from "../../../contracts/write.ts";
 import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { idsFor } from "./event.ts";
 import { WriteError } from "../write/errors.ts";
-import { parseTextChange, parseEventIdInput } from "../write/input.ts";
+import { parseTextChange, parseEventIdInput, parseEventUpdate } from "../write/input.ts";
 import { writeAndRebuild } from "../write/transaction.ts";
 import { trimAscii, normalizeSentence, defaultDescription, nowIsoUtcSeconds, deletionWindow, prepareSourceChange } from "../write/text.ts";
 import type { CsvRecord } from "../io/csv.ts";
@@ -33,9 +33,10 @@ interface Span {
   end: number;
 }
 
-function existingSpans(volume: VolumePayload, paragraphId: string): Span[] {
+function existingSpans(volume: VolumePayload, paragraphId: string, excludeEid?: string): Span[] {
   const spans: Span[] = [];
   for (const event of volume.events) {
+    if (excludeEid && event.eid === excludeEid) continue;
     const location = event.location;
     if (location.status !== "located") continue;
     if (location.pid === paragraphId && location.span) {
@@ -261,6 +262,209 @@ export async function writeText(
     },
   });
   return { applied: 1, eventId, decisionId, ...result };
+}
+
+export interface UpdateEventOptions {
+  write?: boolean;
+  outDir?: string;
+  updateCatalog?: boolean;
+}
+
+// 替换一条既有校对记录：改正文字与分类说明就地更新，正文按这条记录原来的落点跟着换字，
+// 不新增事件行，也不改这条记录的 event_id 与决策行归属。
+export async function updateEvent(
+  bookDir: string,
+  input: unknown,
+  options: UpdateEventOptions = {},
+): Promise<WriteResult> {
+  const edit = parseEventUpdate(input);
+  const write = options.write ?? true;
+  const outDir = options.outDir ?? OUT;
+  const updateCatalog = options.updateCatalog ?? true;
+
+  const { book, files, contentVersion } = loadInputs(bookDir);
+  const { chapters, chapterById } = loadChapters(bookDir, book, files);
+  const dataDir = join(outDir, "data", book.slug);
+  const currentIndex = editableIndex(dataDir, contentVersion);
+
+  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
+  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
+  const eventsTable = parseCsvTable(sourceText(files, book, "events_csv"));
+  const events = rowsAsRecords(eventsTable);
+  const rowIndex = indexRows(events, eventIndexKeys).indexOf(edit.event_id);
+  if (rowIndex < 0) throw new WriteError("invalid", "找不到要改的记录");
+  const row = events[rowIndex] as CsvRecord;
+  if (splitTags(row.tags).includes("阅读页改写")) {
+    throw new WriteError("invalid", "这条是阅读页改写，只能撤销，不能直接改");
+  }
+  const startOffset = Number(row.start_offset);
+  const endOffset = Number(row.end_offset);
+  if (!Number.isInteger(startOffset) || !Number.isInteger(endOffset)) {
+    throw new WriteError("invalid", "这条记录没有定位到正文，改不了");
+  }
+  const chapterId = row.chapter_id ?? "";
+  const paragraphId = row.paragraph_id ?? "";
+  const chapter = chapterById.get(chapterId);
+  if (!chapter) throw new WriteError("state", "这条记录标注的章节已不存在");
+  const paragraphIndex = chapter.paragraphs.findIndex((item) => item.pid === paragraphId);
+  if (paragraphIndex < 0) throw new WriteError("invalid", "这条记录标注的段落已不存在");
+  const paragraph = chapter.paragraphs[paragraphIndex] as { pid: string; text: string; source_line: number };
+
+  const { primaries, secondaries, parents } = loadVocabulary();
+  if (!edit.category || !primaries.has(edit.category)) throw new WriteError("invalid", "请选择有效的分类");
+  if (edit.subcategory) {
+    if (!secondaries.has(edit.subcategory)) throw new WriteError("invalid", "二级分类不在词表内");
+    if (parents[edit.subcategory] !== edit.category) {
+      throw new WriteError("invalid", "二级分类与一级分类不匹配");
+    }
+  }
+
+  const decisionsTable = parseCsvTable(sourceText(files, book, "review_csv"));
+  const decisions = rowsAsRecords(decisionsTable);
+  const decisionIndex = indexRows(decisions, decisionIndexKeys).indexOf(edit.event_id);
+  if (decisionIndex < 0) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
+  const decision = decisions[decisionIndex] as CsvRecord;
+
+  const oldBefore = row.before_text ?? "";
+  const oldAfter = row.after_text ?? "";
+  const oldCore = changeCore(oldBefore, oldAfter);
+  const newCore = changeCore(oldBefore, edit.after);
+  const textChanged = edit.after !== oldAfter;
+  if (textChanged) {
+    if (edit.after.includes("\n") || edit.after.includes("\r")) {
+      throw new WriteError("invalid", "改写内容不能包含换行");
+    }
+    if (!newCore.beforeCore && !newCore.afterCore) throw new WriteError("invalid", "改写前后没有变化");
+  }
+
+  const landed = decision.execution_status === "applied" || decision.execution_status === "verified";
+  let newBody: string | null = null;
+
+  if (textChanged) {
+    const chars = codePointArray(paragraph.text);
+    const oldSegment = landed ? oldAfter : oldBefore;
+    if (!oldSegment) {
+      throw new WriteError("conflict", landed ? "这条记录是删字，改不了；先删掉这条再改写" : "这条记录没有改前文字，改不了");
+    }
+    const segmentChars = codePointArray(oldSegment);
+    const segmentStart = [startOffset - oldCore.prefixLength, startOffset].find((point) => point >= 0
+      && point + segmentChars.length <= chars.length
+      && chars.slice(point, point + segmentChars.length).join("") === oldSegment);
+    if (segmentStart === undefined) throw new WriteError("conflict", "正文里这一处已经和记录对不上，改不了");
+
+    const afterChars = codePointArray(edit.after);
+    const bodyChars = [...chars.slice(0, segmentStart), ...afterChars, ...chars.slice(segmentStart + segmentChars.length)];
+    newBody = bodyChars.join("");
+    if (stripUnicodeSpace(newBody) === "") throw new WriteError("invalid", "不能删掉整段文字");
+
+    const coreStart = segmentStart + newCore.prefixLength;
+    let anchor: string;
+    let span: [number, number];
+    if (newCore.afterCore) {
+      anchor = newCore.afterCore;
+      span = [coreStart, coreStart + codePointLength(anchor)];
+      if (span[1] > bodyChars.length) throw new WriteError("invalid", "改写范围越界");
+    } else {
+      const window = deletionWindow(bodyChars, coreStart);
+      if (window === null) throw new WriteError("invalid", "暂不支持删除段尾文字");
+      anchor = window;
+      span = [coreStart, coreStart + codePointLength(window)];
+      if (newBody.includes(newCore.beforeCore)) {
+        throw new WriteError("conflict", "被删文字在本段其他位置仍出现，无法按纯删字登记");
+      }
+    }
+    const occurrence = countCodePoints(bodyChars.slice(0, span[0]), codePointArray(anchor)) + 1;
+
+    const chapterRef = currentIndex.volumes.flatMap((volume) => volume.chapters).find((item) => item.id === chapterId);
+    if (!chapterRef) throw new WriteError("state", "构建数据中找不到该章节");
+    let volume: VolumePayload;
+    try {
+      volume = readJsonFile<VolumePayload>(join(dataDir, chapterRef.file));
+    } catch {
+      throw new WriteError("state", "构建数据缺少该章节的事件分片，请先执行 npm run build:data");
+    }
+    const delta = bodyChars.length - chars.length;
+    const adjusted: Span[] = [];
+    for (const other of existingSpans(volume, paragraph.pid, edit.event_id)) {
+      if (other.end <= segmentStart) adjusted.push(other);
+      else if (other.start >= segmentStart + segmentChars.length) {
+        adjusted.push({ start: other.start + delta, end: other.end + delta });
+      } else {
+        throw new WriteError("conflict", "这条记录旁边还有别的记录，改它会让那一条对不上，先处理相邻记录");
+      }
+    }
+    if (overlapsCore(adjusted, span[0], span[1])) {
+      throw new WriteError("conflict", "新的改正会和同段其他记录重叠，请先处理相邻记录");
+    }
+
+    row.after_text = edit.after;
+    row.anchor_text = anchor;
+    row.start_offset = String(span[0]);
+    row.end_offset = String(span[1]);
+    row.occurrence = String(occurrence);
+    if ((row.action ?? "") === "retain") row.action = oldBefore ? "replace" : "insert";
+    if (!landed) {
+      const now = nowIsoUtcSeconds();
+      decision.status = "approved";
+      decision.execution_status = "applied";
+      decision.action_override = "";
+      decision.final_text = "";
+      decision.decided_at = now;
+      decision.applied_at = now;
+    }
+  }
+
+  row.category = edit.category;
+  row.subcategory = edit.subcategory;
+  row.description = normalizeSentence(edit.description)
+    || defaultDescription(newCore.beforeCore || newCore.afterCore ? newCore : oldCore);
+  row.reason = trimAscii(edit.reason).replace(/\s*\n\s*/g, " ") || (row.reason ?? "") || "本地自判";
+
+  if (!write) {
+    return {
+      applied: 0,
+      eventId: edit.event_id,
+      decisionId: decision.decision_id ?? "",
+      dataVersion: currentIndex.data_version,
+      stats: {
+        unresolved: currentIndex.stats.unresolved,
+        needs_review: currentIndex.stats.needs_review,
+        conflicts: currentIndex.stats.conflicts,
+      },
+    };
+  }
+
+  const filesToWrite: string[] = [eventsPath];
+  let chapterRows: CsvRecord[] | null = null;
+  let chaptersTable: ReturnType<typeof parseCsvTable> | null = null;
+  let sourceTextOut: string | null = null;
+  if (textChanged && newBody !== null) {
+    const rawPath = resolveInside(bookDir, book.sources.main_text);
+    const sourceChange = prepareSourceChange(book, chapters, chapterId, paragraphIndex, sourceRawText(files, book, "main_text"), newBody);
+    const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
+    chaptersTable = parseCsvTable(sourceText(files, book, "chapters_csv"));
+    chapterRows = rowsAsRecords(chaptersTable);
+    const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(chapterId);
+    if (!chapterRow) throw new WriteError("state", "chapters.csv 中找不到该章节");
+    chapterRow.content_hash = sourceChange.hash;
+    sourceTextOut = sourceChange.text;
+    filesToWrite.push(rawPath, chaptersPath, reviewPath);
+  }
+  const result = await writeAndRebuild({
+    files: filesToWrite,
+    dataDir, outDir, bookDir, currentIndex, updateCatalog,
+    changedChapters: [chapterId],
+    conflictMessage: "这次改动会使既有校对记录无法定位或产生冲突，已取消写入。",
+    write: () => {
+      if (sourceTextOut !== null) writeFileSync(resolveInside(bookDir, book.sources.main_text), sourceTextOut, "utf8");
+      if (chaptersTable && chapterRows) {
+        writeCsv(resolveInside(bookDir, book.sources.chapters_csv), chaptersTable.fields, chapterRows);
+      }
+      writeCsv(eventsPath, eventsTable.fields, events);
+      if (textChanged) writeCsv(reviewPath, decisionsTable.fields, decisions);
+    },
+  });
+  return { applied: 1, eventId: edit.event_id, decisionId: decision.decision_id ?? "", ...result };
 }
 
 interface RestoreMessages {

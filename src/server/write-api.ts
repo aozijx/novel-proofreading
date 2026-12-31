@@ -1,12 +1,12 @@
 // 统一写接口路由：能力探测、分类词表、正文写入、文本还原、删除记录与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
-import { writeText, deleteEvent, restoreText } from "../engine/ops/text.ts";
+import { writeText, deleteEvent, restoreText, updateEvent } from "../engine/ops/text.ts";
 import { WriteError } from "../engine/write/errors.ts";
 import { parseTextChange } from "../engine/write/input.ts";
 import { importPatchEntry, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
 import { isWithin, resolveBook } from "../engine/common/paths.ts";
-import { isDeleteEventPatch } from "../../contracts/write.ts";
+import { patchBook } from "../../contracts/write.ts";
 import type { TextChange } from "../../contracts/write.ts";
 import type { ServerConfig } from "./config.ts";
 import { authorized } from "./auth.ts";
@@ -127,6 +127,20 @@ export async function handleWriteApi(
     }
     return true;
   }
+  if (route === "update-event") {
+    if (!authorized(req, res, config)) return true;
+    const body = await readPostBody(req, res);
+    if (!body) return true;
+    const bookDir = resolveBookOrSend(body.book, res, config);
+    if (!bookDir) return true;
+    try {
+      const result = await enqueue(() => updateEvent(bookDir, body.update, { write: true, outDir: config.distDir }));
+      sendSuccess(res, result);
+    } catch (error) {
+      sendWriteError(res, error);
+    }
+    return true;
+  }
   if (route === "delete-event") {
     if (!authorized(req, res, config)) return true;
     const body = await readPostBody(req, res);
@@ -164,7 +178,7 @@ export async function handleWriteApi(
     const versions = new Map<string, string>();
     for (const patch of patches) {
       // 删除记录补丁没有 base，书与版本直接挂在条目上
-      const slug = isDeleteEventPatch(patch) ? patch.book : patch.base.book;
+      const slug = patchBook(patch);
       const bookDir = resolveBookOrSend(slug, res, config);
       if (!bookDir) return true;
       try {

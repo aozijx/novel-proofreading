@@ -11,16 +11,17 @@ interface PatchRecord extends StoredPatch {
 }
 
 export function patchKey(patch: PatchEntry): string {
-  // 删除记录补丁一条记录一条，不能和同段的文本改动补丁互相覆盖
+  // 删除记录、替换记录补丁一条记录一条，不能和同段的文本改动补丁互相覆盖
   if (patch.kind === "delete-event") return `${patch.book}:delete-event:${patch.event_id}`;
+  if (patch.kind === "update-event") return `${patch.book}:update-event:${patch.event_id}`;
   return `${patch.base.book}:${patch.base.chapter_id}:${patch.base.paragraph_id}`;
 }
 
 // 同段多次改动合并为一条整段文本改动：before 永远保持第一次的原段，after 取最新整段
 export function mergePatch(existing: PatchEntry | null, next: PatchEntry): PatchEntry {
   if (!existing) return next;
-  // 删除记录补丁不参与整段合并：键已按事件区分，同一条再删就替换
-  if (next.kind === "delete-event" || existing.kind === "delete-event") return next;
+  // 删除记录、替换记录补丁不参与整段合并：键已按事件区分，同一条再改就替换
+  if (next.kind !== "text" || existing.kind !== "text") return next;
   // 原段已变（例如数据已重建）：旧补丁不再是同一基线，直接用新补丁替换
   if (existing.base.paragraph_text !== next.base.paragraph_text) return next;
   return {
@@ -138,7 +139,7 @@ export async function saveStoredPatch(patch: PatchEntry): Promise<PatchEntry> {
 }
 
 function patchBook(patch: PatchEntry): string {
-  return patch.kind === "delete-event" ? patch.book : patch.base.book;
+  return patch.kind === "text" ? patch.base.book : patch.book;
 }
 
 export async function listStoredPatches(book?: string): Promise<StoredPatch[]> {

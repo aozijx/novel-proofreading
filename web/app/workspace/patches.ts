@@ -105,31 +105,47 @@ async function renderList(): Promise<void> {
   }
   for (const item of patches) {
     const entry = item.patch;
-    const deletesEvent = entry.kind === "delete-event";
+    const recordPatch = entry.kind === "text" ? null : entry;
     const section = element("section", "patch-item");
     const head = element("div", "patch-item-head");
-    const paragraphId = deletesEvent ? entry.paragraph_id : entry.base.paragraph_id;
+    const paragraphId = recordPatch ? recordPatch.paragraph_id : entry.kind === "text" ? entry.base.paragraph_id : "";
     const paragraph = /-p(\d+)$/.exec(paragraphId);
     const where = paragraph ? `第 ${Number(paragraph[1])} 段` : "";
-    const title = element(
-      "p",
-      "patch-item-title",
-      deletesEvent ? (where ? `删掉一条记录 · ${where}` : "删掉一条记录") : where || entry.base.book,
-    );
-    title.title = deletesEvent ? "导入后这条记录不再出现" : where || entry.base.paragraph_id;
+    let titleText = where || (entry.kind === "text" ? entry.base.book : "");
+    if (entry.kind === "delete-event") titleText = where ? `删掉一条记录 · ${where}` : "删掉一条记录";
+    else if (entry.kind === "update-event") titleText = where ? `改一条记录 · ${where}` : "改一条记录";
+    const title = element("p", "patch-item-title", titleText);
+    title.title = entry.kind === "delete-event"
+      ? "导入后这条记录不再出现"
+      : entry.kind === "update-event"
+        ? "导入后替换这条记录"
+        : where || entry.base.paragraph_id;
     const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
     head.append(title, status);
-    section.append(
-      head,
-      renderDiffView({
-        before: deletesEvent ? entry.before : entry.base.paragraph_text,
-        after: deletesEvent ? entry.after : entry.change.after,
-        action: "replace",
-        heading: deletesEvent ? "要删掉的这条记录" : "修改前后",
-        beforeLabel: deletesEvent ? "这条的原文" : "原文",
-        afterLabel: deletesEvent ? "这条的改正" : "改正",
-      }),
-    );
+    const diff = entry.kind === "delete-event"
+      ? {
+          before: entry.before,
+          after: entry.after,
+          heading: "要删掉的这条记录",
+          beforeLabel: "这条的原文",
+          afterLabel: "这条的改正",
+        }
+      : entry.kind === "update-event"
+        ? {
+            before: entry.before,
+            after: entry.after,
+            heading: "要改的这条记录",
+            beforeLabel: "这条的原文",
+            afterLabel: "这条的改正",
+          }
+        : {
+            before: entry.base.paragraph_text,
+            after: entry.change.after,
+            heading: "修改前后",
+            beforeLabel: "原文",
+            afterLabel: "改正",
+          };
+    section.append(head, renderDiffView({ ...diff, action: "replace" }));
     const actions = element("div", "patch-item-actions");
     const key = patchKey(item.patch);
     const download = element("button", "button compact", "下载");
@@ -156,7 +172,7 @@ export async function openPatchDialog(): Promise<void> {
   await import("../../styles/components/dialog.css");
   const devHint = document.getElementById("patch-dev-hint");
   if (devHint) {
-    devHint.textContent = devNote("导入命令：npm run engine -- import-patch <文件> --write（文本改动按整段合并，删除按记录执行）");
+    devHint.textContent = devNote("导入命令：npm run engine -- import-patch <文件> --write（文本改动按整段合并，删除与替换按记录执行）");
     devHint.hidden = devHint.textContent === "";
   }
   dialog.showModal();
@@ -201,7 +217,11 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       const item = await findPatch(key);
       if (!item) return true;
       const entry = item.patch;
-      const name = entry.kind === "delete-event" ? `proofread-delete-event-${entry.event_id}.json` : `proofread-text-${entry.base.paragraph_id}.json`;
+      const name = entry.kind === "delete-event"
+        ? `proofread-delete-event-${entry.event_id}.json`
+        : entry.kind === "update-event"
+          ? `proofread-update-event-${entry.event_id}.json`
+          : `proofread-text-${entry.base.paragraph_id}.json`;
       downloadPatchFile([entry], name);
       await markPatchExported(key);
       announce("已导出补丁文件");

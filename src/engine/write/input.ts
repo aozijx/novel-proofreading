@@ -1,5 +1,5 @@
 // 正文改动与事件 ID 请求的解析
-import type { TextChange } from "../../../contracts/write.ts";
+import type { TextChange, EventUpdate } from "../../../contracts/write.ts";
 import { WriteError } from "./errors.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,6 +28,25 @@ export function parseTextChange(value: unknown): TextChange {
     start,
     end,
     before: value.before as string,
+    after: value.after as string,
+    category: value.category as string,
+    subcategory: value.subcategory as string,
+    description: value.description as string,
+    reason: value.reason as string,
+  };
+}
+
+// 替换既有记录的请求：事件 ID 与改正文字必填，分类和说明依据允许空串由后续校验兜底
+export function parseEventUpdate(value: unknown): EventUpdate {
+  if (!isRecord(value)) throw new WriteError("invalid", "记录改动请求格式错误");
+  if (typeof value.event_id !== "string" || value.event_id === "") {
+    throw new WriteError("invalid", "缺少事件 ID");
+  }
+  for (const key of ["after", "category", "subcategory", "description", "reason"] as const) {
+    if (typeof value[key] !== "string") throw new WriteError("invalid", `记录改动请求缺少字段：${key}`);
+  }
+  return {
+    event_id: value.event_id,
     after: value.after as string,
     category: value.category as string,
     subcategory: value.subcategory as string,

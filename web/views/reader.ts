@@ -20,8 +20,7 @@ import { isFocusMode, restoreFocus, toggleFocus } from "./reader/focus.js";
 import { createPanels } from "./reader/panels.js";
 import { renderReaderTools } from "./reader/tools.js";
 import { createReaderEdit } from "./reader/edit/index.js";
-import { openDropDialog, openEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
-import { eventParagraphRange } from "../shared/event-edit.js";
+import { openDropDialog, openEventEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
 import type { AppView } from "../types.js";
 
 export function createReaderView(root: HTMLElement): AppView {
@@ -125,12 +124,11 @@ export function createReaderView(root: HTMLElement): AppView {
   function editCurrent(control: HTMLElement): void {
     const event = state.event;
     if (!event || event.eid !== control.dataset.eid) return;
-    const range = eventParagraphRange(event);
-    if (!range) {
+    if (event.location.status !== "located") {
       announce("这一处不在正文里，改不了");
       return;
     }
-    openEditDialog(range);
+    openEventEditDialog(event);
   }
 
   document.addEventListener("click", (event) => {

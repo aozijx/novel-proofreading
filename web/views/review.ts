@@ -7,8 +7,7 @@ import { formatNumber } from "../shared/format.js";
 import { state } from "../app/store.js";
 import { chapterHash } from "../app/router.js";
 import { announce } from "../app/workspace/status.js";
-import { openDropDialog, openEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
-import { eventParagraphRange } from "../shared/event-edit.js";
+import { openDropDialog, openEventEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
 import { queryReviewDom } from "./review/dom.js";
 import { renderChapterHeader, renderEventList, updateEventSelection } from "./review/render.js";
 import { renderDetail } from "./review/detail.js";
@@ -54,12 +53,11 @@ export function createReviewView(root: HTMLElement): AppView {
       if (action === "locate-event") {
         window.location.hash = chapterHash(book.slug, chapterId, "read", current.eid);
       } else if (action === "edit-event") {
-        const range = eventParagraphRange(current);
-        if (!range) {
+        if (current.location.status !== "located") {
           announce("这一处不在正文里，改不了");
           return;
         }
-        openEditDialog(range);
+        openEventEditDialog(current);
       } else if (action === "drop-event") {
         openDropDialog(current);
       } else {
