@@ -1,8 +1,8 @@
 // 统一页头：品牌、封面与书目信息、阅读/审阅切换、主题切换；页面内容由共享工作区与视图填充
-import { templatesFromHTML } from "../../shared/templates.js";
-import { child } from "../../shared/dom.js";
-import appHeaderHtml from "./index.html?raw";
-import { bindThemeToggle } from "../../shared/theme.js";
+import { templatesFromHTML } from "../shared/templates.js";
+import { child } from "../shared/dom.js";
+import appHeaderHtml from "./app-header/index.html?raw";
+import { bindThemeToggle } from "../shared/theme.js";
 
 const templates = templatesFromHTML(["app-header-template"], appHeaderHtml);
 

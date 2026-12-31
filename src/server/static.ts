@@ -1,7 +1,7 @@
 // 自托管静态服务：API 之后、SPA fallback 之前；缓存口径与 docs/guide/deploy.md 对齐
 import { createReadStream, lstatSync, statSync } from "node:fs";
 import { extname } from "node:path";
-import { resolveInside } from "../engine/shared/paths.ts";
+import { resolveInside } from "../engine/common/paths.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ServerConfig } from "./config.ts";
 

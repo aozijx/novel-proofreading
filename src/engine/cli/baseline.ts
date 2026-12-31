@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { listFilesRecursive } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
-import { displayPath, outputDir, ROOT } from "../shared/paths.ts";
+import { displayPath, outputDir, ROOT } from "../common/paths.ts";
 import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import type { JsonObject } from "../../../shared/contracts/index.ts";

@@ -46,7 +46,7 @@
 
 | 输入 | 输出 | 规则 |
 |---|---|---|
-| `category` / `subcategory` 码 | 中文显示名 | 查 `src/engine/ledger/category_map.json` 的 `labels`；查不到则使用码本身 |
+| `category` / `subcategory` 码 | 中文显示名 | 查 `shared/category_map.json` 的 `labels`；查不到则使用码本身 |
 | `reference_status` | `problem.basis` | `matched→matched_source`、`also_wrong→also_wrong`、`unavailable→no_source`、`none→uncertain`、`editorial→editorial` |
 | `risk_level` 非空 | `compliance` 块 | `action=retain`、`approval_status=pending`、`visibility`/`target_platform` 取表值 |
 | `before_text` / `after_text` | `change.before` / `change.after` | 若 `anchor_text` 与两者均不等（原文带「…」或批注），改用 `anchor_text` 保证区间成立 |

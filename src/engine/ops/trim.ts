@@ -9,9 +9,9 @@
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { splitTags } from "../ledger/rows.ts";
-import { CONFIG } from "../shared/config.ts";
-import { quoteText } from "../shared/display.ts";
-import { resolveBook, resolveInside } from "../shared/paths.ts";
+import { CONFIG } from "../common/config.ts";
+import { quoteText } from "../common/display.ts";
+import { resolveBook, resolveInside } from "../common/paths.ts";
 import {
   codePointArray,
   codePointLength,

@@ -9,8 +9,8 @@ import { readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readBytes } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
-import { dataDirFor, resolveInside } from "../shared/paths.ts";
-import { listText, quoteText, displayText } from "../shared/display.ts";
+import { dataDirFor, resolveInside } from "../common/paths.ts";
+import { listText, quoteText, displayText } from "../common/display.ts";
 import { trimSpace } from "../text/textunits.ts";
 import {
   codePointArray,

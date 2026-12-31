@@ -1,9 +1,9 @@
 // 正文上下文展示组件：高亮单段/跨段改动、纯删字空格与行号说明
-import { element, sectionHeading } from "../../shared/dom.js";
-import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
-import { deriveDisplayHunks } from "../../shared/change-hunks.js";
-import { paragraphLineNumber } from "../../core/book-model.js";
-import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../../types.js";
+import { element, sectionHeading } from "../shared/dom.js";
+import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
+import { deriveDisplayHunks } from "../shared/change-hunks.js";
+import { paragraphLineNumber } from "../core/book-model.js";
+import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../types.js";
 
 interface ContextViewOptions {
   location: EventLocation;

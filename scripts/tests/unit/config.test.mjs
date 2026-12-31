@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULTS, getConfigFrom, loadConfig, mergeConfig } from "../../../src/engine/shared/config.ts";
-import { compileConfigMatch, compileConfigPattern } from "../../../src/engine/shared/regex.ts";
+import { DEFAULTS, getConfigFrom, loadConfig, mergeConfig } from "../../../src/engine/common/config.ts";
+import { compileConfigMatch, compileConfigPattern } from "../../../src/engine/common/regex.ts";
 import { ROOT, withTempDir } from "../helpers.mjs";
 
 test("配置：默认值、深合并、点号取值与错误提示", () => {

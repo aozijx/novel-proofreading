@@ -7,7 +7,7 @@ import {
   eventStatusBadge,
   renderGroupedEvents,
   syncEventSelection,
-} from "../../components/event-item/index.js";
+} from "../../components/event-item.js";
 import { chapterHash } from "../../app/router.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import { assertNever } from "../../shared/never.js";

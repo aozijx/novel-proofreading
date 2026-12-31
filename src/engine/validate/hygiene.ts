@@ -2,8 +2,8 @@
 // 换行交给 .gitattributes / .editorconfig，CSV 的 BOM 由 CSV 读写层保证，其他文件格式交给编辑器/Prettier
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { CONFIG } from "../shared/config.ts";
-import { ROOT } from "../shared/paths.ts";
+import { CONFIG } from "../common/config.ts";
+import { ROOT } from "../common/paths.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 

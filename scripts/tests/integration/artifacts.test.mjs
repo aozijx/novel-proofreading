@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { captureSnapshot, compareSnapshots } from "../../../src/engine/cli/baseline.ts";
 import { readJson, stringifyJson } from "../../../src/engine/io/json.ts";
-import { OUT, discoverBooks } from "../../../src/engine/shared/paths.ts";
+import { OUT, discoverBooks } from "../../../src/engine/common/paths.ts";
 import { buildFingerprint } from "../../../src/engine/build/meta.ts";
 import { checkBook as checkTablesBook, checkRegistry } from "../../../src/engine/ledger/tables.ts";
 import { validateBook } from "../../../src/engine/validate/products.ts";

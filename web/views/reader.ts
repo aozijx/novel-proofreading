@@ -1,21 +1,21 @@
 // 阅读视图：章节正文、随章校记、排版设置与专注模式；路由、书籍数据与事件选择来自共享应用状态
-import "../../styles/reader.css";
-import readerHtml from "./index.html?raw";
-import { setChapterInHeader } from "../../app/workspace/header.js";
-import { announce } from "../../app/workspace/status.js";
-import { state } from "../../app/store.js";
-import { queryReaderDom } from "./dom.js";
-import { renderChapter } from "./chapter.js";
-import { renderContent, updateActiveMark } from "./content.js";
-import { renderEvents, updateActiveEvent } from "./events.js";
-import { renderInspector, scrollToEvent, selectEvent } from "./inspector.js";
-import { readSettings } from "./settings-model.js";
-import { createSettingsView } from "./settings-view.js";
-import { isFocusMode, restoreFocus, toggleFocus } from "./focus.js";
-import { createPanels } from "./panels.js";
-import { createReaderEdit } from "./edit.js";
-import { revertReaderEdit } from "../../core/edit-client.js";
-import type { AppView } from "../../types.js";
+import "../styles/reader.css";
+import readerHtml from "./reader/index.html?raw";
+import { setChapterInHeader } from "../app/workspace/header.js";
+import { announce } from "../app/workspace/status.js";
+import { state } from "../app/store.js";
+import { queryReaderDom } from "./reader/dom.js";
+import { renderChapter } from "./reader/chapter.js";
+import { renderContent, updateActiveMark } from "./reader/content.js";
+import { renderEvents, updateActiveEvent } from "./reader/events.js";
+import { renderInspector, scrollToEvent, selectEvent } from "./reader/inspector.js";
+import { readSettings } from "./reader/settings-model.js";
+import { createSettingsView } from "./reader/settings-view.js";
+import { isFocusMode, restoreFocus, toggleFocus } from "./reader/focus.js";
+import { createPanels } from "./reader/panels.js";
+import { createReaderEdit } from "./reader/edit.js";
+import { revertReaderEdit } from "../core/edit.js";
+import type { AppView } from "../types.js";
 
 export function createReaderView(root: HTMLElement): AppView {
   root.innerHTML = readerHtml;

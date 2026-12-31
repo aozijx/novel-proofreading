@@ -1,249 +1,26 @@
-// 统一编辑接口：能力探测、分类词表、应用/撤销与补丁导入；dev 中间件与自托管入口共用
+// 统一编辑接口路由：能力探测、分类词表、应用/撤销与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { createHash, timingSafeEqual } from "node:crypto";
 import { resolve } from "node:path";
-import { loadCategoryMap } from "../engine/ledger/vocabulary.ts";
-import { applyEdit, EditError, parseReaderEdit, revertEdit } from "../engine/ops/edit.ts";
-import { applyPatch, currentDataVersion, parsePatchFile } from "../engine/edit/patch.ts";
-import { isWithin, resolveBook } from "../engine/shared/paths.ts";
-import { EDIT_API_VERSION } from "../../shared/contracts/edit.ts";
-import type { CategoryVocabulary, EditCapabilities, ReaderEdit } from "../../shared/contracts/edit.ts";
-import type { JsendError, JsendFail, JsendSuccess } from "../../shared/contracts/api.ts";
+import { applyEdit, revertEdit } from "../engine/ops/edit.ts";
+import { EditError } from "../engine/write/errors.ts";
+import { parseReaderEdit } from "../engine/write/input.ts";
+import { applyPatch, currentDataVersion, parsePatchFile } from "../engine/write/patch.ts";
+import { isWithin, resolveBook } from "../engine/common/paths.ts";
+import type { ReaderEdit } from "../../shared/contracts/edit.ts";
 import type { ServerConfig } from "./config.ts";
+import { authorized } from "./auth.ts";
+import { capabilitiesFor } from "./capabilities.ts";
+import { sendError, sendFail, sendSuccess } from "./jsend.ts";
+import { enqueue, QueueFullError } from "./queue.ts";
+import { isLoopbackHost, readPostBody, viaProxy } from "./request.ts";
+import { vocabulary } from "./vocabulary.ts";
 
-const MAX_BODY = 1024 * 1024;
 const MAX_PATCHES = 50;
-const MAX_QUEUE_DEPTH = 8;
-const EDIT_HEADER = "x-proofread-edit";
-
-class BodyTooLarge extends Error {}
-class QueueFullError extends Error {}
-
-function isLoopbackHost(host: string | undefined): boolean {
-  if (!host) return false;
-  const value = host.trim().toLowerCase();
-  if (value.startsWith("[")) {
-    const end = value.indexOf("]");
-    return end > 0 && value.slice(1, end) === "::1";
-  }
-  const hostname = value.includes(":") ? value.slice(0, value.lastIndexOf(":")) : value;
-  if (hostname === "localhost") return true;
-  if (!/^127(?:\.\d{1,3}){3}$/.test(hostname)) return false;
-  return hostname.split(".").every((part) => Number(part) <= 255);
-}
-
-function viaProxy(req: IncomingMessage): boolean {
-  return Boolean(
-    req.headers["x-forwarded-for"]
-    || req.headers["x-forwarded-host"]
-    || req.headers.forwarded
-    || req.headers["x-real-ip"],
-  );
-}
-
-export function sendJson(res: ServerResponse, status: number, value: unknown): void {
-  res.statusCode = status;
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
-  res.setHeader("Cache-Control", "no-store");
-  res.end(JSON.stringify(value));
-}
-
-// JSend 封套：success 用 data 承载结果；fail 用 data 说明请求或前置条件问题；error 用于服务端异常
-export function sendSuccess<T>(res: ServerResponse, data: T): void {
-  const body: JsendSuccess<T> = { status: "success", data };
-  sendJson(res, 200, body);
-}
-
-export function sendFail(res: ServerResponse, status: number, message: string, reason?: string): void {
-  const data: JsendFail["data"] = reason === undefined ? { message } : { message, reason };
-  const body: JsendFail = { status: "fail", data };
-  sendJson(res, status, body);
-}
-
-export function sendError(res: ServerResponse, status: number, message: string, reason?: string): void {
-  const body: JsendError = {
-    status: "error",
-    message,
-    code: status,
-    ...(reason === undefined ? {} : { data: { reason } }),
-  };
-  sendJson(res, status, body);
-}
-
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolvePromise, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let tooLarge = false;
-    req.on("data", (chunk: Buffer) => {
-      if (tooLarge) return;
-      size += chunk.length;
-      if (size > MAX_BODY) {
-        tooLarge = true;
-        chunks.length = 0;
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on("end", () => {
-      if (tooLarge) reject(new BodyTooLarge("请求体过大"));
-      else resolvePromise(Buffer.concat(chunks).toString("utf8"));
-    });
-    req.on("error", reject);
-  });
-}
-
-function sameOrigin(req: IncomingMessage): boolean {
-  const origin = req.headers.origin;
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === req.headers.host;
-  } catch {
-    return false;
-  }
-}
-
-function equalText(left: string, right: string): boolean {
-  const a = createHash("sha256").update(left).digest();
-  const b = createHash("sha256").update(right).digest();
-  return timingSafeEqual(a, b);
-}
-
-function basicMatches(header: string, user: string, password: string): boolean {
-  if (!header.toLowerCase().startsWith("basic ")) return false;
-  let decoded: string;
-  try {
-    decoded = Buffer.from(header.slice(6).trim(), "base64").toString("utf8");
-  } catch {
-    return false;
-  }
-  const separator = decoded.indexOf(":");
-  if (separator < 0) return false;
-  return equalText(decoded.slice(0, separator), user) && equalText(decoded.slice(separator + 1), password);
-}
-
-const AUTH_FAILURE_LIMIT = 20;
-const AUTH_FAILURE_WINDOW_MS = 60_000;
-const authFailures = new Map<string, { count: number; reset: number }>();
-
-function authClient(req: IncomingMessage): string {
-  return req.socket.remoteAddress ?? "unknown";
-}
-
-function authorized(req: IncomingMessage, res: ServerResponse, config: ServerConfig): boolean {
-  if (config.authMode === "none") return true;
-  const client = authClient(req);
-  const now = Date.now();
-  const failure = authFailures.get(client);
-  if (failure && failure.reset > now && failure.count >= AUTH_FAILURE_LIMIT) {
-    res.setHeader("Retry-After", String(Math.ceil((failure.reset - now) / 1000)));
-    sendFail(res, 429, "鉴权失败次数过多，请稍后再试");
-    return false;
-  }
-  if (failure && failure.reset <= now) authFailures.delete(client);
-  const header = String(req.headers.authorization ?? "");
-  const ok = config.authMode === "token"
-    ? equalText(header, `Bearer ${config.token}`)
-    : basicMatches(header, config.basicUser, config.basicPassword);
-  if (ok) {
-    authFailures.delete(client);
-    return true;
-  }
-  const current = authFailures.get(client);
-  if (authFailures.size > 1000) authFailures.clear();
-  authFailures.set(client, {
-    count: current && current.reset > now ? current.count + 1 : 1,
-    reset: current && current.reset > now ? current.reset : now + AUTH_FAILURE_WINDOW_MS,
-  });
-  if (config.authMode === "basic") res.setHeader("WWW-Authenticate", 'Basic realm="proofread"');
-  sendFail(res, 401, "需要鉴权");
-  return false;
-}
-
-export function capabilitiesFor(config: ServerConfig): EditCapabilities {
-  return {
-    mode: "server",
-    api_version: EDIT_API_VERSION,
-    apply: true,
-    revert: true,
-    patches: config.patchHttp,
-    vocabulary: true,
-  };
-}
-
-function vocabulary(): CategoryVocabulary {
-  const map = loadCategoryMap();
-  const labels = map.labels ?? {};
-  return {
-    version: map.version ?? 0,
-    primaries: Object.entries(labels.primary ?? {}).map(([code, label]) => ({ code, label })),
-    secondaries: Object.entries(labels.secondary ?? {}).map(([code, label]) => ({
-      code,
-      label,
-      parent: map.secondary_parent?.[code] ?? "",
-    })),
-  };
-}
-
-let queue: Promise<unknown> = Promise.resolve();
-let queueDepth = 0;
-
-// 同一进程内串行写盘，避免两个请求同时读改写同一批文件
-export function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  if (queueDepth >= MAX_QUEUE_DEPTH) return Promise.reject(new QueueFullError("服务繁忙，请稍后重试"));
-  queueDepth += 1;
-  const run = queue.then(task, task);
-  queue = run.then(
-    () => { queueDepth -= 1; },
-    () => { queueDepth -= 1; },
-  );
-  return run;
-}
 
 function statusFor(code: string): number {
   if (code === "invalid") return 400;
   if (code === "stale" || code === "conflict" || code === "state") return 409;
   return 500;
-}
-
-// 所有 POST 共用同一套入口校验；失败时已回好响应，返回 null
-async function readPostBody(
-  req: IncomingMessage,
-  res: ServerResponse,
-): Promise<Record<string, unknown> | null> {
-  if (req.method !== "POST") {
-    sendFail(res, 405, "只支持 POST");
-    return null;
-  }
-  if (!sameOrigin(req)) {
-    sendFail(res, 403, "请求来源不允许");
-    return null;
-  }
-  if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
-    sendFail(res, 415, "请求必须为 application/json");
-    return null;
-  }
-  if (req.headers[EDIT_HEADER] !== "1") {
-    sendFail(res, 403, "缺少编辑请求头");
-    return null;
-  }
-  let payload: unknown;
-  try {
-    payload = JSON.parse(await readBody(req));
-  } catch (error) {
-    if (error instanceof BodyTooLarge) {
-      res.setHeader("Connection", "close");
-      sendFail(res, 413, "请求体过大");
-      return null;
-    }
-    sendFail(res, 400, `请求解析失败：${error instanceof Error ? error.message : String(error)}`);
-    return null;
-  }
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
-    sendFail(res, 400, "请求体应为 JSON 对象");
-    return null;
-  }
-  return payload as Record<string, unknown>;
 }
 
 function resolveBookOrSend(book: unknown, res: ServerResponse, config: ServerConfig): string | null {

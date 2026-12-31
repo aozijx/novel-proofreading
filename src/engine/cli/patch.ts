@@ -1,8 +1,8 @@
 // patch 命令入口：导入阅读页补丁文件（默认干跑，--apply 落盘）
 import { readFileSync } from "node:fs";
-import { applyPatch, currentDataVersion, parsePatchFile } from "../edit/patch.ts";
-import { CONFIG } from "../shared/config.ts";
-import { outputDir, resolveBook } from "../shared/paths.ts";
+import { applyPatch, currentDataVersion, parsePatchFile } from "../write/patch.ts";
+import { CONFIG } from "../common/config.ts";
+import { outputDir, resolveBook } from "../common/paths.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
 import type { EditPatch } from "../../../shared/contracts/edit.ts";
 

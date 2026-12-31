@@ -1,18 +1,10 @@
 // 校对类型词表 category_map.json：构建取显示名，校验检查归属自洽
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+// 词表按代码模块位置定位到检出根的 shared/category_map.json，不随 EDIT_ROOT 变化；
+// 服务端写入校验、构建校验与 /api/edit/vocabulary 下发始终是同一份文件
+import { join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
-
-interface CategoryMap {
-  version?: number;
-  description?: string;
-  labels?: {
-    primary?: Record<string, string>;
-    secondary?: Record<string, string>;
-  };
-  secondary_parent?: Record<string, string>;
-  [key: string]: unknown;
-}
+import { ROOT } from "../common/paths.ts";
+import type { CategoryMapData } from "../../../shared/contracts/edit.ts";
 
 export interface CategoryLabels {
   primary: Record<string, string>;
@@ -25,13 +17,14 @@ interface Vocabulary {
   parents: Record<string, string>;
 }
 
-const CATEGORY_MAP_PATH = join(dirname(fileURLToPath(import.meta.url)), "category_map.json");
+// 按模块位置定位代码检出根：改词表要改检出里的 shared/category_map.json，不是 EDIT_ROOT 下的副本
+const CATEGORY_MAP_PATH = join(ROOT, "shared", "category_map.json");
 
-export function loadCategoryMap(): CategoryMap {
-  return readJsonFile<CategoryMap>(CATEGORY_MAP_PATH);
+export function loadCategoryMap(): CategoryMapData {
+  return readJsonFile<CategoryMapData>(CATEGORY_MAP_PATH);
 }
 
-export function labelsOf(categoryMap: CategoryMap): CategoryLabels {
+export function labelsOf(categoryMap: CategoryMapData): CategoryLabels {
   const labels = categoryMap.labels ?? {};
   return {
     primary: labels.primary ?? {},

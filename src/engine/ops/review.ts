@@ -8,8 +8,8 @@ import { basename, join } from "node:path";
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { appendCsv, readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readText } from "../io/fs.ts";
-import { resolveBook, resolveInside } from "../shared/paths.ts";
-import { dictText } from "../shared/display.ts";
+import { resolveBook, resolveInside } from "../common/paths.ts";
+import { dictText } from "../common/display.ts";
 import { codePointArray, compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs } from "./args.ts";
 

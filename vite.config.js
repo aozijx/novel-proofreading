@@ -172,8 +172,8 @@ export default defineConfig({
     warmup: {
       clientFiles: [
         resolve(webRoot, "app.ts"),
-        resolve(webRoot, "views/reader/index.ts"),
-        resolve(webRoot, "views/review/index.ts"),
+        resolve(webRoot, "views/reader.ts"),
+        resolve(webRoot, "views/review.ts"),
         resolve(webRoot, "shared/templates.ts"),
       ],
     },

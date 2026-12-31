@@ -1,6 +1,6 @@
 // 共享工作区壳层入口：初始化外框 DOM 并绑定壳层事件
-import { setExpandedVolume, state } from "../store.js";
-import { initWorkspaceDom, type WorkspaceDom } from "./dom.js";
+import { setExpandedVolume, state } from "./store.js";
+import { initWorkspaceDom, type WorkspaceDom } from "./workspace/dom.js";
 
 function bindWorkspaceEvents(d: WorkspaceDom): void {
   d.volumeList.addEventListener("volume-toggle", (event) => {

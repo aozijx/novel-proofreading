@@ -2,7 +2,7 @@
 
 ## 新增校对类型
 
-一级分类已定为 9 类，新增类型通常在已有的一级分类下增加二级分类。只需修改 `src/engine/ledger/category_map.json`：
+一级分类已定为 9 类，新增类型通常在已有的一级分类下增加二级分类。只需修改 `shared/category_map.json`：
 
 ```json
 "labels": {

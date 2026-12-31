@@ -2,12 +2,12 @@
 import { ACTION_LABELS, basisLabel, referenceSourceOf } from "../../shared/labels.js";
 import { clear, element, reviewBadge } from "../../shared/dom.js";
 import { categoryLabel, isLocated } from "../../core/event-model.js";
-import { renderDiffView } from "../../components/diff-view/index.js";
-import { renderReferenceView } from "../../components/reference-view/index.js";
+import { renderDiffView } from "../../components/diff-view.js";
+import { renderReferenceView } from "../../components/reference-view.js";
 import { chapterHash } from "../../app/router.js";
 import { announce } from "../../app/workspace/status.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
-import { canRevertEdit } from "../../core/edit-client.js";
+import { canRevertEdit } from "../../core/edit.js";
 import type { ReaderDom } from "./dom.js";
 
 export function renderInspector(dom: ReaderDom): void {

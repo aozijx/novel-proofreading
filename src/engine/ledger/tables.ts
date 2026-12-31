@@ -2,8 +2,8 @@
 // 只管 CSV，不看构建产物：表能过这里，构建才有意义
 import { basename, join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
-import { discoverBooks, resolveInside } from "../shared/paths.ts";
-import { dictText, quoteText } from "../shared/display.ts";
+import { discoverBooks, resolveInside } from "../common/paths.ts";
+import { dictText, quoteText } from "../common/display.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { expectPositionals, parseArgs } from "../ops/args.ts";
@@ -122,10 +122,10 @@ export function checkBook(bookDir: string): string[] {
       errors.push(`events.csv ${eventId}: paragraph_id 与 chapter_id 不匹配`);
     }
     if (!CATEGORY_CODES.has(row.category)) {
-      errors.push(`events.csv ${eventId}: category ${quoteText(row.category)} 未登记，请先加到 src/engine/ledger/category_map.json`);
+      errors.push(`events.csv ${eventId}: category ${quoteText(row.category)} 未登记，请先加到 shared/category_map.json`);
     }
     if (row.subcategory && !SUBCATEGORY_CODES.has(row.subcategory)) {
-      errors.push(`events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 未登记，请先加到 src/engine/ledger/category_map.json`);
+      errors.push(`events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 未登记，请先加到 shared/category_map.json`);
     } else if (row.subcategory && row.category !== PARENTS[row.subcategory]) {
       errors.push(
         `events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 归属 ` +

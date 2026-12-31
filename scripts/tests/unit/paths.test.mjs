@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
-import { OUT, WEB, dataDirFor, discoverBooks, displayPath, outputDir, resolveBook } from "../../../src/engine/shared/paths.ts";
+import { OUT, WEB, dataDirFor, discoverBooks, displayPath, outputDir, resolveBook } from "../../../src/engine/common/paths.ts";
 import { ROOT } from "../helpers.mjs";
 
 test("路径：仓库根、输出目录约束与书目解析", () => {

@@ -82,14 +82,14 @@ ID 由统一函数计算，`npm run engine -- event id|add|regen`（即 `node sr
 
 | 列 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `category` | 枚举 | ✓ | 一级分类码，见 `src/engine/ledger/category_map.json` 的 `labels.primary`（9 个） |
+| `category` | 枚举 | ✓ | 一级分类码，见 `shared/category_map.json` 的 `labels.primary`（9 个） |
 | `subcategory` | 枚举 | 可空 | 二级分类码，见 `labels.secondary`（85 个）；其一级归属由 `secondary_parent` 唯一指定 |
 | `tags` | string | 可空 | 细粒度标签，多个用 `;` 分隔，自由扩展，不需要改词表 |
 | `action` | 枚举 | ✓ | 建议动作：`replace` / `delete` / `insert` / `retain` |
 
 分类码是**数据**，不是代码分支：新增二级类型时，在 `category_map.json` 的 `labels.secondary` 登记中文名、在 `secondary_parent` 写明其归属的一级分类，无需修改转换程序。
 
-当前词表（`src/engine/ledger/category_map.json`，`version: 3`）：9 个一级分类定稿，每个二级分类只归属一个一级分类；`category` 与 `secondary_parent` 不一致时，`check tables` 会报错。
+当前词表（`shared/category_map.json`，`version: 3`）：9 个一级分类定稿，每个二级分类只归属一个一级分类；`category` 与 `secondary_parent` 不一致时，`check tables` 会报错。
 
 | 一级（9 类） | 二级（85 个，归属唯一） |
 |---|---|

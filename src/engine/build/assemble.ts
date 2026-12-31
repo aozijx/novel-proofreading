@@ -6,7 +6,7 @@ import { readJsonFile, writeJson } from "../io/json.ts";
 import { isDirectory, isFile, syncDirectory } from "../io/fs.ts";
 import { markConflicts } from "../proofread/conflicts.ts";
 import { placeEvents } from "../proofread/locate.ts";
-import { OUT, discoverBooks, displayPath } from "../shared/paths.ts";
+import { OUT, discoverBooks, displayPath } from "../common/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
 import { coverTextOf } from "../books/cover.ts";

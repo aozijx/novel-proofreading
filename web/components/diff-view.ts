@@ -1,9 +1,9 @@
 // 修改前后展示组件：只接收 before/after/action，不读取事件业务结构
-import { diffTexts } from "../../shared/diff.js";
-import { applyHangingIndent, element, sectionHeading } from "../../shared/dom.js";
-import { displayValue, formatNumber } from "../../shared/format.js";
-import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
-import type { DiffOperation } from "../../types.js";
+import { diffTexts } from "../shared/diff.js";
+import { applyHangingIndent, element, sectionHeading } from "../shared/dom.js";
+import { displayValue, formatNumber } from "../shared/format.js";
+import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
+import type { DiffOperation } from "../types.js";
 
 const PARA_BREAK = "⏎";
 

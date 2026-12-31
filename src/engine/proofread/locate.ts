@@ -1,7 +1,7 @@
 // 事件定位：章 → 段 → 区间三级落位，以及区间收窄、纯删字标记
 // 所有偏移都按 Unicode 码点计算，文本统一转成码点数组再操作
 import { splitSegments } from "../text/parse.ts";
-import { listText, quoteText, displayText } from "../shared/display.ts";
+import { listText, quoteText, displayText } from "../common/display.ts";
 import { isOpener, trimPunct, trimSpace } from "../text/textunits.ts";
 import {
   codePointArray,

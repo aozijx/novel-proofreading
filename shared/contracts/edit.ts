@@ -46,6 +46,31 @@ export interface CategoryVocabulary {
   secondaries: SecondaryCategoryOption[];
 }
 
+// category_map.json 原始结构：引擎、服务端与 patch 模式共用同一份适配
+export interface CategoryMapData {
+  version?: number;
+  description?: string;
+  labels?: {
+    primary?: Record<string, string>;
+    secondary?: Record<string, string>;
+  };
+  secondary_parent?: Record<string, string>;
+  [key: string]: unknown;
+}
+
+export function categoryVocabularyFromMap(map: CategoryMapData): CategoryVocabulary {
+  const labels = map.labels ?? {};
+  return {
+    version: map.version ?? 0,
+    primaries: Object.entries(labels.primary ?? {}).map(([code, label]) => ({ code, label })),
+    secondaries: Object.entries(labels.secondary ?? {}).map(([code, label]) => ({
+      code,
+      label,
+      parent: map.secondary_parent?.[code] ?? "",
+    })),
+  };
+}
+
 export type EditMode = "server" | "patch" | "off";
 
 export const EDIT_API_VERSION = 1;

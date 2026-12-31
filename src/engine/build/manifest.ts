@@ -1,6 +1,6 @@
 // 源摘要：三表 + 正文的 sha256 清单，决定 data_version
-import { resolveInside } from "../shared/paths.ts";
-import { SCHEMA_VERSION } from "../shared/constants/index.ts";
+import { resolveInside } from "../common/paths.ts";
+import { SCHEMA_VERSION } from "../common/constants/index.ts";
 import { isFile, readBytes } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash } from "../io/json.ts";

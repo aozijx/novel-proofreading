@@ -1,11 +1,11 @@
 // 审阅视图：事件列表、详情、正文上下文与敏感/合规；路由、书籍数据与事件选择来自共享应用状态
-import "../../styles/review.css";
-import reviewHtml from "./index.html?raw";
-import { formatNumber } from "../../shared/format.js";
-import { queryReviewDom } from "./dom.js";
-import { renderChapterHeader, renderEventList, updateEventSelection } from "./render.js";
-import { renderDetail } from "./detail.js";
-import type { AppView } from "../../types.js";
+import "../styles/review.css";
+import reviewHtml from "./review/index.html?raw";
+import { formatNumber } from "../shared/format.js";
+import { queryReviewDom } from "./review/dom.js";
+import { renderChapterHeader, renderEventList, updateEventSelection } from "./review/render.js";
+import { renderDetail } from "./review/detail.js";
+import type { AppView } from "../types.js";
 
 export function createReviewView(root: HTMLElement): AppView {
   root.innerHTML = reviewHtml;

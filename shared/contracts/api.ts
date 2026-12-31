@@ -28,5 +28,3 @@ export interface JsendError {
   code?: number;
   data?: unknown;
 }
-
-export type JsendResponse<T> = JsendSuccess<T> | JsendFail | JsendError;

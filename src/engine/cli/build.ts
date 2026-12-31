@@ -2,9 +2,9 @@
 import { join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
 import { isFile } from "../io/fs.ts";
-import { CONFIG } from "../shared/config.ts";
+import { CONFIG } from "../common/config.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
-import { discoverBooks, displayPath, outputDir, resolveBook } from "../shared/paths.ts";
+import { discoverBooks, displayPath, outputDir, resolveBook } from "../common/paths.ts";
 import { buildBook, pruneStaleBooks, writeBooksIndex } from "../build/assemble.ts";
 import type { BookConfig, BookManifest } from "../../../shared/contracts/index.ts";
 

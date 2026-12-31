@@ -6,8 +6,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { changeCore } from "../../shared/contracts/edit.ts";
 
-const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const webRoot = join(root, "web");
 const dataRoot = join(root, "dist", "data");
 const NEED_DIST = { skip: !existsSync(join(dataRoot, "books.json")) && "缺少 dist/data：请先执行 npm run build 或 npm run build:data" };
@@ -30,7 +31,7 @@ const { groupEventsByCategory, isLocated } = await server.ssrLoadModule("/core/e
 const { locateChapter } = await server.ssrLoadModule("/core/book-model.ts");
 const { loadWorkspaceRoute } = await server.ssrLoadModule("/app/loader.ts");
 const { parseRoute, bookHash, chapterHash, unassignedHash } = await server.ssrLoadModule("/app/router.ts");
-const editModel = await server.ssrLoadModule("/core/edit-model.ts");
+const editModel = await server.ssrLoadModule("/core/edit/edit-model.ts");
 const { parseCategoryVocabulary } = await server.ssrLoadModule("/core/validate/vocabulary.ts");
 const { detectCapabilities, normalizeCapabilities } = await server.ssrLoadModule("/core/edit/capabilities.ts");
 const { mergePatch, patchKey } = await server.ssrLoadModule("/core/edit/patch-store.ts");
@@ -764,8 +765,8 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
   assert.match(html, /styles\/workspace\.css/, "index.html 缺少共享工作区样式");
   assert.match(html, /<script type="module" src="app\.ts"><\/script>/, "index.html 应只加载应用入口");
   assert.equal(existsSync(join(webRoot, "reader", "index.html")), false, "阅读页不应再有独立入口");
-  const readerView = readFileSync(join(webRoot, "views", "reader", "index.ts"), "utf8");
-  const reviewView = readFileSync(join(webRoot, "views", "review", "index.ts"), "utf8");
+  const readerView = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
+  const reviewView = readFileSync(join(webRoot, "views", "review.ts"), "utf8");
   assert.match(readerView, /styles\/reader\.css/, "阅读视图应动态加载自身样式");
   assert.match(reviewView, /styles\/review\.css/, "审阅视图应动态加载自身样式");
 });
@@ -773,16 +774,16 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
 test("编辑能力：前端不依赖构建期注入标记，改为探测后端 capabilities", () => {
   const html = readFileSync(join(webRoot, "index.html"), "utf8");
   assert.equal(html.includes("__PROOFREAD_EDIT__"), false, "index.html 不应再出现编辑注入标记");
-  const client = readFileSync(join(webRoot, "core", "edit-client.ts"), "utf8");
-  assert.equal(client.includes("__PROOFREAD_EDIT__"), false, "edit-client 不应再读取注入标记");
+  const client = readFileSync(join(webRoot, "core", "edit.ts"), "utf8");
+  assert.equal(client.includes("__PROOFREAD_EDIT__"), false, "core/edit 不应再读取注入标记");
   const vite = readFileSync(join(root, "vite.config.js"), "utf8");
   assert.equal(vite.includes("__PROOFREAD_EDIT__"), false, "vite 插件不应再注入编辑标记");
-  assert.match(client, /capabilities/, "edit-client 应探测 capabilities");
+  assert.match(client, /capabilities/, "core/edit 应探测 capabilities");
 });
 
 test("阅读页改写：最小核、重叠判断、请求校验与分类词表解析", () => {
-  assert.deepEqual(editModel.changeCore("有点", "优点"), { prefixLength: 0, beforeCore: "有", afterCore: "优" });
-  assert.deepEqual(editModel.changeCore("有点", "有点儿"), { prefixLength: 2, beforeCore: "", afterCore: "儿" });
+  assert.deepEqual(changeCore("有点", "优点"), { prefixLength: 0, beforeCore: "有", afterCore: "优" });
+  assert.deepEqual(changeCore("有点", "有点儿"), { prefixLength: 2, beforeCore: "", afterCore: "儿" });
   const events = validate.parseChapterData(rawChapterData()).events;
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 1, 3), true);
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 2, 3), false);
@@ -867,7 +868,7 @@ test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch�
   assert.equal(normalizeCapabilities(success({ ...serverBody, apply: false })).mode, "off");
   assert.equal(normalizeCapabilities(success({ ...serverBody, mode: "weird" })).mode, "off");
   assert.equal(normalizeCapabilities(success({ ...serverBody, api_version: 99 })).mode, "off");
-  assert.equal(normalizeCapabilities(success({ mode: "patch", api_version: 99, apply: true })).mode, "off");
+  assert.equal(normalizeCapabilities(success({ mode: "patch", api_version: 1, apply: true })).mode, "off", "patch 模式只由探测失败分支给出");
   assert.equal(normalizeCapabilities(serverBody).mode, "off", "裸能力对象不再被接受");
 });
 
@@ -905,7 +906,7 @@ test("patch 模式：同段多次编辑合并为一条整段补丁，离线词�
 });
 
 test("门面：server 模式 apply 失败后保持 server，不自动切到 patch", async () => {
-  const client = await server.ssrLoadModule("/core/edit-client.ts");
+  const client = await server.ssrLoadModule("/core/edit.ts");
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   try {

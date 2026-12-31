@@ -1,7 +1,7 @@
 // 审阅视图 · 章节标题、翻章、事件列表与列表选中态
 import { element, clear } from "../../shared/dom.js";
 import { ACTION_LABELS } from "../../shared/labels.js";
-import { renderChapterPager } from "../../components/chapter-pager/index.js";
+import { renderChapterPager } from "../../components/chapter-pager.js";
 import {
   appendEventPreview,
   createEventLink,
@@ -9,7 +9,7 @@ import {
   eventStatusBadge,
   renderGroupedEvents,
   syncEventSelection,
-} from "../../components/event-item/index.js";
+} from "../../components/event-item.js";
 import { allChapters } from "../../core/book-model.js";
 import { chapterHash, unassignedHash } from "../../app/router.js";
 import { isSensitiveHidden, state } from "../../app/store.js";

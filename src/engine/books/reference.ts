@@ -1,7 +1,7 @@
 // 参照来源：book.json 里 reference_sources 的唯一读取口，认标签、认正版、按路径猜来源
 import { join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
-import { CONFIG } from "../shared/config.ts";
+import { CONFIG } from "../common/config.ts";
 import type { BookConfig, ReferenceSourceInfo } from "../../../shared/contracts/index.ts";
 
 // 来源 ID → {source_id, label, official}，缺 label 时退回 ID

@@ -15,8 +15,8 @@ import { readCsvFields, readCsvValues, rowsAsRecords, writeCsv } from "../io/csv
 import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
 import { SequenceMatcher } from "../proofread/match.ts";
-import { CONFIG } from "../shared/config.ts";
-import { resolveBook, resolveInside } from "../shared/paths.ts";
+import { CONFIG } from "../common/config.ts";
+import { resolveBook, resolveInside } from "../common/paths.ts";
 import {
   codePointArray,
   codePointLength,

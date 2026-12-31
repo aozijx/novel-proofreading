@@ -46,11 +46,7 @@ export function normalizeCapabilities(value: unknown): EditCapabilities {
       vocabulary: body.vocabulary === true,
     };
   }
-  if (mode === "patch") {
-    if (body.api_version !== EDIT_API_VERSION) return OFF_CAPABILITIES;
-    return { ...PATCH_CAPABILITIES };
-  }
-  // mode=off 或未知 mode 一律按只读处理，不猜
+  // HTTP 能力响应只接受 server 模式；patch 模式只由 404 / HTML / 超时等探测失败分支给出
   return OFF_CAPABILITIES;
 }
 

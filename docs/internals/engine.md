@@ -1,6 +1,6 @@
 # 引擎：结构、契约与约定
 
-引擎与共享数据都在 `src/engine/`，由 Node.js 24+ 直接运行 TypeScript；共享契约放在仓库根 `shared/contracts/`。`category_map.json` 与 JSON Schema 分别归入 `src/engine/ledger/` 与 `src/engine/validate/schemas/`，随源码计入 `build_version`。产物对照以 `baseline/artifacts.json` 为准。
+引擎代码在 `src/engine/`，由 Node.js 24+ 直接运行 TypeScript；共享契约放在仓库根 `shared/contracts/`，校对类型词表放在 `shared/category_map.json`，JSON Schema 归入 `src/engine/validate/schemas/`，两者都随源码计入 `build_version`。产物对照以 `baseline/artifacts.json` 为准。
 
 相关文档：命令见 [../guide/cli.md](../guide/cli.md)，脚本见 [../guide/scripts.md](../guide/scripts.md)，构建流程见 [pipeline.md](pipeline.md)，定位见 [locating.md](locating.md)，扩展见 [extending.md](extending.md)，测试见 [testing.md](testing.md)，文档规则见 [../README.md](../README.md)。
 
@@ -8,7 +8,7 @@
 
 - **与 `scripts/` 的分界**：涉及仓库外部世界的操作归 `scripts/`，仅涉及仓库内台账与产物的操作归 `src/engine/`。
 - **与前端构建的分界**：引擎只把书籍数据写入 `<out>/data/`，不复制 `web/`、不清空输出根。全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。
-- **与前端源码的分界**：`src/engine/` 不参与前端打包，前端不直接依赖 `src/engine/` 下的 TypeScript 模块，两边只共享 `shared/contracts/`；唯一例外是 patch 模式离线词表在构建期直接引用 `src/engine/ledger/category_map.json`（纯 JSON 数据，与服务端校验同源）。`tsc -b` 的引擎/前端两个复合工程会把前端对引擎源码的引用直接报错。
+- **与前端源码的分界**：`src/engine/` 不参与前端打包，前端不直接依赖 `src/engine/` 下的任何模块，两边只共享 `shared/`（契约 `shared/contracts/` 与词表 `shared/category_map.json`）。`tsc -b` 的引擎/前端两个复合工程会把前端对引擎源码的引用直接报错。
 
 ## 目录结构
 
@@ -29,7 +29,7 @@ src/engine/
 │   ├── trim.ts          # trim：jieba 词边界候选，只报告；--apply 仅写定位白名单
 │   ├── edit.ts          # 阅读页改写：校验、最小改动核定位、事务写回正文与三表并重建
 │   └── event.ts         # event：事件 id / add / regen
-├── edit/
+├── write/
 │   ├── input.ts         # 编辑与撤销请求解析
 │   ├── errors.ts        # EditError 错误码
 │   ├── text.ts          # 文本清理与最小改动核辅助
@@ -44,9 +44,8 @@ src/engine/
 │   ├── textunits.ts     # 标点与空白集合、收窄用的 trim/opener 判断
 │   └── parse.ts         # 正文分卷分章分段、行号偏移、解析结果类型
 ├── ledger/
-│   ├── category_map.json # 校对类型词表（primary 9 类 / secondary 85 类）
 │   ├── rows.ts          # 三表行模型、字段读取与问题定位
-│   ├── vocabulary.ts    # category_map 词表与 labels
+│   ├── vocabulary.ts    # 读 shared/category_map.json 的词表与 labels
 │   └── tables.ts        # 三表自身校验（表头、ID、引用、状态机）
 ├── proofread/
 │   ├── events.ts        # 事件铸造：词表展开、决策合并、合规标注
@@ -70,7 +69,7 @@ src/engine/
 │   ├── csv.ts           # 带 BOM CSV 读写与表头检查
 │   ├── hash.ts          # sha256
 │   └── fs.ts            # 文本读取、路径工具、目录同步
-└── shared/
+└── common/
     ├── constants/       # 版本号、字段清单、正则、状态映射、封面常量
     ├── config.ts        # 配置默认值、深合并与字段校验
     ├── paths.ts         # 仓库路径与书目解析
@@ -83,7 +82,13 @@ src/engine/
 ```
 src/server/
 ├── config.ts      # EDIT_ROOT / EDIT_DIST_DIR / EDIT_HOST / EDIT_PORT / 鉴权 / EDIT_PATCH_HTTP
-├── edit-api.ts    # handleEditApi：capabilities / vocabulary / apply / revert / patches 与鉴权
+├── edit-api.ts    # handleEditApi：五条路由的编排、书籍解析与错误映射
+├── jsend.ts       # JSend 封套与 JSON 写出（sendJson / sendSuccess / sendFail / sendError）
+├── request.ts     # 请求体读取、POST / 同源 / JSON / 编辑头校验与 loopback Host 判定
+├── auth.ts        # token / basic 鉴权、时序安全比对与来源失败限流
+├── queue.ts       # 进程内串行写队列与排队深度限制
+├── capabilities.ts# 能力探测响应
+├── vocabulary.ts  # 分类词表响应（经 shared 的 categoryVocabularyFromMap 适配）
 ├── static.ts      # 静态服务：缓存头、MIME、SPA fallback、无 Range、无目录列表
 └── main.ts        # npm run serve 入口：API → 静态 → SPA fallback
 ```
@@ -92,12 +97,13 @@ src/server/
 
 ## 共享数据文件
 
-- `ledger/category_map.json`：校对类型词表（primary 9 类 / secondary 85 类），`check tables` 与构建校验据此检查归属。
+- `shared/category_map.json`：校对类型词表（primary 9 类 / secondary 85 类），引擎、服务端与 patch 模式共读；`check tables` 与构建校验据此检查归属，`shared/contracts/edit.ts` 的 `categoryVocabularyFromMap()` 统一转成前端的 `CategoryVocabulary`。
+- 词表路径口径：`src/engine/ledger/vocabulary.ts` 的 `CATEGORY_MAP_PATH` 按代码模块位置定位到**代码检出根目录**的 `shared/category_map.json`，与 `EDIT_ROOT` 无关；因此服务端写入校验、构建校验与 `GET /api/edit/vocabulary` 下发始终是同一份、自洽的。换部署目录时改词表要改代码检出里的文件（并重建，会改变 `build_version`），不要寄望于 `EDIT_ROOT` 下的副本。
 - `validate/schemas/book.schema.json`、`validate/schemas/event.schema.json`：JSON Schema，由 Ajv 加载；修改 Schema 会改变 `build_version`。
 
 ## 共享数据契约与运行时校验
 
-- 仓库根 `shared/contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`；阅读页改写的 `edit.ts`（`ReaderEdit` / `EditResult` / `CategoryVocabulary` / `EditCapabilities` / `EditPatch` / `changeCore` 等）只由引擎与前端直接 import，不从 `index.ts` 再导出，避免进入构建指纹。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
+- 仓库根 `shared/contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`；阅读页改写的 `edit.ts`（`ReaderEdit` / `EditResult` / `CategoryVocabulary` / `CategoryMapData` / `categoryVocabularyFromMap` / `EditCapabilities` / `EditPatch` / `changeCore` 等）与 `api.ts`（JSend 封套类型）由服务端与前端直接 import，不从 `index.ts` 再导出。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
 - 事件枚举在 `contracts/event.ts` 导出为 `as const` 常量数组，类型由数组派生；前端校验与事件 Schema 复用这些数组，契约测试逐项比对。
 - 契约同时定义两套形态：
   - **归一化形态**（`ProofEvent`、`EventLocation` 判别联合、`ChapterData` 等）：前端在载入边界校验后消费，缺省字段已补齐（`tags`、`origin`、`relocated`、`parts`、`deletion` 等）。
@@ -121,16 +127,16 @@ src/server/
 
 ## 写接口（阅读页改写）
 
-`src/server/` 是唯一写接口实现：`edit-api.ts`（能力探测、词表、apply/revert、补丁导入）、`static.ts`（自托管静态服务）、`config.ts`（环境变量）、`main.ts`（`npm run serve` 入口）。`vite.config.js` 的 `editApi()` 插件在 `npm run dev` 时调用同一个 `handleEditApi`；`npm run serve` 调用 `handleEditApi` 后再接静态服务。前端不再依赖构建期注入，通过 `GET /api/edit/capabilities` 探测 `mode`（`server` / `patch` / `off`）。
+`src/server/` 是唯一写接口实现：`edit-api.ts`（五条路由编排、书籍解析与错误映射）、`jsend.ts`（JSend 响应）、`request.ts`（请求体读取与入口校验）、`auth.ts`（鉴权与失败限流）、`queue.ts`（进程内写队列）、`capabilities.ts`、`vocabulary.ts`、`static.ts`（自托管静态服务）、`config.ts`（环境变量）、`main.ts`（`npm run serve` 入口）。`vite.config.js` 的 `editApi()` 插件在 `npm run dev` 时调用同一个 `handleEditApi`；`npm run serve` 调用 `handleEditApi` 后再接静态服务。前端不再依赖构建期注入，通过 `GET /api/edit/capabilities` 探测 `mode`（`server` / `patch` / `off`）。
 
-- 路由：`GET /api/edit/capabilities`（`data` 固定六项：`mode`、`api_version`、`apply`、`revert`、`patches`、`vocabulary`，响应头 `Cache-Control: no-store` 与 `application/json`）、`GET /api/edit/vocabulary`（`data` 由 `ledger/vocabulary.ts` 的 `loadCategoryMap()` 生成 `CategoryVocabulary`）、`POST /api/edit/apply`（`{ book, edit }`）、`POST /api/edit/revert`（`{ book, eventId }`，只撤销 `tags` 含「阅读页改写」的行）、`POST /api/edit/patches`（补丁导入，`EDIT_PATCH_HTTP=on` 时开放，默认关）。`/api/edit` 下未知子路径一律回 JSON `404`，不会落到 SPA fallback。
-- 响应封套：JSON 响应统一遵循 [JSend](https://github.com/omniti-labs/jsend)（服务端入口 `src/server/edit-api.ts` 与 `src/server/main.ts` 共用同一组响应助手）。成功为 `{ status: "success", data }`，`GET` 的 `capabilities` / `vocabulary` 也同样放进 `data`；请求数据或前置条件不满足（400 / 401 / 403 / 404 / 405 / 409 / 413 / 415 / 429）为 `{ status: "fail", data: { message, reason? } }`，`data.message` 是可直接展示给用户的中文说明，`data.reason` 是机器可读原因（如 `stale`）；服务端异常（500）为 `{ status: "error", message, code }`，`message` 是说明、`code` 与 HTTP 状态码一致，必要时附带 `data.reason`。响应体状态与实际 HTTP 状态码保持一致，不另造数字业务码。
+- 路由：`GET /api/edit/capabilities`（`data` 固定六项：`mode`、`api_version`、`apply`、`revert`、`patches`、`vocabulary`，响应头 `Cache-Control: no-store` 与 `application/json`）、`GET /api/edit/vocabulary`（`data` 由 `src/server/vocabulary.ts` 调 `ledger/vocabulary.ts` 的 `loadCategoryMap()`，再经 `shared/contracts/edit.ts` 的 `categoryVocabularyFromMap()` 生成 `CategoryVocabulary`）、`POST /api/edit/apply`（`{ book, edit }`）、`POST /api/edit/revert`（`{ book, eventId }`，只撤销 `tags` 含「阅读页改写」的行）、`POST /api/edit/patches`（补丁导入，`EDIT_PATCH_HTTP=on` 时开放，默认关）。`/api/edit` 下未知子路径一律回 JSON `404`，不会落到 SPA fallback。
+- 响应封套：JSON 响应统一遵循 [JSend](https://github.com/omniti-labs/jsend)（`src/server/jsend.ts` 提供 `sendJson` / `sendSuccess` / `sendFail` / `sendError`，`edit-api.ts` 与 `main.ts` 共用）。成功为 `{ status: "success", data }`，`GET` 的 `capabilities` / `vocabulary` 也同样放进 `data`；请求数据或前置条件不满足（400 / 401 / 403 / 404 / 405 / 409 / 413 / 415 / 429）为 `{ status: "fail", data: { message, reason? } }`，`data.message` 是可直接展示给用户的中文说明，`data.reason` 是机器可读原因（如 `stale`）；服务端异常（500）为 `{ status: "error", message, code }`，`message` 是说明、`code` 与 HTTP 状态码一致，必要时附带 `data.reason`。响应体状态与实际 HTTP 状态码保持一致，不另造数字业务码。
 - 前端解析：`web/core/edit/http-backend.ts` 与 `web/core/edit/capabilities.ts` 只接受 JSend 封套，错误文案在 `fail` 时取 `data.message`、在 `error` 时取 `message`；共享类型定义在 `shared/contracts/api.ts`（不从 `shared/contracts/index.ts` 再导出，不进入引擎构建指纹）。
-- 校验：仅 GET/POST；写请求要求 `application/json`、自定义头 `X-Proofread-Edit: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `shared/paths.ts` 的 `resolveBook(book, root)` 解析并做包含校验，带 `../` 指向根目录外回 `400`。
+- 校验：仅 GET/POST；写请求要求 `application/json`、自定义头 `X-Proofread-Edit: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `src/engine/common/paths.ts` 的 `resolveBook(book, root)` 解析并做包含校验，带 `../` 指向根目录外回 `400`。
 - 鉴权：`EDIT_AUTH_MODE=none`（默认，只能绑定 loopback，且只接受 loopback `Host` 直连，检测到 `X-Forwarded-*` / `Forwarded` 代理头直接拒绝）、`token`（`Authorization: Bearer <EDIT_TOKEN>`）、`basic`（`EDIT_BASIC_USER` / `EDIT_BASIC_PASSWORD`，401 带 `WWW-Authenticate`）；`none` 绑定非 loopback 地址、`token`/`basic` 缺凭据时启动直接失败。启动时打印实际监听地址与鉴权模式；非 loopback 明文 HTTP 会打印 TLS 代理警告。请求体超过 1 MB 时读完并回 413 JSON，不重置连接；认证失败按来源限速（20 次/分钟）。写队列深度 8，批补丁最多 50 条。
 - 路径安全：`book.json` 的 `sources.*` / `cover` 与书目解析都走 `resolveInside`，拒绝绝对路径、`..` 与符号链接；静态服务拒绝 dotfile、符号链接、未知扩展名、`manifest.json` 与 `needs_review.csv`，并输出 `nosniff` / `frame-ancestors 'none'`。
 - 静态服务：`/data/books.json` 为 `no-store`，`/data/*` 与 `/assets/*` 为长缓存（`?v=` 失效），`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表；顺序为 API → 静态 → SPA fallback。
-- 补丁导入：`src/engine/edit/patch.ts` 的 `applyPatch` 先核对 `base.data_version`，再交给 `applyEdit` 做 `paragraph_text` 精确比对与整段结构校验；`npm run engine -- patch <文件> [--apply]` 与 `POST /api/edit/patches` 都是薄壳，默认干跑。
+- 补丁导入：`src/engine/write/patch.ts` 的 `applyPatch` 先核对 `base.data_version`，再交给 `applyEdit` 做 `paragraph_text` 精确比对与整段结构校验；`npm run engine -- patch <文件> [--apply]` 与 `POST /api/edit/patches` 都是薄壳，默认干跑。
 - 写入：`ops/edit.ts` 的 `applyEdit` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后在临时目录快照正文、三张表与 `dist/data/<slug>`、`books.json`，改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再 `buildBook` + `writeBooksIndex`；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。
 - 撤销：`ops/edit.ts` 的 `revertEdit` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的编辑范围，校验当前段落仍是改写后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
 - 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。
@@ -162,7 +168,7 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 - 配置（`shared/config.ts`）在加载时整体校验，未知键、类型或范围不符都报错；错误信息带键路径并一次性列出。
 - 状态规则、配置与枚举用 `as const` / `satisfies` 约束（如 `config.ts` 的 `DEFAULTS satisfies ProofConfig`、`web/shared/labels.ts` 的状态标签表按契约联合穷尽）；适合不可变排序的代码统一用 ES2023 `toSorted()`。
 - 判别联合继续按 `kind` 穷尽处理：前端 `web/shared/never.ts` 的 `assertNever()` 用于 `location.kind` 的 switch 默认分支，新增形态时由编译器指出漏处理的分支。
-- 前端只接受现行分片与阅读设置：`ChapterRef.text_file` 必填，卷分片不含 `paragraphs`，阅读视图并行读取 `volumes/` 与 `texts/`；阅读设置缺失字段按默认值处理，旧字号设置由 `web/views/reader/settings-model.ts` 迁移。产物必填字段在 `web/core/validate/` 与事件 Schema 中对齐（事件含 `compliance`/`conflict`/`source.chapter`/`location.volume_id`，索引含 `schema_version`/`book`/`reference_sources`/`unassigned_events` 与完整 `stats`）。`parseIndex` 只接受 `schema_version` 落在 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与 `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 之间（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建；协议变更时同步调整这两个常量。已退役字段（`source.origin`/`raw_type`、`reference_label`/`reference_official`、`compliance_note`、`location.offset_unit`、`book_slug`）不输出也不读取。偏移单位固定为 Unicode 码点（`span`、`parts[].span`、`deletion.at`），由 `schema_version` 管理，见 [../reference/artifacts.md](../reference/artifacts.md)。
+- 前端只接受现行分片与阅读设置：`ChapterRef.text_file` 必填，卷分片不含 `paragraphs`，阅读视图并行读取 `volumes/` 与 `texts/`；阅读设置缺失或非法字段按默认值容错，缺 `preset` 的旧存储按空串处理，由页面按颜色反推配色。产物必填字段在 `web/core/validate/` 与事件 Schema 中对齐（事件含 `compliance`/`conflict`/`source.chapter`/`location.volume_id`，索引含 `schema_version`/`book`/`reference_sources`/`unassigned_events` 与完整 `stats`）。`parseIndex` 只接受 `schema_version` 落在 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 与 `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION` 之间（当前均为 `3.1.0`）：低于最低版本提示用当前引擎重建，高于最高版本提示更新前端或重新构建；协议变更时同步调整这两个常量。已退役字段（`source.origin`/`raw_type`、`reference_label`/`reference_official`、`compliance_note`、`location.offset_unit`、`book_slug`）不输出也不读取。偏移单位固定为 Unicode 码点（`span`、`parts[].span`、`deletion.at`），由 `schema_version` 管理，见 [../reference/artifacts.md](../reference/artifacts.md)。
 - 配置正则 `shared/regex.ts` 统一按 JS RegExp 语法编译：`compileConfigMatch` 包裹 `^(?:…)` 实现行首匹配；行首内联标志（`(?i)`、`(?m)`、`(?s)` 等）与无法编译的模式给出明确报错。
 - 测试入口与分层见 [testing.md](testing.md)。
 - 模块注释只说明职责与口径，不写用法，也不引用文档路径；文档维护规则见 [../README.md](../README.md)。

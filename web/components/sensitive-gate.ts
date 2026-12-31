@@ -1,6 +1,6 @@
 // 敏感内容确认：审阅视图与阅读视图共用的原生自定义元素
-import { templatesFromHTML } from "../../shared/templates.js";
-import sensitiveGateHtml from "./index.html?raw";
+import { templatesFromHTML } from "../shared/templates.js";
+import sensitiveGateHtml from "./sensitive-gate/index.html?raw";
 
 const sensitiveTemplates = templatesFromHTML(
   ["sensitive-gate-template"],

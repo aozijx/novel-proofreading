@@ -1,10 +1,10 @@
 // 事件列表项公共件：链接骨架、顶行徽章、改前→改后预览、状态标记、分类分组与选中态
 // 阅读与审阅共用这一套逻辑，样式类名与截断长度由两个视图各自传入，DOM 结构保持不变
-import { element, reviewBadge, statusBadge } from "../../shared/dom.js";
-import { displayValue, formatNumber, truncate } from "../../shared/format.js";
-import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
-import { categoryLabel, groupEventsByCategory } from "../../core/event-model.js";
-import type { ProofEvent } from "../../types.js";
+import { element, reviewBadge, statusBadge } from "../shared/dom.js";
+import { displayValue, formatNumber, truncate } from "../shared/format.js";
+import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
+import { categoryLabel, groupEventsByCategory } from "../core/event-model.js";
+import type { ProofEvent } from "../types.js";
 
 // 列表预览从半句起头时，段首空白与悬空的收尾标点不占位置；正文与 diff 不受影响
 function previewValue(value: unknown): unknown {

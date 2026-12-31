@@ -18,14 +18,18 @@ export {
 export {
   createParagraphPatch,
   downloadPatchFile,
-  markPatchExported as markReaderPatchExported,
   offlineCategoryVocabulary,
   patchFileJson,
-  removePatch as removeReaderPatch,
-  savePatch as saveReaderPatch,
 } from "./edit/patch-backend.js";
-export { listPatches as listReaderPatches } from "./edit/patch-backend.js";
-export { patchKey, mergePatch } from "./edit/patch-store.js";
+
+export {
+  deleteStoredPatch as removeReaderPatch,
+  listStoredPatches as listReaderPatches,
+  markStoredPatchExported as markReaderPatchExported,
+  mergePatch,
+  patchKey,
+  saveStoredPatch as saveReaderPatch,
+} from "./edit/patch-store.js";
 
 export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
   const capabilities = await getEditCapabilities();

@@ -1,7 +1,7 @@
 // 自托管写服务配置：EDIT_ROOT / EDIT_DIST_DIR / 监听地址 / 鉴权 / 补丁 HTTP 开关
 import { resolve } from "node:path";
 import { existsSync, realpathSync } from "node:fs";
-import { ROOT, isWithin } from "../engine/shared/paths.ts";
+import { ROOT, isWithin } from "../engine/common/paths.ts";
 
 export type AuthMode = "none" | "token" | "basic";
 

@@ -1,11 +1,11 @@
 // 应用入口：统一路由、共享书籍工作区与按模式动态加载的阅读 / 审阅视图
-import "./components/app-header/index.js";
+import "./components/app-header.js";
 import "./components/navigation/nav.js";
-import "./components/sensitive-gate/index.js";
+import "./components/sensitive-gate.js";
 import { workspaceDom } from "./app/workspace/dom.js";
 import { renderShell } from "./app/workspace/frame.js";
 import { renderModeSwitch, setChapterInHeader } from "./app/workspace/header.js";
-import { initWorkspace } from "./app/workspace/index.js";
+import { initWorkspace } from "./app/workspace.js";
 import { closeToc, openSensitiveDialog, toggleToc } from "./app/workspace/overlays.js";
 import { handlePatchAction, refreshPatchUI } from "./app/workspace/patches.js";
 import { announce, setLoading } from "./app/workspace/status.js";
@@ -27,13 +27,13 @@ import {
   state,
 } from "./app/store.js";
 import { fetchCatalog, findBook } from "./core/catalog.js";
-import { getEditCapabilities } from "./core/edit-client.js";
+import { getEditCapabilities } from "./core/edit.js";
 import { element, errorState } from "./shared/dom.js";
 import type { AppView, ViewMode } from "./types.js";
 
 const VIEW_LOADERS: Record<ViewMode, () => Promise<(root: HTMLElement) => AppView>> = {
-  read: () => import("./views/reader/index.js").then((module) => module.createReaderView),
-  review: () => import("./views/review/index.js").then((module) => module.createReviewView),
+  read: () => import("./views/reader.js").then((module) => module.createReaderView),
+  review: () => import("./views/review.js").then((module) => module.createReviewView),
 };
 
 let currentView: AppView | null = null;

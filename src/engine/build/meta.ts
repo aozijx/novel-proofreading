@@ -5,11 +5,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { sha256Hex } from "../io/hash.ts";
 import { toPosixPath } from "../io/fs.ts";
-import { ROOT } from "../shared/paths.ts";
+import { ROOT } from "../common/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 
 const ENGINE_ROOT = join(ROOT, "src", "engine");
 const BUILD_ENTRY = join(ENGINE_ROOT, "build", "assemble.ts");
+const SHARED_VOCABULARY = join(ROOT, "shared", "category_map.json");
 const IMPORT_SPECIFIER = /(?:from\s+|import\s+)["'](\.\.?\/[^"']+\.ts)["']/g;
 
 function collectModules(entry: string): Set<string> {
@@ -37,7 +38,7 @@ function listJson(dir: string): string[] {
 }
 
 export function fingerprintInputs(): string[] {
-  return [...new Set([...collectModules(BUILD_ENTRY), ...listJson(ENGINE_ROOT)])].toSorted((left, right) =>
+  return [...new Set([...collectModules(BUILD_ENTRY), ...listJson(ENGINE_ROOT), SHARED_VOCABULARY])].toSorted((left, right) =>
     compareCodePoints(toPosixPath(relative(ROOT, left)), toPosixPath(relative(ROOT, right))),
   );
 }

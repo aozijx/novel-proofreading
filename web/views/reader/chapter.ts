@@ -1,6 +1,6 @@
 // 阅读视图 · 章节标题、卷名与翻章
 import { formatNumber } from "../../shared/format.js";
-import { renderChapterPager } from "../../components/chapter-pager/index.js";
+import { renderChapterPager } from "../../components/chapter-pager.js";
 import { state } from "../../app/store.js";
 import { allChapters } from "../../core/book-model.js";
 import type { ReaderDom } from "./dom.js";

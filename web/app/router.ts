@@ -1,4 +1,4 @@
-// 路由解析与链接生成：统一入口下的阅读/审阅路由，旧 hash 链接按同一规则映射到新路由
+// 路由解析与链接生成：统一入口下的阅读/审阅路由；旧格式 hash 不兼容，一律回落到根路由
 import type { RouteInfo, ViewMode } from "../types.js";
 
 function decodePart(value: string): string {

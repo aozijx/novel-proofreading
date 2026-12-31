@@ -1,6 +1,6 @@
 // ledger/review CSV 的轻量行模型：字段与表头、台账规则保持一致
 import { readCsvFields } from "../io/csv.ts";
-import { quoteText } from "../shared/display.ts";
+import { quoteText } from "../common/display.ts";
 import { stripUnicodeSpace } from "../text/unicode.ts";
 import type { CsvRowData } from "../io/csv.ts";
 // 台账与决策 CSV 的行模型类型：字段名与表头、台账规则保持一致

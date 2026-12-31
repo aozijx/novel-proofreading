@@ -4,9 +4,9 @@ import { element } from "../../shared/dom.js";
 import { basisLabel, referenceSourceOf } from "../../shared/labels.js";
 import { showEmpty } from "./shared.js";
 import { eventTitle } from "../../core/event-model.js";
-import { renderDiffView } from "../../components/diff-view/index.js";
-import { renderContextView } from "../../components/context-view/index.js";
-import { renderReferenceView } from "../../components/reference-view/index.js";
+import { renderDiffView } from "../../components/diff-view.js";
+import { renderContextView } from "../../components/context-view.js";
+import { renderReferenceView } from "../../components/reference-view.js";
 import {
   renderReviewStrip,
   renderSensitivePanel,

@@ -3,14 +3,14 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadBook } from "../build/inputs.ts";
 import { readJsonFile } from "../io/json.ts";
-import { OUT } from "../shared/paths.ts";
+import { OUT } from "../common/paths.ts";
 import { codePointLength } from "../text/unicode.ts";
 import { EditError } from "./errors.ts";
 import { parseReaderEdit } from "./input.ts";
 import { applyEdit } from "../ops/edit.ts";
 import type { ApplyEditOptions } from "../ops/edit.ts";
 import type { BookIndex } from "../../../shared/contracts/index.ts";
-import type { EditPatch, EditPatchBase, EditPatchFile, EditResult } from "../../../shared/contracts/edit.ts";
+import type { EditPatch, EditPatchBase, EditResult } from "../../../shared/contracts/edit.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -97,5 +97,3 @@ export async function applyPatch(
   }
   return applyEdit(bookDir, patch.edit, options);
 }
-
-export type { EditPatchFile };

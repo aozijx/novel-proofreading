@@ -1,40 +1,17 @@
-// patch 模式：离线词表、整段补丁构造、待导出列表与文件导出
-import categoryMap from "../../../src/engine/ledger/category_map.json";
-import { parseCategoryVocabulary } from "../validate/vocabulary.js";
-import {
-  deleteStoredPatch,
-  listStoredPatches,
-  markStoredPatchExported,
-  saveStoredPatch,
-} from "./patch-store.js";
+// patch 模式：离线词表、整段补丁构造与补丁文件导出
+import categoryMap from "../../../shared/category_map.json";
+import { categoryVocabularyFromMap } from "../../../shared/contracts/edit.ts";
 import type {
+  CategoryMapData,
   CategoryVocabulary,
   EditPatch,
   EditPatchFile,
   ReaderEdit,
-  StoredEditPatch,
 } from "../../../shared/contracts/edit.ts";
 
-// 与服务端 ops/edit.ts 读同一份 category_map.json，patch 模式无需网络即可选分类
+// 与服务端、引擎读同一份 shared/category_map.json，patch 模式无需网络即可选分类
 export function offlineCategoryVocabulary(): CategoryVocabulary {
-  const map = categoryMap as {
-    version?: number;
-    labels?: {
-      primary?: Record<string, string>;
-      secondary?: Record<string, string>;
-    };
-    secondary_parent?: Record<string, string>;
-  };
-  const labels = map.labels ?? {};
-  return parseCategoryVocabulary({
-    version: map.version ?? 0,
-    primaries: Object.entries(labels.primary ?? {}).map(([code, label]) => ({ code, label })),
-    secondaries: Object.entries(labels.secondary ?? {}).map(([code, label]) => ({
-      code,
-      label,
-      parent: map.secondary_parent?.[code] ?? "",
-    })),
-  });
+  return categoryVocabularyFromMap(categoryMap as CategoryMapData);
 }
 
 export interface ParagraphPatchInput {
@@ -78,22 +55,6 @@ export function createParagraphPatch(input: ParagraphPatchInput): EditPatch {
     edit,
     created_at: new Date().toISOString(),
   };
-}
-
-export async function savePatch(patch: EditPatch): Promise<EditPatch> {
-  return saveStoredPatch(patch);
-}
-
-export async function listPatches(book?: string): Promise<StoredEditPatch[]> {
-  return listStoredPatches(book);
-}
-
-export async function removePatch(key: string): Promise<void> {
-  return deleteStoredPatch(key);
-}
-
-export async function markPatchExported(key: string): Promise<void> {
-  return markStoredPatchExported(key);
 }
 
 export function patchFileJson(patches: readonly EditPatch[]): string {

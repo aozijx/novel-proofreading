@@ -15,7 +15,7 @@ test("构建指纹：只覆盖构建入口可达模块与全部 JSON", () => {
     "src/engine/build/assemble.ts",
     "src/engine/build/payload.ts",
     "src/engine/proofread/events.ts",
-    "src/engine/ledger/category_map.json",
+    "shared/category_map.json",
     "src/engine/validate/schemas/event.schema.json",
   ]) {
     assert.ok(inputs.includes(required), `应包含 ${required}`);
@@ -33,4 +33,49 @@ test("构建指纹：只覆盖构建入口可达模块与全部 JSON", () => {
   ]) {
     assert.equal(inputs.includes(excluded), false, `不应包含 ${excluded}`);
   }
+});
+
+test("构建指纹：输入清单快照（含 shared 词表与 common 目录，增删输入须同步更新）", () => {
+  const inputs = fingerprintInputs().map((path) => relative(ROOT, path).replaceAll("\\", "/"));
+  assert.deepEqual(inputs, [
+    "shared/category_map.json",
+    "shared/contracts/book.ts",
+    "shared/contracts/catalog.ts",
+    "shared/contracts/chapter.ts",
+    "shared/contracts/edit.ts",
+    "shared/contracts/event.ts",
+    "shared/contracts/index.ts",
+    "shared/contracts/json.ts",
+    "src/engine/books/cover.ts",
+    "src/engine/books/reference.ts",
+    "src/engine/build/assemble.ts",
+    "src/engine/build/inputs.ts",
+    "src/engine/build/manifest.ts",
+    "src/engine/build/meta.ts",
+    "src/engine/build/payload.ts",
+    "src/engine/common/config.ts",
+    "src/engine/common/constants/index.ts",
+    "src/engine/common/display.ts",
+    "src/engine/common/paths.ts",
+    "src/engine/common/regex.ts",
+    "src/engine/io/csv.ts",
+    "src/engine/io/fs.ts",
+    "src/engine/io/hash.ts",
+    "src/engine/io/json.ts",
+    "src/engine/ledger/rows.ts",
+    "src/engine/ledger/vocabulary.ts",
+    "src/engine/proofread/conflicts.ts",
+    "src/engine/proofread/events.ts",
+    "src/engine/proofread/locate.ts",
+    "src/engine/proofread/match.ts",
+    "src/engine/text/parse.ts",
+    "src/engine/text/textunits.ts",
+    "src/engine/text/unicode.ts",
+    "src/engine/validate/json-schema.ts",
+    "src/engine/validate/products.ts",
+    "src/engine/validate/schemas.ts",
+    "src/engine/validate/schemas/book.schema.json",
+    "src/engine/validate/schemas/event.schema.json",
+    "src/engine/validate/schemas/patch.schema.json",
+  ]);
 });

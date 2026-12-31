@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { OUT, ROOT } from "../../src/engine/shared/paths.ts";
+import { OUT, ROOT } from "../../src/engine/common/paths.ts";
 
 export { ROOT };
 export const DATA_ROOT = join(OUT, "data");

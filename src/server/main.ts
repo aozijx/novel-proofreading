@@ -4,7 +4,8 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { loadServerConfig } from "./config.ts";
-import { handleEditApi, sendError, sendFail } from "./edit-api.ts";
+import { handleEditApi } from "./edit-api.ts";
+import { sendError, sendFail } from "./jsend.ts";
 import { handleStatic } from "./static.ts";
 import type { ServerConfig } from "./config.ts";
 

@@ -6,7 +6,7 @@
 |---|---|---|
 | `chapters.csv N 行，正文解析出 M 章` | 正文增删了章节，表未同步 | 补表或恢复正文 |
 | `content_hash 与正文不一致` | 正文被修改，`chapters.csv` 未更新 | 按 [workflow.md](workflow.md) 第 3 节重算该章 `content_hash` 并写回表 |
-| `缺列：[...]` | 表头被修改 | 补回该列（`src/engine/shared/constants/index.ts` 的 `REQUIRED_FIELDS`） |
+| `缺列：[...]` | 表头被修改 | 补回该列（`src/engine/common/constants/index.ts` 的 `REQUIRED_FIELDS`） |
 | `有 N 条决策找不到事件` | 删除事件时未删除对应决策 | 删除对应决策行 |
 | `某事件没有对应决策` | 新增事件时未创建决策 | 补充 `pending` 决策 |
 | `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `npm run engine -- locate <书名> <事件ID>` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |

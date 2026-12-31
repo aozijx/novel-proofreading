@@ -1,7 +1,7 @@
 // 产物排版：统计、章分片、对照、索引、清单与封面，都只负责把已有数据写成文件
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { SCHEMA_VERSION } from "../shared/constants/index.ts";
+import { SCHEMA_VERSION } from "../common/constants/index.ts";
 import { writeNeedsReviewCsv } from "../io/csv.ts";
 import { stringifyJson, writeJson } from "../io/json.ts";
 import { lineGaps } from "../text/parse.ts";

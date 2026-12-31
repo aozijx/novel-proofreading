@@ -1,5 +1,5 @@
 // 顶栏待导出补丁入口与列表：仅 patch 模式出现，可查看 diff、下载与删除
-import { renderDiffView } from "../../components/diff-view/index.js";
+import { renderDiffView } from "../../components/diff-view.js";
 import {
   currentEditCapabilities,
   downloadPatchFile,
@@ -8,7 +8,7 @@ import {
   markReaderPatchExported,
   patchKey,
   removeReaderPatch,
-} from "../../core/edit-client.js";
+} from "../../core/edit.js";
 import { element } from "../../shared/dom.js";
 import { announce } from "./status.js";
 

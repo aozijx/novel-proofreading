@@ -1,10 +1,8 @@
 // 阅读页改写：客户端预校验与请求构造
-import { changeCore } from "../../shared/contracts/edit.ts";
-import { isLocated } from "./event-model.js";
-import type { ReaderEdit } from "../../shared/contracts/edit.ts";
-import type { ProofEvent } from "../types.js";
-
-export { changeCore };
+import { changeCore } from "../../../shared/contracts/edit.ts";
+import { isLocated } from "../event-model.js";
+import type { ReaderEdit } from "../../../shared/contracts/edit.ts";
+import type { ProofEvent } from "../../types.js";
 
 export type EditScope = "paragraph" | "range";
 

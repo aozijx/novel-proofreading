@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { changeCore } from "../../../shared/contracts/edit.ts";
-import { parseReaderEdit, EditError } from "../../../src/engine/ops/edit.ts";
+import { EditError } from "../../../src/engine/write/errors.ts";
+import { parseReaderEdit } from "../../../src/engine/write/input.ts";
 
 test("阅读页改写：最小改动核按 Unicode 码点计算", () => {
   assert.deepEqual(changeCore("有点", "优点"), { prefixLength: 0, beforeCore: "有", afterCore: "优" });

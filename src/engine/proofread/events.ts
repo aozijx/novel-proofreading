@@ -1,7 +1,7 @@
 // 事件铸造：category_map 词表展开、决策合并、合规标注
 // 字段写入顺序固定（产物按紧凑 JSON 落盘，键序影响字节）
-import { basisForStatus } from "../shared/constants/index.ts";
-import { quoteText } from "../shared/display.ts";
+import { basisForStatus } from "../common/constants/index.ts";
+import { quoteText } from "../common/display.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { splitTags } from "../ledger/rows.ts";
 import type { RawCsvRow } from "../ledger/rows.ts";

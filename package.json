@@ -10,7 +10,7 @@
     "build:web": "vite build",
     "build:data": "node src/engine/cli/main.ts build",
     "typecheck": "tsc -b",
-    "test": "node --test scripts/tests/unit scripts/tests/integration scripts/test-contracts.mjs",
+    "test": "node --test scripts/tests/unit scripts/tests/integration scripts/tests/contracts.test.mjs",
     "check": "npm run typecheck && npm test && node src/engine/cli/main.ts check all",
     "verify": "npm run build && npm test && node src/engine/cli/main.ts check all",
     "preview": "vite preview",

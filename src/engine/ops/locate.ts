@@ -5,9 +5,9 @@
 //   3. span / anchor 只在这一段里核对，对不上就报「区间与锚不一致」。
 import { loadBook, loadChapters } from "../build/inputs.ts";
 import { readCsvValues } from "../io/csv.ts";
-import { CONFIG } from "../shared/config.ts";
-import { quoteText } from "../shared/display.ts";
-import { resolveBook, resolveInside } from "../shared/paths.ts";
+import { CONFIG } from "../common/config.ts";
+import { quoteText } from "../common/display.ts";
+import { resolveBook, resolveInside } from "../common/paths.ts";
 import { codePointSlice } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs, parseIntOption } from "./args.ts";
 import type { BookConfig } from "../../../shared/contracts/index.ts";

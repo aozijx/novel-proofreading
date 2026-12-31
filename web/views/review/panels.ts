@@ -14,7 +14,7 @@ import {
 } from "../../shared/labels.js";
 import { state } from "../../app/store.js";
 import { element, reviewBadge, sectionHeading, statusBadge } from "../../shared/dom.js";
-import { officialTag } from "../../components/reference-view/index.js";
+import { officialTag } from "../../components/reference-view.js";
 import { chapterTitleById } from "./shared.js";
 import type { Compliance, Conflict, ProofEvent } from "../../types.js";
 

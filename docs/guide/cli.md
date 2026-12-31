@@ -20,9 +20,9 @@ npm run engine -- locate <书名> <事件ID>            # 等价的 npm 入口�
 | 条数上限 | `--limit N` | `trim <书名> --limit 20` |
 | 外部输入路径 | `--path` | `scan <书名> --path <OCR目录>`、`check hygiene --path <目录>` |
 
-- 书目既认目录名（`<书名>`）也认 slug（`<slug>`），由 `src/engine/shared/paths.ts` 的 `resolveBook()` 解析。
+- 书目既认目录名（`<书名>`）也认 slug（`<slug>`），由 `src/engine/common/paths.ts` 的 `resolveBook()` 解析。
 - **退出码统一**：`0` 通过，`1` 有失败项，`2` 用法错误；用法错误（缺参数、未知选项、类型不对、`--json` 非法等）统一打印到 stderr，其余错误打印错误信息并返回 `1`。
-- **默认值不在命令中硬编码**，统一集中于 `src/engine/shared/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
+- **默认值不在命令中硬编码**，统一集中于 `src/engine/common/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
 
 ```bash
 PROOF_CONFIG=/tmp/proof.json npm run engine -- scan <书名> --path <OCR目录>
@@ -37,7 +37,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | 命令 | 实际执行 | 用途 |
 |---|---|---|
 | `npm run typecheck` | `tsc -b` | 引擎与前端两个 TS 复合工程分别做类型检查（先引擎后前端） |
-| `npm test` | `node --test scripts/tests/unit scripts/tests/integration scripts/test-contracts.mjs`（各文件并行） | 契约测试、引擎回归与真实数据测试（不含基线快照对照）；缺 `dist/data` 时真实产物用例跳过 |
+| `npm test` | `node --test scripts/tests/unit scripts/tests/integration scripts/tests/contracts.test.mjs`（各文件并行） | 契约测试、引擎回归与真实数据测试（不含基线快照对照）；缺 `dist/data` 时真实产物用例跳过 |
 | `npm run check` | `typecheck` → `test` → `check all` | 提交前统一检查 |
 | `npm run build` | `typecheck` → `build:web` → `build:data` | 完整构建 |
 | `npm run verify` | `build` → `test` → `check all` | 本地与 CI 的一键全量流程（类型检查、构建、测试各一次） |

@@ -9,7 +9,7 @@
 ├── docs/                 # 文档索引见 docs/README.md
 ├── scripts/              # 外部脚本与引擎测试
 ├── web/                  # 前端源码
-├── shared/               # 前后端共享契约
+├── shared/               # 前后端共享契约与校对类型词表
 ├── src/                  # 引擎
 ├── baseline/             # 产物回归基线
 └── <书名>/

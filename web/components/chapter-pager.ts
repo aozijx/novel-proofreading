@@ -1,7 +1,7 @@
 // 章节翻页：阅读与审阅共用同一套上一章 / 下一章链接
-import { clear, element } from "../../shared/dom.js";
-import { chapterHash } from "../../app/router.js";
-import type { ChapterRef, ViewMode } from "../../types.js";
+import { clear, element } from "../shared/dom.js";
+import { chapterHash } from "../app/router.js";
+import type { ChapterRef, ViewMode } from "../types.js";
 
 interface ChapterPagerOptions {
   chapters: ChapterRef[];

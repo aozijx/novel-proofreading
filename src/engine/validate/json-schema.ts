@@ -1,7 +1,7 @@
 // JSON Schema（Draft 2020-12）运行时校验：交给 Ajv 编译与校验，对外仍返回统一的路径 + 文案
 import Ajv2020 from "ajv/dist/2020.js";
 import type { ValidateFunction } from "ajv";
-import { quoteText } from "../shared/display.ts";
+import { quoteText } from "../common/display.ts";
 
 export interface SchemaIssue {
   path: Array<string | number>;

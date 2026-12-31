@@ -8,13 +8,13 @@ npm run verify  # build（含 typecheck）→ test → check all，全流程各�
 npm run check   # typecheck → test → check all（单独校验用）
 ```
 
-- `npm test` 实际执行 `node --test scripts/tests/unit scripts/tests/integration scripts/test-contracts.mjs`，各测试文件并行运行；`scripts/test-engine.mjs` 保留为引擎测试的聚合入口，便于单独运行。
+- `npm test` 实际执行 `node --test scripts/tests/unit scripts/tests/integration scripts/tests/contracts.test.mjs`，各测试文件并行运行。
 - `npm test` 不自举构建：不依赖 `dist/data` 的用例始终运行；需要真实产物的用例在缺少 `dist/data` 时跳过并给出提示，先执行 `npm run build:data` 即可让它们参与。CI 与本地发布用 `npm run verify`，保证在构建之后跑完整测试。
 - `npm run verify` 复用 `npm run build`，随后只执行一次测试与一次 `check all`，避免 `build` 与 `check` 各自类型检查、各自测试的重复。
 - 产物回归基线 `baseline/artifacts.json` 不纳入 `npm test`，作为手动验收入口单独运行（见下文「基线」）。
 - 契约测试与集成测试读取真实 `dist/data/`；缺产物时对应用例跳过，不会自动构建。
 
-## 契约测试 `scripts/test-contracts.mjs`
+## 契约测试 `scripts/tests/contracts.test.mjs`
 
 使用 Node 内置 `node:test`，通过 Vite SSR 直接加载 `web/` 的 TypeScript 模块，对照真实产物、JSON Schema、共享契约与运行时解析：
 
@@ -22,9 +22,9 @@ npm run check   # typecheck → test → check all（单独校验用）
 - 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用、单入口页面元信息与 LRU 缓存淘汰；
 - 阅读页改写的纯模块：最小改动核、选区与既有事件区间重叠判断、提交前预校验、`ReaderEdit` 组装与分类词表响应解析；
 - 编辑能力探测：JSON/HTML/404/超时分别得到 server / patch / patch / patch，`apply=false` 与未知 mode 按只读；server 模式 apply 失败不自动降级；patch 模式同段合并为一条整段补丁、离线词表不依赖网络；
-- 共享契约转发检查：`web/types/` 必须原样转发 `shared/contracts/`；前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证。
+- 共享契约转发检查：`web/types/` 必须原样转发 `shared/contracts/`；前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证；词表 JSON 已移至 `shared/category_map.json`，patch 模式不再引用引擎目录。
 
-## 引擎测试 `scripts/test-engine.mjs`
+## 测试分层 `scripts/tests/`
 
 测试入口按业务拆分在 `scripts/tests/`，公共路径与夹具由 `scripts/tests/helpers.mjs` 提供（`ROOT`、`DATA_ROOT`、`HAS_DIST`、`FIXTURES_DIR` 等）。
 
@@ -37,7 +37,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `json.test.mjs` / `hash.test.mjs` | 紧凑 JSON、规范化 JSON 哈希、sha256 固定样本 |
 | `csv.test.mjs` | CSV 解析与写回、BOM/引号/逗号/换行/空值固定样本（`fixtures/csv-writeback.json`） |
 | `config.test.mjs` | 配置默认值、深合并、字段校验与配置正则（含内联标志报错） |
-| `meta.test.mjs` | 构建指纹范围：含 `shared/contracts/catalog.ts`，排除 `web/types/catalog.ts` 与 CLI/ops/校验工具 |
+| `meta.test.mjs` | 构建指纹范围：含 `shared/contracts/catalog.ts` 与 `shared/category_map.json`，排除 `web/types/catalog.ts` 与 CLI/ops/校验工具；输入清单精确快照 |
 | `cli.test.mjs` | 命令行参数、用法错误与退出码（0 成功 / 1 失败 / 2 用法错误） |
 | `fetch-qidian.test.mjs` | 起点抓取纯函数（目录解析、章节文件名与格式） |
 | `paths.test.mjs` | 仓库路径与书目解析（目录名/slug） |
@@ -71,7 +71,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 
 - 纯逻辑或固定样本：放 `scripts/tests/unit/`，不读取 `dist/data`。
 - 需要真实台账、完整产物或执行构建：放 `scripts/tests/integration/`。
-- 前端模块、运行时校验与前后端契约：放 `scripts/test-contracts.mjs`。
+- 前端模块、运行时校验与前后端契约：放 `scripts/tests/contracts.test.mjs`。
 - 新增字段或契约时，按 [../README.md](../README.md) 的「维护约定」同步 Schema、共享契约与两端校验，测试会检查三处是否对齐。
 
 ## 基线
