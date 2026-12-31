@@ -71,7 +71,7 @@ export function createReviewView(root: HTMLElement): AppView {
     if (!folded) return;
     folded.hidden = !expand;
     control.setAttribute("aria-expanded", String(expand));
-    control.textContent = expand ? "收起相同内容" : `展开相同内容 · ${formatNumber(Array.from(folded.textContent || "").length)} 字`;
+    control.textContent = expand ? "收起" : `展开 · ${formatNumber(Array.from(folded.textContent || "").length)} 字`;
   }, { signal });
 
   function destroy(): void {

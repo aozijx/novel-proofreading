@@ -203,9 +203,9 @@ function setHintTexts(target: EditTarget): void {
   if (target.kind === "event") {
     dom.title.textContent = COPY.editTitleEvent;
     dom.modeHint.textContent = patchMode
-      ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
-      : "保存后会直接改正文，并替换这条记录。";
-    dom.scopeHint.textContent = "改的是这一条：保存后替换原记录，不会新增记录。";
+      ? "只读站点：改动先存为待导出补丁，回到本机再导入。"
+      : "保存后直接改正文，并替换这条记录。";
+    dom.scopeHint.textContent = "保存后替换这条记录，不新增记录。";
     setNotice(dom.devHint, devNote(patchMode
       ? "导入命令：npm run engine -- import-patch <文件> --write（替换记录按原记录更新）"
       : ""));
@@ -215,11 +215,11 @@ function setHintTexts(target: EditTarget): void {
   const range = target.range;
   dom.title.textContent = range.scope === "paragraph" ? COPY.editTitleParagraph : COPY.editTitleRange;
   dom.modeHint.textContent = patchMode
-    ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
-    : "保存后会直接改正文，并记下改动前后的文字。";
+    ? "只读站点：改动先存为待导出补丁，回到本机再导入。"
+    : "保存后直接改正文，并记下改动前后文字。";
   dom.scopeHint.textContent = range.scope === "paragraph"
-    ? "整段改写：前后文字都按整段记录。"
-    : "只改选中的文字：前后文字都按选区记录。";
+    ? "整段改写，前后都按整段记录。"
+    : "只改选中文字，前后都按选区记录。";
   // 只读站点要告诉用户补丁怎么带走，其余写入细节不展示
   setNotice(dom.devHint, devNote(patchMode
     ? "导入命令：npm run engine -- import-patch <文件> --write（补丁按整段合并保存）"
@@ -466,10 +466,10 @@ async function submit(): Promise<void> {
         description: input.description,
         reason: input.reason,
       });
-      finishEdit("已替换这条记录，数据已刷新", "proofread:data-changed");
+      finishEdit("已替换，数据已刷新", "proofread:data-changed");
     } else {
       await writeText(book.slug, buildTextChange(target.range, input));
-      finishEdit("已写入改写，数据已刷新", "proofread:data-changed");
+      finishEdit("已保存，数据已刷新", "proofread:data-changed");
     }
   } catch (error) {
     setNotice(dom?.error, saveErrorCopy(error));
@@ -512,12 +512,12 @@ async function submitDrop(): Promise<void> {
     if (writeMode() === "patch") {
       await saveDroppedPatch(event);
       dialog.dropDialog.close();
-      notify("已存为待导出的一步，正文没动", "proofread:patch-added");
+      notify("已存为待导出，正文没动", "proofread:patch-added");
       return;
     }
     const result = await deleteEvent(book.slug, eventId);
     dialog.dropDialog.close();
-    notify(result.applied > 0 ? "已删除这条记录，数据已刷新" : "没有改动", "proofread:data-changed");
+    notify(result.applied > 0 ? "已删除，数据已刷新" : "没有改动", "proofread:data-changed");
   } catch (error) {
     setNotice(dom?.dropError, saveErrorCopy(error));
   } finally {
@@ -564,7 +564,7 @@ async function submitRevert(): Promise<void> {
   try {
     await restoreText(book.slug, eventId);
     dialog.revertDialog.close();
-    notify("已撤销改写，数据已刷新", "proofread:data-changed");
+    notify("已撤销，数据已刷新", "proofread:data-changed");
   } catch (error) {
     setNotice(dom?.revertError, saveErrorCopy(error));
   } finally {

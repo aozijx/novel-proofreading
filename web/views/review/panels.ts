@@ -62,7 +62,7 @@ export function renderSensitivePanel(compliance: Compliance, hidden: boolean): H
     element("h3", "", `敏感内容 · 风险${labelOf(RISK_LABELS, compliance.risk_level)}`),
     element("p", "", hidden ? COPY.sensitiveHiddenNow : COPY.sensitiveShownNotice),
   );
-  const button = element("button", "button danger compact", hidden ? "查看敏感原文" : "重新隐藏");
+  const button = element("button", "button danger compact", hidden ? "查看原文" : "隐藏");
   button.type = "button";
   button.dataset.action = hidden ? "request-sensitive" : "hide-sensitive";
   panel.append(copy, button);
@@ -71,7 +71,7 @@ export function renderSensitivePanel(compliance: Compliance, hidden: boolean): H
 
 export function renderComplianceSection(compliance: Compliance, hidden: boolean): HTMLElement {
   const section = element("section", "detail-section");
-  section.append(sectionHeading("敏感与合规", "保留原文不代表允许公开"));
+  section.append(sectionHeading("敏感与合规", "保留原文不代表可公开"));
   const grid = element("dl", "compliance-grid");
   const fields: [string, string, boolean][] = [
     ["风险等级", labelOf(RISK_LABELS, compliance.risk_level), false],
@@ -95,7 +95,7 @@ export function renderConflictSection(conflict: Conflict): HTMLElement {
   const section = element("section", "detail-section");
   section.append(sectionHeading("修改冲突", conflict.id));
   const notice = element("div", "notice");
-  notice.append(element("p", "", `冲突状态：${conflict.status}。相关联的事件需一并核查，不能只按前后文依次应用。`));
+  notice.append(element("p", "", `冲突状态：${conflict.status}。相关事件需一并核查，不能只按前后文应用。`));
   if (conflict.related_event_ids.length) {
     const list = element("ul", "conflict-list");
     for (const eid of conflict.related_event_ids) list.append(element("li", "", eid));

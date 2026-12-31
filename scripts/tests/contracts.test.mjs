@@ -840,10 +840,10 @@ test("过期请求中止：AbortSignal 取消后不污染缓存，新请求重�
 
 test("错误文案：英文原始报错换成一句人话，中文领域提示原样留给用户", () => {
   const network = errorCopy(new TypeError("Failed to fetch"));
-  assert.equal(network.message, "没能连上服务器，检查网络后再试。");
+  assert.equal(network.message, "连不上服务器，检查网络后再试。");
   assert.equal(network.detail, "Failed to fetch", "原始信息留作技术细节");
   const serverError = errorCopy(new Error("HTTP 500"));
-  assert.equal(serverError.message, "服务器这次没给出内容，稍后重试。");
+  assert.equal(serverError.message, "服务器没返回内容，稍后再试。");
   const domain = errorCopy(new Error("没有这一章"));
   assert.deepEqual(domain, { message: "没有这一章", detail: "" }, "中文领域提示不应被替换");
   const unknown = errorCopy(new Error("Boom"));

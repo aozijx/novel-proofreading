@@ -55,7 +55,7 @@ export function bindGlobalEvents(): void {
       if (!eid) return;
       hideSensitive(eid);
       render();
-      announce("敏感原文已重新隐藏");
+      announce("已隐藏原文");
     }
   });
 
@@ -88,6 +88,6 @@ export function bindGlobalEvents(): void {
     revealSensitive(pending);
     render();
     afterReveal(pending);
-    announce("已确认，敏感原文只在当前会话显示");
+    announce("已确认，仅当前会话可见");
   });
 }

@@ -84,8 +84,8 @@ export function scrollToEvent(dom: ReaderDom, eid?: string | null): void {
     target.focus({ preventScroll: true });
     announce(`已定位到 ${categoryLabel(event)}`);
   } else if (isLocated(event)) {
-    announce("这一处不在正文里，可以到审阅视图查看");
+    announce("这一处不在正文，可到审阅视图查看");
   } else {
-    announce("这条只到章节一级，正文里没有对应段落");
+    announce("这条只到章级，正文无对应段落");
   }
 }

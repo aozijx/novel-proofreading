@@ -68,7 +68,7 @@ export async function deleteEvent(book: string, eventId: string): Promise<WriteR
 export async function restoreText(book: string, eventId: string): Promise<WriteResult> {
   const capabilities = await getWriteCapabilities();
   if (capabilities.mode !== "server" || !capabilities.restore_text) {
-    throw new Error("当前不能撤销改写");
+    throw new Error("当前不能撤销");
   }
   return http.restoreText(book, eventId);
 }

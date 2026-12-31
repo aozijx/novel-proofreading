@@ -71,7 +71,7 @@ export function renderContextView({
   }
   if (textError) {
     const notice = element("div", "notice");
-    notice.append(element("p", "", `这一段正文没取到${devSuffix(textError)}`));
+    notice.append(element("p", "", `未取到正文${devSuffix(textError)}`));
     const retry = element("button", "button", COPY.retry);
     retry.type = "button";
     retry.dataset.action = "retry";
@@ -100,7 +100,7 @@ export function renderContextView({
     if (indexes.length) {
       const first = paragraphLineNumber(chapter, Math.min(...indexes));
       const last = paragraphLineNumber(chapter, Math.max(...indexes));
-      const label = first && last ? (first === last ? `第 ${first} 行` : `第 ${first}–${last} 行`) : "正文行号未记录";
+      const label = first && last ? (first === last ? `第 ${first} 行` : `第 ${first}–${last} 行`) : "无行号";
       const contiguous = indexes.every((value, position) => {
         if (position === 0) return true;
         const previous = indexes[position - 1];
@@ -135,7 +135,7 @@ export function renderContextView({
     section.append(block);
     const [start, end] = location.span;
     const line = paragraphLineNumber(chapter, paragraphIndex);
-    const caption = element("p", "location-caption", line ? `第 ${line} 行` : "正文行号未记录");
+    const caption = element("p", "location-caption", line ? `第 ${line} 行` : "无行号");
     caption.title = devNote(`${paragraph.pid} · span [${start}, ${end}) · occurrence ${location.occurrence ?? "—"}`);
     section.append(caption);
   } else {

@@ -2,12 +2,12 @@
   <dialog id="patch-dialog" class="edit-dialog patch-dialog" aria-labelledby="patch-title">
     <div class="patch-dialog-body">
       <h2 id="patch-title">待导出补丁</h2>
-      <p class="edit-hint">这些改动还只留在当前浏览器里，正文没有变。下载文件后导入，才会写进正文。</p>
+      <p class="edit-hint">改动只留在当前浏览器；下载后导入才会写进正文。</p>
       <div id="patch-list" class="patch-list"></div>
       <p id="patch-error" class="edit-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="button secondary" type="button" data-action="close-patches">关闭</button>
-        <button class="button" type="button" data-action="patch-download-all">下载全部</button>
+        <button class="button" type="button" data-action="patch-download-all">下载</button>
       </div>
       <p id="patch-dev-hint" class="edit-detail" hidden></p>
     </div>

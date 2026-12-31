@@ -28,30 +28,30 @@ export function renderEventActions(event: ProofEvent, mode: EventActionsMode): H
     const edit = actionButton("编辑", "edit-event", event, "button");
     if (!located) {
       edit.disabled = true;
-      edit.title = "这一条没有可唯一定位的正文，改不了";
+      edit.title = "无可定位正文，改不了";
     } else if (event.location.kind === "deletion") {
       edit.disabled = true;
-      edit.title = "这条记录是删字，改不了；先删掉这条再改写";
+      edit.title = "删字记录改不了，先删除再改写";
     } else if (event.location.kind === "multi") {
       edit.disabled = true;
-      edit.title = "跨段记录暂时改不了";
+      edit.title = "跨段记录暂不能改";
     } else if (!editable) {
       edit.disabled = true;
-      edit.title = "当前是只读模式，不能改写正文";
+      edit.title = "只读模式不能改写";
     }
     actions.append(edit);
   }
 
-  // 审阅视图不给「定位正文」：这里点它也只是跳去阅读视图同一处，和下面的换视图入口重复
+  // 审阅视图不给「正文」定位：这里点它也只是跳去阅读视图同一处，和下面的换视图入口重复
   if (mode === "read" && located) {
-    const locate = actionButton("定位正文", "locate-event", event);
-    locate.title = "在正文里跳到这一处";
+    const locate = actionButton("正文", "locate-event", event);
+    locate.title = "跳到正文这一处";
     actions.append(locate);
   }
 
   if (readerEdit && canRestoreText()) {
-    const revert = actionButton("撤销改写", "revert-edit", event);
-    revert.title = "把正文改回原文，并删掉这条改写记录与它的审阅状态";
+    const revert = actionButton("撤销", "revert-edit", event);
+    revert.title = "正文改回原文，并删掉这条记录";
     actions.append(revert);
   }
 
@@ -59,27 +59,27 @@ export function renderEventActions(event: ProofEvent, mode: EventActionsMode): H
   if (canDeleteEvent()) {
     const landed = event.execution.status === "applied" || event.execution.status === "verified";
     const patchMode = writeMode() === "patch";
-    const drop = actionButton("删除这条", "drop-event", event, "button danger");
+    const drop = actionButton("删除", "drop-event", event, "button danger");
     // 没有写服务时删除只能存成待导出的一步，提示要说清此刻正文不动
     drop.title = patchMode
       ? readerEdit || landed
-        ? "存成待导出的一步，导入时把正文改回原文并删掉这条记录"
-        : "存成待导出的一步，导入时删掉这条记录与它的审阅状态"
+        ? "存为待导出，导入时改回正文并删掉这条记录"
+        : "存为待导出，导入时删掉这条记录"
       : readerEdit || landed
-        ? "把正文改回原文，并删掉这条记录与它的审阅状态"
-        : "删掉这条记录与它的审阅状态，正文不再标出这一处";
+        ? "正文改回原文，并删掉这条记录"
+        : "删掉这条记录，正文不再标出这一处";
     actions.append(drop);
   }
 
   if (event.compliance) {
-    actions.append(actionButton(hidden ? "查看敏感原文" : "重新隐藏", hidden ? "request-sensitive" : "hide-sensitive", event,
+    actions.append(actionButton(hidden ? "查看原文" : "隐藏", hidden ? "request-sensitive" : "hide-sensitive", event,
       hidden ? "button danger" : "button secondary"));
   }
 
   const book = state.book;
   const chapterId = state.chapterRef?.id;
   if (book && chapterId) {
-    const cross = element("a", "button secondary", mode === "read" ? "在审阅视图打开" : "在阅读页打开");
+    const cross = element("a", "button secondary", mode === "read" ? "审阅" : "阅读");
     cross.href = chapterHash(book.slug, chapterId, mode === "read" ? "review" : "read", event.eid);
     actions.append(cross);
   }

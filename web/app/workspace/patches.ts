@@ -112,13 +112,13 @@ async function renderList(): Promise<void> {
     const paragraphId = isText ? entry.base.paragraph_id : entry.paragraph_id;
     const paragraph = /-p(\d+)$/.exec(paragraphId);
     const where = paragraph ? `第 ${Number(paragraph[1])} 段` : "";
-    const recordLabel = entry.kind === "delete-event" ? "删掉一条记录" : entry.kind === "update-event" ? "改一条记录" : "";
+    const recordLabel = entry.kind === "delete-event" ? "删记录" : entry.kind === "update-event" ? "改记录" : "";
     const titleText = isText ? where || entry.base.book : where ? `${recordLabel} · ${where}` : recordLabel;
     const title = element("p", "patch-item-title", titleText);
     title.title = entry.kind === "delete-event"
-      ? "导入后这条记录不再出现"
+      ? "导入后删除记录"
       : entry.kind === "update-event"
-        ? "导入后替换这条记录"
+        ? "导入后替换记录"
         : where || entry.base.paragraph_id;
     const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
     head.append(title, status);
@@ -133,9 +133,9 @@ async function renderList(): Promise<void> {
       : {
           before: entry.before,
           after: entry.after,
-          heading: entry.kind === "delete-event" ? "要删掉的这条记录" : "要改的这条记录",
-          beforeLabel: "这条的原文",
-          afterLabel: "这条的改正",
+          heading: entry.kind === "delete-event" ? "待删除记录" : "待替换记录",
+          beforeLabel: "原文",
+          afterLabel: "改正",
         };
     section.append(head, renderDiffView({ ...diff, action: "replace" }));
     const actions = element("div", "patch-item-actions");
@@ -147,8 +147,8 @@ async function renderList(): Promise<void> {
     // 删除是破坏性动作：降成图标按钮，压到下载之后，不和大按钮抢注意力
     const remove = element("button", "button secondary compact patch-remove");
     remove.type = "button";
-    remove.setAttribute("aria-label", "删除这条待导出改动");
-    remove.title = "删除这条待导出改动";
+    remove.setAttribute("aria-label", "删除待导出改动");
+    remove.title = "删除待导出改动";
     remove.dataset.action = "patch-delete";
     remove.dataset.key = key;
     actions.append(download, remove);
@@ -194,7 +194,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
     if (!key) return true;
     try {
       await deletePatch(key);
-      announce("已删除这条待导出改动");
+      announce("已删除待导出改动");
     } catch (error) {
       patchError(saveErrorCopy(error));
     }

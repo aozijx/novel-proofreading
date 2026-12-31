@@ -2,7 +2,7 @@
   <dialog id="edit-dialog" class="edit-dialog" aria-labelledby="edit-title">
     <form id="edit-form" class="edit-form" novalidate>
       <h2 id="edit-title">改这段</h2>
-      <p id="edit-mode-hint" class="edit-hint">保存后会直接改正文，并记下改动前后的文字。</p>
+      <p id="edit-mode-hint" class="edit-hint">保存后直接改正文，并记下改动前后文字。</p>
       <p id="edit-scope-hint" class="edit-hint"></p>
       <section class="edit-compare">
         <div class="edit-reference-block">
@@ -18,13 +18,13 @@
         <label class="edit-field">
           <span>分类</span>
           <select id="edit-category" required>
-            <option value="">请选择分类</option>
+            <option value="">选择分类</option>
           </select>
         </label>
         <label class="edit-field">
           <span>二级分类</span>
           <select id="edit-subcategory">
-            <option value="">不指定</option>
+            <option value="">不限</option>
           </select>
         </label>
       </div>
@@ -52,13 +52,13 @@
 <template id="edit-revert-template">
   <dialog id="revert-dialog" class="edit-dialog" aria-labelledby="revert-title">
     <form id="revert-form" class="edit-form" novalidate>
-      <h2 id="revert-title">撤销这条改写？</h2>
-      <p class="edit-hint">正文会还原成改之前的样子，当时追加的那条记录一并删除。</p>
+      <h2 id="revert-title">撤销改写？</h2>
+      <p class="edit-hint">正文改回原文，当时追加的记录一并删除。</p>
       <p id="revert-scope" class="edit-hint"></p>
       <p id="revert-error" class="edit-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button class="button secondary" type="button" id="revert-cancel">取消</button>
-        <button class="button" type="submit" id="revert-submit">撤销改写</button>
+        <button class="button" type="submit" id="revert-submit">撤销</button>
       </div>
     </form>
   </dialog>
@@ -67,8 +67,8 @@
 <template id="edit-drop-template">
   <dialog id="drop-dialog" class="edit-dialog" aria-labelledby="drop-title">
     <form id="drop-form" class="edit-form" novalidate>
-      <h2 id="drop-title">删除这条校对记录？</h2>
-      <p id="drop-note" class="edit-hint">这条记录和它的审阅状态都会删掉，正文里不再标出这一处。</p>
+      <h2 id="drop-title">删除记录？</h2>
+      <p id="drop-note" class="edit-hint">记录和审阅状态都会删除，正文不再标出这一处。</p>
       <p id="drop-scope" class="edit-hint"></p>
       <p id="drop-error" class="edit-error" role="alert" hidden></p>
       <div class="dialog-actions">

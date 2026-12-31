@@ -29,8 +29,8 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
     }
     const closeFloating = () => hideTools(dom);
     showTools(dom, signal, [
-      { label: "改写选区", run: () => openEditDialog(hit.range, { onBeforeOpen: closeFloating }) },
-      { label: "编辑整段", run: () => openEditDialog(hit.whole, { onBeforeOpen: closeFloating }) },
+      { label: "改选区", run: () => openEditDialog(hit.range, { onBeforeOpen: closeFloating }) },
+      { label: "改整段", run: () => openEditDialog(hit.whole, { onBeforeOpen: closeFloating }) },
     ], hit.rect);
   }
 

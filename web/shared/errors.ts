@@ -3,10 +3,10 @@ import { DEV_DETAIL, detailText } from "./dev-detail.js";
 
 const CJK = /[\u4e00-\u9fa5]/;
 
-export const LOAD_FAILED_TIP = "这次没能打开，点「再试一次」；一直这样请刷新页面。";
-const NETWORK_TIP = "没能连上服务器，检查网络后再试。";
-const SERVER_TIP = "服务器这次没给出内容，稍后重试。";
-const SAVE_FAILED_TIP = "这次没保存成功，稍后再试。";
+export const LOAD_FAILED_TIP = "没能打开，点「再试一次」；仍失败请刷新页面。";
+const NETWORK_TIP = "连不上服务器，检查网络后再试。";
+const SERVER_TIP = "服务器没返回内容，稍后再试。";
+const SAVE_FAILED_TIP = "没保存成功，稍后再试。";
 
 export interface ErrorCopy {
   /** 给用户看的一句话 */
