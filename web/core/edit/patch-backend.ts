@@ -1,15 +1,15 @@
 // patch 模式：离线词表、整段补丁构造与补丁文件导出
-import categoryMap from "../../../shared/category_map.json";
-import { categoryVocabularyFromMap } from "../../../shared/contracts/edit.ts";
+import categoryMap from "../../../contracts/category_map.json";
+import { categoryVocabularyFromMap } from "../../../contracts/edit.ts";
 import type {
   CategoryMapData,
   CategoryVocabulary,
   EditPatch,
   EditPatchFile,
   ReaderEdit,
-} from "../../../shared/contracts/edit.ts";
+} from "../../../contracts/edit.ts";
 
-// 与服务端、引擎读同一份 shared/category_map.json，patch 模式无需网络即可选分类
+// 与服务端、引擎读同一份 contracts/category_map.json，patch 模式无需网络即可选分类
 export function offlineCategoryVocabulary(): CategoryVocabulary {
   return categoryVocabularyFromMap(categoryMap as CategoryMapData);
 }

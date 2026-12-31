@@ -4,7 +4,7 @@ import { applyPatch, currentDataVersion, parsePatchFile } from "../write/patch.t
 import { CONFIG } from "../common/config.ts";
 import { outputDir, resolveBook } from "../common/paths.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
-import type { EditPatch } from "../../../shared/contracts/edit.ts";
+import type { EditPatch } from "../../../contracts/edit.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts patch <补丁文件> [--apply] [-o/--out <目录>]";
 

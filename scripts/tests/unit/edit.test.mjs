@@ -1,7 +1,7 @@
 // 阅读页改写：最小改动核与请求形状校验
 import test from "node:test";
 import assert from "node:assert/strict";
-import { changeCore } from "../../../shared/contracts/edit.ts";
+import { changeCore } from "../../../contracts/edit.ts";
 import { EditError } from "../../../src/engine/write/errors.ts";
 import { parseReaderEdit } from "../../../src/engine/write/input.ts";
 

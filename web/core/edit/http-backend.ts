@@ -1,6 +1,6 @@
 // server 模式：HTTP 写接口、分类词表与鉴权头
 import { parseCategoryVocabulary } from "../validate/vocabulary.js";
-import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../../shared/contracts/edit.ts";
+import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../../contracts/edit.ts";
 
 const API_PREFIX = "api/edit";
 const EDIT_HEADER = "X-Proofread-Edit";

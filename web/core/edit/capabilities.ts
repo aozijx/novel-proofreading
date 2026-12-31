@@ -1,6 +1,6 @@
 // 编辑能力探测：一次性、带超时，按 Content-Type 判断；未知 mode 一律按 off
-import { EDIT_API_VERSION } from "../../../shared/contracts/edit.ts";
-import type { EditCapabilities, EditMode } from "../../../shared/contracts/edit.ts";
+import { EDIT_API_VERSION } from "../../../contracts/edit.ts";
+import type { EditCapabilities, EditMode } from "../../../contracts/edit.ts";
 
 const DETECT_TIMEOUT_MS = 2000;
 

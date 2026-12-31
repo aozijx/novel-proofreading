@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { changeCore } from "../../shared/contracts/edit.ts";
+import { changeCore } from "../../contracts/edit.ts";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const webRoot = join(root, "web");

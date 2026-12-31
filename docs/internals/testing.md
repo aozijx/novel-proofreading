@@ -22,7 +22,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 - 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用、单入口页面元信息与 LRU 缓存淘汰；
 - 阅读页改写的纯模块：最小改动核、选区与既有事件区间重叠判断、提交前预校验、`ReaderEdit` 组装与分类词表响应解析；
 - 编辑能力探测：JSON/HTML/404/超时分别得到 server / patch / patch / patch，`apply=false` 与未知 mode 按只读；server 模式 apply 失败不自动降级；patch 模式同段合并为一条整段补丁、离线词表不依赖网络；
-- 共享契约转发检查：`web/types/` 必须原样转发 `shared/contracts/`；前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证；词表 JSON 已移至 `shared/category_map.json`，patch 模式不再引用引擎目录。
+- 共享契约转发检查：`web/types/` 必须原样转发 `contracts/`；前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证；词表 JSON 已移至 `contracts/category_map.json`，patch 模式不再引用引擎目录。
 
 ## 测试分层 `scripts/tests/`
 
@@ -37,7 +37,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `json.test.mjs` / `hash.test.mjs` | 紧凑 JSON、规范化 JSON 哈希、sha256 固定样本 |
 | `csv.test.mjs` | CSV 解析与写回、BOM/引号/逗号/换行/空值固定样本（`fixtures/csv-writeback.json`） |
 | `config.test.mjs` | 配置默认值、深合并、字段校验与配置正则（含内联标志报错） |
-| `meta.test.mjs` | 构建指纹范围：含 `shared/contracts/catalog.ts` 与 `shared/category_map.json`，排除 `web/types/catalog.ts` 与 CLI/ops/校验工具；输入清单精确快照 |
+| `meta.test.mjs` | 构建指纹范围：含 `contracts/catalog.ts` 与 `contracts/category_map.json`，排除 `web/types/catalog.ts` 与 CLI/ops/校验工具；输入清单精确快照 |
 | `cli.test.mjs` | 命令行参数、用法错误与退出码（0 成功 / 1 失败 / 2 用法错误） |
 | `fetch-qidian.test.mjs` | 起点抓取纯函数（目录解析、章节文件名与格式） |
 | `paths.test.mjs` | 仓库路径与书目解析（目录名/slug） |

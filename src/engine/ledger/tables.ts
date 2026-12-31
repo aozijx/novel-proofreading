@@ -122,10 +122,10 @@ export function checkBook(bookDir: string): string[] {
       errors.push(`events.csv ${eventId}: paragraph_id 与 chapter_id 不匹配`);
     }
     if (!CATEGORY_CODES.has(row.category)) {
-      errors.push(`events.csv ${eventId}: category ${quoteText(row.category)} 未登记，请先加到 shared/category_map.json`);
+      errors.push(`events.csv ${eventId}: category ${quoteText(row.category)} 未登记，请先加到 contracts/category_map.json`);
     }
     if (row.subcategory && !SUBCATEGORY_CODES.has(row.subcategory)) {
-      errors.push(`events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 未登记，请先加到 shared/category_map.json`);
+      errors.push(`events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 未登记，请先加到 contracts/category_map.json`);
     } else if (row.subcategory && row.category !== PARENTS[row.subcategory]) {
       errors.push(
         `events.csv ${eventId}: subcategory ${quoteText(row.subcategory)} 归属 ` +

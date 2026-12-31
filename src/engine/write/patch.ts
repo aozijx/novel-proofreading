@@ -9,8 +9,8 @@ import { EditError } from "./errors.ts";
 import { parseReaderEdit } from "./input.ts";
 import { applyEdit } from "../ops/edit.ts";
 import type { ApplyEditOptions } from "../ops/edit.ts";
-import type { BookIndex } from "../../../shared/contracts/index.ts";
-import type { EditPatch, EditPatchBase, EditResult } from "../../../shared/contracts/edit.ts";
+import type { BookIndex } from "../../../contracts/index.ts";
+import type { EditPatch, EditPatchBase, EditResult } from "../../../contracts/edit.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

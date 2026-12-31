@@ -1,5 +1,5 @@
 // 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再编辑覆盖合并
-import type { EditPatch, PatchStatus, StoredEditPatch } from "../../../shared/contracts/edit.ts";
+import type { EditPatch, PatchStatus, StoredEditPatch } from "../../../contracts/edit.ts";
 
 const DB_NAME = "proofread-patches";
 const STORE_NAME = "patches";

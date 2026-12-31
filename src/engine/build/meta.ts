@@ -1,4 +1,4 @@
-// 构建版本：数据构建入口可达模块的指纹（从 build/assemble.ts 沿相对导入遍历，含 shared/contracts，再计入 src/engine 下全部 JSON）
+// 构建版本：数据构建入口可达模块的指纹（从 build/assemble.ts 沿相对导入遍历，含 contracts；再计入 src/engine 下全部 JSON 与 contracts/category_map.json）
 // 只覆盖参与数据构建的代码与配置：修改 CLI 入口、交互命令或校验工具不会改变 build_version
 // 按仓库相对路径排序后逐文件计入内容哈希；任一输入变化都会改变 build_version
 import { readdirSync, readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { compareCodePoints } from "../text/unicode.ts";
 
 const ENGINE_ROOT = join(ROOT, "src", "engine");
 const BUILD_ENTRY = join(ENGINE_ROOT, "build", "assemble.ts");
-const SHARED_VOCABULARY = join(ROOT, "shared", "category_map.json");
+const CONTRACTS_VOCABULARY = join(ROOT, "contracts", "category_map.json");
 const IMPORT_SPECIFIER = /(?:from\s+|import\s+)["'](\.\.?\/[^"']+\.ts)["']/g;
 
 function collectModules(entry: string): Set<string> {
@@ -38,7 +38,7 @@ function listJson(dir: string): string[] {
 }
 
 export function fingerprintInputs(): string[] {
-  return [...new Set([...collectModules(BUILD_ENTRY), ...listJson(ENGINE_ROOT), SHARED_VOCABULARY])].toSorted((left, right) =>
+  return [...new Set([...collectModules(BUILD_ENTRY), ...listJson(ENGINE_ROOT), CONTRACTS_VOCABULARY])].toSorted((left, right) =>
     compareCodePoints(toPosixPath(relative(ROOT, left)), toPosixPath(relative(ROOT, right))),
   );
 }

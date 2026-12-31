@@ -46,7 +46,7 @@
 
 | 输入 | 输出 | 规则 |
 |---|---|---|
-| `category` / `subcategory` 码 | 中文显示名 | 查 `shared/category_map.json` 的 `labels`；查不到则使用码本身 |
+| `category` / `subcategory` 码 | 中文显示名 | 查 `contracts/category_map.json` 的 `labels`；查不到则使用码本身 |
 | `reference_status` | `problem.basis` | `matched→matched_source`、`also_wrong→also_wrong`、`unavailable→no_source`、`none→uncertain`、`editorial→editorial` |
 | `risk_level` 非空 | `compliance` 块 | `action=retain`、`approval_status=pending`、`visibility`/`target_platform` 取表值 |
 | `before_text` / `after_text` | `change.before` / `change.after` | 若 `anchor_text` 与两者均不等（原文带「…」或批注），改用 `anchor_text` 保证区间成立 |
@@ -92,7 +92,7 @@
 ## 三个版本号
 
 - `schema_version`（`3.1.0`）：载荷**契约**的人工语义版本，管理字段增删改、缺省语义以及偏移单位（当前固定为 Unicode 码点，覆盖 `span`、`parts[].span`、`deletion.at`）等协议语义；这些内容有任何变化都必须递增版本，并同步前端支持窗口 `MIN_SUPPORTED_ARTIFACT_SCHEMA_VERSION` / `MAX_SUPPORTED_ARTIFACT_SCHEMA_VERSION`，旧产物需重建，高于当前版本的产物需更新前端。
-- `build_version`：**构建工具**的指纹，由数据构建入口 `build/assemble.ts` 沿相对导入遍历到的模块（含仓库根 `shared/contracts/`）与 `src/engine/**/*.json`（Schema 与分类词表等配置）按仓库相对路径排序后逐文件内容哈希取前 8 位。参与数据构建的代码或配置修改后自动变化，无需人工维护版本号；修改 CLI 入口、交互命令或校验工具不会改变该值。`node src/engine/cli/main.ts check products` 将其与产物比对，构建相关源码修改后未重建时会报「构建工具已变，需要重建」。
+- `build_version`：**构建工具**的指纹，由数据构建入口 `build/assemble.ts` 沿相对导入遍历到的模块（含仓库根 `contracts/`）、`src/engine/**/*.json`（Schema 等）与 `contracts/category_map.json` 按仓库相对路径排序后逐文件内容哈希取前 8 位。参与数据构建的代码或配置修改后自动变化，无需人工维护版本号；修改 CLI 入口、交互命令或校验工具不会改变该值。`node src/engine/cli/main.ts check products` 将其与产物比对，构建相关源码修改后未重建时会报「构建工具已变，需要重建」。
 - `data_version`：**产物**的版本，见下文。
 
 `data_version` = sha256(`{schema_version, build_version, build_flags, book, sources}` 的规范化 JSON) 前 20 位。`book` 为 `book.json` 全文，`sources` 为四份输入的 `path/bytes/sha256`，`build_flags`（目前仅有 `only_with_events`）也参与计算。源未变化时，重建产物逐字节一致，`generated_at` 也不变。

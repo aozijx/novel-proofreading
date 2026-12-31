@@ -7,7 +7,7 @@ import type { RawCsvRow } from "../ledger/rows.ts";
 import { REQUIRED_FIELDS } from "../common/constants/index.ts";
 import { resolveInside } from "../common/paths.ts";
 import { assertBookConfig } from "../validate/schemas.ts";
-import type { BookConfig } from "../../../shared/contracts/index.ts";
+import type { BookConfig } from "../../../contracts/index.ts";
 import { parseMainText } from "../text/parse.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
 

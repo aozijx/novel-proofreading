@@ -4,7 +4,7 @@ import { chapterHash } from "../io/json.ts";
 import type { loadBook, loadChapters } from "../build/inputs.ts";
 // 阅读页改写的文本处理与正文结构校验
 import { codePointArray } from "../text/unicode.ts";
-import type { ChangeCore } from "../../../shared/contracts/edit.ts";
+import type { ChangeCore } from "../../../contracts/edit.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
 import { EditError } from "./errors.ts";
 

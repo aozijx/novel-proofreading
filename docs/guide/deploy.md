@@ -232,7 +232,7 @@ location ~* \.map$ { return 404; }
 - **凭据与 TLS**：`token` / `basic` 本身不提供加密，非 loopback 监听或公网访问必须放在 TLS 反向代理后；`serve` 启动时会对非 loopback 明文监听打印警告。`.env` 设 `600` 权限且不入库；令牌存于浏览器 `localStorage`，换令牌后旧浏览器会重新提示。认证失败按来源限速（每分钟 20 次，超限 429）。
 - **补丁 HTTP 导入**：`EDIT_PATCH_HTTP` 默认 `off`；开启后 `POST /api/edit/patches` 与 apply/revert 一样需要鉴权、同源和 `X-Proofread-Edit: 1`，单批最多 50 条，写队列深度 8（超限 429）。
 - **接口响应格式**：`/api/edit/*` 与自托管入口的 JSON 响应统一为 JSend 封套：成功 `{ status: "success", data }`，前置条件失败 `{ status: "fail", data: { message, reason? } }`，服务端异常 `{ status: "error", message, code }`（详见 [../internals/engine.md](../internals/engine.md) 的「写接口」）。自写脚本读取错误文案时，`fail` 取 `data.message`，`error` 取 `message`。
-- **词表位置**：`shared/category_map.json` 由引擎按代码模块位置定位，与 `EDIT_ROOT` 无关；`serve` 的写入校验与 `GET /api/edit/vocabulary` 下发读同一份文件。调整分类词表要修改代码检出里的 `shared/category_map.json` 并重建（会改变 `build_version`），不要把副本放到 `EDIT_ROOT` 下期望生效。
+- **词表位置**：`contracts/category_map.json` 由引擎按代码模块位置定位，与 `EDIT_ROOT` 无关；`serve` 的写入校验与 `GET /api/edit/vocabulary` 下发读同一份文件。调整分类词表要修改代码检出里的 `contracts/category_map.json` 并重建（会改变 `build_version`），不要把副本放到 `EDIT_ROOT` 下期望生效。
 - **静态缓存与压缩**：直接托管 `dist/` 时仍要保留 `/data/books.json` 的 `no-store` 与 `/data/`、`/assets/` 的长缓存；压缩在部署侧开启（见上文）。
 
 #### 上线前检查

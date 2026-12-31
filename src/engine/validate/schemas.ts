@@ -6,7 +6,7 @@ import { readJsonFile } from "../io/json.ts";
 const SCHEMA_DIR = join(dirname(fileURLToPath(import.meta.url)), "schemas");
 import { formatSchemaPath, validateSchema } from "./json-schema.ts";
 import type { SchemaIssue } from "./json-schema.ts";
-import type { BookConfig } from "../../../shared/contracts/index.ts";
+import type { BookConfig } from "../../../contracts/index.ts";
 
 let bookSchema: unknown;
 let eventSchema: unknown;

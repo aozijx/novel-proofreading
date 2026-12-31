@@ -28,7 +28,7 @@ import type {
   BooksCatalogEntry,
   NeedsReviewRow,
   WireProofEvent,
-} from "../../../shared/contracts/index.ts";
+} from "../../../contracts/index.ts";
 
 interface BuildBookOptions {
   onlyWithEvents?: boolean;

@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { COVER_MAX_HEIGHT, COVER_NAMES } from "../common/constants/index.ts";
 import { isFile } from "../io/fs.ts";
 import { resolveInside } from "../common/paths.ts";
-import type { BookConfig } from "../../../shared/contracts/index.ts";
+import type { BookConfig } from "../../../contracts/index.ts";
 
 // 封面占位用的首字：从书名自动取，书名带书名号或空格也照取第一个字
 export function coverTextOf(title: string): string {

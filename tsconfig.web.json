@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client"]
   },
-  "include": ["web/**/*.ts", "shared/contracts/**/*.ts"]
+  "include": ["web/**/*.ts", "contracts/**/*.ts"]
 }

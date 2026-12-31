@@ -2,7 +2,7 @@
 import { CHAPTER_RE, PARA_BREAK, VOLUME_RE } from "../common/constants/index.ts";
 import { compileConfigMatch, compileConfigPattern } from "../common/regex.ts";
 import { codePointLength, stripUnicodeSpace, splitLines } from "../text/unicode.ts";
-import type { BookConfig, WireProofEvent } from "../../../shared/contracts/index.ts";
+import type { BookConfig, WireProofEvent } from "../../../contracts/index.ts";
 
 // 解析结果只在引擎内部流转：章节带正文段落与待挂事件，卷带章节引用
 export interface ParsedParagraph {

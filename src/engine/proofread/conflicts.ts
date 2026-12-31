@@ -2,7 +2,7 @@
 import { canonicalHash } from "../io/json.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import type { AddIssue } from "./locate.ts";
-import type { WireProofEvent } from "../../../shared/contracts/index.ts";
+import type { WireProofEvent } from "../../../contracts/index.ts";
 
 export function markConflicts(events: WireProofEvent[], addIssue: AddIssue): void {
   const byParagraph = new Map<string, WireProofEvent[]>();

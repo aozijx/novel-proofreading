@@ -31,7 +31,7 @@ import type {
   VolumePayload,
   WireEventLocation,
   WireProofEvent,
-} from "../../../shared/contracts/index.ts";
+} from "../../../contracts/index.ts";
 
 const COVER_BUDGET = 24 * 1024;
 const INDEX_WARN_GZIP_BYTES = 150 * 1024;

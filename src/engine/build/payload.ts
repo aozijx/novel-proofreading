@@ -20,7 +20,7 @@ import type {
   WireChapterRef,
   WireProofEvent,
   WireVolumeRef,
-} from "../../../shared/contracts/index.ts";
+} from "../../../contracts/index.ts";
 
 // 统计只从最终事件对象数出来，不另立口径
 export function buildStats(

@@ -12,7 +12,7 @@ import {
 import { buildReaderEdit, validateEditInput } from "../../core/edit/edit-model.js";
 import { element } from "../../shared/dom.js";
 import type { EditInput, EditRange } from "../../core/edit/edit-model.js";
-import type { CategoryVocabulary } from "../../../shared/contracts/edit.ts";
+import type { CategoryVocabulary } from "../../../contracts/edit.ts";
 import type { ReaderDom } from "./dom.js";
 
 export interface ReaderEditController {

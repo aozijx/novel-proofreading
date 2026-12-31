@@ -11,7 +11,7 @@
 | `某事件没有对应决策` | 新增事件时未创建决策 | 补充 `pending` 决策 |
 | `span 越界` / `anchor 不一致且无法唯一定位` | 偏移量过期，或同一片段在该段中出现多次 | 用 `npm run engine -- locate <书名> <事件ID>` 查看，补充 `occurrence` 或将偏移留空；唯一匹配时构建会自动迁移 |
 | `未配置的参照来源` | `reference_source` 未登记 | 在 `book.json` 的 `reference_sources` 中添加 |
-| `构建工具已变，需要重建` | `src/engine/` 或共享契约 `shared/contracts/` 的构建相关源码、schema 或类别映射已修改，产物与当前构建工具不一致 | 重新执行 `build` |
+| `构建工具已变，需要重建` | `src/engine/` 或共享契约 `contracts/` 的构建相关源码、schema 或类别映射已修改，产物与当前构建工具不一致 | 重新执行 `build` |
 | `[告警] index.json ... 超过告警线` | 索引随章节数或事件字段增长 | 查看 `check products` 的 `[统计]`（原始/gzip 大小、章均字节），按需精简字段或评估加载性能；告警不阻止构建 |
 | `cover.webp ... 超出 24 KB 预算` | 封面未缩放或转码未生效 | 检查 Sharp 是否安装成功（`npm install`）；正常构建应生成 168px 高的 WebP |
 | 构建中途失败，目标书籍旧数据仍在 | 数据先写入临时目录并校验，通过后才同步 | 按报错修复后重新执行构建 |
@@ -23,7 +23,7 @@
 | `npm run serve` 写入一直 401 | `token` / `basic` 模式凭据不匹配，或浏览器保存了旧令牌 | 核对 `.env` 的 `EDIT_TOKEN` / `EDIT_BASIC_*`；`token` 模式清掉 `localStorage` 的 `proofread:edit-token` 后重试 |
 | `npm run serve` 写接口回 403 `Host 不允许` | `none` 模式只接受 loopback 直连，反向代理转发了公网 `Host` | 改用 `EDIT_AUTH_MODE=token` / `basic`，或直接访问 `127.0.0.1` / `localhost` |
 | 封面转码失败（`封面转码失败：…`） | 源图损坏、格式不支持，或 Sharp 未正确安装 | 先执行 `npm install` 确认 Sharp 可用；仍失败时检查书目录里的封面源文件，必要时换成标准 PNG/WebP/JPG |
-| `npm run build` 在 `tsc -b` 阶段报类型错误 | 前端模块与共享契约（`shared/contracts/`）、`web/types/` 或 DOM 类型不符；引擎侧则可能误用了前端/Node 之外的类型 | 按报错文件与所属工程（`tsconfig.engine.json` / `tsconfig.web.json`）修正；可单独执行 `npm run typecheck` 复现 |
+| `npm run build` 在 `tsc -b` 阶段报类型错误 | 前端模块与共享契约（`contracts/`）、`web/types/` 或 DOM 类型不符；引擎侧则可能误用了前端/Node 之外的类型 | 按报错文件与所属工程（`tsconfig.engine.json` / `tsconfig.web.json`）修正；可单独执行 `npm run typecheck` 复现 |
 | `npm test` 失败，报产物字段缺失或定位形态不符 | 真实产物与 Schema、类型或解析不同步 | 先跑 `npm run build:data`；仍失败时按报错检查 `web/core/validate/`、`src/engine/validate/` 与 schema |
 | `npm test` 跳过真实产物用例并提示缺少 `dist/data` | 尚未构建数据；`npm test` 不自举构建 | 需要这些用例时先执行 `npm run build:data`，或直接跑 `npm run verify` |
 | `node src/engine/cli/baseline.ts verify` 报差异 | 当前 `dist/data` 与 `baseline/artifacts.json` 不一致：数据/产物有意变更，或引擎实现出现回归 | 确认差异属于本次有意改动后执行 `node src/engine/cli/baseline.ts capture` 更新基线；否则按差异路径（`digests.events` / `digests.locations` / `digests.texts` / `tree_sha256` 等）排查实现 |

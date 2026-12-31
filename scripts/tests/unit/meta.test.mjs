@@ -11,11 +11,11 @@ test("构建指纹：只覆盖构建入口可达模块与全部 JSON", () => {
   assert.deepEqual(inputs, [...inputs].toSorted(compareCodePoints), "输入应按相对路径码点排序");
 
   for (const required of [
-    "shared/contracts/catalog.ts",
+    "contracts/catalog.ts",
     "src/engine/build/assemble.ts",
     "src/engine/build/payload.ts",
     "src/engine/proofread/events.ts",
-    "shared/category_map.json",
+    "contracts/category_map.json",
     "src/engine/validate/schemas/event.schema.json",
   ]) {
     assert.ok(inputs.includes(required), `应包含 ${required}`);
@@ -35,17 +35,17 @@ test("构建指纹：只覆盖构建入口可达模块与全部 JSON", () => {
   }
 });
 
-test("构建指纹：输入清单快照（含 shared 词表与 common 目录，增删输入须同步更新）", () => {
+test("构建指纹：输入清单快照（含 contracts 词表与 common 目录，增删输入须同步更新）", () => {
   const inputs = fingerprintInputs().map((path) => relative(ROOT, path).replaceAll("\\", "/"));
   assert.deepEqual(inputs, [
-    "shared/category_map.json",
-    "shared/contracts/book.ts",
-    "shared/contracts/catalog.ts",
-    "shared/contracts/chapter.ts",
-    "shared/contracts/edit.ts",
-    "shared/contracts/event.ts",
-    "shared/contracts/index.ts",
-    "shared/contracts/json.ts",
+    "contracts/book.ts",
+    "contracts/catalog.ts",
+    "contracts/category_map.json",
+    "contracts/chapter.ts",
+    "contracts/edit.ts",
+    "contracts/event.ts",
+    "contracts/index.ts",
+    "contracts/json.ts",
     "src/engine/books/cover.ts",
     "src/engine/books/reference.ts",
     "src/engine/build/assemble.ts",

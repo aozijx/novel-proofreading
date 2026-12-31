@@ -1,5 +1,5 @@
 // 阅读页编辑与撤销请求的解析
-import type { ReaderEdit } from "../../../shared/contracts/edit.ts";
+import type { ReaderEdit } from "../../../contracts/edit.ts";
 import { EditError } from "./errors.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {

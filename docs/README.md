@@ -24,6 +24,6 @@
 - 通用规则写 `docs/`，只对某一本书成立的内容写书目录 README；同一内容只留一处，其他位置链接，不复制。
 - 命令与脚本参数只写在 `guide/cli.md`、`guide/scripts.md`。
 - 代码注释只说明模块职责与口径，不写用法，也不引用文档路径。
-- 字段增删改先改 `reference/`，再改共享契约 `shared/contracts/`、前端校验 `web/core/validate/`、引擎校验 `src/engine/validate/` 与 `src/engine/validate/schemas/`。
+- 字段增删改先改 `reference/`，再改共享契约 `contracts/`、前端校验 `web/core/validate/`、引擎校验 `src/engine/validate/` 与 `src/engine/validate/schemas/`。
 - 命令、配置、契约或测试结构变化时同步对应文档；文档之间使用相对路径互链，不写绝对路径。
 - 占位统一用尖括号：中文占位用统一名称（`<书名>`、`<事件ID>`、`<命令>`、`<目录>`、`<路径>`、`<OCR目录>`），路径与字段占位沿用实际标识（`<out>`、`<slug>`、`<vol>`、`<chapter_id>`、`<event_id>`、`<data_version>`）；同一含义只用一个写法。

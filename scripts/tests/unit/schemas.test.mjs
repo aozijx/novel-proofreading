@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as contracts from "../../../shared/contracts/event.ts";
+import * as contracts from "../../../contracts/event.ts";
 import { readJson } from "../../../src/engine/io/json.ts";
 import { labelsOf, loadCategoryMap, loadVocabulary } from "../../../src/engine/ledger/vocabulary.ts";
 import { checkRegistry } from "../../../src/engine/ledger/tables.ts";
@@ -160,7 +160,7 @@ test("共享契约：web/types 仅转发契约", () => {
   for (const name of ["catalog", "chapter", "event"]) {
     const source = readFileSync(join(ROOT, "web/types", `${name}.ts`), "utf8");
     assert.ok(
-      source.includes(`export * from "../../shared/contracts/${name}.ts";`),
+      source.includes(`export * from "../../contracts/${name}.ts";`),
       `web/types/${name}.ts 应仅转发共享契约`,
     );
   }

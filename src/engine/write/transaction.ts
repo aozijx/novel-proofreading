@@ -1,7 +1,7 @@
 import { buildBook, writeBooksIndex } from "../build/assemble.ts";
 import { readJsonFile } from "../io/json.ts";
-import type { BookIndex, BookManifest } from "../../../shared/contracts/index.ts";
-import type { EditStats } from "../../../shared/contracts/edit.ts";
+import type { BookIndex, BookManifest } from "../../../contracts/index.ts";
+import type { EditStats } from "../../../contracts/edit.ts";
 // 写入快照与失败恢复，供阅读页应用和撤销共用
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

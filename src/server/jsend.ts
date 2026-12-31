@@ -1,6 +1,6 @@
 // JSend 响应封套：success / fail / error 的统一 JSON 写出
 import type { ServerResponse } from "node:http";
-import type { JsendError, JsendFail, JsendSuccess } from "../../shared/contracts/api.ts";
+import type { JsendError, JsendFail, JsendSuccess } from "../../contracts/api.ts";
 
 export function sendJson(res: ServerResponse, status: number, value: unknown): void {
   res.statusCode = status;

@@ -27,7 +27,7 @@ npm run check
 
 要点：
 
-- `category` 必须与 `shared/category_map.json` 的 `secondary_parent` 一致，`check tables` 会校验此项。
+- `category` 必须与 `contracts/category_map.json` 的 `secondary_parent` 一致，`check tables` 会校验此项。
 - `regen` 同时改写 `events.csv` 与 `review_decisions.csv`，`decision_id` 随 `event_id` 变化，操作幂等。
 - 同一份 payload 存在兄弟行（同章、同段、同改动）时，`dup_index` 随行序变化，可能产生额外的 ID 变化，属于正常现象。
 - 仅修改 `description` 的前缀无需修改 `subcategory`；前缀仅供阅读，归属以 `subcategory` 为准。

@@ -248,7 +248,7 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | 字段 | 说明 |
 |---|---|
 | `schema_version` | 产物协议版本（与 `index.json` 相同，管理字段契约与偏移单位等协议语义） |
-| `build_version` | 构建工具的指纹（数据构建入口 `build/assemble.ts` 可达的模块（含仓库根 `shared/contracts/`）与 `src/engine/**/*.json`，按相对路径排序后的内容哈希，8 位），只随参与数据构建的代码与配置变化，CLI 与交互命令等改动不影响该值 |
+| `build_version` | 构建工具的指纹（数据构建入口 `build/assemble.ts` 可达的模块（含仓库根 `contracts/`）、`src/engine/**/*.json` 与 `contracts/category_map.json`，按相对路径排序后的内容哈希，8 位），只随参与数据构建的代码与配置变化，CLI 与交互命令等改动不影响该值 |
 | `data_version` | 必须与 `index.json` 相同 |
 | `generated_at` | ISO8601 UTC；源未变时沿用旧值，保证幂等 |
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |

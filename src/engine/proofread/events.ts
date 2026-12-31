@@ -23,7 +23,7 @@ import type {
   WireEventLocation,
   WireEventProblem,
   WireProofEvent,
-} from "../../../shared/contracts/index.ts";
+} from "../../../contracts/index.ts";
 
 function rowValue(row: RawCsvRow, field: string): string | null {
   return row[field] ?? null;

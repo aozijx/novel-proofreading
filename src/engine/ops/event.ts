@@ -14,10 +14,10 @@ import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
 import { discoverBooks, resolveBook, resolveInside } from "../common/paths.ts";
 import { quoteText } from "../common/display.ts";
-import { REVIEW_STATUSES } from "../../../shared/contracts/event.ts";
+import { REVIEW_STATUSES } from "../../../contracts/event.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
 import type { CsvRecord } from "../io/csv.ts";
-import type { BookConfig } from "../../../shared/contracts/index.ts";
+import type { BookConfig } from "../../../contracts/index.ts";
 
 const IDENTITY_FIELDS = [
   "chapter_id", "paragraph_id", "start_offset", "end_offset",

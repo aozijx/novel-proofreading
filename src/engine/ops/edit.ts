@@ -9,7 +9,7 @@ import { readJsonFile } from "../io/json.ts";
 import { splitTags } from "../ledger/rows.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { OUT, resolveInside } from "../common/paths.ts";
-import { changeCore } from "../../../shared/contracts/edit.ts";
+import { changeCore } from "../../../contracts/edit.ts";
 import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { idsFor } from "./event.ts";
 import { EditError } from "../write/errors.ts";
@@ -17,8 +17,8 @@ import { parseReaderEdit, parseRevertInput } from "../write/input.ts";
 import { writeAndRebuild } from "../write/transaction.ts";
 import { trimAscii, normalizeSentence, defaultDescription, nowIsoUtcSeconds, deletionWindow, prepareSourceChange } from "../write/text.ts";
 import type { CsvRecord } from "../io/csv.ts";
-import type { BookConfig, BookIndex, BookManifest, VolumePayload } from "../../../shared/contracts/index.ts";
-import type { EditResult, EditStats, ReaderEdit } from "../../../shared/contracts/edit.ts";
+import type { BookConfig, BookIndex, BookManifest, VolumePayload } from "../../../contracts/index.ts";
+import type { EditResult, EditStats, ReaderEdit } from "../../../contracts/edit.ts";
 
 export interface ApplyEditOptions {
   apply?: boolean;

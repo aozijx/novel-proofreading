@@ -1,10 +1,10 @@
 // 校对类型词表 category_map.json：构建取显示名，校验检查归属自洽
-// 词表按代码模块位置定位到检出根的 shared/category_map.json，不随 EDIT_ROOT 变化；
+// 词表按代码模块位置定位到检出根的 contracts/category_map.json，不随 EDIT_ROOT 变化；
 // 服务端写入校验、构建校验与 /api/edit/vocabulary 下发始终是同一份文件
 import { join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
 import { ROOT } from "../common/paths.ts";
-import type { CategoryMapData } from "../../../shared/contracts/edit.ts";
+import type { CategoryMapData } from "../../../contracts/edit.ts";
 
 export interface CategoryLabels {
   primary: Record<string, string>;
@@ -17,8 +17,8 @@ interface Vocabulary {
   parents: Record<string, string>;
 }
 
-// 按模块位置定位代码检出根：改词表要改检出里的 shared/category_map.json，不是 EDIT_ROOT 下的副本
-const CATEGORY_MAP_PATH = join(ROOT, "shared", "category_map.json");
+// 按模块位置定位代码检出根：改词表要改检出里的 contracts/category_map.json，不是 EDIT_ROOT 下的副本
+const CATEGORY_MAP_PATH = join(ROOT, "contracts", "category_map.json");
 
 export function loadCategoryMap(): CategoryMapData {
   return readJsonFile<CategoryMapData>(CATEGORY_MAP_PATH);

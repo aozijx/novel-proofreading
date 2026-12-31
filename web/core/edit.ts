@@ -2,7 +2,7 @@
 import { getEditCapabilities } from "./edit/capabilities.js";
 import * as http from "./edit/http-backend.js";
 import * as patch from "./edit/patch-backend.js";
-import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../shared/contracts/edit.ts";
+import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../contracts/edit.ts";
 
 export {
   canApplyEdit,

@@ -1,5 +1,5 @@
 // 阅读页改写的共享契约：编辑请求、写入结果、分类词表与最小改动核（引擎与前端共用）
-// 直接由引擎与前端 import；不从 shared/contracts/index.ts 再导出，避免进入构建指纹
+// 直接由引擎与前端 import；不从 contracts/index.ts 再导出（ledger/vocabulary.ts 引用 CategoryMapData，仍计入构建指纹）
 
 export interface ReaderEdit {
   chapter_id: string;

@@ -6,7 +6,7 @@ import { EditError } from "../engine/write/errors.ts";
 import { parseReaderEdit } from "../engine/write/input.ts";
 import { applyPatch, currentDataVersion, parsePatchFile } from "../engine/write/patch.ts";
 import { isWithin, resolveBook } from "../engine/common/paths.ts";
-import type { ReaderEdit } from "../../shared/contracts/edit.ts";
+import type { ReaderEdit } from "../../contracts/edit.ts";
 import type { ServerConfig } from "./config.ts";
 import { authorized } from "./auth.ts";
 import { capabilitiesFor } from "./capabilities.ts";
