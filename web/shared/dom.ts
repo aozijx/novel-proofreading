@@ -47,6 +47,12 @@ export function clear(node: Element): void {
   node.replaceChildren();
 }
 
+// 当前项标记：导航、模式切换与列表选中共用，审阅写 page、阅读写 true
+export function setCurrent(node: Element, current: boolean, value = "page"): void {
+  if (current) node.setAttribute("aria-current", value);
+  else node.removeAttribute("aria-current");
+}
+
 // 状态徽章：两个视图共用同一结构，颜色由 .status-<语义> 决定
 export function statusBadge(tone: string, text: string): HTMLSpanElement {
   return element("span", `status-badge status-${tone}`, text);

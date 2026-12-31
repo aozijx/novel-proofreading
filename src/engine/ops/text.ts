@@ -63,6 +63,15 @@ function loadInputs(bookDir: string): { book: BookConfig; files: SourceFiles; co
   return { book, files, contentVersion };
 }
 
+// 写操作共用前置：读源文本、章节与当前构建索引，三者必须互相对得上
+function loadWriteContext(bookDir: string, outDir: string) {
+  const { book, files, contentVersion } = loadInputs(bookDir);
+  const { chapters, chapterById } = loadChapters(bookDir, book, files);
+  const dataDir = join(outDir, "data", book.slug);
+  const currentIndex = editableIndex(dataDir, contentVersion);
+  return { book, files, chapters, chapterById, dataDir, currentIndex };
+}
+
 // 阅读页改写只在全量构建产物上工作；瘦身构建里章节/正文分片不完整，直接给出准确提示
 function editableIndex(dataDir: string, contentVersion: string): BookIndex {
   const indexPath = join(dataDir, "index.json");
@@ -210,8 +219,7 @@ export async function writeText(
   const edit = parseTextChange(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, contentVersion } = loadInputs(bookDir);
-  const { chapters, chapterById } = loadChapters(bookDir, book, files);
+  const { book, files, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
   const chapter = chapterById.get(edit.chapter_id);
   if (!chapter) throw new WriteError("invalid", "找不到要编辑的章节");
   const paragraphIndex = chapter.paragraphs.findIndex((item) => item.pid === edit.paragraph_id);
@@ -219,9 +227,6 @@ export async function writeText(
   const paragraph = chapter.paragraphs[paragraphIndex] as { pid: string; text: string; source_line: number };
 
   // 当前构建数据必须与源一致，否则前后统计与重叠判断都不可信
-  const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, contentVersion);
-
   if (edit.paragraph_text !== paragraph.text) throw new WriteError("stale", "正文已变化，请重新选择");
   const chars = codePointArray(paragraph.text);
   if (edit.start < 0 || edit.end > chars.length || edit.start >= edit.end) {
@@ -332,10 +337,7 @@ export async function updateEvent(
   const edit = parseEventUpdate(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, contentVersion } = loadInputs(bookDir);
-  const { chapters, chapterById } = loadChapters(bookDir, book, files);
-  const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, contentVersion);
+  const { book, files, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
 
   const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(edit.event_id);
@@ -617,10 +619,7 @@ export async function restoreText(
   const { eventId } = parseEventIdInput(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, contentVersion } = loadInputs(bookDir);
-  const { chapters, chapterById } = loadChapters(bookDir, book, files);
-  const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, contentVersion);
+  const { book, files, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
 
   const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);

@@ -332,6 +332,19 @@ class EventChecker {
   }
 }
 
+// 目录里多出来的分片：索引里没登记的旧文件一并报出来
+function reportStaleShards(
+  dataDir: string,
+  folder: string,
+  expected: ReadonlySet<string>,
+  label: string,
+  errors: string[],
+): void {
+  for (const path of globChapterFiles(dataDir, folder).filter((item) => !expected.has(item)).toSorted(compareCodePoints)) {
+    errors.push(`${label}：${path}`);
+  }
+}
+
 function globChapterFiles(dataDir: string, folder: string): string[] {
   const root = join(dataDir, folder);
   if (!isDirectory(root)) return [];
@@ -360,14 +373,18 @@ function checkChapterRef(chapterRef: WireChapterRef, errors: string[]): boolean 
   return true;
 }
 
+interface ChapterShard {
+  chapter: VolumePayload;
+  text: TextPayload;
+  chapterPath: string;
+  textPath: string;
+}
+
 // 单章两份分片的对账：章元数据、事件数、正文段落与逐事件校验；返回分片里的事件
 function checkChapterPayload(
   chapterRef: WireChapterRef,
   volumeId: string,
-  chapter: VolumePayload,
-  text: TextPayload,
-  chapterPath: string,
-  textPath: string,
+  { chapter, text, chapterPath, textPath }: ChapterShard,
   checker: EventChecker,
   errors: string[],
 ): WireProofEvent[] {
@@ -416,7 +433,7 @@ function readChapterShard(
   dataDir: string,
   reads: ReadonlyMap<string, FileReadResult>,
   errors: string[],
-): { chapter: VolumePayload; text: TextPayload; chapterPath: string; textPath: string } | null {
+): ChapterShard | null {
   const chapterPath = join(dataDir, chapterRef.file);
   const textPath = join(dataDir, chapterRef.text_file);
   try {
@@ -483,25 +500,10 @@ async function loadChapters(
     expectedTextFiles.add(resolve(join(dataDir, chapterRef.text_file)));
     const shard = readChapterShard(chapterRef, dataDir, reads, errors);
     if (shard === null) return;
-    events.push(...checkChapterPayload(
-      chapterRef,
-      volumeRef.id,
-      shard.chapter,
-      shard.text,
-      shard.chapterPath,
-      shard.textPath,
-      checker,
-      errors,
-    ));
+    events.push(...checkChapterPayload(chapterRef, volumeRef.id, shard, checker, errors));
   });
-  const actualFiles = new Set(globChapterFiles(dataDir, "volumes"));
-  for (const path of [...actualFiles].filter((item) => !expectedFiles.has(item)).toSorted(compareCodePoints)) {
-    errors.push(`失效或未被索引的章节产物：${path}`);
-  }
-  const actualTexts = new Set(globChapterFiles(dataDir, "texts"));
-  for (const path of [...actualTexts].filter((item) => !expectedTextFiles.has(item)).toSorted(compareCodePoints)) {
-    errors.push(`失效或未被索引的正文分片：${path}`);
-  }
+  reportStaleShards(dataDir, "volumes", expectedFiles, "失效或未被索引的章节产物", errors);
+  reportStaleShards(dataDir, "texts", expectedTextFiles, "失效或未被索引的正文分片", errors);
   return { events, chapterIds };
 }
 
@@ -553,10 +555,9 @@ function validateStats(
     conflicts: events.filter((event) => Boolean(event.conflict)).length,
     sensitive: events.filter((event) => event.compliance !== null && event.compliance !== undefined).length,
   };
+  const stats = index.stats as unknown as Record<string, unknown> | undefined;
   for (const [key, value] of Object.entries(expected)) {
-    const actual = index.stats
-      ? (index.stats as unknown as Record<string, unknown>)[key]
-      : undefined;
+    const actual = stats?.[key];
     if (actual !== value) {
       errors.push(`index.json stats.${key} 应为 ${value}，实际为 ${displayText(actual)}`);
     }
@@ -566,9 +567,7 @@ function validateStats(
     ["by_execution_status", countBySorted(events.map((event) => event.execution.status))],
   ];
   for (const [key, value] of distributions) {
-    const actual = index.stats
-      ? (index.stats as unknown as Record<string, unknown>)[key]
-      : undefined;
+    const actual = stats?.[key];
     if (canonicalJson(actual ?? null) !== canonicalJson(value)) {
       errors.push(`index.json stats.${key} 与事件分布不一致`);
     }
@@ -634,16 +633,7 @@ export async function validateBookDelta({ bookDir, dataDir, changedChapterIds, e
     if (!checkChapterRef(chapterRef, errors)) return;
     const shard = readChapterShard(chapterRef, dataDir, reads, errors);
     if (shard === null) return;
-    checkChapterPayload(
-      chapterRef,
-      volumeRef.id,
-      shard.chapter,
-      shard.text,
-      shard.chapterPath,
-      shard.textPath,
-      checker,
-      errors,
-    );
+    checkChapterPayload(chapterRef, volumeRef.id, shard, checker, errors);
   });
   const chapterEvents = events.filter((event) => chapterIds.has(event.location?.chapter_id ?? ""));
   validateEventGraph(chapterEvents, index, checker, errors);

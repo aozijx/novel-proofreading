@@ -2,12 +2,12 @@
 import { bookHash, chapterHash, unassignedHash } from "../router.js";
 import { locateChapter } from "../../core/book-model.js";
 import { state } from "../store.js";
+import { setCurrent } from "../../shared/dom.js";
 import { workspaceDom } from "./dom.js";
 
 function setModeLink(link: HTMLAnchorElement, href: string, current: boolean): void {
   link.href = href;
-  if (current) link.setAttribute("aria-current", "page");
-  else link.removeAttribute("aria-current");
+  setCurrent(link, current);
 }
 
 // 模式切换保留当前章节与选中事件；未分章范围没有阅读视图，阅读入口回到书目默认章节

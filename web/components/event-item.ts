@@ -1,6 +1,6 @@
 // 事件列表项公共件：链接骨架、顶行徽章、改前→改后预览、状态标记、分类分组与选中态
 // 阅读与审阅共用这一套逻辑，样式类名与截断长度由两个视图各自传入，DOM 结构保持不变
-import { element, reviewBadge, statusBadge } from "../shared/dom.js";
+import { element, reviewBadge, setCurrent, statusBadge } from "../shared/dom.js";
 import { displayValue, formatNumber, truncate } from "../shared/format.js";
 import { SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
 import { categoryLabel, groupEventsByCategory } from "../core/event-model.js";
@@ -36,10 +36,8 @@ export function createEventLink(event: ProofEvent, options: EventLinkOptions): H
   link.href = options.href;
   link.dataset.eid = event.eid;
   if (options.sensitiveClass && event.compliance) link.classList.add(options.sensitiveClass);
-  if (options.selected) {
-    link.classList.add("active");
-    link.setAttribute("aria-current", options.ariaCurrent);
-  }
+  if (options.selected) link.classList.add("active");
+  setCurrent(link, options.selected, options.ariaCurrent);
   return link;
 }
 
@@ -140,7 +138,6 @@ export function syncEventSelection(container: Element, itemSelector: string, eid
   for (const item of container.querySelectorAll<HTMLElement>(itemSelector)) {
     const active = item.dataset.eid === eid;
     item.classList.toggle("active", active);
-    if (active) item.setAttribute("aria-current", ariaCurrent);
-    else item.removeAttribute("aria-current");
+    setCurrent(item, active, ariaCurrent);
   }
 }

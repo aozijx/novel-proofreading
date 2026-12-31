@@ -79,7 +79,7 @@ export function main(argv: string[] = []): number {
 
   const bookDir = resolveBook(bookArg);
   const book = loadBook(bookDir);
-  const chapters = new Map(loadBookChapters(bookDir, book).chapters.map((chapter) => [chapter.id, chapter]));
+  const chapters = loadBookChapters(bookDir, book).chapterById;
   const reference = loadReference(bookDir);
   const events = readCsvValues(resolveInside(bookDir, book.sources.events_csv));
 

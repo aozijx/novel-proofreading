@@ -1,4 +1,5 @@
 // 侧栏壳：封面、书目统计、卷章目录与未分章入口
+import { setCurrent } from "../../shared/dom.js";
 import { formatNumber } from "../../shared/format.js";
 import { chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
@@ -86,7 +87,6 @@ export function renderVolumes(d: WorkspaceDom, book: BookEntry, index: IndexData
   d.unassignedLink.href = unassignedHash(book.slug);
   const active = state.scope === "unassigned";
   d.unassignedLink.classList.toggle("active", active);
-  if (active) d.unassignedLink.setAttribute("aria-current", "page");
-  else d.unassignedLink.removeAttribute("aria-current");
+  setCurrent(d.unassignedLink, active);
   d.unassignedCount.textContent = formatNumber(count);
 }
