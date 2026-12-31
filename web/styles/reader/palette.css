@@ -73,7 +73,7 @@
 .reader-event-list {
   min-height: 0;
   flex: 1;
-  padding: var(--space-2);
+  padding: var(--space-2) 0 var(--space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--line-strong) transparent;
@@ -85,8 +85,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin: var(--space-2) var(--space-2) 0;
-  padding: var(--space-1) var(--space-2);
+  margin: var(--space-2) var(--space-5) 0;
+  padding: var(--space-1) 0;
   color: var(--ink-soft);
   font-size: var(--text-caption);
   font-weight: 600;
@@ -99,24 +99,40 @@
 
 .reader-event-item {
   display: block;
-  padding: var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-small);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--line);
+  transition: background-color 120ms ease;
 }
 
-.reader-event-item:hover {
-  background: var(--surface-hover);
+.reader-event-item:last-child {
+  border-bottom: 0;
+}
+
+@media (hover: hover) {
+  .reader-event-item:hover:not(.active) {
+    background: var(--surface-hover);
+  }
 }
 
 .reader-event-item.active {
   background: var(--selected-bg);
 }
 
-.reader-event-topline {
+.reader-event-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.reader-event-topline {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  max-width: 62%;
 }
 
 .event-badges {
@@ -129,16 +145,19 @@
 
 .reader-event-category {
   min-width: 0;
+  overflow: hidden;
   color: var(--ink-soft);
   font-size: var(--text-caption);
   line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .reader-event-preview {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: var(--space-2);
-  margin: var(--space-2) 0;
+  margin: 0;
   color: var(--ink);
   font-family: var(--font-serif);
   font-size: var(--text-body);
@@ -154,14 +173,20 @@
 }
 
 .reader-event-description {
-  margin: var(--space-2) 0;
+  margin: 0;
   color: var(--ink-soft);
   font-size: var(--text-small);
   line-height: 1.65;
 }
 
 .reader-event-location {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-faint);
   font-size: var(--text-caption);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 

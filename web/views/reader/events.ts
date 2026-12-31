@@ -29,13 +29,18 @@ function createEventItem(event: ProofEvent, chapterId: string, showCategory: boo
     ariaCurrent: "true",
   });
   const status = eventStatusBadge(event);
-  link.append(createEventTopLine(event, {
-    topLineClass: "reader-event-topline",
-    categoryClass: "reader-event-category",
-    showCategory,
-    badgesClass: "event-badges",
-    extraBadges: status ? [status] : [],
-  }));
+  const head = element("div", "reader-event-head");
+  head.append(
+    element("div", "reader-event-location", locationLabel(event)),
+    createEventTopLine(event, {
+      topLineClass: "reader-event-topline",
+      categoryClass: "reader-event-category",
+      showCategory,
+      badgesClass: "event-badges",
+      extraBadges: status ? [status] : [],
+    }),
+  );
+  link.append(head);
   appendEventPreview(link, event, {
     hidden,
     descriptionClass: "reader-event-description",
@@ -45,8 +50,6 @@ function createEventItem(event: ProofEvent, chapterId: string, showCategory: boo
     previewLimit: 40,
     oneSidedPreview: true,
   });
-
-  link.append(element("div", "reader-event-location", locationLabel(event)));
   return link;
 }
 
