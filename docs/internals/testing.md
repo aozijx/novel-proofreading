@@ -8,7 +8,7 @@ npm run verify  # build（含 typecheck）→ test → check all，全流程各�
 npm run check   # typecheck → test → check all（单独校验用）
 ```
 
-- `npm test` 实际执行 `node --test scripts/tests/unit scripts/tests/integration scripts/tests/contracts.test.mjs`，各测试文件并行运行。
+- `npm test` 实际执行 `node --test "scripts/tests/**/*.test.mjs"`，自动收集 `scripts/tests/` 下所有 `*.test.mjs`，各测试文件并行运行；新增测试文件无需再改脚本。
 - `npm test` 不自举构建：不依赖 `dist/data` 的用例始终运行；需要真实产物的用例在缺少 `dist/data` 时跳过并给出提示，先执行 `npm run build:data` 即可让它们参与。CI 与本地发布用 `npm run verify`，保证在构建之后跑完整测试。
 - `npm run verify` 复用 `npm run build`，随后只执行一次测试与一次 `check all`，避免 `build` 与 `check` 各自类型检查、各自测试的重复。
 - 产物回归基线 `baseline/artifacts.json` 不纳入 `npm test`，作为手动验收入口单独运行（见下文「基线」）。
