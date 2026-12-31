@@ -11,10 +11,10 @@ import { isDirectory, isFile, readText } from "../io/fs.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
 import { dictText } from "../common/display.ts";
 import { codePointArray, compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
+import { sentenceBounds } from "../text/textunits.ts";
 import { expectPositionals, optionString, parseArgs } from "./args.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts review <book> [-o/--out <复核表 CSV>]";
-const SENT_END = ["。", "！", "？", "…"] as const;
 const REVIEW_FIELDS = ["book", "event_id", "chapter", "sentence", "before", "after", "verdict"] as const;
 
 const VERDICT_BY_STATUS: Readonly<Record<string, string>> = {
@@ -30,25 +30,8 @@ function norm(text: string): string {
 
 export function sentenceAt(text: string, at: number): string {
   const chars = codePointArray(text);
-  let left = -1;
-  for (const mark of SENT_END) {
-    for (let index = Math.min(at, chars.length) - 1; index >= 0; index -= 1) {
-      if (chars[index] === mark) {
-        left = Math.max(left, index);
-        break;
-      }
-    }
-  }
-  let right = chars.length;
-  for (const mark of SENT_END) {
-    for (let index = Math.max(0, at); index < chars.length; index += 1) {
-      if (chars[index] === mark) {
-        right = Math.min(right, index + 1);
-        break;
-      }
-    }
-  }
-  return chars.slice(left + 1, right).join("");
+  const [start, end] = sentenceBounds(chars, at);
+  return chars.slice(start, end).join("");
 }
 
 // 来源原句：起点正文不入库（见 reference/qidian/README.md），按三级取。

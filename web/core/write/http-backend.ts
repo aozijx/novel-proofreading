@@ -58,14 +58,18 @@ async function requestWithAuth(path: string, init: RequestInit): Promise<Respons
   return response;
 }
 
+async function successData(response: Response, payload: unknown, errorBase: string, badBase: string): Promise<unknown> {
+  if (!response.ok) throw new Error(errorMessage(payload) || `${errorBase}${devSuffix(`HTTP ${response.status}`)}`);
+  if (!isRecord(payload) || payload.status !== "success") {
+    throw new Error(errorMessage(payload) || `${badBase}${devSuffix("响应不是 success 包")}`);
+  }
+  return payload.data;
+}
+
 export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
   const response = await requestWithAuth("vocabulary", { cache: "no-store" });
-  const payload = await readJson(response);
-  if (!response.ok) throw new Error(errorMessage(payload) || `分类读不到${devSuffix(`HTTP ${response.status}`)}`);
-  if (!isRecord(payload) || payload.status !== "success") {
-    throw new Error(errorMessage(payload) || `分类数据不对${devSuffix("响应不是 success 包")}`);
-  }
-  return parseCategoryVocabulary(payload.data);
+  const data = await successData(response, await readJson(response), "分类读不到", "分类数据不对");
+  return parseCategoryVocabulary(data);
 }
 
 async function postWrite(path: string, body: unknown): Promise<Record<string, unknown>> {
@@ -74,84 +78,53 @@ async function postWrite(path: string, body: unknown): Promise<Record<string, un
     headers: { "Content-Type": "application/json", [WRITE_HEADER]: "1" },
     body: JSON.stringify(body),
   });
-  const payload = await readJson(response);
-  if (!response.ok) throw new Error(errorMessage(payload) || `没能写入${devSuffix(`HTTP ${response.status}`)}`);
-  if (!isRecord(payload) || payload.status !== "success" || !isRecord(payload.data)) {
-    throw new Error(errorMessage(payload) || `没能写入${devSuffix("响应不是 success 包")}`);
+  const data = await successData(response, await readJson(response), "没能写入", "没能写入");
+  if (!isRecord(data)) throw new Error(`没能写入${devSuffix("响应不是 success 包")}`);
+  return data;
+}
+
+function writeResult(
+  result: Record<string, unknown>,
+  invalidMessage: string,
+  requireDecision: boolean,
+): WriteResult {
+  if (
+    typeof result.applied !== "number"
+    || typeof result.eventId !== "string"
+    || typeof result.dataVersion !== "string"
+    || (requireDecision && typeof result.decisionId !== "string")
+  ) {
+    throw new Error(invalidMessage);
   }
-  return payload.data;
+  return {
+    applied: result.applied,
+    eventId: result.eventId,
+    decisionId: requireDecision ? result.decisionId as string : "",
+    dataVersion: result.dataVersion,
+    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+  };
 }
 
 export async function writeText(book: string, change: TextChange): Promise<WriteResult> {
-  const result = await postWrite("text", { book, change });
-  if (
-    typeof result.applied !== "number"
-    || typeof result.eventId !== "string"
-    || typeof result.decisionId !== "string"
-    || typeof result.dataVersion !== "string"
-  ) {
-    throw new Error(`写入结果不完整${devSuffix("text 返回缺字段")}`);
-  }
-  return {
-    applied: result.applied,
-    eventId: result.eventId,
-    decisionId: result.decisionId,
-    dataVersion: result.dataVersion,
-    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
-  };
+  return writeResult(
+    await postWrite("text", { book, change }),
+    `写入结果不完整${devSuffix("text 返回缺字段")}`,
+    true,
+  );
 }
 
 export async function updateEvent(book: string, update: EventUpdate): Promise<WriteResult> {
-  const result = await postWrite("update-event", { book, update });
-  if (
-    typeof result.applied !== "number"
-    || typeof result.eventId !== "string"
-    || typeof result.decisionId !== "string"
-    || typeof result.dataVersion !== "string"
-  ) {
-    throw new Error(`写入结果不完整${devSuffix("update-event 返回缺字段")}`);
-  }
-  return {
-    applied: result.applied,
-    eventId: result.eventId,
-    decisionId: result.decisionId,
-    dataVersion: result.dataVersion,
-    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
-  };
+  return writeResult(
+    await postWrite("update-event", { book, update }),
+    `写入结果不完整${devSuffix("update-event 返回缺字段")}`,
+    true,
+  );
 }
 
 export async function restoreText(book: string, eventId: string): Promise<WriteResult> {
-  const result = await postWrite("restore-text", { book, eventId });
-  if (
-    typeof result.applied !== "number"
-    || typeof result.eventId !== "string"
-    || typeof result.dataVersion !== "string"
-  ) {
-    throw new Error("还原接口返回格式不正确");
-  }
-  return {
-    applied: result.applied,
-    eventId: result.eventId,
-    decisionId: "",
-    dataVersion: result.dataVersion,
-    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
-  };
+  return writeResult(await postWrite("restore-text", { book, eventId }), "还原接口返回格式不正确", false);
 }
 
 export async function deleteEvent(book: string, eventId: string): Promise<WriteResult> {
-  const result = await postWrite("delete-event", { book, eventId });
-  if (
-    typeof result.applied !== "number"
-    || typeof result.eventId !== "string"
-    || typeof result.dataVersion !== "string"
-  ) {
-    throw new Error("删除接口返回格式不正确");
-  }
-  return {
-    applied: result.applied,
-    eventId: result.eventId,
-    decisionId: "",
-    dataVersion: result.dataVersion,
-    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
-  };
+  return writeResult(await postWrite("delete-event", { book, eventId }), "删除接口返回格式不正确", false);
 }

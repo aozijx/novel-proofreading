@@ -16,6 +16,7 @@ import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
 import { SequenceMatcher } from "../proofread/match.ts";
 import { CONFIG } from "../common/config.ts";
+import { sentenceBounds } from "../text/textunits.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
 import {
   codePointArray,
@@ -49,6 +50,10 @@ export function han(text: string): string {
   return text.replace(/[^\u4e00-\u9fa5]/gu, "");
 }
 
+function isHan(char: string): boolean {
+  return char >= "\u4e00" && char <= "\u9fa5";
+}
+
 interface ScanCorpus {
   corpus: string;
   where: string[];
@@ -75,7 +80,7 @@ function loadScan(paths: readonly string[]): ScanCorpus {
       if (!stripped || HEADER.test(stripped)) continue;
       raws.push(stripped);
       for (const ch of stripped) {
-        if (ch >= "\u4e00" && ch <= "\u9fa5") {
+        if (isHan(ch)) {
           chars.push(ch);
           where.push(`${vol}/p${page}`);
         }
@@ -91,7 +96,7 @@ export function rawMapOf(raws: readonly string[]): number[] {
   let cursor = 0;
   for (const text of raws) {
     for (const ch of text) {
-      if (ch >= "\u4e00" && ch <= "\u9fa5") out.push(cursor);
+      if (isHan(ch)) out.push(cursor);
       cursor += 1;
     }
   }
@@ -180,27 +185,8 @@ export function scanSentence(raw: string, rawMap: readonly number[], at: number,
   const lo = Math.max(0, start - 80);
   const hi = Math.min(chars.length, end + 80);
   const seg = chars.slice(lo, hi);
-  const center = start - lo;
-  const ends = ["。", "！", "？", "…"];
-  let left = -1;
-  for (const mark of ends) {
-    for (let index = Math.min(center, seg.length) - 1; index >= 0; index -= 1) {
-      if (seg[index] === mark) {
-        left = Math.max(left, index);
-        break;
-      }
-    }
-  }
-  let right = seg.length;
-  for (const mark of ends) {
-    for (let index = Math.max(0, center); index < seg.length; index += 1) {
-      if (seg[index] === mark) {
-        right = Math.min(right, index + 1);
-        break;
-      }
-    }
-  }
-  return stripUnicodeSpace(seg.slice(left + 1, right).join(""));
+  const [left, right] = sentenceBounds(seg, start - lo);
+  return stripUnicodeSpace(seg.slice(left, right).join(""));
 }
 
 function formatRatio(value: number): string {
