@@ -1,71 +1,69 @@
-import { buildBook, writeBooksIndex } from "../build/assemble.ts";
-import { readJsonFile } from "../io/json.ts";
-import type { BookIndex, BookManifest } from "../../../contracts/index.ts";
-import type { EditStats } from "../../../contracts/edit.ts";
-// 写入快照与失败恢复，供阅读页应用和撤销共用
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// 写入事务：备份源文件与将被改写的产物，重建或复核不通过时整体恢复，供阅读页应用、撤销与删除共用
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { commitBuild, prepareBuild, writeBooksIndex } from "../build/assemble.ts";
+import { stateFileFor } from "../build/incremental.ts";
 import { EditError } from "./errors.ts";
+import type { BookIndex } from "../../../contracts/index.ts";
+import type { EditStats } from "../../../contracts/edit.ts";
 
-interface Snapshot {
-  dir: string;
-  dataDir: string;
-  booksPath: string;
-  files: Array<{ path: string; bytes: Buffer }>;
-  dataBackup: string;
-  booksBackup: string;
-  hadData: boolean;
-  hadBooks: boolean;
+interface FileBackup {
+  path: string;
+  // null 表示原文件不存在，恢复时删掉
+  bytes: Buffer | null;
 }
 
-// 写入前快照：正文与三张表按字节、本书产物与书目整目录复制
-export function createSnapshot(files: readonly string[], dataDir: string, booksPath: string): Snapshot {
-  const dir = mkdtempSync(join(tmpdir(), "proofread-edit-"));
-  const snapshot: Snapshot = {
-    dir,
-    dataDir,
-    booksPath,
-    files: files.map((path) => ({ path, bytes: readFileSync(path) })),
-    dataBackup: join(dir, "book-data"),
-    booksBackup: join(dir, "books.json"),
-    hadData: existsSync(dataDir),
-    hadBooks: existsSync(booksPath),
-  };
-  if (snapshot.hadData) cpSync(dataDir, snapshot.dataBackup, { recursive: true });
-  if (snapshot.hadBooks) cpSync(booksPath, snapshot.booksBackup);
-  return snapshot;
+function readFileBackups(paths: readonly string[]): FileBackup[] {
+  return [...new Set(paths)].map((path) => ({
+    path,
+    bytes: existsSync(path) ? readFileSync(path) : null,
+  }));
 }
 
-function restoreSnapshot(snapshot: Snapshot): void {
-  for (const file of snapshot.files) writeFileSync(file.path, file.bytes);
-  rmSync(snapshot.dataDir, { recursive: true, force: true });
-  if (snapshot.hadData) cpSync(snapshot.dataBackup, snapshot.dataDir, { recursive: true });
-  if (snapshot.hadBooks) cpSync(snapshot.booksBackup, snapshot.booksPath);
-  else rmSync(snapshot.booksPath, { force: true });
-}
-
-// 写入 + 重建；任何异常都恢复快照，不留下半写状态
-export async function transact<Result>(snapshot: Snapshot, write: () => Promise<Result>): Promise<Result> {
-  try {
-    return await write();
-  } catch (error) {
-    restoreSnapshot(snapshot);
-    if (error instanceof EditError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
-    // 构建校验失败多半是旧事件被改得无法定位：给出可读原因，详细报错留在服务端日志
-    if (message.includes("构建校验失败")) {
-      console.error(message);
-      throw new EditError("conflict", "此改动无法通过构建校验，已取消写入（可能影响既有校对记录）。");
+function restoreFileBackups(backups: readonly FileBackup[]): void {
+  for (const backup of backups) {
+    if (backup.bytes === null) {
+      rmSync(backup.path, { force: true });
+      continue;
     }
-    throw new EditError("build", message);
-  } finally {
-    rmSync(snapshot.dir, { recursive: true, force: true });
+    mkdirSync(dirname(backup.path), { recursive: true });
+    writeFileSync(backup.path, backup.bytes);
   }
 }
 
+interface OutputSnapshot {
+  restore: () => void;
+  cleanup: () => void;
+}
 
-// 应用与撤销共用写入、重建及统计检查，任一步失败均恢复快照。
+// 产物快照：整目录复制本书产物，另备份目录外的文件（books.json、构建状态）
+function snapshotDataDir(dataDir: string, files: readonly string[]): OutputSnapshot {
+  const dir = mkdtempSync(join(tmpdir(), "proofread-edit-"));
+  const hadData = existsSync(dataDir);
+  if (hadData) cpSync(dataDir, join(dir, "book-data"), { recursive: true });
+  const fileBackups = readFileBackups(files);
+  return {
+    restore: () => {
+      restoreFileBackups(fileBackups);
+      rmSync(dataDir, { recursive: true, force: true });
+      if (hadData) cpSync(join(dir, "book-data"), dataDir, { recursive: true });
+      rmSync(dir, { recursive: true, force: true });
+    },
+    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+  };
+}
+
+// 增量只碰清单里的几个文件：逐个备份原字节即可，不必整目录复制
+function snapshotFiles(paths: readonly string[]): OutputSnapshot {
+  const backups = readFileBackups(paths);
+  return {
+    restore: () => restoreFileBackups(backups),
+    cleanup: () => {},
+  };
+}
+
+// 应用与撤销共用写入、重建及统计检查，任一步失败均恢复原样。
 export async function writeAndRebuild(options: {
   files: readonly string[];
   dataDir: string;
@@ -74,15 +72,27 @@ export async function writeAndRebuild(options: {
   currentIndex: BookIndex;
   updateCatalog: boolean;
   conflictMessage: string;
+  changedChapters: readonly string[];
   write: () => void;
 }): Promise<{ dataVersion: string; stats: EditStats }> {
-  const { files, dataDir, outDir, bookDir, currentIndex, updateCatalog, conflictMessage, write } = options;
-  const snapshot = createSnapshot(files, dataDir, join(outDir, "data", "books.json"));
-  return transact(snapshot, async () => {
+  const {
+    files,
+    dataDir,
+    outDir,
+    bookDir,
+    currentIndex,
+    updateCatalog,
+    conflictMessage,
+    changedChapters,
+    write,
+  } = options;
+  const sourceBackups = readFileBackups(files);
+  const booksPath = join(outDir, "data", "books.json");
+  let outputSnapshot: OutputSnapshot | null = null;
+  try {
     write();
-    const manifestPath = join(dataDir, "manifest.json");
-    const oldManifest = existsSync(manifestPath) ? readJsonFile<BookManifest>(manifestPath) : null;
-    const next = await buildBook(bookDir, { outDir, oldManifest });
+    const prepared = prepareBuild(bookDir, { outDir, changedChapters });
+    const next = prepared.model.index;
     if (
       next.stats.unresolved > currentIndex.stats.unresolved
       || next.stats.needs_review > currentIndex.stats.needs_review
@@ -90,7 +100,13 @@ export async function writeAndRebuild(options: {
     ) {
       throw new EditError("conflict", conflictMessage);
     }
+    const statePath = stateFileFor(outDir, prepared.model.book.slug);
+    outputSnapshot = prepared.incremental === null
+      ? snapshotDataDir(dataDir, [booksPath, statePath])
+      : snapshotFiles([...prepared.incremental.files, booksPath, statePath]);
+    await commitBuild(prepared);
     if (updateCatalog) writeBooksIndex(outDir);
+    outputSnapshot.cleanup();
     return {
       dataVersion: next.data_version,
       stats: {
@@ -99,5 +115,16 @@ export async function writeAndRebuild(options: {
         conflicts: next.stats.conflicts,
       },
     };
-  });
+  } catch (error) {
+    restoreFileBackups(sourceBackups);
+    outputSnapshot?.restore();
+    if (error instanceof EditError) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    // 构建校验失败多半是旧事件被改得无法定位：给出可读原因，详细报错留在服务端日志
+    if (message.includes("构建校验失败")) {
+      console.error(message);
+      throw new EditError("conflict", "此改动无法通过构建校验，已取消写入（可能影响既有校对记录）。");
+    }
+    throw new EditError("build", message);
+  }
 }

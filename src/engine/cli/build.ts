@@ -1,19 +1,20 @@
 // build 命令入口：解析参数并逐书调用构建编排
 import { join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
-import { isFile } from "../io/fs.ts";
 import { CONFIG } from "../common/config.ts";
-import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
+import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "../ops/args.ts";
 import { discoverBooks, displayPath, outputDir, resolveBook } from "../common/paths.ts";
 import { buildBook, pruneStaleBooks, writeBooksIndex } from "../build/assemble.ts";
-import type { BookConfig, BookManifest } from "../../../contracts/index.ts";
+import type { BookConfig } from "../../../contracts/index.ts";
 
-const USAGE = "用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events]";
+const USAGE = "用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events] [--changed | --chapter <章ID>[,<章ID>...]]";
 
 export async function main(argv: string[] = []): Promise<number> {
   const parsed = parseArgs(argv, [
     { name: "out", flags: ["-o", "--out"], takesValue: true, defaultValue: CONFIG.paths.out },
     { name: "only-with-events", flags: ["--only-with-events"] },
+    { name: "changed", flags: ["--changed"] },
+    { name: "chapter", flags: ["--chapter"], takesValue: true },
   ]);
   if (parsed.help) {
     console.log(USAGE);
@@ -22,18 +23,21 @@ export async function main(argv: string[] = []): Promise<number> {
   const [book] = expectPositionals(parsed, 0, 1, USAGE);
   console.log("== 数据构建 ==");
   const onlyWithEvents = optionFlag(parsed, "only-with-events");
+  const changedFlag = optionFlag(parsed, "changed");
+  const chapterArg = optionString(parsed, "chapter");
+  if (changedFlag && chapterArg !== "") {
+    throw new UsageError("--changed 与 --chapter 不能同时使用");
+  }
+  const changedChapters = chapterArg === ""
+    ? undefined
+    : chapterArg.split(",").map((item) => item.trim()).filter((item) => item.length > 0);
+  if (changedChapters !== undefined) {
+    if (changedChapters.length === 0) throw new UsageError("--chapter 需要章节 ID");
+    if (book === undefined) throw new UsageError("--chapter 需要指定一本书目");
+  }
   const targets = book ? [resolveBook(book)] : discoverBooks();
   const outDir = outputDir(optionString(parsed, "out"));
   const dataRoot = join(outDir, "data");
-  const targetSlugs = new Set(
-    targets.map((bookDir) => readJsonFile<BookConfig>(join(bookDir, "book.json")).slug),
-  );
-  // 源没变时沿用旧清单里的 generated_at，重建结果保持幂等
-  const oldManifests = new Map<string, BookManifest>();
-  for (const slug of targetSlugs) {
-    const oldPath = join(dataRoot, slug, "manifest.json");
-    if (isFile(oldPath)) oldManifests.set(slug, readJsonFile<BookManifest>(oldPath));
-  }
   let removedSlugs: string[] = [];
   if (book === undefined) {
     // 全量构建以仓库里的书为准，清掉已失效的书籍数据目录；单书构建不动其他书
@@ -43,11 +47,11 @@ export async function main(argv: string[] = []): Promise<number> {
     removedSlugs = pruneStaleBooks(dataRoot, allSlugs);
   }
   for (const bookDir of targets) {
-    const slug = readJsonFile<BookConfig>(join(bookDir, "book.json")).slug;
     await buildBook(bookDir, {
       onlyWithEvents,
       outDir,
-      oldManifest: oldManifests.get(slug) ?? null,
+      ...(changedChapters !== undefined ? { changedChapters } : {}),
+      ...(changedFlag ? { incremental: true } : {}),
     });
   }
   writeBooksIndex(outDir);

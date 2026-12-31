@@ -242,6 +242,7 @@ export async function applyEdit(
   const result = await writeAndRebuild({
     files: [rawPath, chaptersPath, eventsPath, reviewPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
+    changedChapters: [chapter.id],
     conflictMessage: "此改动会使既有校对记录无法定位或产生冲突，已取消写入。",
     write: () => {
       writeFileSync(rawPath, sourceChange.text, "utf8");
@@ -411,6 +412,7 @@ export async function dropEdit(
     const result = await writeAndRebuild({
       files: [eventsPath, reviewPath],
       dataDir, outDir, bookDir, currentIndex, updateCatalog,
+      changedChapters: row.chapter_id !== undefined && chapterById.has(row.chapter_id) ? [row.chapter_id] : [],
       conflictMessage: "删除这条记录会让其他校对记录失去依据，已取消删除",
       write: () => {
         writeCsv(eventsPath, eventsTable.fields, keptEvents);
@@ -432,6 +434,7 @@ export async function dropEdit(
   const result = await writeAndRebuild({
     files: [rawPath, chaptersPath, eventsPath, reviewPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
+    changedChapters: [restore.chapterId],
     conflictMessage: "改回原文后既有校对记录无法定位或产生冲突，已取消删除",
     write: () => {
       writeFileSync(rawPath, sourceChange.text, "utf8");
@@ -537,6 +540,7 @@ export async function revertEdit(
   const result = await writeAndRebuild({
     files: [rawPath, chaptersPath, eventsPath, reviewPath],
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
+    changedChapters: [restore.chapterId],
     conflictMessage: "撤销后既有校对记录无法定位或产生冲突，已取消。",
     write: () => {
       writeFileSync(rawPath, sourceChange.text, "utf8");

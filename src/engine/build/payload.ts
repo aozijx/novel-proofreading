@@ -1,9 +1,9 @@
-// 产物排版：统计、章分片、对照、索引、清单与封面，都只负责把已有数据写成文件
+// 产物排版：统计、章分片、对照、索引、清单与封面，都只负责把已有数据写成载荷或落盘
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SCHEMA_VERSION } from "../common/constants/index.ts";
 import { writeNeedsReviewCsv } from "../io/csv.ts";
-import { stringifyJson, writeJson } from "../io/json.ts";
+import { jsonText, writeJson } from "../io/json.ts";
 import { lineGaps } from "../text/parse.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { findCover, coverTextOf, writeCoverWebp } from "../books/cover.ts";
@@ -16,6 +16,8 @@ import type {
   BookManifest,
   NeedsReviewRow,
   SourceManifestEntry,
+  TextPayload,
+  VolumePayload,
   WireBookStats,
   WireChapterRef,
   WireProofEvent,
@@ -60,79 +62,87 @@ export function buildStats(
   };
 }
 
-// 每章拆两份：volumes/ 放章元数据 + 事件，texts/ 放正文段落
-// 卷目录先建好，逐章写文件用异步并发（内容与顺序无关，结果逐字节不变）
-export async function writeVolumes(
-  tempDir: string,
-  _book: BookConfig,
-  volumes: ParsedVolume[],
-  onlyWithEvents: boolean,
-): Promise<WireVolumeRef[]> {
-  const volumeRefs: WireVolumeRef[] = [];
-  const writes: Array<Promise<void>> = [];
-  for (const volume of volumes) {
-    await mkdir(join(tempDir, "volumes", volume.id), { recursive: true });
-    await mkdir(join(tempDir, "texts", volume.id), { recursive: true });
-    const chapterRefs: WireChapterRef[] = [];
-    for (const chapter of volume.chapters) {
-      const eventsFile = `volumes/${volume.id}/${chapter.id}.json`;
-      const textFile = `texts/${volume.id}/${chapter.id}.json`;
-      const sortedEvents = chapter.events.toSorted((left, right) => {
-        const leftSpan = left.location.span;
-        const rightSpan = right.location.span;
-        const leftStart = leftSpan ? leftSpan[0] : 1e9;
-        const rightStart = rightSpan ? rightSpan[0] : 1e9;
-        if (leftStart !== rightStart) return leftStart - rightStart;
-        return compareCodePoints(left.eid, right.eid);
-      });
-      writes.push(writeFile(
-        join(tempDir, eventsFile),
-        `${stringifyJson({
-          chapter: {
-            id: chapter.id,
-            title: chapter.title,
-            volume_id: chapter.volume_id,
-            source_line: chapter.source_line,
-            paragraph_count: chapter.paragraphs.length,
-            line_gaps: lineGaps(chapter),
-          },
-          events: sortedEvents,
-        })}\n`,
-        "utf8",
-      ));
-      writes.push(writeFile(
-        join(tempDir, textFile),
-        `${stringifyJson({
-          chapter_id: chapter.id,
-          paragraphs: onlyWithEvents && chapter.events.length === 0
-            ? []
-            : chapter.paragraphs.map((paragraph) => ({ pid: paragraph.pid, text: paragraph.text })),
-        })}\n`,
-        "utf8",
-      ));
-      chapterRefs.push({
-        id: chapter.id,
-        title: chapter.title,
-        file: eventsFile,
-        text_file: textFile,
-        event_count: chapter.events.length,
-      });
-    }
-    volumeRefs.push({
+// 章事件分片：章元数据 + 按 span 起点排序的事件
+export function chapterPayload(chapter: ParsedChapter): VolumePayload {
+  const sortedEvents = chapter.events.toSorted((left, right) => {
+    const leftSpan = left.location.span;
+    const rightSpan = right.location.span;
+    const leftStart = leftSpan ? leftSpan[0] : 1e9;
+    const rightStart = rightSpan ? rightSpan[0] : 1e9;
+    if (leftStart !== rightStart) return leftStart - rightStart;
+    return compareCodePoints(left.eid, right.eid);
+  });
+  return {
+    chapter: {
+      id: chapter.id,
+      title: chapter.title,
+      volume_id: chapter.volume_id,
+      source_line: chapter.source_line,
+      paragraph_count: chapter.paragraphs.length,
+      line_gaps: lineGaps(chapter),
+    },
+    events: sortedEvents,
+  };
+}
+
+// 章正文分片：瘦身构建时没有事件的章节不写段落
+export function textPayload(chapter: ParsedChapter, onlyWithEvents: boolean): TextPayload {
+  return {
+    chapter_id: chapter.id,
+    paragraphs: onlyWithEvents && chapter.events.length === 0
+      ? []
+      : chapter.paragraphs.map((paragraph) => ({ pid: paragraph.pid, text: paragraph.text })),
+  };
+}
+
+export function chapterPayloadText(chapter: ParsedChapter): string {
+  return jsonText(chapterPayload(chapter));
+}
+
+export function textPayloadText(chapter: ParsedChapter, onlyWithEvents: boolean): string {
+  return jsonText(textPayload(chapter, onlyWithEvents));
+}
+
+// 卷与章的引用清单：章名、两份分片路径与事件数
+export function buildVolumeRefs(volumes: ParsedVolume[]): WireVolumeRef[] {
+  return volumes.map((volume) => {
+    const chapterRefs: WireChapterRef[] = volume.chapters.map((chapter) => ({
+      id: chapter.id,
+      title: chapter.title,
+      file: `volumes/${volume.id}/${chapter.id}.json`,
+      text_file: `texts/${volume.id}/${chapter.id}.json`,
+      event_count: chapter.events.length,
+    }));
+    return {
       id: volume.id,
       title: volume.title,
       chapters: chapterRefs,
       chapter_count: chapterRefs.length,
       event_count: chapterRefs.reduce((sum, ref) => sum + ref.event_count, 0),
-    });
-  }
-  await Promise.all(writes);
-  return volumeRefs;
+    };
+  });
 }
 
-// index.json：书目元数据、卷目录、统计与未定位事件；返回同一份内容给调用方
-export function writeIndex(
+// 全量落盘：volumes/ 放章元数据 + 事件，texts/ 放正文段落；逐章写文件可并发，结果逐字节不变
+export async function writeVolumes(
   tempDir: string,
+  volumes: ParsedVolume[],
+  onlyWithEvents: boolean,
+): Promise<void> {
+  const writes: Array<Promise<void>> = [];
+  for (const volume of volumes) {
+    await mkdir(join(tempDir, "volumes", volume.id), { recursive: true });
+    await mkdir(join(tempDir, "texts", volume.id), { recursive: true });
+    for (const chapter of volume.chapters) {
+      writes.push(writeFile(join(tempDir, "volumes", volume.id, `${chapter.id}.json`), chapterPayloadText(chapter), "utf8"));
+      writes.push(writeFile(join(tempDir, "texts", volume.id, `${chapter.id}.json`), textPayloadText(chapter, onlyWithEvents), "utf8"));
+    }
+  }
+  await Promise.all(writes);
+}
+
+// index.json：书目元数据、卷目录、统计与未定位事件
+export function buildIndex(
   book: BookConfig,
   bookDir: string,
   contentVersion: string,
@@ -149,7 +159,7 @@ export function writeIndex(
     cover_text: coverTextOf(book.title),
   } as BookIndex["book"];
   if (findCover(book, bookDir)) bookMetadata.cover = "cover.webp";
-  const index: BookIndex = {
+  return {
     schema_version: SCHEMA_VERSION,
     content_version: contentVersion,
     data_version: dataVersion,
@@ -160,8 +170,10 @@ export function writeIndex(
     stats,
     unassigned_events: unassigned.toSorted((left, right) => compareCodePoints(left.eid, right.eid)),
   };
+}
+
+export function writeIndex(tempDir: string, index: BookIndex): void {
   writeJson(join(tempDir, "index.json"), index);
-  return index;
 }
 
 function nowIsoUtcSeconds(): string {
@@ -169,22 +181,20 @@ function nowIsoUtcSeconds(): string {
 }
 
 // manifest.json：数据没变就沿用上次的生成时间，避免无意义抖动
-export function writeManifest(
-  tempDir: string,
-  _book: BookConfig,
+export function buildManifest(
   sources: Record<string, SourceManifestEntry>,
   contentVersion: string,
   dataVersion: string,
   stats: WireBookStats,
   onlyWithEvents: boolean,
   oldManifest: BookManifest | null,
-): void {
+): BookManifest {
   let generatedAt = nowIsoUtcSeconds();
   // 判定依据是内容版本：只有代码指纹变化时内容没变，不该刷新生成时间
   if (oldManifest && oldManifest.content_version === contentVersion) {
     generatedAt = oldManifest.generated_at;
   }
-  writeJson(join(tempDir, "manifest.json"), {
+  return {
     schema_version: SCHEMA_VERSION,
     build_version: BUILD_VERSION,
     content_version: contentVersion,
@@ -193,7 +203,11 @@ export function writeManifest(
     build_flags: { only_with_events: onlyWithEvents },
     sources,
     stats,
-  });
+  };
+}
+
+export function writeManifest(tempDir: string, manifest: BookManifest): void {
+  writeJson(join(tempDir, "manifest.json"), manifest);
 }
 
 export async function writeCover(tempDir: string, book: BookConfig, bookDir: string): Promise<void> {

@@ -149,10 +149,15 @@ function formatCsv(fields: readonly string[], rows: ReadonlyArray<Readonly<Recor
   return `${lines.join("\n")}\n`;
 }
 
+// 整表文本：UTF-8 BOM、LF，与 writeCsv 写出的字节一致
+export function csvText(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): string {
+  return `\uFEFF${formatCsv(fields, rows)}`;
+}
+
 // 整表覆写：UTF-8 BOM、LF
 export function writeCsv(path: string, fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `\uFEFF${formatCsv(fields, rows)}`, "utf8");
+  writeFileSync(path, csvText(fields, rows), "utf8");
 }
 
 // 追加：文件已存在就不再写表头，避免中途多出一行列名
@@ -175,10 +180,13 @@ export function appendCsv(path: string, fields: readonly string[], rows: Readonl
 
 const NEEDS_REVIEW_FIELDS = ["eid", "章节", "问题", "说明"] as const;
 
-export function writeNeedsReviewCsv(
-  path: string,
-  rows: ReadonlyArray<Readonly<Record<(typeof NEEDS_REVIEW_FIELDS)[number], string>>>,
-): void {
+type NeedsReviewRecord = Readonly<Record<(typeof NEEDS_REVIEW_FIELDS)[number], string>>;
+
+export function needsReviewCsvText(rows: ReadonlyArray<NeedsReviewRecord>): string {
+  return csvText(NEEDS_REVIEW_FIELDS, rows);
+}
+
+export function writeNeedsReviewCsv(path: string, rows: ReadonlyArray<NeedsReviewRecord>): void {
   writeCsv(path, NEEDS_REVIEW_FIELDS, rows);
 }
 

@@ -29,6 +29,7 @@ import type {
   ReferenceSourceInfo,
   TextPayload,
   VolumePayload,
+  WireChapterRef,
   WireEventLocation,
   WireProofEvent,
 } from "../../../contracts/index.ts";
@@ -291,14 +292,10 @@ function checkDeletion(event: WireProofEvent, name: string, text: string, errors
   }
 }
 
-// 逐事件校验：schema、参照一致性、定位区间与统计计数
+// 逐事件校验：schema、参照一致性与定位区间
 class EventChecker {
   private readonly referenceSources: Record<string, ReferenceSourceInfo>;
   private readonly errors: string[];
-  located = 0;
-  unresolved = 0;
-  chapterOnly = 0;
-  revised = 0;
 
   constructor(referenceSources: Record<string, ReferenceSourceInfo>, errors: string[]) {
     this.referenceSources = referenceSources;
@@ -313,16 +310,6 @@ class EventChecker {
   ): void {
     this.errors.push(...formatSchemaIssues(locationName, validateEventObject(event)));
     checkReference(event, locationName, this.referenceSources, this.errors);
-    const status = event.location?.status;
-    if (status === "located") {
-      this.located += 1;
-    } else if (status === "unresolved") {
-      this.unresolved += 1;
-    } else if (status === "chapter_only") {
-      this.chapterOnly += 1;
-    } else if (status === "revised") {
-      this.revised += 1;
-    }
     const location = event.location;
     const pid = location?.pid;
     const span = location?.span;
@@ -357,6 +344,82 @@ function globChapterFiles(dataDir: string, folder: string): string[] {
   return files;
 }
 
+// 章引用本身：两份分片路径必须齐全，不能带旧的 paragraph_count 字段
+function checkChapterRef(chapterRef: WireChapterRef, errors: string[]): boolean {
+  if (!chapterRef.file || !chapterRef.text_file) {
+    errors.push(`index.json 章节 ${chapterRef.id} 的引用缺少 file 或 text_file`);
+    return false;
+  }
+  if ("paragraph_count" in chapterRef) {
+    errors.push(`index.json 章节 ${chapterRef.id} 不应带 paragraph_count`);
+  }
+  return true;
+}
+
+// 单章两份分片的对账：章元数据、事件数、正文段落与逐事件校验；返回分片里的事件
+function checkChapterPayload(
+  chapterRef: WireChapterRef,
+  volumeId: string,
+  chapter: VolumePayload,
+  text: TextPayload,
+  chapterPath: string,
+  textPath: string,
+  checker: EventChecker,
+  errors: string[],
+): WireProofEvent[] {
+  const events = chapter.events ?? [];
+  if ("paragraphs" in chapter) {
+    errors.push(`${chapterPath}: 事件分片里混进了 paragraphs（正文应只在 texts/ 分片）`);
+  }
+  if (events.length !== chapterRef.event_count) {
+    errors.push(`index.json 章节 ${chapterRef.id} 事件数 ${chapterRef.event_count} 与分片 ${events.length} 不符`);
+  }
+  if (chapter.chapter.id !== chapterRef.id || chapter.chapter.volume_id !== volumeId) {
+    errors.push(`${chapterPath}: 章节或卷 ID 不一致`);
+  }
+  if (text.chapter_id !== chapterRef.id) {
+    errors.push(`${textPath}: chapter_id 与章目录不一致`);
+  }
+  const paragraphsList = text.paragraphs ?? [];
+  if (events.length > 0 && paragraphsList.length === 0) {
+    errors.push(`${chapterPath}: 有事件却没有正文段落`);
+  }
+  const paragraphs = new Map<string, string>();
+  for (const paragraph of paragraphsList) paragraphs.set(paragraph.pid, paragraph.text);
+  if (paragraphs.size !== paragraphsList.length) {
+    errors.push(`${textPath}: pid 重复`);
+  }
+  const order = new Map<string, number>();
+  for (let position = 0; position < paragraphsList.length; position += 1) {
+    order.set((paragraphsList[position] as { pid: string }).pid, position);
+  }
+  for (const event of events) {
+    checker.check(event, paragraphs, `${chapterPath} ${event.eid ?? "None"}`, order);
+  }
+  return events;
+}
+
+function readChapterShard(
+  chapterRef: WireChapterRef,
+  dataDir: string,
+  errors: string[],
+): { chapter: VolumePayload; text: TextPayload; chapterPath: string; textPath: string } | null {
+  const chapterPath = join(dataDir, chapterRef.file);
+  const textPath = join(dataDir, chapterRef.text_file);
+  try {
+    return {
+      chapter: readJsonFile<VolumePayload>(chapterPath),
+      text: readJsonFile<TextPayload>(textPath),
+      chapterPath,
+      textPath,
+    };
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    errors.push(`${chapterPath}: 无法读取章节分片（${detail}）`);
+    return null;
+  }
+}
+
 // 按索引遍历章节：volumes/ 取事件与章元数据，texts/ 取正文段落
 function loadChapters(
   index: BookIndex,
@@ -377,50 +440,21 @@ function loadChapters(
       }
       chapterIds.add(chapterId);
       volumeChapterIds.add(chapterId);
-      if (!chapterRef.file || !chapterRef.text_file) {
-        errors.push(`index.json 章节 ${chapterId} 的引用缺少 file 或 text_file`);
-        continue;
-      }
-      if ("paragraph_count" in chapterRef) {
-        errors.push(`index.json 章节 ${chapterId} 不应带 paragraph_count`);
-      }
-      const chapterPath = join(dataDir, chapterRef.file);
-      const textPath = join(dataDir, chapterRef.text_file);
-      expectedFiles.add(resolve(chapterPath));
-      expectedTextFiles.add(resolve(textPath));
-      const chapter = readJsonFile<VolumePayload>(chapterPath);
-      const text = readJsonFile<TextPayload>(textPath);
-      if ("paragraphs" in chapter) {
-        errors.push(`${chapterPath}: 事件分片里混进了 paragraphs（正文应只在 texts/ 分片）`);
-      }
-      if ((chapter.events ?? []).length !== chapterRef.event_count) {
-        errors.push(
-          `index.json 章节 ${chapterId} 事件数 ${chapterRef.event_count} 与分片 ${(chapter.events ?? []).length} 不符`,
-        );
-      }
-      if (chapter.chapter.id !== chapterId || chapter.chapter.volume_id !== volumeRef.id) {
-        errors.push(`${chapterPath}: 章节或卷 ID 不一致`);
-      }
-      if (text.chapter_id !== chapterId) {
-        errors.push(`${textPath}: chapter_id 与章目录不一致`);
-      }
-      const paragraphsList = text.paragraphs ?? [];
-      if ((chapter.events ?? []).length > 0 && paragraphsList.length === 0) {
-        errors.push(`${chapterPath}: 有事件却没有正文段落`);
-      }
-      const paragraphs = new Map<string, string>();
-      for (const paragraph of paragraphsList) paragraphs.set(paragraph.pid, paragraph.text);
-      if (paragraphs.size !== paragraphsList.length) {
-        errors.push(`${textPath}: pid 重复`);
-      }
-      const order = new Map<string, number>();
-      for (let position = 0; position < paragraphsList.length; position += 1) {
-        order.set((paragraphsList[position] as { pid: string }).pid, position);
-      }
-      for (const event of chapter.events ?? []) {
-        events.push(event);
-        checker.check(event, paragraphs, `${chapterPath} ${event.eid ?? "None"}`, order);
-      }
+      if (!checkChapterRef(chapterRef, errors)) continue;
+      expectedFiles.add(resolve(join(dataDir, chapterRef.file)));
+      expectedTextFiles.add(resolve(join(dataDir, chapterRef.text_file)));
+      const shard = readChapterShard(chapterRef, dataDir, errors);
+      if (shard === null) continue;
+      events.push(...checkChapterPayload(
+        chapterRef,
+        volumeRef.id,
+        shard.chapter,
+        shard.text,
+        shard.chapterPath,
+        shard.textPath,
+        checker,
+        errors,
+      ));
     }
     if (volumeRef.chapter_count !== volumeChapterIds.size) {
       errors.push(`index.json 卷 ${volumeRef.id}: chapter_count 与章节数不一致`);
@@ -469,20 +503,19 @@ function validateStats(
   index: BookIndex,
   events: WireProofEvent[],
   chapterIds: Set<string>,
-  checker: EventChecker,
   errors: string[],
 ): Record<string, number> {
+  const statusCount = (status: string): number =>
+    events.filter((event) => event.location?.status === status).length;
   const expected: Record<string, number> = {
     events: events.length,
     chapters: chapterIds.size,
     volumes: (index.volumes ?? []).length,
-    located: checker.located,
-    unresolved: checker.unresolved,
-    chapter_only: checker.chapterOnly,
-    revised: checker.revised,
-    unassigned: (index.unassigned_events ?? []).filter(
-      (event) => event.location?.status === "unassigned",
-    ).length,
+    located: statusCount("located"),
+    unresolved: statusCount("unresolved"),
+    chapter_only: statusCount("chapter_only"),
+    revised: statusCount("revised"),
+    unassigned: statusCount("unassigned"),
     conflicts: events.filter((event) => Boolean(event.conflict)).length,
     sensitive: events.filter((event) => event.compliance !== null && event.compliance !== undefined).length,
   };
@@ -536,6 +569,69 @@ function validateNeedsReview(
   expected.needs_review = rows.length;
 }
 
+export interface DeltaValidationInput {
+  bookDir: string;
+  dataDir: string;
+  // 本次真正重写过的章节：只有它们的分片需要重读重校
+  changedChapterIds: ReadonlySet<string>;
+  // 本次构建的全书事件（含未分章），来自内存模型；未改动章节的分片沿用上次构建的校验结果
+  events: readonly WireProofEvent[];
+}
+
+// 差量校验：重读索引、清单、封面、送检章节分片与全书记账。
+// 未改动章节的分片本次没写、上次全量构建已校验，不重读；事件图与统计用内存里的全书事件对账。
+export function validateBookDelta({ bookDir, dataDir, changedChapterIds, events }: DeltaValidationInput): string[] {
+  const errors: string[] = [];
+  const book = readJsonFile<unknown>(join(bookDir, "book.json"));
+  validateBookSchema(book, errors);
+  let manifest: BookManifest;
+  let index: BookIndex;
+  try {
+    manifest = readJsonFile<BookManifest>(join(dataDir, "manifest.json"));
+    index = readJsonFile<BookIndex>(join(dataDir, "index.json"));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return [`${basename(bookDir)}: 无法读取构建产物：${message}`];
+  }
+
+  validateManifest(bookDir, book as BookConfig, manifest, index, errors);
+  validateCover(book as BookConfig, bookDir, dataDir, index, errors);
+  const checker = new EventChecker(sourcesOf(book as BookConfig), errors);
+  const chapterIds = new Set<string>();
+  for (const volumeRef of index.volumes ?? []) {
+    const volumeChapterIds = new Set<string>();
+    for (const chapterRef of volumeRef.chapters ?? []) {
+      if (chapterIds.has(chapterRef.id)) {
+        errors.push(`章节重复归属：${chapterRef.id}`);
+      }
+      chapterIds.add(chapterRef.id);
+      volumeChapterIds.add(chapterRef.id);
+      if (!changedChapterIds.has(chapterRef.id)) continue;
+      if (!checkChapterRef(chapterRef, errors)) continue;
+      const shard = readChapterShard(chapterRef, dataDir, errors);
+      if (shard === null) continue;
+      checkChapterPayload(
+        chapterRef,
+        volumeRef.id,
+        shard.chapter,
+        shard.text,
+        shard.chapterPath,
+        shard.textPath,
+        checker,
+        errors,
+      );
+    }
+    if (volumeRef.chapter_count !== volumeChapterIds.size) {
+      errors.push(`index.json 卷 ${volumeRef.id}: chapter_count 与章节数不一致`);
+    }
+  }
+  const chapterEvents = events.filter((event) => chapterIds.has(event.location?.chapter_id ?? ""));
+  validateEventGraph(chapterEvents, index, checker, errors);
+  const expected = validateStats(index, chapterEvents, chapterIds, errors);
+  validateNeedsReview(dataDir, index, expected, errors);
+  return errors;
+}
+
 interface BookValidationResult {
   errors: string[];
   warnings: string[];
@@ -576,7 +672,7 @@ export function validateBook(bookDir: string, dataDir?: string): BookValidationR
   const checker = new EventChecker(referenceSources, errors);
   const { events, chapterIds } = loadChapters(index, resolvedDataDir, checker, errors);
   validateEventGraph(events, index, checker, errors);
-  const expected = validateStats(index, events, chapterIds, checker, errors);
+  const expected = validateStats(index, events, chapterIds, errors);
   validateNeedsReview(resolvedDataDir, index, expected, errors);
 
   // index.json 体积只做统计告警：随章节数增长，不能再用固定字节数一票否决

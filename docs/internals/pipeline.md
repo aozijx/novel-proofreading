@@ -13,7 +13,7 @@
         │
         ├─ ④ 组装：章分片、冲突、统计
         │
-        └─ ⑤ 落盘：全量清理失效书目目录 → 临时目录校验 → 同步 <out>/data/<slug>/ → 更新 books.json
+        └─ ⑤ 落盘：全量清理失效书目目录 → 临时目录或增量落盘 → 校验 → 同步 <out>/data/<slug>/ → 更新 books.json
 ```
 
 命令见 [../guide/cli.md](../guide/cli.md)；定位口径见 [locating.md](locating.md)；扩展见 [extending.md](extending.md)；报错见 [../guide/troubleshooting.md](../guide/troubleshooting.md)。
@@ -79,7 +79,7 @@
 
 ## ⑤ 落盘
 
-引擎只负责数据：只写 `<out>/data/`，不复制 `web/`、不清空输出根。
+引擎只负责数据：只写 `<out>/data/` 与构建状态目录 `<out>/.build-state/`，不复制 `web/`、不清空输出根。
 
 1. 全量构建（不带书名）先清理 `<out>/data/` 下已不在仓库里的书籍数据目录；单书构建不动其他书籍的目录。`<out>/data/books.json` 每次构建后按当前已有数据的书目重写。
 2. 在书目录下创建临时目录 `.data-build-xxxx/`，先在临时目录中完整写入。
@@ -88,6 +88,12 @@
 5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version / cover_text`，有封面时附 `cover`。
 6. `--only-with-events`：没有事件的章节在 `texts/` 分片中的 `paragraphs` 写为空数组（`chapter.paragraph_count`、`line_gaps` 仍如实给出）。校对台不会在这些章节中展示正文，保留正文只会浪费带宽。默认仍输出全量。
 7. 落盘的 JSON 一律紧凑，不缩进。封面 `data/<slug>/cover.webp` 是高度缩至 168px 的缩略图（页面按 56px 显示），书目录中的原图保持不变。
+8. **增量构建**（阅读页写回、撤销、删除，以及 CLI 的 `--changed` / `--chapter`）不建临时目录、不做整目录同步：装配与统计仍在内存按全书算，只把落盘、校验与写入快照收窄到受影响章节。
+   - **构建状态**：每次全量构建成功后写 `<out>/.build-state/<slug>.json`，记录 `build_version`、`only_with_events`、`content_version`、封面摘要，以及每章两份分片内容的 sha256（`chapters` 映射）。状态与产物同生共死，不进 `dist/data/`（不参与静态发布与基线摘要）。
+   - **判定**：`build/incremental.ts` 的 `planIncremental` 要求现有 `manifest.json`、`index.json` 与状态文件三者一致：`build_version` 相同、`only_with_events` 相同、`index.content_version` 等于 `manifest.content_version`、卷与章的顺序/标题/`file`/`text_file`/`chapter_count` 及封面声明都没变且封面文件存在、封面摘要一致。任一不满足（例如首次增量、刚改过构建代码、章节增删改名、换封面）即回落全量并重建状态。受影响章节 = 摘要变化的章节 ∪ 调用方指定章节，所以不依赖调用方标得全。指定了不存在的章节 ID 直接报错「找不到章节」。
+   - **落盘**：只生成受影响章节的两份分片（`volumes/<vol>/<id>.json`、`texts/<vol>/<id>.json`）与全书级小文件（`index.json`、`manifest.json`、`needs_review.csv`）；每个文件先与磁盘旧字节比较，内容相同跳过，不同则原子替换（临时文件 + rename）。封面不重编码，只校验。
+   - **校验**：`validate/products.ts` 的 `validateBookDelta` 做全书级核对（版本、Schema、封面、`needs_review`、统计、事件引用/定位/冲突）并只重读受影响章节的分片；不通过则把本次写过的文件按旧字节还原（原本不存在则删除）后抛错。随后更新状态文件。
+   - **`books.json`**：CLI 构建结束后重写；阅读页写回在 `updateCatalog` 为真时重写。`index.data_version` 随 `build_version` / `content_version` 变化，浏览器只取当前章，不受影响。
 
 ## 四个版本号
 

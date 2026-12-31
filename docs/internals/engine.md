@@ -7,7 +7,7 @@
 ## 边界
 
 - **与 `scripts/` 的分界**：涉及仓库外部世界的操作归 `scripts/`，仅涉及仓库内台账与产物的操作归 `src/engine/`。
-- **与前端构建的分界**：引擎只把书籍数据写入 `<out>/data/`，不复制 `web/`、不清空输出根。全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。
+- **与前端构建的分界**：引擎只把书籍数据写入 `<out>/data/`（以及构建状态 `<out>/.build-state/`），不复制 `web/`、不清空输出根。全量数据构建会清理已失效的书籍数据目录，单书构建保留其他书籍；`books.json` 每次构建后按当前已有数据的书目重写。
 - **与前端源码的分界**：`src/engine/` 不参与前端打包，前端不直接依赖 `src/engine/` 下的任何模块，两边只共享仓库根 `contracts/`（契约 `contracts/*.ts` 与词表 `contracts/category_map.json`）。`tsc -b` 的引擎/前端两个复合工程会把前端对引擎源码的引用直接报错。
 
 ## 目录结构
@@ -33,7 +33,7 @@ src/engine/
 │   ├── input.ts         # 编辑与撤销请求解析
 │   ├── errors.ts        # EditError 错误码
 │   ├── text.ts          # 文本清理与最小改动核辅助
-│   ├── transaction.ts   # 写入快照、回滚与重建
+│   ├── transaction.ts   # 写回事务：源文件与产物快照、校验失败回滚、增量/全量重建
 │   └── patch.ts         # 补丁解析与 applyPatch 导入
 ├── books/
 │   ├── cover.ts         # 封面查找、首字占位、webp 转码（Sharp）
@@ -57,7 +57,8 @@ src/engine/
 │   ├── payload.ts       # 统计、章节分片、索引、清单、封面
 │   ├── manifest.ts      # 源摘要与 content_version / data_version
 │   ├── meta.ts          # build_version（构建入口可达模块与 JSON 指纹）
-│   └── assemble.ts      # 构建编排：临时目录 → 校验 → 同步 → 书目
+│   ├── incremental.ts   # 增量构建：章节分片摘要、构建状态、差量落盘与差量校验
+│   └── assemble.ts      # 构建编排：装配模型 → 决定全量或增量 → 落盘与校验 → 书目
 ├── validate/
 │   ├── schemas/         # JSON Schema（book / event / patch）
 │   ├── json-schema.ts   # JSON Schema Draft 2020-12 校验（Ajv 薄封装）
@@ -137,7 +138,7 @@ src/server/
 - 路径安全：`book.json` 的 `sources.*` / `cover` 与书目解析都走 `resolveInside`，拒绝绝对路径、`..` 与符号链接；静态服务拒绝 dotfile、符号链接、未知扩展名、`manifest.json` 与 `needs_review.csv`，并输出 `nosniff` / `frame-ancestors 'none'`。
 - 静态服务：`/data/books.json` 为 `no-store`，`/data/*` 与 `/assets/*` 为长缓存（`?v=` 失效），`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表；顺序为 API → 静态 → SPA fallback。
 - 补丁导入：`src/engine/write/patch.ts` 的 `applyPatch` 先核对 `base.content_version`，再交给 `applyEdit` 做 `paragraph_text` 精确比对与整段结构校验；`npm run engine -- patch <文件> [--apply]` 与 `POST /api/edit/patches` 都是薄壳，默认干跑。
-- 写入：`ops/edit.ts` 的 `applyEdit` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后在临时目录快照正文、三张表与 `dist/data/<slug>`、`books.json`，改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再 `buildBook` + `writeBooksIndex`；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。
+- 写入：`ops/edit.ts` 的 `applyEdit` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后经 `write/transaction.ts` 的 `writeAndRebuild` 改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再用 `prepareBuild` 组装全书模型并核对 `unresolved` / `needs_review` / `conflicts` 不增加（核对在落盘前，不靠写完再回滚），随后按增量清单（受影响章节分片 + `index.json` / `manifest.json` / `needs_review.csv` + `books.json` + 构建状态）做文件级快照并 `commitBuild`，最后 `writeBooksIndex`；增量不可用时回落全量（整目录快照 `dist/data/<slug>`、`books.json` 与状态文件），失败或校验不通过即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。增量判定与状态格式见 [pipeline.md](pipeline.md) 的「⑤ 落盘」。
 - 撤销：`ops/edit.ts` 的 `revertEdit` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的编辑范围，校验当前段落仍是改写后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
 - 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。
 - 错误码：`EditError.code` 为 `invalid`（400）、`stale` / `conflict` / `state`（409）时按 JSend `fail` 返回，`data.message` 是可直接展示给用户的中文说明，`data.reason` 保留原错误码；`build` 与未知异常按 JSend `error` 返回 500（`code: 500`，`build` 在 `data.reason` 标出，构建细节只写服务端日志）。
@@ -177,6 +178,8 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 ## 构建写盘
 
 `build/payload.ts` 的 `writeVolumes` 先按卷建好目录，再用 `node:fs/promises` 并发写各章的事件分片与正文分片（结果与顺序无关，产物逐字节不变）；其余耗时主要在目录同步与产物校验，暂不需要进一步并发化。
+
+增量构建（`build/incremental.ts`）不再写临时目录、不做整目录同步：按每章两份分片内容的摘要找出受影响章节，只把内容有变化的章节分片与 `index.json` / `manifest.json` / `needs_review.csv` 原子替换到 `<out>/data/<slug>/`，封面跳过重编码，写完后用 `validateBookDelta` 只重读受影响章节并核对全书级内容，最后更新 `<out>/.build-state/<slug>.json`。全量构建成功后也会写同一份状态，供下一次增量使用；`build/meta.ts` 的 `buildFingerprint` 在进程内缓存结果，避免校验与构建重复遍历源码。内存里仍按全书装配与统计，增量只收窄落盘、校验与快照。
 
 ## Unicode 与序列化口径
 

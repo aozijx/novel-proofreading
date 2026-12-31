@@ -4,6 +4,8 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
+  rmSync,
   rmdirSync,
   statSync,
   unlinkSync,
@@ -33,6 +35,19 @@ export function readTextStripBom(path: string): string {
 export function writeText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text, "utf8");
+}
+
+// 原子写文本：先写同目录临时文件再改名，中途失败不会留下半截目标文件
+export function writeTextAtomic(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tempPath = `${path}.tmp-${process.pid}`;
+  try {
+    writeFileSync(tempPath, text, "utf8");
+    renameSync(tempPath, path);
+  } catch (error) {
+    rmSync(tempPath, { force: true });
+    throw error;
+  }
 }
 
 export function isFile(path: string): boolean {

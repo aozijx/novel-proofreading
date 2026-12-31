@@ -17,8 +17,13 @@ export function stringifyJson(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+// 落盘文本：紧凑 JSON 加一个换行，与 writeJson 逐字节一致
+export function jsonText(value: unknown): string {
+  return `${stringifyJson(value)}\n`;
+}
+
 export function writeJson(path: string, value: unknown): void {
-  writeText(path, `${stringifyJson(value)}\n`);
+  writeText(path, jsonText(value));
 }
 
 function canonicalValue(value: unknown): string | undefined {

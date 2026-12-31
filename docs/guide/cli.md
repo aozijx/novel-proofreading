@@ -76,15 +76,19 @@ npm run build:data                                       # 全量数据构建（
 node src/engine/cli/main.ts build <书名>                 # 只构建一本，目录名或 slug 都行，保留其他书
 node src/engine/cli/main.ts build --only-with-events
 node src/engine/cli/main.ts build --out public          # 数据输出到 public/data/（前端仍由 Vite 输出到 dist/）
+node src/engine/cli/main.ts build <书名> --changed       # 增量：只重写摘要变化的章节（没有状态时自动全量）
+node src/engine/cli/main.ts build <书名> --chapter ch_a,ch_b   # 增量：额外强制重写指定章节
 ```
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
 | `book` | 空＝全部 | 书目目录名（`<书名>`）或 slug（`<slug>`） |
-| `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录，只写 `<out>/data/` |
+| `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录，只写 `<out>/data/` 与 `<out>/.build-state/` |
 | `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台不展示这些章节（对长书可省下数 MB） |
+| `--changed` | 关 | 与上次构建状态比对章节摘要，只重写变化的章节分片与 `index.json` / `manifest.json` / `needs_review.csv`；首次、代码或构建开关变化、章节结构变化、换封面时自动回落全量 |
+| `--chapter <章ID>[,<章ID>...]` | 无 | 只重写指定章节的分片与全书级小文件；需指定一本书，不能与 `--changed` 同用，章节 ID 不存在会报错 |
 
-数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。
+数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 写构建状态 → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。增量构建不建临时目录，只原子替换内容有变化的文件并做差量校验，不通过则还原；细节见 [../internals/pipeline.md](../internals/pipeline.md) 的「⑤ 落盘」。
 
 封面转码由构建进程内的 Sharp 完成（不依赖外部命令），输出 `data/<slug>/cover.webp`，高度不超过 168px。
 

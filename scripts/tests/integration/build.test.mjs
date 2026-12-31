@@ -25,3 +25,20 @@ test("构建：单书构建产物可重复且自洽（无封面，不依赖外�
     assert.deepEqual(captureSnapshot(dir), first);
   });
 });
+
+test("构建：--chapter 与 --changed 增量构建产物与全量一致", async () => {
+  await withTempDirAsync(async (dir) => {
+    assert.equal(await buildMain(["夜明珠", "--out", dir]), 0);
+    const index = JSON.parse(readFileSync(join(dir, "data/ye-ming-zhu/index.json"), "utf8"));
+    const chapterId = index.volumes[0].chapters[0].id;
+    const full = captureSnapshot(dir);
+    assert.equal(await buildMain(["夜明珠", "--out", dir, "--chapter", chapterId]), 0);
+    assert.deepEqual(captureSnapshot(dir), full);
+    assert.equal(await buildMain(["夜明珠", "--out", dir, "--changed"]), 0);
+    assert.deepEqual(captureSnapshot(dir), full);
+    await assert.rejects(
+      () => buildMain(["夜明珠", "--out", dir, "--chapter", "ch_not_exist"]),
+      /找不到章节：ch_not_exist/,
+    );
+  });
+});

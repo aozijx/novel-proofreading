@@ -43,7 +43,11 @@ export function fingerprintInputs(): string[] {
   );
 }
 
+// 进程内代码与配置不变，指纹算一次就够；每次校验重走去目录 / 读文件在慢盘上是秒级开销
+let cachedFingerprint: string | null = null;
+
 export function buildFingerprint(): string {
+  if (cachedFingerprint !== null) return cachedFingerprint;
   const chunks: Buffer[] = [];
   for (const path of fingerprintInputs()) {
     chunks.push(Buffer.from(toPosixPath(relative(ROOT, path)), "utf8"));
@@ -51,7 +55,8 @@ export function buildFingerprint(): string {
     chunks.push(readFileSync(path));
     chunks.push(Buffer.from([0]));
   }
-  return sha256Hex(Buffer.concat(chunks)).slice(0, 8);
+  cachedFingerprint = sha256Hex(Buffer.concat(chunks)).slice(0, 8);
+  return cachedFingerprint;
 }
 
 export const BUILD_VERSION = buildFingerprint();
