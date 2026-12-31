@@ -32,7 +32,7 @@ test("JSON：真实产物可被序列化器逐字节重写", NEED_DIST, () => {
 
 test("产物快照：当前 dist/data 可生成快照且差异定位有效", NEED_DIST, () => {
   const current = captureSnapshot(OUT);
-  assert.equal(current.schema_version, 1);
+  assert.equal(current.schema_version, 3);
   assert.equal(current.books["ye-ming-zhu"].counts.events, 694);
   assert.equal(current.books["qiong-gui"].counts.events, 691);
   assert.equal(current.books["ye-ming-zhu"].digests.locations.length, 64);

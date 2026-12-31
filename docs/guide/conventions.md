@@ -44,4 +44,4 @@ node src/engine/cli/main.ts check hygiene              # 查正文 .txt：BOM、
 - 提交信息用中文，写明书名、轮次与处数；代码或文档改动写明范围与目的。
 - 提交前 `npm run check` 须全部通过。
 - 一轮一提交；临时报告改完即删，结论写进事件与决策，不留在仓库里。
-- 基线 `baseline/artifacts.json` 只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新，详见 [../internals/engine.md](../internals/engine.md) 的「回归基线」。
+- 基线 `baseline/artifacts.json` 只在**有意的数据变更**（正文、三表、`book.json`、协议或构建开关）后重新 `capture` 并随改动一起提交；它只比内容，纯代码重构或升级构建工具不需要重录，日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新，详见 [../internals/engine.md](../internals/engine.md) 的「回归基线」。

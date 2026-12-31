@@ -7,10 +7,11 @@ import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash, canonicalJson, readJsonFile } from "../io/json.ts";
 import { displayPath, outputDir, ROOT } from "../common/paths.ts";
 import { expectPositionals, optionString, parseArgs, UsageError } from "../ops/args.ts";
+import { buildFingerprint } from "../build/meta.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import type { JsonObject } from "../../../contracts/index.ts";
 
-const SNAPSHOT_SCHEMA_VERSION = 1;
+const SNAPSHOT_SCHEMA_VERSION = 3;
 
 interface BookEntry {
   slug: string;
@@ -38,6 +39,7 @@ interface ArtifactEvent {
 }
 
 interface IndexFile {
+  content_version: string;
   data_version: string;
   stats: JsonObject;
   volumes: VolumeRef[];
@@ -64,8 +66,7 @@ interface ArtifactDigests {
 }
 
 interface BookSnapshot {
-  data_version: string;
-  build_version: string;
+  content_version: string;
   stats: JsonObject;
   counts: {
     events: number;
@@ -91,16 +92,28 @@ interface SnapshotDiff {
   right: unknown;
 }
 
-function manifestWithoutTimestamp(manifest: Record<string, unknown>): Record<string, unknown> {
+// 基线只比「内容」：时间戳与代码指纹派生字段（build_version、data_version）不进摘要，
+// 否则每次改构建代码都要重录基线；版本字段本身由 check products 校验
+function manifestForDigest(manifest: Record<string, unknown>): Record<string, unknown> {
   const copy = { ...manifest };
   delete copy.generated_at;
+  delete copy.build_version;
+  delete copy.data_version;
+  return copy;
+}
+
+// index.json 同理：data_version 是缓存键，改代码就会变，不该计入内容基线
+function indexForDigest(index: Record<string, unknown>): Record<string, unknown> {
+  const copy = { ...index };
+  delete copy.data_version;
   return copy;
 }
 
 function captureBook(bookDir: string): BookSnapshot {
   const index = readJsonFile<IndexFile>(join(bookDir, "index.json"));
   const manifest = readJsonFile<Record<string, unknown>>(join(bookDir, "manifest.json"));
-  const manifestRest = manifestWithoutTimestamp(manifest);
+  const manifestRest = manifestForDigest(manifest);
+  const indexRest = indexForDigest(index as unknown as Record<string, unknown>);
 
   const files = listFilesRecursive(bookDir);
   const treeEntries: string[] = [];
@@ -108,7 +121,9 @@ function captureBook(bookDir: string): BookSnapshot {
     const fullPath = join(bookDir, relativePath);
     const hash = relativePath === "manifest.json"
       ? canonicalHash(manifestRest)
-      : sha256Hex(readFileSync(fullPath));
+      : relativePath === "index.json"
+        ? canonicalHash(indexRest)
+        : sha256Hex(readFileSync(fullPath));
     treeEntries.push(`${relativePath}\0${hash}`);
   }
 
@@ -136,8 +151,7 @@ function captureBook(bookDir: string): BookSnapshot {
 
   const chapterEventCount = chapterEvents.reduce((total, entry) => total + entry.events.length, 0);
   return {
-    data_version: typeof index.data_version === "string" ? index.data_version : "",
-    build_version: typeof manifest.build_version === "string" ? manifest.build_version : "",
+    content_version: typeof index.content_version === "string" ? index.content_version : "",
     stats: (index.stats ?? {}) as JsonObject,
     counts: {
       events: chapterEventCount + unassigned.length,
@@ -152,10 +166,32 @@ function captureBook(bookDir: string): BookSnapshot {
       locations: canonicalHash(sortedLocations),
       texts: canonicalHash(texts),
       chapters: canonicalHash(chapterMeta),
-      index: canonicalHash(index),
+      index: canonicalHash(indexRest),
       manifest: canonicalHash(manifestRest),
     },
   };
+}
+
+// 基线必须录「当前代码构建出来的产物」：产物指纹与当前指纹不一致时拒绝写入，
+// 否则基线会把过期产物固化下来，之后每次重建都会报一堆与本轮改动无关的差异
+function assertBuiltByCurrentTool(dataRoot: string, slugs: readonly string[]): void {
+  const current = buildFingerprint();
+  const stale: string[] = [];
+  for (const slug of slugs) {
+    const manifestPath = join(dataRoot, slug, "manifest.json");
+    if (!existsSync(manifestPath)) continue;
+    const manifest = readJsonFile<Record<string, unknown>>(manifestPath);
+    if (manifest.build_version !== current) {
+      stale.push(`${slug}（产物 ${displayTextValue(manifest.build_version)}，当前 ${current}）`);
+    }
+  }
+  if (stale.length > 0) {
+    throw new Error(`产物不是由当前代码构建，先重建再 capture 基线：\n  ${stale.join("\n  ")}\n  重建：npm run build:data`);
+  }
+}
+
+function displayTextValue(value: unknown): string {
+  return typeof value === "string" && value !== "" ? value : "<缺失>";
 }
 
 export function captureSnapshot(outDir: string): ArtifactSnapshot {
@@ -170,15 +206,22 @@ export function captureSnapshot(outDir: string): ArtifactSnapshot {
     .map((entry) => entry.slug)
     .filter((slug): slug is string => typeof slug === "string")
     .toSorted(compareCodePoints);
+  assertBuiltByCurrentTool(dataRoot, entries);
   for (const slug of entries) {
     books[slug] = captureBook(join(dataRoot, slug));
   }
 
-  const booksJson = sha256Hex(booksRaw);
+  // books.json 每项带 data_version（缓存键），同样按内容归一后再摘要
+  const booksJson = canonicalHash({
+    books: booksFile.books.map((entry) => {
+      const copy = { ...(entry as unknown as Record<string, unknown>) };
+      delete copy.data_version;
+      return copy;
+    }),
+  });
   const overall = canonicalHash({
     books: Object.entries(books).map(([slug, snapshot]) => [slug, {
-      data_version: snapshot.data_version,
-      build_version: snapshot.build_version,
+      content_version: snapshot.content_version,
       file_count: snapshot.file_count,
       tree_sha256: snapshot.tree_sha256,
       digests: snapshot.digests,

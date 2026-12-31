@@ -146,10 +146,11 @@ src/server/
 
 `baseline/artifacts.json` 记录当前引擎产物的结构化快照，用于保证后续重构与改动前后一致：
 
-- 书级：`content_version`、`data_version`、`build_version`、`stats`、`counts`（事件/章节/正文分片/未分章事件）、文件数、整树摘要 `tree_sha256`
+- 书级：`content_version`、`stats`、`counts`（事件/章节/正文分片/未分章事件）、文件数、整树摘要 `tree_sha256`
 - 分类摘要：`events`（章内事件 + 未分章事件）、`locations`（按 `eid` 排序的定位对象，含 `pid`/`span`/`parts`/`deletion`/`status`）、`texts`（章节正文段落）、`chapters`（章元数据）、`index`、`manifest`
 - 整体摘要 `overall` 与 `books_json`
-- 清单的 `generated_at` 不参与比较（重建时间不同不应算差异）；其余文件按字节哈希，清单按去掉时间戳后的规范化哈希
+- 快照只比**内容**：`generated_at`、`build_version`、`data_version` 与 `books.json` 每项的 `data_version` 一律不进摘要（`manifest.json`、`index.json` 按去掉这些字段后的规范化哈希参与整树摘要）；因此只改构建代码并重建，基线保持 0 差异，版本字段本身由 `check products` 负责校验
+- 其余文件按字节哈希：数据（正文、三表、book.json）任何变化都会体现为差异，需要重录基线
 
 命令：
 
@@ -158,7 +159,7 @@ node src/engine/cli/baseline.ts capture  # 从当前 dist/data 生成基线（�
 node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，不一致时列出差异路径
 ```
 
-`capture`/`verify` 支持 `--out <目录>` 与 `-f/--file <路径>`。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。基线不纳入 `npm test`。
+`capture` 会先比对每本书 `manifest.json` 的 `build_version` 与当前构建指纹，产物不是由当前代码构建时直接拒绝写入（并提示先 `npm run build:data`）——否则基线会把过期产物固化下来，之后每次重建都会报一批与本轮改动无关的差异。`capture`/`verify` 支持 `--out <目录>` 与 `-f/--file <路径>`。基线只在**有意的数据或产物变更**后重新 `capture` 并随改动一起提交；日常改表、改正文后重建导致基线不一致是预期行为，先确认差异属于本次改动再更新基线。基线不纳入 `npm test`。
 
 ## 运行与代码约定
 
