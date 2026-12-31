@@ -67,17 +67,12 @@ export function createPanels(dom: ReaderDom, settingsView: SettingsView): Reader
     syncBackdrop();
   }
 
-  function closeSettings({ returnFocus = true }: { returnFocus?: boolean } = {}): void {
+  function closeSettings(options: { returnFocus?: boolean } = {}): void {
     if (!isOpen("settings")) {
       sync();
       return;
     }
-    setClass("settings", false);
-    dom.settingsPanel.hidden = true;
-    dom.issuesView.hidden = false;
-    sync();
-    if (returnFocus) restoreTrigger("settings");
-    else triggers.settings = null;
+    setSettingsOpen(false, options);
   }
 
   function setSettingsOpen(open: boolean, { returnFocus = true, focus = true }: { returnFocus?: boolean; focus?: boolean } = {}): void {

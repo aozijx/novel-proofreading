@@ -124,21 +124,13 @@ async function renderList(): Promise<void> {
     const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
     head.append(title, status);
     const diff = isText
-      ? {
-          before: entry.base.paragraph_text,
-          after: entry.change.after,
-          heading: "修改前后",
-          beforeLabel: "原文",
-          afterLabel: "改正",
-        }
+      ? { before: entry.base.paragraph_text, after: entry.change.after, heading: "修改前后" }
       : {
           before: entry.before,
           after: entry.after,
           heading: entry.kind === "delete-event" ? "待删除记录" : "待替换记录",
-          beforeLabel: "原文",
-          afterLabel: "改正",
         };
-    section.append(head, renderDiffView({ ...diff, action: "replace" }));
+    section.append(head, renderDiffView({ ...diff, beforeLabel: "原文", afterLabel: "改正", action: "replace" }));
     const actions = element("div", "patch-item-actions");
     const key = patchKey(item.patch);
     const download = element("button", "button compact", "下载");

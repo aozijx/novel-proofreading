@@ -261,6 +261,15 @@ export function placeEvents(
   addIssue: AddIssue,
 ): WireProofEvent[] {
   const unassigned: WireProofEvent[] = [];
+  const paragraphTextsByChapter = new Map<string, Map<string, string>>();
+  const paragraphTextsOf = (chapter: ParsedChapter): Map<string, string> => {
+    let texts = paragraphTextsByChapter.get(chapter.id);
+    if (texts === undefined) {
+      texts = new Map(chapter.paragraphs.map((paragraph) => [paragraph.pid, paragraph.text]));
+      paragraphTextsByChapter.set(chapter.id, texts);
+    }
+    return texts;
+  };
   for (const event of events) {
     const chapterId = event.location.chapter_id;
     const chapter = chapterId === null ? undefined : chapters.get(chapterId);
@@ -295,8 +304,7 @@ export function placeEvents(
       }
       event.location.status = "chapter_only";
     }
-    const paragraphs = new Map<string, string>();
-    for (const paragraph of chapter.paragraphs) paragraphs.set(paragraph.pid, paragraph.text);
+    const paragraphs = paragraphTextsOf(chapter);
     if (pid && !paragraphs.has(pid)) {
       // 段落标注指向了别的章或已不存在的段：这是标注错，不是「正文里找不到」
       event.location.status = "unresolved";
@@ -304,11 +312,13 @@ export function placeEvents(
       chapter.events.push(event);
       continue;
     }
-    if (span !== null && span !== undefined && pid !== null && pid !== undefined && paragraphs.has(pid)) {
-      placeOne(event, paragraphs.get(pid) as string, span, addIssue);
-    } else if (span !== null && span !== undefined) {
-      event.location.status = "unresolved";
-      addIssue(event, "paragraph_id", `段落 ${displayText(pid)} 不在章节 ${chapter.title} 内`);
+    if (span !== null && span !== undefined) {
+      if (pid) {
+        placeOne(event, paragraphs.get(pid) as string, span, addIssue);
+      } else {
+        event.location.status = "unresolved";
+        addIssue(event, "paragraph_id", `段落 ${displayText(pid)} 不在章节 ${chapter.title} 内`);
+      }
     }
     chapter.events.push(event);
   }

@@ -114,6 +114,14 @@ export function loadChapters(
   return { volumes, chapters, chapterById };
 }
 
+// 只读正文与章节表的命令（locate / review / scan / trim）共用：不读事件表与决策表
+export function loadBookChapters(
+  bookDir: string,
+  book: BookConfig,
+): ReturnType<typeof loadChapters> {
+  return loadChapters(bookDir, book, loadSourceFiles(bookDir, book, ["main_text", "chapters_csv"]));
+}
+
 // 事件表与决策表：校验表头，决策按 event_id 建索引
 export function loadEventRows(
   bookDir: string,

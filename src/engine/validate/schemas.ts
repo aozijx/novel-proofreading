@@ -2,23 +2,28 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJsonFile } from "../io/json.ts";
-
-const SCHEMA_DIR = join(dirname(fileURLToPath(import.meta.url)), "schemas");
 import { formatSchemaPath, validateSchema } from "./json-schema.ts";
 import type { SchemaIssue } from "./json-schema.ts";
 import type { BookConfig } from "../../../contracts/index.ts";
 
-let bookSchema: unknown;
-let eventSchema: unknown;
+const SCHEMA_DIR = join(dirname(fileURLToPath(import.meta.url)), "schemas");
+const schemas = new Map<string, unknown>();
+
+function loadSchema(name: string): unknown {
+  let schema = schemas.get(name);
+  if (schema === undefined) {
+    schema = readJsonFile<unknown>(join(SCHEMA_DIR, name));
+    schemas.set(name, schema);
+  }
+  return schema;
+}
 
 export function validateBookConfig(book: unknown): SchemaIssue[] {
-  bookSchema ??= readJsonFile<unknown>(join(SCHEMA_DIR, "book.schema.json"));
-  return validateSchema(bookSchema, book);
+  return validateSchema(loadSchema("book.schema.json"), book);
 }
 
 export function validateEventObject(event: unknown): SchemaIssue[] {
-  eventSchema ??= readJsonFile<unknown>(join(SCHEMA_DIR, "event.schema.json"));
-  return validateSchema(eventSchema, event);
+  return validateSchema(loadSchema("event.schema.json"), event);
 }
 
 function formatSchemaIssue(issue: SchemaIssue): string {

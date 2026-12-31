@@ -103,22 +103,21 @@ export async function loadWorkspaceRoute({
     ]);
     chapterData = { chapter: eventsPayload.chapter, events: eventsPayload.events, text: textPayload };
   } else {
-    // 审阅只取事件分片；选中事件有正文定位时才按需取正文，失败记入 textError 供正文上下文提示
     chapterData = parseChapterData(await request(eventsPath));
-    const candidate = selectEvent(chapterData.events, route.eventId, route.mode);
-    if (candidate?.location.status === "located") {
-      try {
-        chapterData.text = parseTextPayload(await request(textPath));
-      } catch (error) {
-        if (isAbortError(error)) throw error;
-        chapterData.text = null;
-        textError = detailText(error);
-      }
-    }
   }
 
   const events = chapterData.events;
   const event = selectEvent(events, route.eventId, route.mode);
+  // 审阅只取事件分片；选中事件有正文定位时才按需取正文，失败记入 textError 供正文上下文提示
+  if (route.mode === "review" && event?.location.status === "located") {
+    try {
+      chapterData.text = parseTextPayload(await request(textPath));
+    } catch (error) {
+      if (isAbortError(error)) throw error;
+      chapterData.text = null;
+      textError = detailText(error);
+    }
+  }
 
   return {
     books,

@@ -6,7 +6,7 @@
 // 分词用 jieba 词典，按需加载避免拖慢其他命令（实现见 text/segment.ts）。
 // 写回只动定位字段（anchor_text / start_offset / end_offset / occurrence），
 // 不改 before_text / after_text / reference_text / description 或正文，保护原始证据。
-import { loadBook, loadChapters, loadSourceFiles } from "../build/inputs.ts";
+import { loadBook, loadBookChapters } from "../build/inputs.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { splitTags } from "../ledger/rows.ts";
 import { changeCore } from "../../../contracts/write.ts";
@@ -144,7 +144,7 @@ export function main(argv: string[] = [], root?: string): number {
 
   const bookDir = resolveBook(bookArg, root);
   const book = loadBook(bookDir);
-  const byId = loadChapters(bookDir, book, loadSourceFiles(bookDir, book, ["main_text", "chapters_csv"])).chapterById;
+  const byId = loadBookChapters(bookDir, book).chapterById;
 
   const path = resolveInside(bookDir, book.sources.events_csv);
   const table = readCsvFields(path);

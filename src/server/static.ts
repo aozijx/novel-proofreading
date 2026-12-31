@@ -29,6 +29,16 @@ export function sendText(res: ServerResponse, status: number, text: string): voi
   res.end(text);
 }
 
+// 直接以文本拒绝请求：静态处理器里各分支统一从这里返回 true（请求已处理）
+function reject(res: ServerResponse, status: number, text: string): true {
+  sendText(res, status, text);
+  return true;
+}
+
+function isDataOrAsset(pathname: string): boolean {
+  return pathname.startsWith("/data/") || pathname.startsWith("/assets/");
+}
+
 function cacheControlFor(pathname: string): string {
   const normalized = pathname.replace(/\/+/g, "/").toLowerCase();
   if (normalized === "/data/books.json") return "no-store";
@@ -81,23 +91,19 @@ export async function handleStatic(
   try {
     pathname = decodeURIComponent(url.pathname);
   } catch {
-    sendText(res, 400, "无效的请求路径");
-    return true;
+    return reject(res, 400, "无效的请求路径");
   }
   if (pathname.includes("\0")) {
-    sendText(res, 400, "无效的请求路径");
-    return true;
+    return reject(res, 400, "无效的请求路径");
   }
   if (pathname.split("/").some((part) => part.startsWith("."))) {
-    sendText(res, 404, "未找到");
-    return true;
+    return reject(res, 404, "未找到");
   }
 
   // 站点挂载点：子路径部署时先剥离前缀再查文件，前缀之外一律 404
   const siteBase = config.siteBase;
   if (siteBase !== "" && pathname !== siteBase && !pathname.startsWith(`${siteBase}/`)) {
-    sendText(res, 404, "未找到");
-    return true;
+    return reject(res, 404, "未找到");
   }
   const mountPath = siteBase === "" ? pathname : pathname.slice(siteBase.length) || "/";
 
@@ -105,14 +111,12 @@ export async function handleStatic(
   try {
     target = resolveInside(config.distDir, mountPath.replace(/^\/+/, "") || ".");
   } catch {
-    sendText(res, 403, "禁止访问该路径");
-    return true;
+    return reject(res, 403, "禁止访问该路径");
   }
-  if (mountPath.startsWith("/data/") || mountPath.startsWith("/assets/")) {
+  if (isDataOrAsset(mountPath)) {
     const normalized = pathname.replace(/\/+/g, "/").toLowerCase();
     if (/^\/data\/[^/]+\/(?:manifest\.json|needs_review\.csv)$/.test(normalized)) {
-      sendText(res, 404, "未找到");
-      return true;
+      return reject(res, 404, "未找到");
     }
   }
 
@@ -136,29 +140,24 @@ export async function handleStatic(
   if (stat?.isDirectory()) {
     // 无目录列表：只有站点根落到 index.html，其余目录直接 404
     if (mountPath !== "/") {
-      sendText(res, 404, "未找到");
-      return true;
+      return reject(res, 404, "未找到");
     }
     const index = indexFile();
     if (!index) {
-      sendText(res, 404, "未找到 index.html：请先执行 npm run build");
-      return true;
+      return reject(res, 404, "未找到 index.html：请先执行 npm run build");
     }
     filePath = index;
     stat = statSync(filePath);
   }
 
   if (!stat || !stat.isFile()) {
-    const isDataOrAsset = mountPath.startsWith("/data/") || mountPath.startsWith("/assets/");
-    if (isDataOrAsset || extname(mountPath) !== "") {
-      sendText(res, 404, "未找到");
-      return true;
+    if (isDataOrAsset(mountPath) || extname(mountPath) !== "") {
+      return reject(res, 404, "未找到");
     }
     // SPA fallback：无扩展名的前端路由回到 index.html
     const index = indexFile();
     if (!index) {
-      sendText(res, 404, "未找到 index.html：请先执行 npm run build");
-      return true;
+      return reject(res, 404, "未找到 index.html：请先执行 npm run build");
     }
     serveFile(req, res, index, "/index.html");
     return true;
@@ -166,12 +165,10 @@ export async function handleStatic(
 
   const extension = extname(filePath).toLowerCase();
   if (!(extension in CONTENT_TYPES)) {
-    sendText(res, 404, "未找到");
-    return true;
+    return reject(res, 404, "未找到");
   }
   if (lstatSync(filePath).isSymbolicLink()) {
-    sendText(res, 404, "未找到");
-    return true;
+    return reject(res, 404, "未找到");
   }
   serveFile(req, res, filePath, mountPath);
   return true;

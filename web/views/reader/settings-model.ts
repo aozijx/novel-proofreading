@@ -11,18 +11,20 @@ import type {
   ColorSettingKey,
   EditableSettingKey,
   NumericSettingKey,
+  RangedSettingKey,
   ReaderSettings,
 } from "../../types.js";
 
-const NUMERIC_KEYS: readonly NumericSettingKey[] = [
+const RANGED_KEYS: readonly RangedSettingKey[] = [
   "fontSize",
-  "fontWeight",
   "lineHeight",
   "letterSpacing",
   "paragraphGap",
   "readingWidth",
   "gutter",
 ];
+const ROUNDED_KEYS: ReadonlySet<RangedSettingKey> = new Set(["fontSize", "readingWidth"]);
+const NUMERIC_KEYS: readonly NumericSettingKey[] = [...RANGED_KEYS, "fontWeight"];
 const EDITABLE_KEYS: readonly EditableSettingKey[] = [
   "fontSize",
   "fontFamily",
@@ -72,8 +74,7 @@ function normalizeWeight(value: unknown): number {
 
 function normalizeSaved(saved: Record<string, unknown>): Partial<ReaderSettings> {
   const result: Partial<ReaderSettings> = {};
-  for (const key of NUMERIC_KEYS) {
-    if (key === "fontWeight") continue;
+  for (const key of RANGED_KEYS) {
     const value = saved[key];
     if (value === undefined || value === null) continue;
     const numeric = Number(value);
@@ -91,13 +92,11 @@ function normalizeSaved(saved: Record<string, unknown>): Partial<ReaderSettings>
 }
 
 export function clampSettings(settings: ReaderSettings): void {
-  settings.fontSize = Math.round(clampNumber(settings.fontSize, RANGES.fontSize, DEFAULT_SETTINGS.fontSize));
+  for (const key of RANGED_KEYS) {
+    const clamped = clampNumber(settings[key], RANGES[key], DEFAULT_SETTINGS[key]);
+    settings[key] = ROUNDED_KEYS.has(key) ? Math.round(clamped) : clamped;
+  }
   settings.fontWeight = normalizeWeight(settings.fontWeight);
-  settings.lineHeight = clampNumber(settings.lineHeight, RANGES.lineHeight, DEFAULT_SETTINGS.lineHeight);
-  settings.letterSpacing = clampNumber(settings.letterSpacing, RANGES.letterSpacing, DEFAULT_SETTINGS.letterSpacing);
-  settings.paragraphGap = clampNumber(settings.paragraphGap, RANGES.paragraphGap, DEFAULT_SETTINGS.paragraphGap);
-  settings.readingWidth = Math.round(clampNumber(settings.readingWidth, RANGES.readingWidth, DEFAULT_SETTINGS.readingWidth));
-  settings.gutter = clampNumber(settings.gutter, RANGES.gutter, DEFAULT_SETTINGS.gutter);
   if (settings.textAlign !== "left") settings.textAlign = DEFAULT_SETTINGS.textAlign;
   if (!isFontFamilyKey(settings.fontFamily)) settings.fontFamily = DEFAULT_SETTINGS.fontFamily;
   if (!isPresetName(settings.preset)) settings.preset = "";

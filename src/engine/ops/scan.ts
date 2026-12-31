@@ -10,7 +10,7 @@
 // - `unavailable` 对不齐或改位落在 OCR 噪声段，不给结论
 import { readdirSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { loadBook, loadChapters, loadSourceFiles } from "../build/inputs.ts";
+import { loadBook, loadBookChapters } from "../build/inputs.ts";
 import { readCsvFields, readCsvValues, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
@@ -262,7 +262,7 @@ export function main(argv: string[] = []): number {
 
   const bookDir = resolveBook(bookArg);
   const book = loadBook(bookDir);
-  const chapters = loadChapters(bookDir, book, loadSourceFiles(bookDir, book, ["main_text", "chapters_csv"])).chapters;
+  const chapters = loadBookChapters(bookDir, book).chapters;
   const paragraphs = new Map<string, string>();
   for (const chapter of chapters) {
     for (const paragraph of chapter.paragraphs) paragraphs.set(paragraph.pid, paragraph.text);
