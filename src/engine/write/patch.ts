@@ -154,10 +154,9 @@ function assertPatchBase(bookDir: string, slug: string, contentVersion: string, 
   const book = loadBook(bookDir);
   if (slug !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
   const outDir = options.outDir ?? OUT;
-  const indexPath = join(outDir, "data", book.slug, "index.json");
-  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
-  const currentIndex = readJsonFile<BookIndex>(indexPath);
-  const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
+  const currentVersion = currentContentVersion(outDir, book.slug);
+  if (currentVersion === null) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
+  const expectedVersion = options.baseContentVersion ?? currentVersion;
   if (contentVersion !== expectedVersion) {
     throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑");
   }

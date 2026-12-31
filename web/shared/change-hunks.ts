@@ -2,7 +2,7 @@
 // 只读现有事件与正文；派生失败回退原 span，不改保存、构建或撤销语义
 import { diffTextsDetailed } from "./diff.js";
 import { changeCore } from "../../contracts/write.ts";
-import type { EventLocation } from "../../contracts/index.ts";
+import type { EventLocation, ProofEvent, SingleParagraphLocation } from "../../contracts/index.ts";
 
 export interface DisplayHunksInput {
   before: string | null | undefined;
@@ -69,4 +69,23 @@ export function deriveDisplayHunks(input: DisplayHunksInput): DisplayHunksResult
     afterIndex += length;
   }
   return { status: "derived", spans: mergeSpans(spans) };
+}
+
+// 页面高亮区间：有事件时按 diff 派生，无事件或派生失败时回退原 span
+export function eventDisplaySpans(
+  event: ProofEvent | null | undefined,
+  location: SingleParagraphLocation,
+  paragraphText: string,
+): Array<[number, number]> {
+  if (event) {
+    const derived = deriveDisplayHunks({
+      before: event.change.before,
+      after: event.change.after,
+      action: event.change.action,
+      location,
+      paragraphText,
+    });
+    if (derived.status === "derived") return derived.spans;
+  }
+  return [location.span];
 }

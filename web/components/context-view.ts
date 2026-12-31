@@ -2,7 +2,7 @@
 import { element, sectionHeading } from "../shared/dom.js";
 import { COPY, SENSITIVE_PLACEHOLDER } from "../shared/labels.js";
 import { devNote, devSuffix } from "../shared/dev-detail.js";
-import { deriveDisplayHunks } from "../shared/change-hunks.js";
+import { eventDisplaySpans } from "../shared/change-hunks.js";
 import { paragraphLineNumber } from "../core/book-model.js";
 import type { ChapterInfo, EventDeletion, EventLocation, Paragraph, ProofEvent } from "../../contracts/index.ts";
 
@@ -119,17 +119,7 @@ export function renderContextView({
     if (location.kind === "deletion") {
       appendDeletionText(block, paragraph.text, location.deletion);
     } else {
-      const derived = event
-        ? deriveDisplayHunks({
-            before: event.change.before,
-            after: event.change.after,
-            action: event.change.action,
-            location,
-            paragraphText: paragraph.text,
-          })
-        : null;
-      const spans = derived?.status === "derived" ? derived.spans : [location.span];
-      const mark = appendHighlightedSpans(block, paragraph.text, spans);
+      const mark = appendHighlightedSpans(block, paragraph.text, eventDisplaySpans(event, location, paragraph.text));
       if (mark) mark.id = "active-fragment";
     }
     section.append(block);

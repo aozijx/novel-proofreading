@@ -106,16 +106,17 @@ export function canRestoreText(): boolean {
   return loadedCapabilities?.mode === "server" && loadedCapabilities.restore_text === true;
 }
 
+function isEditable(capabilities: WriteCapabilities | null): capabilities is WriteCapabilities {
+  return capabilities !== null && (capabilities.mode === "server" || capabilities.mode === "patch");
+}
+
 export function canDeleteEvent(): boolean {
   const capabilities = loadedCapabilities;
-  if (!capabilities || capabilities.delete_event !== true) return false;
   // server 直接删，patch 模式存成待导出补丁；只读模式不出现按钮
-  return capabilities.mode === "server" || capabilities.mode === "patch";
+  return isEditable(capabilities) && capabilities.delete_event === true;
 }
 
 export function canWriteText(): boolean {
   const capabilities = loadedCapabilities;
-  return capabilities !== null
-    && capabilities.write_text === true
-    && (capabilities.mode === "server" || capabilities.mode === "patch");
+  return isEditable(capabilities) && capabilities.write_text === true;
 }

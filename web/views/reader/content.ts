@@ -3,7 +3,7 @@ import { clear, element, emptyState } from "../../shared/dom.js";
 import { displayValue } from "../../shared/format.js";
 import { categoryLabel, isLocated } from "../../core/event-model.js";
 import { SENSITIVE_PLACEHOLDER } from "../../shared/labels.js";
-import { deriveDisplayHunks } from "../../shared/change-hunks.js";
+import { eventDisplaySpans } from "../../shared/change-hunks.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import type { LocatedEvent } from "../../core/event-model.js";
 import type { ChapterData, Paragraph, ProofEvent } from "../../../contracts/index.ts";
@@ -146,15 +146,9 @@ export function renderContent(dom: ReaderDom): void {
     }
     if (location.kind === "single") {
       const paragraphText = paragraphTextByPid.get(location.pid) ?? "";
-      const derived = deriveDisplayHunks({
-        before: event.change.before,
-        after: event.change.after,
-        action: event.change.action,
-        location,
-        paragraphText,
-      });
-      const spans = derived.status === "derived" ? derived.spans : [location.span];
-      for (const span of spans) addSpan(location.pid, span, event);
+      for (const span of eventDisplaySpans(event, location, paragraphText)) {
+        addSpan(location.pid, span, event);
+      }
       continue;
     }
     addSpan(location.pid, location.span, event);
