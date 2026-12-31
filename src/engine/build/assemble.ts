@@ -24,7 +24,7 @@ import {
 } from "./payload.ts";
 import { applyOutputUpdates, deleteStaleOutputs, restoreOutputBackups } from "./commit.ts";
 import type { OutputUpdate } from "./commit.ts";
-import { commitIncremental, planIncremental, stateFileFor, writeFullBuildState } from "./incremental.ts";
+import { chapterDigestFromPayloads, commitIncremental, planIncremental, stateFileFor, writeFullBuildState } from "./incremental.ts";
 import type { IncrementalPlan } from "./incremental.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
 import type {
@@ -170,12 +170,17 @@ export function prepareBuild(bookDir: string, options: BuildOptions = {}): Prepa
 async function commitFull(model: BookModel, outDir: string, dataDir: string): Promise<BuildCommitResult> {
   const updates: OutputUpdate[] = [];
   const keep = new Set<string>();
+  // 章节分片文本既要落盘比较，也是构建状态里的章节摘要来源，只生成一次
+  const digests: Record<string, string> = {};
   for (const volume of model.volumes) {
     for (const chapter of volume.chapters) {
       const eventsFile = `volumes/${volume.id}/${chapter.id}.json`;
       const textFile = `texts/${volume.id}/${chapter.id}.json`;
-      updates.push({ path: join(dataDir, eventsFile), content: chapterPayloadText(chapter) });
-      updates.push({ path: join(dataDir, textFile), content: textPayloadText(chapter, model.onlyWithEvents) });
+      const chapterPayload = chapterPayloadText(chapter);
+      const textPayload = textPayloadText(chapter, model.onlyWithEvents);
+      digests[chapter.id] = chapterDigestFromPayloads(chapterPayload, textPayload);
+      updates.push({ path: join(dataDir, eventsFile), content: chapterPayload });
+      updates.push({ path: join(dataDir, textFile), content: textPayload });
       keep.add(eventsFile);
       keep.add(textFile);
     }
@@ -207,7 +212,7 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
         throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
       }
     }
-    writeFullBuildState(model, outDir);
+    writeFullBuildState(model, outDir, digests);
     return { index: model.index, mode: "full", written, removed };
   } catch (error) {
     restoreOutputBackups(backups);

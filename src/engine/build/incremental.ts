@@ -46,8 +46,12 @@ function coverDigestOf(book: BookConfig, bookDir: string): string | null {
 }
 
 // 章节摘要覆盖该章两份分片的全部落盘内容：正文段落、章元数据与章内事件
+export function chapterDigestFromPayloads(chapterPayload: string, textPayload: string): string {
+  return sha256Hex(`${chapterPayload}\u0000${textPayload}`);
+}
+
 function chapterDigestOf(chapter: ParsedChapter, onlyWithEvents: boolean): string {
-  return sha256Hex(`${chapterPayloadText(chapter)}\u0000${textPayloadText(chapter, onlyWithEvents)}`);
+  return chapterDigestFromPayloads(chapterPayloadText(chapter), textPayloadText(chapter, onlyWithEvents));
 }
 
 function readState(path: string): BuildState | null {
@@ -199,12 +203,8 @@ function writeState(path: string, model: BookModel, digests: Record<string, stri
   writeTextAtomic(path, jsonText(state));
 }
 
-// 全量构建成功后记录状态：下次改一节就只需重写那一章
-export function writeFullBuildState(model: BookModel, outDir: string): void {
-  const digests: Record<string, string> = {};
-  for (const chapter of model.chapters) {
-    digests[chapter.id] = chapterDigestOf(chapter, model.onlyWithEvents);
-  }
+// 全量构建成功后记录状态：下次改一节就只需重写那一章；章节摘要由构建落盘时已生成的分片文本算出
+export function writeFullBuildState(model: BookModel, outDir: string, digests: Record<string, string>): void {
   writeState(
     stateFileFor(outDir, model.book.slug),
     model,
