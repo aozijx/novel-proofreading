@@ -54,10 +54,11 @@ src/engine/
 │   └── conflicts.ts     # 同段区间重叠冲突分组
 ├── build/
 │   ├── inputs.ts        # 读 book.json、正文、三表并与 chapters.csv 对齐
-│   ├── payload.ts       # 统计、章节分片、索引、清单、封面
+│   ├── payload.ts       # 统计、章节分片、索引、清单与封面载荷（纯计算）
 │   ├── manifest.ts      # 源摘要与 content_version / data_version
 │   ├── meta.ts          # build_version（构建入口可达模块与 JSON 指纹）
-│   ├── incremental.ts   # 增量构建：章节分片摘要、构建状态、差量落盘与差量校验
+│   ├── commit.ts        # 差异落盘：逐文件比对、原子替换、旧字节备份还原与多余产物清理
+│   ├── incremental.ts   # 增量构建：章节分片摘要、构建状态、差量校验
 │   └── assemble.ts      # 构建编排：装配模型 → 决定全量或增量 → 落盘与校验 → 书目
 ├── validate/
 │   ├── schemas/         # JSON Schema（book / event / patch）
@@ -177,9 +178,9 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 
 ## 构建写盘
 
-`build/payload.ts` 的 `writeVolumes` 先按卷建好目录，再用 `node:fs/promises` 并发写各章的事件分片与正文分片（结果与顺序无关，产物逐字节不变）；其余耗时主要在目录同步与产物校验，暂不需要进一步并发化。
+全量与增量共用 `build/commit.ts` 的差异落盘：`applyOutputUpdates` 把内存里生成的产物文本/封面字节与目标文件逐字节比较，内容相同跳过，不同则记下旧字节后原子替换；`deleteStaleOutputs` 删掉不在产出清单里的旧文件与空目录。全量构建（`build/assemble.ts` 的 `commitFull`）据此只重写变化章节的分片，全部未变时不写盘也不重复校验；只要有改动就调 `validateBook` 全量校验，失败时按备份还原。不再有书目录临时目录与整目录同步。
 
-增量构建（`build/incremental.ts`）不再写临时目录、不做整目录同步：按每章两份分片内容的摘要找出受影响章节，只把内容有变化的章节分片与 `index.json` / `manifest.json` / `needs_review.csv` 原子替换到 `<out>/data/<slug>/`，封面跳过重编码，写完后用 `validateBookDelta` 只重读受影响章节并核对全书级内容，最后更新 `<out>/.build-state/<slug>.json`。全量构建成功后也会写同一份状态，供下一次增量使用；`build/meta.ts` 的 `buildFingerprint` 在进程内缓存结果，避免校验与构建重复遍历源码。内存里仍按全书装配与统计，增量只收窄落盘、校验与快照。
+增量构建（`build/incremental.ts`）先按每章两份分片内容的摘要找出受影响章节，只把受影响章节分片与 `index.json` / `manifest.json` / `needs_review.csv` 交给同一套差异落盘，封面不参与；写完后用 `validateBookDelta` 只重读受影响章节并核对全书级内容，失败按备份还原，最后更新 `<out>/.build-state/<slug>.json`。全量构建成功后也会写同一份状态，供下一次增量使用；`build/meta.ts` 的 `buildFingerprint` 在进程内缓存结果，避免校验与构建重复遍历源码。内存里仍按全书装配与统计，增量只收窄落盘、校验与快照。
 
 ## Unicode 与序列化口径
 

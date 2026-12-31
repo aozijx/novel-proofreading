@@ -14,7 +14,7 @@
 | `构建工具已变，需要重建` | `src/engine/` 或共享契约 `contracts/` 的构建相关源码、schema 或类别映射已修改，产物与当前构建工具不一致 | 重新执行 `build` |
 | `[告警] index.json ... 超过告警线` | 索引随章节数或事件字段增长 | 查看 `check products` 的 `[统计]`（原始/gzip 大小、章均字节），按需精简字段或评估加载性能；告警不阻止构建 |
 | `cover.webp ... 超出 24 KB 预算` | 封面未缩放或转码未生效 | 检查 Sharp 是否安装成功（`npm install`）；正常构建应生成 168px 高的 WebP |
-| 构建中途失败，目标书籍旧数据仍在 | 数据先写入临时目录并校验，通过后才同步 | 按报错修复后重新执行构建 |
+| 构建中途失败，目标书籍旧数据仍在 | 只原子替换有变化的文件并记住旧字节，校验不通过即按备份原样还原 | 按报错修复后重新执行构建 |
 | `dist/` 只有页面没有 `data/` | `build:web` 清空了 `dist/`，之后未重建数据 | 执行 `npm run build` 或补 `npm run build:data` |
 | `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据 | 先执行 `npm run build:data`，再刷新页面 |
 | `npm run serve` 启动失败，报 `EDIT_AUTH_MODE=none 只能绑定 loopback` | `none` 模式下 `EDIT_HOST` 不是 loopback 地址 | 改回 `127.0.0.1` / `localhost`，或改用 `EDIT_AUTH_MODE=token` / `basic` 并提供凭据 |

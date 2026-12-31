@@ -1,6 +1,5 @@
-// 文件基础读写：UTF-8 文本、BOM 处理、目录枚举、增量同步
+// 文件基础读写：UTF-8 文本、BOM 处理、目录枚举
 import {
-  copyFileSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -8,7 +7,6 @@ import {
   rmSync,
   rmdirSync,
   statSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
@@ -37,17 +35,26 @@ export function writeText(path: string, text: string): void {
   writeFileSync(path, text, "utf8");
 }
 
-// 原子写文本：先写同目录临时文件再改名，中途失败不会留下半截目标文件
-export function writeTextAtomic(path: string, text: string): void {
+function writeAtomic(path: string, data: string | Buffer): void {
   mkdirSync(dirname(path), { recursive: true });
   const tempPath = `${path}.tmp-${process.pid}`;
   try {
-    writeFileSync(tempPath, text, "utf8");
+    writeFileSync(tempPath, data);
     renameSync(tempPath, path);
   } catch (error) {
     rmSync(tempPath, { force: true });
     throw error;
   }
+}
+
+// 原子写文本：先写同目录临时文件再改名，中途失败不会留下半截目标文件
+export function writeTextAtomic(path: string, text: string): void {
+  writeAtomic(path, text);
+}
+
+// 原子写二进制（封面 webp 等）
+export function writeBytesAtomic(path: string, bytes: Buffer): void {
+  writeAtomic(path, bytes);
 }
 
 export function isFile(path: string): boolean {
@@ -82,49 +89,14 @@ export function listFilesRecursive(root: string): string[] {
   return files.toSorted(compareCodePoints);
 }
 
-function listEntriesRecursive(root: string): Array<{ path: string; relativePath: string; directory: boolean }> {
-  const entries: Array<{ path: string; relativePath: string; directory: boolean }> = [];
-  const walk = (current: string, prefix: string): void => {
+// 递归删掉 root 之下的空目录，root 本身保留
+export function pruneEmptyDirs(root: string): void {
+  if (!isDirectory(root)) return;
+  const walk = (current: string): void => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const relativePath = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      const fullPath = join(current, entry.name);
-      entries.push({ path: fullPath, relativePath, directory: entry.isDirectory() });
-      if (entry.isDirectory()) walk(fullPath, relativePath);
+      if (entry.isDirectory()) walk(join(current, entry.name));
     }
+    if (current !== root && readdirSync(current).length === 0) rmdirSync(current);
   };
-  walk(root, "");
-  return entries;
-}
-
-// 把 source 目录同步到 target：内容相同的文件不重写，target 里多出的文件与空目录删掉
-export function syncDirectory(source: string, target: string): [number, number] {
-  let written = 0;
-  mkdirSync(target, { recursive: true });
-  for (const relativePath of listFilesRecursive(source)) {
-    const sourcePath = join(source, relativePath);
-    const destination = join(target, relativePath);
-    if (isFile(destination) && readFileSync(destination).equals(readFileSync(sourcePath))) continue;
-    mkdirSync(dirname(destination), { recursive: true });
-    copyFileSync(sourcePath, destination);
-    written += 1;
-  }
-  let removed = 0;
-  const existing = listEntriesRecursive(target).toSorted((left, right) =>
-    compareCodePoints(right.relativePath, left.relativePath),
-  );
-  for (const entry of existing) {
-    if (!entry.directory) {
-      if (!isFile(join(source, entry.relativePath))) {
-        unlinkSync(entry.path);
-        removed += 1;
-      }
-    } else {
-      try {
-        if (readdirSync(entry.path).length === 0) rmdirSync(entry.path);
-      } catch {
-        // 目录已随父目录清理或不可读，忽略
-      }
-    }
-  }
-  return [written, removed];
+  walk(root);
 }

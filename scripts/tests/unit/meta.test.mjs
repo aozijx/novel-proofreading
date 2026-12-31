@@ -49,6 +49,7 @@ test("构建指纹：输入清单快照（含 contracts 词表与 common 目录�
     "src/engine/books/cover.ts",
     "src/engine/books/reference.ts",
     "src/engine/build/assemble.ts",
+    "src/engine/build/commit.ts",
     "src/engine/build/incremental.ts",
     "src/engine/build/inputs.ts",
     "src/engine/build/manifest.ts",

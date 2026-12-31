@@ -1,15 +1,16 @@
 // 构建编排：装载与组装（compose）→ 决定全量或增量（prepare）→ 落盘与校验（commit）
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { validateBook } from "../validate/products.ts";
-import { readJsonFile, writeJson } from "../io/json.ts";
-import { isDirectory, isFile, syncDirectory } from "../io/fs.ts";
+import { jsonText, readJsonFile, writeJson } from "../io/json.ts";
+import { isDirectory, isFile, pruneEmptyDirs } from "../io/fs.ts";
+import { needsReviewCsvText } from "../io/csv.ts";
 import { markConflicts } from "../proofread/conflicts.ts";
 import { placeEvents } from "../proofread/locate.ts";
 import { OUT, discoverBooks, displayPath } from "../common/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
-import { coverTextOf } from "../books/cover.ts";
+import { coverTextOf, encodeCoverWebp, findCover } from "../books/cover.ts";
 import { assembleEvents } from "../proofread/events.ts";
 import { loadBook, loadChapters, loadEventRows } from "./inputs.ts";
 import { sourceManifest } from "./manifest.ts";
@@ -18,12 +19,11 @@ import {
   buildManifest,
   buildStats,
   buildVolumeRefs,
-  writeCover,
-  writeIndex,
-  writeManifest,
-  writeNeedsReview,
-  writeVolumes,
+  chapterPayloadText,
+  textPayloadText,
 } from "./payload.ts";
+import { applyOutputUpdates, deleteStaleOutputs, restoreOutputBackups } from "./commit.ts";
+import type { OutputUpdate } from "./commit.ts";
 import { commitIncremental, planIncremental, stateFileFor, writeFullBuildState } from "./incremental.ts";
 import type { IncrementalPlan } from "./incremental.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
@@ -145,7 +145,14 @@ export function prepareBuild(bookDir: string, options: BuildOptions = {}): Prepa
   const slug = readJsonFile<BookConfig>(join(bookDir, "book.json")).slug;
   const dataDir = join(outDir, "data", slug);
   const manifestPath = join(dataDir, "manifest.json");
-  const oldManifest = isFile(manifestPath) ? readJsonFile<BookManifest>(manifestPath) : null;
+  let oldManifest: BookManifest | null = null;
+  if (isFile(manifestPath)) {
+    try {
+      oldManifest = readJsonFile<BookManifest>(manifestPath);
+    } catch {
+      oldManifest = null;
+    }
+  }
   const model = composeBook(bookDir, { onlyWithEvents: options.onlyWithEvents ?? false, oldManifest });
   const requested = options.changedChapters;
   const wantsIncremental = requested !== undefined || options.incremental === true;
@@ -160,25 +167,52 @@ export function prepareBuild(bookDir: string, options: BuildOptions = {}): Prepa
 }
 
 async function commitFull(model: BookModel, outDir: string, dataDir: string): Promise<BuildCommitResult> {
-  const tempDir = mkdtempSync(join(model.bookDir, ".data-build-"));
-  let written = 0;
-  let removed = 0;
-  try {
-    await writeVolumes(tempDir, model.volumes, model.onlyWithEvents);
-    writeIndex(tempDir, model.index);
-    writeNeedsReview(join(tempDir, "needs_review.csv"), model.issues);
-    await writeCover(tempDir, model.book, model.bookDir);
-    writeManifest(tempDir, model.manifest);
-    const { errors } = validateBook(model.bookDir, tempDir);
-    if (errors.length > 0) {
-      throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
+  const updates: OutputUpdate[] = [];
+  const keep = new Set<string>();
+  for (const volume of model.volumes) {
+    for (const chapter of volume.chapters) {
+      const eventsFile = `volumes/${volume.id}/${chapter.id}.json`;
+      const textFile = `texts/${volume.id}/${chapter.id}.json`;
+      updates.push({ path: join(dataDir, eventsFile), content: chapterPayloadText(chapter) });
+      updates.push({ path: join(dataDir, textFile), content: textPayloadText(chapter, model.onlyWithEvents) });
+      keep.add(eventsFile);
+      keep.add(textFile);
     }
-    [written, removed] = syncDirectory(tempDir, dataDir);
-  } finally {
-    if (existsSync(tempDir)) rmSync(tempDir, { recursive: true, force: true });
   }
-  writeFullBuildState(model, outDir);
-  return { index: model.index, mode: "full", written, removed };
+  updates.push({ path: join(dataDir, "index.json"), content: jsonText(model.index) });
+  updates.push({ path: join(dataDir, "manifest.json"), content: jsonText(model.manifest) });
+  updates.push({ path: join(dataDir, "needs_review.csv"), content: needsReviewCsvText(model.issues) });
+  keep.add("index.json");
+  keep.add("manifest.json");
+  keep.add("needs_review.csv");
+  const coverFile = findCover(model.book, model.bookDir);
+  if (coverFile !== null) {
+    updates.push({ path: join(dataDir, "cover.webp"), content: await encodeCoverWebp(coverFile) });
+    keep.add("cover.webp");
+  }
+
+  // 与目标目录逐文件比对：只原子替换内容有变化的文件，多余的旧产物删掉；任何一步失败都按备份原样还原
+  const writtenResult = applyOutputUpdates(updates);
+  const backups = [...writtenResult.backups];
+  try {
+    const staleResult = deleteStaleOutputs(dataDir, keep);
+    backups.push(...staleResult.backups);
+    const written = writtenResult.written;
+    const removed = staleResult.removed;
+    // 一个文件都没动说明目标目录已是本次构建的产出，上次构建已校验过同一份字节与构建指纹
+    if (written > 0 || removed > 0) {
+      const { errors } = validateBook(model.bookDir, dataDir);
+      if (errors.length > 0) {
+        throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
+      }
+    }
+    writeFullBuildState(model, outDir);
+    return { index: model.index, mode: "full", written, removed };
+  } catch (error) {
+    restoreOutputBackups(backups);
+    pruneEmptyDirs(dataDir);
+    throw error;
+  }
 }
 
 export async function commitBuild(prepared: PreparedBuild): Promise<BuildCommitResult> {

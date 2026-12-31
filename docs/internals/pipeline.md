@@ -13,7 +13,7 @@
         │
         ├─ ④ 组装：章分片、冲突、统计
         │
-        └─ ⑤ 落盘：全量清理失效书目目录 → 临时目录或增量落盘 → 校验 → 同步 <out>/data/<slug>/ → 更新 books.json
+        └─ ⑤ 落盘：清理失效书目目录 → 与现有产物比对只写变化文件 → 校验（失败还原）→ 更新 books.json
 ```
 
 命令见 [../guide/cli.md](../guide/cli.md)；定位口径见 [locating.md](locating.md)；扩展见 [extending.md](extending.md)；报错见 [../guide/troubleshooting.md](../guide/troubleshooting.md)。
@@ -82,13 +82,13 @@
 引擎只负责数据：只写 `<out>/data/` 与构建状态目录 `<out>/.build-state/`，不复制 `web/`、不清空输出根。
 
 1. 全量构建（不带书名）先清理 `<out>/data/` 下已不在仓库里的书籍数据目录；单书构建不动其他书籍的目录。`<out>/data/books.json` 每次构建后按当前已有数据的书目重写。
-2. 在书目录下创建临时目录 `.data-build-xxxx/`，先在临时目录中完整写入。
-3. 执行统一产物校验 `validateBook()`：Schema（对象一律 `additionalProperties: false`，为事件增加字段必须同步 `event.schema.json`）、`reference_source` 是否在来源字典中、span 与正文一致性、`occurrence` 重算、stats 自洽。任一项不通过即抛错并清理临时目录，目标书籍的旧数据保持不变。
-4. 逐文件比对后同步到 `<out>/data/<slug>/`：内容相同不重写，源中不存在的文件删除；因此单书重建只影响该书目录。
+2. 产物直接在内存里生成（`build/payload.ts` 的纯函数）：每章两份分片、`index.json`、`manifest.json`、`needs_review.csv` 与封面 webp 字节。
+3. 与 `<out>/data/<slug>/` 逐文件比对：内容相同的跳过，有变化的先记下旧字节再原子替换（临时文件 + rename），目录里不在本次产出清单内的旧文件删掉并清理空目录；因此单书重建只影响该书目录。
+4. 有文件新增、改写或删除时执行统一产物校验 `validateBook()`：Schema（对象一律 `additionalProperties: false`，为事件增加字段必须同步 `event.schema.json`）、`reference_source` 是否在来源字典中、span 与正文一致性、`occurrence` 重算、stats 自洽。任一项不通过即按备份把改动过的文件原样还原（新增的删除、删除的恢复）并抛错，目标书籍旧数据保持不变。一个文件都没动时说明目录里已是本次构建的产出，上次构建已校验过同一份字节与构建指纹，跳过重复校验。
 5. 生成 `<out>/data/books.json`：`slug / title / author / visibility / data_path / data_version / cover_text`，有封面时附 `cover`。
 6. `--only-with-events`：没有事件的章节在 `texts/` 分片中的 `paragraphs` 写为空数组（`chapter.paragraph_count`、`line_gaps` 仍如实给出）。校对台不会在这些章节中展示正文，保留正文只会浪费带宽。默认仍输出全量。
 7. 落盘的 JSON 一律紧凑，不缩进。封面 `data/<slug>/cover.webp` 是高度缩至 168px 的缩略图（页面按 56px 显示），书目录中的原图保持不变。
-8. **增量构建**（阅读页写回、撤销、删除，以及 CLI 的 `--changed` / `--chapter`）不建临时目录、不做整目录同步：装配与统计仍在内存按全书算，只把落盘、校验与写入快照收窄到受影响章节。
+8. **增量构建**（阅读页写回、撤销、删除，以及 CLI 的 `--changed` / `--chapter`）与全量共用同一套差异落盘（`build/commit.ts`），区别只是不逐章比对全部产物：装配与统计仍在内存按全书算，只把落盘、校验与写入快照收窄到受影响章节。
    - **构建状态**：每次全量构建成功后写 `<out>/.build-state/<slug>.json`，记录 `build_version`、`only_with_events`、`content_version`、封面摘要，以及每章两份分片内容的 sha256（`chapters` 映射）。状态与产物同生共死，不进 `dist/data/`（不参与静态发布与基线摘要）。
    - **判定**：`build/incremental.ts` 的 `planIncremental` 要求现有 `manifest.json`、`index.json` 与状态文件三者一致：`build_version` 相同、`only_with_events` 相同、`index.content_version` 等于 `manifest.content_version`、卷与章的顺序/标题/`file`/`text_file`/`chapter_count` 及封面声明都没变且封面文件存在、封面摘要一致。任一不满足（例如首次增量、刚改过构建代码、章节增删改名、换封面）即回落全量并重建状态。受影响章节 = 摘要变化的章节 ∪ 调用方指定章节，所以不依赖调用方标得全。指定了不存在的章节 ID 直接报错「找不到章节」。
    - **落盘**：只生成受影响章节的两份分片（`volumes/<vol>/<id>.json`、`texts/<vol>/<id>.json`）与全书级小文件（`index.json`、`manifest.json`、`needs_review.csv`）；每个文件先与磁盘旧字节比较，内容相同跳过，不同则原子替换（临时文件 + rename）。封面不重编码，只校验。

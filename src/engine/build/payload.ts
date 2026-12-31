@@ -1,12 +1,9 @@
-// 产物排版：统计、章分片、对照、索引、清单与封面，都只负责把已有数据写成载荷或落盘
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+// 产物排版：统计、章分片、对照、索引、清单与封面，都只负责把已有数据算成载荷或文本
 import { SCHEMA_VERSION } from "../common/constants/index.ts";
-import { writeNeedsReviewCsv } from "../io/csv.ts";
-import { jsonText, writeJson } from "../io/json.ts";
+import { jsonText } from "../io/json.ts";
 import { lineGaps } from "../text/parse.ts";
 import { compareCodePoints } from "../text/unicode.ts";
-import { findCover, coverTextOf, writeCoverWebp } from "../books/cover.ts";
+import { findCover, coverTextOf } from "../books/cover.ts";
 import { BUILD_VERSION } from "./meta.ts";
 import { sourcesOf } from "../books/reference.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
@@ -123,24 +120,6 @@ export function buildVolumeRefs(volumes: ParsedVolume[]): WireVolumeRef[] {
   });
 }
 
-// 全量落盘：volumes/ 放章元数据 + 事件，texts/ 放正文段落；逐章写文件可并发，结果逐字节不变
-export async function writeVolumes(
-  tempDir: string,
-  volumes: ParsedVolume[],
-  onlyWithEvents: boolean,
-): Promise<void> {
-  const writes: Array<Promise<void>> = [];
-  for (const volume of volumes) {
-    await mkdir(join(tempDir, "volumes", volume.id), { recursive: true });
-    await mkdir(join(tempDir, "texts", volume.id), { recursive: true });
-    for (const chapter of volume.chapters) {
-      writes.push(writeFile(join(tempDir, "volumes", volume.id, `${chapter.id}.json`), chapterPayloadText(chapter), "utf8"));
-      writes.push(writeFile(join(tempDir, "texts", volume.id, `${chapter.id}.json`), textPayloadText(chapter, onlyWithEvents), "utf8"));
-    }
-  }
-  await Promise.all(writes);
-}
-
 // index.json：书目元数据、卷目录、统计与未定位事件
 export function buildIndex(
   book: BookConfig,
@@ -170,10 +149,6 @@ export function buildIndex(
     stats,
     unassigned_events: unassigned.toSorted((left, right) => compareCodePoints(left.eid, right.eid)),
   };
-}
-
-export function writeIndex(tempDir: string, index: BookIndex): void {
-  writeJson(join(tempDir, "index.json"), index);
 }
 
 function nowIsoUtcSeconds(): string {
@@ -206,15 +181,3 @@ export function buildManifest(
   };
 }
 
-export function writeManifest(tempDir: string, manifest: BookManifest): void {
-  writeJson(join(tempDir, "manifest.json"), manifest);
-}
-
-export async function writeCover(tempDir: string, book: BookConfig, bookDir: string): Promise<void> {
-  const coverFile = findCover(book, bookDir);
-  if (coverFile) await writeCoverWebp(coverFile, join(tempDir, "cover.webp"));
-}
-
-export function writeNeedsReview(path: string, rows: NeedsReviewRow[]): void {
-  writeNeedsReviewCsv(path, rows);
-}

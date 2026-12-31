@@ -39,7 +39,7 @@ function roundHalfEven(value: number): number {
 
 // 把封面转成 data 目录里的 webp 副本，顺手缩到显示尺寸（高不超过 168px）。
 // 原图留在书目录里不动：源素材可能有别的用途，这里只管浏览器要下载的那一份。
-export async function writeCoverWebp(source: string, target: string): Promise<void> {
+export async function encodeCoverWebp(source: string): Promise<Buffer> {
   try {
     const image = sharp(source);
     const meta = await image.metadata();
@@ -49,11 +49,11 @@ export async function writeCoverWebp(source: string, target: string): Promise<vo
       const scaledWidth = Math.max(1, roundHalfEven((width * COVER_MAX_HEIGHT) / height));
       image.resize(scaledWidth, COVER_MAX_HEIGHT, { fit: "fill", kernel: "lanczos3" });
     }
-    await image
+    return await image
       .removeAlpha()
       .toColourspace("srgb")
       .webp({ quality: 82, effort: 6 })
-      .toFile(target);
+      .toBuffer();
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(`封面转码失败：${source}：${detail}`);

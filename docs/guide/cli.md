@@ -88,7 +88,7 @@ node src/engine/cli/main.ts build <书名> --chapter ch_a,ch_b   # 增量：额�
 | `--changed` | 关 | 与上次构建状态比对章节摘要，只重写变化的章节分片与 `index.json` / `manifest.json` / `needs_review.csv`；首次、代码或构建开关变化、章节结构变化、换封面时自动回落全量 |
 | `--chapter <章ID>[,<章ID>...]` | 无 | 只重写指定章节的分片与全书级小文件；需指定一本书，不能与 `--changed` 同用，章节 ID 不存在会报错 |
 
-数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 在书目录内建临时目录写入全量数据 → 自校验 → 同步到 `<out>/data/<slug>/` → 写构建状态 → 重写 `<out>/data/books.json`。中途失败只清理临时目录，目标书籍旧数据不变。只构建一本时，其余在册书目的旧产物与目录保持不变。增量构建不建临时目录，只原子替换内容有变化的文件并做差量校验，不通过则还原；细节见 [../internals/pipeline.md](../internals/pipeline.md) 的「⑤ 落盘」。
+数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 内存里生成全书产物 → 与 `<out>/data/<slug>/` 逐文件比对，只原子替换有变化的文件、删掉多余旧产物 → 有改动时全量校验（失败按备份还原）→ 写构建状态 → 重写 `<out>/data/books.json`。因此内容没变时全量构建不写盘；只构建一本时，其余在册书目的旧产物与目录保持不变。增量构建只把受影响章节交给同一套差异落盘并做差量校验；细节见 [../internals/pipeline.md](../internals/pipeline.md) 的「⑤ 落盘」。
 
 封面转码由构建进程内的 Sharp 完成（不依赖外部命令），输出 `data/<slug>/cover.webp`，高度不超过 168px。
 

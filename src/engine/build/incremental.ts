@@ -1,6 +1,6 @@
 // 增量构建：按每章分片摘要找出要重写的章节，只落盘这些章节与全书级小文件，并做差量校验。
 // 构建状态放在产物目录的 .build-state/<slug>.json，与产物同生共死：缺失、版本不符或结构变化都回落全量。
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findCover } from "../books/cover.ts";
 import { needsReviewCsvText } from "../io/csv.ts";
@@ -8,6 +8,8 @@ import { isFile, writeTextAtomic } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { jsonText, readJsonFile } from "../io/json.ts";
 import { validateBookDelta } from "../validate/products.ts";
+import { applyOutputUpdates, restoreOutputBackups } from "./commit.ts";
+import type { OutputUpdate } from "./commit.ts";
 import { BUILD_VERSION } from "./meta.ts";
 import { chapterPayloadText, textPayloadText } from "./payload.ts";
 import type { BookConfig, BookIndex, BookManifest, WireChapterRef, WireVolumeRef } from "../../../contracts/index.ts";
@@ -164,9 +166,9 @@ function incrementalFiles(
   model: BookModel,
   dataDir: string,
   chapters: readonly string[],
-): Array<{ path: string; content: string }> {
+): OutputUpdate[] {
   const chapterIds = new Set(chapters);
-  const updates: Array<{ path: string; content: string }> = [];
+  const updates: OutputUpdate[] = [];
   for (const volume of model.volumes) {
     for (const chapter of volume.chapters) {
       if (!chapterIds.has(chapter.id)) continue;
@@ -219,14 +221,8 @@ export async function commitIncremental(
   plan: IncrementalPlan,
 ): Promise<BuildCommitResult> {
   const updates = incrementalFiles(model, dataDir, plan.chapters);
-  const backups: Array<{ path: string; previous: Buffer | null }> = [];
+  const { backups, written } = applyOutputUpdates(updates);
   try {
-    for (const update of updates) {
-      const previous = isFile(update.path) ? readFileSync(update.path) : null;
-      if (previous !== null && previous.equals(Buffer.from(update.content, "utf8"))) continue;
-      backups.push({ path: update.path, previous });
-      writeTextAtomic(update.path, update.content);
-    }
     const errors = validateBookDelta({
       bookDir: model.bookDir,
       dataDir,
@@ -237,12 +233,9 @@ export async function commitIncremental(
       throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
     }
   } catch (error) {
-    for (const backup of backups) {
-      if (backup.previous === null) rmSync(backup.path, { force: true });
-      else writeFileSync(backup.path, backup.previous);
-    }
+    restoreOutputBackups(backups);
     throw error;
   }
   writeState(statePath, model, plan.digests, plan.coverDigest);
-  return { index: model.index, mode: "incremental", written: backups.length, removed: 0 };
+  return { index: model.index, mode: "incremental", written, removed: 0 };
 }

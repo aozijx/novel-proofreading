@@ -34,7 +34,7 @@ node src/engine/cli/main.ts check hygiene              # 查正文 .txt：BOM、
 
 ## 生成物与忽略规则
 
-以下文件由脚本或构建生成，不入库（规则见 `.gitignore`）：`dist/`、`<书名>/data/`、`.data-build-*`、`*.backup-*`、起点逐章正文 `*/reference/qidian/[0-9][0-9][0-9]_*.txt`、`merged.txt`、`*_utf8.txt`、`*_CRLF.txt`、`*.zip`/`*.bak`/`*.tmp`。各书 `reference/qidian/index.csv` 与 `manifest.json` 入库。
+以下文件由脚本或构建生成，不入库（规则见 `.gitignore`）：`dist/`、`<书名>/data/`、`*.backup-*`、起点逐章正文 `*/reference/qidian/[0-9][0-9][0-9]_*.txt`、`merged.txt`、`*_utf8.txt`、`*_CRLF.txt`、`*.zip`/`*.bak`/`*.tmp`。各书 `reference/qidian/index.csv` 与 `manifest.json` 入库。
 
 `.env` / `.env.local` 可能含 `EDIT_TOKEN` 与 Basic 凭据，不入库；提交前确认 `.env` 未被 `git add`。
 

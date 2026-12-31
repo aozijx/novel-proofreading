@@ -79,14 +79,24 @@ function createBook(dir) {
   return { bookDir, outDir };
 }
 
-// 递归读出目录下每个文件的字节，用来做逐字节比较
+// 递归读出目录下每个文件的字节，用来做逐字节比较；manifest 的生成时间按秒取当前时间，比对时去掉
 function readTree(root) {
   const files = {};
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else files[relative(root, path)] = readFileSync(path);
+      if (entry.isDirectory()) {
+        walk(path);
+        continue;
+      }
+      const relativePath = relative(root, path);
+      if (relativePath === "manifest.json") {
+        const manifest = JSON.parse(readFileSync(path, "utf8"));
+        delete manifest.generated_at;
+        files[relativePath] = JSON.stringify(manifest);
+        continue;
+      }
+      files[relativePath] = readFileSync(path);
     }
   };
   walk(root);
@@ -166,6 +176,46 @@ test("增量构建：状态缺失或指定章节不存在时回落全量与报�
       () => buildBook(bookDir, { outDir, changedChapters: ["ch_not_exist"] }),
       /找不到章节：ch_not_exist/,
     );
+  });
+});
+
+test("全量构建：只重写变化章节并清掉多余产物，未改章节分片不动", async () => {
+  await withTempDirAsync(async (dir) => {
+    const { bookDir, outDir } = createBook(dir);
+    await buildBook(bookDir, { outDir });
+    const untouched = [
+      join(outDir, "data/test-book/volumes/vol01/ch_aaaaaaaa.json"),
+      join(outDir, "data/test-book/texts/vol01/ch_aaaaaaaa.json"),
+    ];
+    const before = untouched.map((path) => statSync(path));
+    const stale = join(outDir, "data/test-book/volumes/vol01/ch_stale.json");
+    const extra = join(outDir, "data/test-book/volumes/old/ch_stale.json");
+    mkdirSync(join(outDir, "data/test-book/volumes/old"), { recursive: true });
+    writeFileSync(stale, "{}\n");
+    writeFileSync(extra, "{}\n");
+
+    const mainPath = join(bookDir, "main.txt");
+    writeFileSync(mainPath, MAIN_TEXT.replace("有点困", "有些困"));
+    const parsed = parseMainText(readJsonFileSafe(join(bookDir, "book.json")), readFileSync(mainPath, "utf8"));
+    const chapterRows = rowsAsRecords(readCsvFields(join(bookDir, "ledger/chapters.csv")));
+    chapterRows[1].content_hash = chapterHash(parsed.chapters[1]);
+    const table = readCsvFields(join(bookDir, "ledger/chapters.csv"));
+    writeCsv(join(bookDir, "ledger/chapters.csv"), table.fields, chapterRows);
+
+    await buildBook(bookDir, { outDir });
+    untouched.forEach((path, index) => {
+      const after = statSync(path);
+      assert.equal(after.ino, before[index].ino, `未改章节分片不应重写：${path}`);
+      assert.equal(after.mtimeMs, before[index].mtimeMs);
+    });
+    assert.match(readFileSync(join(outDir, "data/test-book/texts/vol01/ch_bbbbbbbb.json"), "utf8"), /有些困/);
+    assert.equal(existsSync(stale), false, "失效章节分片应被清掉");
+    assert.equal(existsSync(extra), false, "失效目录下的分片应被清掉");
+    assert.equal(existsSync(join(outDir, "data/test-book/volumes/old")), false, "清空后的目录应被删掉");
+
+    const freshOut = join(dir, "fresh");
+    await buildBook(bookDir, { outDir: freshOut });
+    assert.deepEqual(readTree(join(outDir, "data/test-book")), readTree(join(freshOut, "data/test-book")));
   });
 });
 
