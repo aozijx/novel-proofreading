@@ -593,6 +593,21 @@ function validateNeedsReview(
   expected.needs_review = rows.length;
 }
 
+// 读取构建产物里的清单与索引：两边校验共用同一份失败文案
+function readProductFiles(
+  bookDir: string,
+  dataDir: string,
+): { manifest: BookManifest; index: BookIndex } | { error: string } {
+  try {
+    return {
+      manifest: readJsonFile<BookManifest>(join(dataDir, "manifest.json")),
+      index: readJsonFile<BookIndex>(join(dataDir, "index.json")),
+    };
+  } catch (error) {
+    return { error: `${basename(bookDir)}: 无法读取构建产物：${errorMessage(error)}` };
+  }
+}
+
 export interface DeltaValidationInput {
   bookDir: string;
   dataDir: string;
@@ -608,15 +623,9 @@ export async function validateBookDelta({ bookDir, dataDir, changedChapterIds, e
   const errors: string[] = [];
   const book = readJsonFile<unknown>(join(bookDir, "book.json"));
   validateBookSchema(book, errors);
-  let manifest: BookManifest;
-  let index: BookIndex;
-  try {
-    manifest = readJsonFile<BookManifest>(join(dataDir, "manifest.json"));
-    index = readJsonFile<BookIndex>(join(dataDir, "index.json"));
-  } catch (error) {
-    const message = errorMessage(error);
-    return [`${basename(bookDir)}: 无法读取构建产物：${message}`];
-  }
+  const products = readProductFiles(bookDir, dataDir);
+  if ("error" in products) return [products.error];
+  const { manifest, index } = products;
 
   validateManifest(bookDir, book as BookConfig, manifest, index, errors);
   validateCover(book as BookConfig, bookDir, dataDir, index, errors);
@@ -661,20 +670,16 @@ export async function validateBook(bookDir: string, dataDir?: string): Promise<B
   const book = readJsonFile<unknown>(join(bookDir, "book.json"));
   validateBookSchema(book, errors);
   const indexPath = join(resolvedDataDir, "index.json");
-  let manifest: BookManifest;
-  let index: BookIndex;
-  try {
-    manifest = readJsonFile<BookManifest>(join(resolvedDataDir, "manifest.json"));
-    index = readJsonFile<BookIndex>(indexPath);
-  } catch (error) {
-    const message = errorMessage(error);
+  const products = readProductFiles(bookDir, resolvedDataDir);
+  if ("error" in products) {
     return {
-      errors: [`${basename(bookDir)}: 无法读取构建产物：${message}`],
+      errors: [products.error],
       warnings,
       expected: {},
       metrics: { index_bytes: 0, index_gzip_bytes: 0, chapters: 0, bytes_per_chapter: 0 },
     };
   }
+  const { manifest, index } = products;
 
   validateManifest(bookDir, book as BookConfig, manifest, index, errors);
   validateCover(book as BookConfig, bookDir, resolvedDataDir, index, errors);

@@ -37,6 +37,12 @@ export function paragraphRange(
   };
 }
 
+// 把段落按码点区间替换为改动文字，返回整段新文本
+export function textAfterEdit(range: Pick<TextRange, "paragraphText" | "start" | "end">, after: string): string {
+  const chars = Array.from(range.paragraphText);
+  return chars.slice(0, range.start).join("") + after + chars.slice(range.end).join("");
+}
+
 export interface TextInput {
   after: string;
   category: string;
@@ -102,8 +108,7 @@ export function validateTextInput(
   if (input.after === range.before) return { ok: false, message: "改写前后没有变化。" };
   if (hasLineBreak(input.after)) return { ok: false, message: "改写内容不能包含换行。" };
   if (!input.category) return { ok: false, message: "请选择分类。" };
-  const chars = Array.from(range.paragraphText);
-  const newText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
+  const newText = textAfterEdit(range, input.after);
   if (newText.trim() === "") return { ok: false, message: "不能删掉整段文字。" };
   const core = changeCore(range.before, input.after);
   if (!core.beforeCore && !core.afterCore) return { ok: false, message: "改写前后没有变化。" };

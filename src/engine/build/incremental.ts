@@ -41,6 +41,27 @@ export function stateFileFor(outDir: string, slug: string): string {
   return join(outDir, STATE_DIR, `${slug}.json`);
 }
 
+// 每次构建都要重写的全书级小文件：全量与增量共用同一份清单
+export const BOOK_LEVEL_FILES = ["index.json", "manifest.json", "needs_review.csv"] as const;
+
+export function bookLevelUpdates(
+  model: Pick<BookModel, "index" | "manifest" | "issues">,
+  dataDir: string,
+): OutputUpdate[] {
+  return [
+    { path: join(dataDir, "index.json"), content: jsonText(model.index) },
+    { path: join(dataDir, "manifest.json"), content: jsonText(model.manifest) },
+    { path: join(dataDir, "needs_review.csv"), content: needsReviewCsvText(model.issues) },
+  ];
+}
+
+// 构建产物校验不通过时统一报错；详细列表最多展示前 50 条
+export function throwBuildErrors(errors: readonly string[]): void {
+  if (errors.length > 0) {
+    throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
+  }
+}
+
 function coverDigestOf(book: BookConfig, bookDir: string): string | null {
   const cover = findCover(book, bookDir);
   return cover === null ? null : sha256Hex(readFileSync(cover));
@@ -154,7 +175,7 @@ export function planIncremental(
     if (state.chapters[chapter.id] !== digest || requested.has(chapter.id)) chapters.push(chapter.id);
   }
   const changed = new Set(chapters);
-  const files = [join(dataDir, "index.json"), join(dataDir, "manifest.json"), join(dataDir, "needs_review.csv")];
+  const files = BOOK_LEVEL_FILES.map((name) => join(dataDir, name));
   for (const volumeRef of model.index.volumes) {
     for (const chapterRef of volumeRef.chapters) {
       if (!changed.has(chapterRef.id)) continue;
@@ -185,9 +206,7 @@ function incrementalFiles(
       });
     }
   }
-  updates.push({ path: join(dataDir, "index.json"), content: jsonText(model.index) });
-  updates.push({ path: join(dataDir, "manifest.json"), content: jsonText(model.manifest) });
-  updates.push({ path: join(dataDir, "needs_review.csv"), content: needsReviewCsvText(model.issues) });
+  updates.push(...bookLevelUpdates(model, dataDir));
   return updates;
 }
 
@@ -228,9 +247,7 @@ export async function commitIncremental(
       changedChapterIds: new Set(plan.chapters),
       events: model.events,
     });
-    if (errors.length > 0) {
-      throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
-    }
+    throwBuildErrors(errors);
   } catch (error) {
     restoreOutputBackups(backups);
     throw error;

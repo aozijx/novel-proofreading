@@ -22,7 +22,7 @@ import {
   deleteEvent,
   savePatch,
 } from "../../core/write.js";
-import { buildTextChange, validateEventUpdate, validateTextInput } from "../../core/write/text-model.js";
+import { buildTextChange, textAfterEdit, validateEventUpdate, validateTextInput } from "../../core/write/text-model.js";
 import { eventTitle } from "../../core/event-model.js";
 import type { TextInput, TextRange } from "../../core/write/text-model.js";
 import type { CategoryVocabulary, PatchEntry } from "../../../contracts/write.ts";
@@ -432,13 +432,12 @@ async function submit(): Promise<void> {
         filename = `proofread-update-event-${event.eid}.json`;
       } else {
         const range = target.range;
-        const chars = Array.from(range.paragraphText);
         patch = createTextPatch({
           book: book.slug,
           chapterId: range.chapterId,
           paragraphId: range.paragraphId,
           paragraphText: range.paragraphText,
-          afterText: chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join(""),
+          afterText: textAfterEdit(range, input.after),
           contentVersion,
           ...fields,
         });

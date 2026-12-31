@@ -2,9 +2,8 @@
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { validateBook } from "../validate/products.ts";
-import { jsonText, readJsonFile, writeJson } from "../io/json.ts";
+import { readJsonFile, writeJson } from "../io/json.ts";
 import { isDirectory, isFile, pruneEmptyDirs } from "../io/fs.ts";
-import { needsReviewCsvText } from "../io/csv.ts";
 import { markConflicts } from "../proofread/conflicts.ts";
 import { placeEvents } from "../proofread/locate.ts";
 import { OUT, discoverBooks, displayPath } from "../common/paths.ts";
@@ -25,7 +24,16 @@ import {
 } from "./payload.ts";
 import { applyOutputUpdates, deleteStaleOutputs, restoreOutputBackups } from "./commit.ts";
 import type { OutputUpdate } from "./commit.ts";
-import { chapterDigestFromPayloads, commitIncremental, planIncremental, stateFileFor, writeFullBuildState } from "./incremental.ts";
+import {
+  BOOK_LEVEL_FILES,
+  bookLevelUpdates,
+  chapterDigestFromPayloads,
+  commitIncremental,
+  planIncremental,
+  stateFileFor,
+  throwBuildErrors,
+  writeFullBuildState,
+} from "./incremental.ts";
 import type { IncrementalPlan } from "./incremental.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
 import type {
@@ -180,28 +188,22 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
   for (const volume of model.volumes) {
     for (const chapter of volume.chapters) {
       const shards = chapterShardFiles(volume.id, chapter.id);
-      const eventsFile = shards.events;
-      const textFile = shards.text;
       const chapterPayload = chapterPayloadText(chapter);
       const textPayload = textPayloadText(chapter, model.onlyWithEvents);
       digests[chapter.id] = chapterDigestFromPayloads(chapterPayload, textPayload);
-      const eventsPath = join(dataDir, eventsFile);
-      const textPath = join(dataDir, textFile);
+      const eventsPath = join(dataDir, shards.events);
+      const textPath = join(dataDir, shards.text);
       chapterPathIds.set(eventsPath, chapter.id);
       chapterPathIds.set(textPath, chapter.id);
       chapterOrder.push(chapter.id);
       updates.push({ path: eventsPath, content: chapterPayload });
       updates.push({ path: textPath, content: textPayload });
-      keep.add(eventsFile);
-      keep.add(textFile);
+      keep.add(shards.events);
+      keep.add(shards.text);
     }
   }
-  updates.push({ path: join(dataDir, "index.json"), content: jsonText(model.index) });
-  updates.push({ path: join(dataDir, "manifest.json"), content: jsonText(model.manifest) });
-  updates.push({ path: join(dataDir, "needs_review.csv"), content: needsReviewCsvText(model.issues) });
-  keep.add("index.json");
-  keep.add("manifest.json");
-  keep.add("needs_review.csv");
+  updates.push(...bookLevelUpdates(model, dataDir));
+  for (const name of BOOK_LEVEL_FILES) keep.add(name);
   const coverFile = findCover(model.book, model.bookDir);
   if (coverFile !== null) {
     updates.push({ path: join(dataDir, "cover.webp"), content: await encodeCoverWebp(coverFile) });
@@ -219,9 +221,7 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
     // 一个文件都没动说明目标目录已是本次构建的产出，上次构建已校验过同一份字节与构建指纹
     if (written > 0 || removed > 0) {
       const { errors } = await validateBook(model.bookDir, dataDir);
-      if (errors.length > 0) {
-        throw new Error("构建校验失败：\n" + errors.slice(0, 50).join("\n"));
-      }
+      throwBuildErrors(errors);
     }
     writeFullBuildState(model, outDir, digests);
     const writtenChapters = new Set(writtenResult.writtenPaths.map((path) => chapterPathIds.get(path)));
