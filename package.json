@@ -11,13 +11,17 @@
     "build:data": "node src/engine/cli/main.ts build",
     "typecheck": "tsc -b",
     "test": "node --test \"scripts/tests/**/*.test.mjs\"",
-    "check": "npm run typecheck && npm test && node src/engine/cli/main.ts check all",
-    "verify": "npm run build && npm test && node src/engine/cli/main.ts check all",
+    "check": "npm run typecheck && npm run lint && npm run knip && npm test && node src/engine/cli/main.ts check all",
+    "verify": "npm run build && npm run lint && npm run knip && npm test && node src/engine/cli/main.ts check all",
     "preview": "vite preview",
-    "engine": "node src/engine/cli/main.ts"
+    "engine": "node src/engine/cli/main.ts",
+    "lint": "oxlint --deny-warnings .",
+    "knip": "node scripts/knip.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "knip": "^6.59.0",
+    "oxlint": "^1.100.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   },

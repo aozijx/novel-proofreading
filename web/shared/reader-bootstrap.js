@@ -74,7 +74,7 @@
       }
       root.dataset.readingMarks = dark ? "dark" : "light";
     }
-  } catch (error) {
+  } catch {
     // 存储不可用或内容损坏时由业务模块按默认设置处理。
   }
 })();

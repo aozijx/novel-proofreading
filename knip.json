@@ -1,0 +1,13 @@
+{
+  "entry": [
+    "scripts/*.mjs",
+    "scripts/tests/**/*.test.mjs"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "web/**/*.ts",
+    "contracts/**/*.ts",
+    "scripts/**/*.mjs"
+  ],
+  "include": ["files", "dependencies", "unlisted", "binaries", "unresolved"]
+}

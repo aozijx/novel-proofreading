@@ -69,7 +69,7 @@ export function cleanName(name) {
   return name.replace(/[\\/:*?"<>|\s]+/g, "_").replace(/^_+|_+$/g, "") || "无题";
 }
 
-// 把 <p>　　xxx<p>　　yyy 拆成段：去标签、去首尾空白，再统一补两个全角空格。
+// 把带段首两个全角空格的段落标签拆成段：去标签、去首尾空白，再统一补两个全角空格。
 // 起点个别段落段首多一个半角空格，属落盘噪声，一概抹平；文字、标点一字不动。
 export function paragraphs(content) {
   return content
@@ -264,7 +264,7 @@ async function main(argv = process.argv.slice(2)) {
     return 0;
   }
 
-  const { directory, config, qidian } = resolveBook(book);
+  const { directory, qidian } = resolveBook(book);
   const delay = delayOverride ?? qidian.delay ?? 1.2;
   await crawl(bookIdOf(qidian.book_id), join(directory, qidian.source_dir ?? "reference/qidian"), {
     freeOnly: !all && (qidian.free_only ?? true),

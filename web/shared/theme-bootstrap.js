@@ -7,7 +7,7 @@
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", dark ? "#171814" : "#f4f2ec");
-  } catch (error) {
+  } catch {
     // 存储不可用时仍由主题模块按系统配色初始化。
   }
 })();

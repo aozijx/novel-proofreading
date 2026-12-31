@@ -1,7 +1,6 @@
 // 数据契约：book/event schema 校验真实配置与事件对象，拒绝退役字段与非法字段
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as contracts from "../../../contracts/event.ts";
 import { readJson } from "../../../src/engine/io/json.ts";
