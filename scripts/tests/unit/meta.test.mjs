@@ -76,6 +76,5 @@ test("构建指纹：输入清单快照（含 contracts 词表与 common 目录�
     "src/engine/validate/schemas.ts",
     "src/engine/validate/schemas/book.schema.json",
     "src/engine/validate/schemas/event.schema.json",
-    "src/engine/validate/schemas/patch.schema.json",
   ]);
 });

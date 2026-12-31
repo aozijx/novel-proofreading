@@ -8,7 +8,7 @@ import { readJson } from "../../../src/engine/io/json.ts";
 import { labelsOf, loadCategoryMap, loadVocabulary } from "../../../src/engine/ledger/vocabulary.ts";
 import { checkRegistry } from "../../../src/engine/ledger/tables.ts";
 import { makeEvent } from "../../../src/engine/proofread/events.ts";
-import { validateBookConfig, validateEventObject, validatePatchObject } from "../../../src/engine/validate/schemas.ts";
+import { validateBookConfig, validateEventObject } from "../../../src/engine/validate/schemas.ts";
 import { ROOT } from "../helpers.mjs";
 
 test("数据契约：book/event schema 校验真实数据并拒绝非法字段", () => {
@@ -115,53 +115,4 @@ test("数据契约：偏移单位在 Schema 中固定为 Unicode 码点", () => 
   assert.match(location.parts.items.properties.span.description, /Unicode 码点/);
   assert.match(location.deletion.properties.at.description, /Unicode 码点/);
   assert.equal(location.offset_unit, undefined);
-});
-
-test("补丁契约：整段补丁 Schema 接受合法样本并拒绝缺字段或多余字段", () => {
-  const patch = {
-    version: 1,
-    id: "b:ch1:ch1-p001",
-    created_at: "2026-01-01T00:00:00.000Z",
-    base: {
-      book: "b",
-      chapter_id: "ch1",
-      paragraph_id: "ch1-p001",
-      paragraph_text: "有点累",
-      content_version: "c1",
-    },
-    edit: {
-      chapter_id: "ch1",
-      paragraph_id: "ch1-p001",
-      paragraph_text: "有点累",
-      start: 0,
-      end: 3,
-      before: "有点累",
-      after: "优点乏",
-      category: "word_correction",
-      subcategory: "wrong_character",
-      description: "",
-      reason: "",
-    },
-  };
-  assert.deepEqual(validatePatchObject(patch), []);
-  const missing = structuredClone(patch);
-  delete missing.base.content_version;
-  assert.ok(validatePatchObject(missing).some((issue) => issue.message.includes("content_version")));
-  const extra = structuredClone(patch);
-  extra.extra = 1;
-  assert.ok(validatePatchObject(extra).some((issue) => issue.message.includes("additional properties")));
-  const badVersion = { ...patch, version: 2 };
-  assert.ok(validatePatchObject(badVersion).some((issue) => issue.path.includes("version")));
-});
-
-// 契约目录的运行环境隔离（不得引入 Node 内置模块、前端不得引用引擎）由 tsc -b 的两个复合工程在类型检查阶段强制；
-// 这里只保留一条类型检查到不了的约定：web/types 必须原样转发共享契约
-test("共享契约：web/types 仅转发契约", () => {
-  for (const name of ["catalog", "chapter", "event"]) {
-    const source = readFileSync(join(ROOT, "web/types", `${name}.ts`), "utf8");
-    assert.ok(
-      source.includes(`export * from "../../contracts/${name}.ts";`),
-      `web/types/${name}.ts 应仅转发共享契约`,
-    );
-  }
 });

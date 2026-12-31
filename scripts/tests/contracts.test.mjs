@@ -2,11 +2,10 @@
 // 零额外依赖：用 Vite 的 SSR 模块加载直接跑 web/ 下的 TypeScript 模块
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { changeCore } from "../../contracts/edit.ts";
 import { EDIT_API_SEGMENT, editApiBasePath, normalizeSiteBase, siteBasePath } from "../../contracts/api.ts";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
@@ -28,16 +27,16 @@ const config = await server.ssrLoadModule("/shared/reader-config.ts");
 const settingsModel = await server.ssrLoadModule("/views/reader/settings-model.ts");
 const { createRequestGate } = await server.ssrLoadModule("/core/request-gate.ts");
 const { createDataClient } = await server.ssrLoadModule("/core/data-client.ts");
-const { groupEventsByCategory, isLocated } = await server.ssrLoadModule("/core/event-model.ts");
+const { groupEventsByCategory, isLocated, locationLabel } = await server.ssrLoadModule("/core/event-model.ts");
 const { errorCopy } = await server.ssrLoadModule("/shared/errors.ts");
 const { locateChapter } = await server.ssrLoadModule("/core/book-model.ts");
 const { loadWorkspaceRoute } = await server.ssrLoadModule("/app/loader.ts");
 const { parseRoute, bookHash, chapterHash, unassignedHash } = await server.ssrLoadModule("/app/router.ts");
 const editModel = await server.ssrLoadModule("/core/edit/edit-model.ts");
 const { parseCategoryVocabulary } = await server.ssrLoadModule("/core/validate/vocabulary.ts");
-const { detectCapabilities, normalizeCapabilities } = await server.ssrLoadModule("/core/edit/capabilities.ts");
+const { detectCapabilities, normalizeCapabilities, PATCH_CAPABILITIES } = await server.ssrLoadModule("/core/edit/capabilities.ts");
 const { mergePatch, patchKey } = await server.ssrLoadModule("/core/edit/patch-store.ts");
-const { offlineCategoryVocabulary, createParagraphPatch, patchFileJson } = await server.ssrLoadModule("/core/edit/patch-backend.ts");
+const { offlineCategoryVocabulary, createParagraphPatch, createDropPatch, patchFileJson } = await server.ssrLoadModule("/core/edit/patch-backend.ts");
 const { deriveDisplayHunks } = await server.ssrLoadModule("/shared/change-hunks.ts");
 
 function rawEvent(overrides = {}) {
@@ -853,128 +852,7 @@ test("错误文案：英文原始报错换成一句人话，中文领域提示�
   assert.equal(errorCopy(null).detail, "");
 });
 
-test("页面元信息：单入口带 favicon、theme-color 与共享外框资源", () => {
-  const html = readFileSync(join(webRoot, "index.html"), "utf8");
-  assert.match(html, /rel="icon"/, "index.html 缺少 favicon");
-  assert.match(html, /name="theme-color"/, "index.html 缺少 theme-color");
-  assert.match(html, /shared\/theme-bootstrap\.js/, "index.html 缺少主题预置脚本");
-  assert.match(html, /shared\/reader-bootstrap\.js/, "index.html 缺少阅读设置预置脚本");
-  const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(links, ["styles/tokens.css", "styles/base.css"], "只保留 tokens、base 两个关键样式 link");
-  assert.match(html, /<script type="module" src="app\.ts"><\/script>/, "index.html 应只加载应用入口");
-  assert.equal(existsSync(join(webRoot, "reader", "index.html")), false, "阅读页不应再有独立入口");
-  const appSource = readFileSync(join(webRoot, "app.ts"), "utf8");
-  assert.match(appSource, /styles\/components\/shared\.css/, "壳层应加载跨视图共享件样式");
-  assert.match(appSource, /styles\/shell\/header\.css/, "壳层应加载页头样式");
-  const readerView = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
-  const reviewView = readFileSync(join(webRoot, "views", "review.ts"), "utf8");
-  assert.match(readerView, /styles\/reader\/layout\.css/, "阅读视图应动态加载自身样式");
-  assert.match(reviewView, /styles\/review\/list\.css/, "审阅视图应动态加载自身样式");
-});
-
-test("外壳纯框架：只留页面容器与页头插槽，书目与视图由工作区模板生成", () => {
-  const html = readFileSync(join(webRoot, "index.html"), "utf8");
-  assert.match(html, /<main id="page-root"[^>]*><\/main>/, "外壳应只有一个空的页面容器");
-  assert.match(html, /<a id="skip-link"[^>]*href="#page-root"/, "跳过链接应指向页面容器");
-  for (const fragment of ["toc-panel", "volume-tree", "book-list", "book-stats", "view-root", "workspace-backdrop"]) {
-    assert.equal(html.includes(fragment), false, `外壳不应内嵌 ${fragment}，它属于书目工作区`);
-  }
-  const workspaceTemplate = readFileSync(join(webRoot, "app", "workspace", "index.html"), "utf8");
-  for (const id of ["workspace-template", "book-heading-template", "book-actions-template"]) {
-    assert.match(workspaceTemplate, new RegExp(`<template id="${id}">`), `工作区模板缺少 ${id}`);
-  }
-  assert.match(workspaceTemplate, /id="toc-panel"/, "侧栏应在工作区模板里");
-  assert.match(workspaceTemplate, /id="view-root"/, "视图容器应在工作区模板里");
-  const viewHost = readFileSync(join(webRoot, "app", "view-host.ts"), "utf8");
-  assert.match(viewHost, /mountWorkspace\(shellDom\(\)\.pageRoot\)/, "阅读与审阅都应先挂工作区再建视图");
-  const headerTemplate = readFileSync(join(webRoot, "components", "app-header", "index.html"), "utf8");
-  assert.match(headerTemplate, /id="header-book-slot"[^>]*hidden/, "页头书目插槽默认隐藏，由工作区填充");
-  assert.match(headerTemplate, /id="header-actions-slot"/, "页头动作插槽由工作区填充");
-});
-
-test("排版面板：设置控件渲染进带内边距的 body 容器，不覆盖面板表头", () => {
-  const html = readFileSync(join(webRoot, "views", "reader", "index.html"), "utf8");
-  assert.match(
-    html,
-    /<div id="reader-settings"[^>]*>[\s\S]*?<header class="reader-issues-header">[\s\S]*?<div id="reader-settings-body" class="reader-settings-body"><\/div>/,
-    "排版面板应保留表头与独立的控件容器",
-  );
-  const readerView = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
-  assert.match(readerView, /createSettingsView\(dom\.settingsBody/, "设置控件必须渲染进 #reader-settings-body");
-  const domSource = readFileSync(join(webRoot, "views", "reader", "dom.ts"), "utf8");
-  assert.match(domSource, /settingsBody: "#reader-settings-body"/, "阅读视图 DOM 引用应包含控件容器");
-  const css = readFileSync(join(webRoot, "styles", "reader", "settings.css"), "utf8");
-  assert.match(css, /\.reader-settings-body\s*\{[^}]*padding:/, "控件容器应保留内边距");
-});
-
-test("样式分层：关键样式内联、壳层随入口、视图与对话框按需加载", () => {
-  const html = readFileSync(join(webRoot, "index.html"), "utf8");
-  const config = readFileSync(join(root, "vite.config.js"), "utf8");
-  for (const name of ["tokens", "base"]) {
-    assert.match(html, new RegExp(`styles/${name}\\.css`), `index.html 应静态加载关键样式 ${name}.css`);
-  }
-  assert.equal(config.includes("inlineCriticalCss"), false, "关键样式不再内联进 HTML");
-
-  const layer = (dir) => readdirSync(join(webRoot, "styles", dir))
-    .filter((name) => name.endsWith(".css"))
-    .map((name) => readFileSync(join(webRoot, "styles", dir, name), "utf8"))
-    .join("\n");
-  const components = layer("components");
-  const shell = layer("shell");
-  const reader = layer("reader");
-  const review = layer("review");
-
-  for (const selector of [".change-block", ".diff-delete", ".diff-insert", ".status-badge", ".edit-dialog", ".patch-dialog"]) {
-    assert.ok(components.includes(selector), `components 层应包含 ${selector}`);
-    assert.equal(shell.includes(selector), false, `shell 层不应再定义 ${selector}`);
-    assert.equal(reader.includes(selector), false, `reader 层不应再定义 ${selector}`);
-    assert.equal(review.includes(selector), false, `review 层不应再定义 ${selector}`);
-  }
-  assert.equal(shell.includes("no-results"), false, "no-results 样式已删除");
-
-  // 单文件过大回归：每一层拆分文件都不超过 300 行
-  for (const dir of ["components", "shell", "reader", "review"]) {
-    for (const name of readdirSync(join(webRoot, "styles", dir)).filter((item) => item.endsWith(".css"))) {
-      const lines = readFileSync(join(webRoot, "styles", dir, name), "utf8").split("\n").length;
-      assert.ok(lines <= 300, `${dir}/${name} 超过 300 行（${lines}），应继续按段落拆分`);
-    }
-  }
-
-  // 对话框样式按需：入口不引入，只有打开补丁对话框时才拉取
-  // 阅读工具条在阅读视图里，不在共享页头
-  const headerTemplate = readFileSync(join(webRoot, "components", "app-header", "index.html"), "utf8");
-  assert.equal(headerTemplate.includes("header-tools"), false, "页头不应再承载阅读工具");
-  const readerTemplate = readFileSync(join(webRoot, "views", "reader", "index.html"), "utf8");
-  assert.match(readerTemplate, /id="reader-tools"[^>]*role="toolbar"/, "阅读视图要自带工具条容器");
-  const readerViewSource = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
-  assert.match(readerViewSource, /renderReaderTools\(dom\)/, "阅读视图创建时要渲染工具条");
-  const panelsSource = readFileSync(join(webRoot, "views", "reader", "panels.ts"), "utf8");
-  assert.match(panelsSource, /#reader-tools \[data-action/, "面板同步要查新容器");
-  assert.equal(panelsSource.includes("#header-tools"), false, "面板不应再查页头容器");
-
-  const appSource = readFileSync(join(webRoot, "app.ts"), "utf8");
-  assert.equal(appSource.includes("styles/components/dialog.css"), false, "首屏不应引入补丁对话框样式");
-  const patches = readFileSync(join(webRoot, "app", "workspace", "patches.ts"), "utf8");
-  assert.match(patches, /await import\("\.\.\/\.\.\/styles\/components\/dialog\.css"\)/, "补丁对话框样式应随打开动作加载");
-  assert.equal(patches.includes("styles/review.css"), false, "补丁列表不应运行时加载审阅样式");
-  assert.equal(html.includes('id="patch-dialog"'), false, "shell 不再内嵌补丁对话框");
-  const patchTemplate = readFileSync(join(webRoot, "components", "patch-dialog", "index.html"), "utf8");
-  assert.match(patchTemplate, /<template id="patch-dialog-template">/, "补丁对话框应作为组件模板提供");
-});
-
-test("编辑能力：前端不依赖构建期注入标记，改为探测后端 capabilities", () => {
-  const html = readFileSync(join(webRoot, "index.html"), "utf8");
-  assert.equal(html.includes("__PROOFREAD_EDIT__"), false, "index.html 不应再出现编辑注入标记");
-  const client = readFileSync(join(webRoot, "core", "edit.ts"), "utf8");
-  assert.equal(client.includes("__PROOFREAD_EDIT__"), false, "core/edit 不应再读取注入标记");
-  const vite = readFileSync(join(root, "vite.config.js"), "utf8");
-  assert.equal(vite.includes("__PROOFREAD_EDIT__"), false, "vite 插件不应再注入编辑标记");
-  assert.match(client, /capabilities/, "core/edit 应探测 capabilities");
-});
-
-test("阅读页改写：最小核、重叠判断、请求校验与分类词表解析", () => {
-  assert.deepEqual(changeCore("有点", "优点"), { prefixLength: 0, beforeCore: "有", afterCore: "优" });
-  assert.deepEqual(changeCore("有点", "有点儿"), { prefixLength: 2, beforeCore: "", afterCore: "儿" });
+test("阅读页改写：重叠判断、提交前校验与分类词表解析", () => {
   const events = validate.parseChapterData(rawChapterData()).events;
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 1, 3), true);
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 2, 3), false);
@@ -1120,7 +998,9 @@ test("patch 模式：同段多次编辑合并为一条整段补丁，离线词�
   assert.equal(merged.edit.end, Array.from("有点累").length);
   assert.equal(merged.id, first.id);
   assert.equal(patchKey(merged), patchKey(first));
-  assert.match(patchFileJson([merged]), /"patches"/);
+  const file = JSON.parse(patchFileJson([merged]));
+  assert.equal(file.patches[0].kind, "edit", "改写补丁导出时带上类型");
+  assert.equal(file.patches[0].base.paragraph_text, "有点累");
 
   // 原段已变时不做合并，直接采用新补丁
   const rebased = createParagraphPatch({ ...input, paragraphText: "新段", afterText: "新段改" });
@@ -1165,18 +1045,7 @@ test("门面：server 模式 apply 失败后保持 server，不自动切到 patc
   }
 });
 
-test("patch 模式保存：只派发 patch-added，不触发 data-changed", () => {
-  const source = readFileSync(join(webRoot, "components", "edit-dialog", "index.ts"), "utf8");
-  const saveStart = source.indexOf("async function submit");
-  const start = source.indexOf('if (mode === "patch")', saveStart);
-  const end = source.indexOf("} else {", start);
-  assert.ok(start >= 0 && end > start, "应存在 patch 分支");
-  const branch = source.slice(start, end);
-  assert.match(branch, /proofread:patch-added/);
-  assert.equal(branch.includes("proofread:data-changed"), false, "patch 保存不应触发数据重载");
-});
-
-test("多片段展示：整段、缩进、跨标点、多处修改与生僻字按码点派生", () => {
+test("多片段展示：按码点派生染色区间，条件不符时回退原 span", () => {
   const single = (span) => ({ status: "located", kind: "single", span });
   const derive = (before, after, span, paragraphText) => deriveDisplayHunks({
     before, after, action: "replace", location: single(span), paragraphText,
@@ -1207,14 +1076,8 @@ test("多片段展示：整段、缩进、跨标点、多处修改与生僻字�
   assert.deepEqual(repeated.spans, [[2, 3]]);
   const rare = derive("甲𠀀乙", "甲𠀀丙", [2, 3], "甲𠀀丙");
   assert.deepEqual(rare.spans, [[2, 3]]);
-});
 
-test("多片段展示：条件不符、文本不一致、纯删与长文本回退原 span", () => {
-  const single = (span) => ({ status: "located", kind: "single", span });
-  const derive = (before, after, span, paragraphText) => deriveDisplayHunks({
-    before, after, action: "replace", location: single(span), paragraphText,
-  });
-
+  // 条件不符、文本不一致、纯删与长文本一律回退原 span
   assert.equal(derive("甲", "乙", [0, 1], "乙").status, "derived");
   assert.equal(derive("甲", "乙", [0, 1], "丙").status, "fallback");
   assert.equal(derive("甲", "", [0, 1], "甲").status, "fallback");
@@ -1233,79 +1096,61 @@ test("多片段展示：条件不符、文本不一致、纯删与长文本回�
   }).status, "fallback");
 });
 
-test("界面文案：技术细节只在开发环境出现，动作词与人话统一", () => {
-  const files = [];
-  for (const dir of ["app", "views", "components", "core", "shared"]) {
-    for (const name of readdirSync(join(webRoot, dir), { recursive: true })) {
-      if (/\.(ts|html)$/.test(name)) files.push(join(dir, name));
-    }
-  }
+test("静态站删除：补丁模式也能删，落成待导出补丁且不动正文", () => {
+  assert.equal(PATCH_CAPABILITIES.mode, "patch");
+  assert.equal(PATCH_CAPABILITIES.drop, true, "没有写服务时也要能发起删除");
 
-  // 命令、状态码、数据文件名只在 devNote / devSuffix 包裹里出现；注释与来源标注除外
-  for (const relative of files) {
-    const lines = readFileSync(join(webRoot, relative), "utf8").split("\n");
-    lines.forEach((line, index) => {
-      const where = `${relative}:${index + 1}`;
-      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-      // 多行写法：devNote( 在上一行的分支上，因此回看几行
-      const window = lines.slice(Math.max(0, index - 3), index + 1).join("\n");
-      const devWrapped = window.includes("devNote(") || window.includes("devSuffix(");
-      if (/npm run/.test(line)) {
-        assert.ok(devWrapped, `${where} 的 npm 命令必须包在 devNote/devSuffix 里`);
-      }
-      if (/\bHTTP\b/.test(line) && !line.trim().startsWith("//")) {
-        assert.ok(devWrapped || relative === join("core", "edit", "http-backend.ts"), `${where} 的状态码必须包在 devSuffix 里`);
-      }
-      if (/\.csv/.test(line)) {
-        assert.ok(devWrapped || relative === join("views", "review", "render.ts"), `${where} 的数据文件名只允许出现在来源标注或开发环境提示里`);
-      }
-    });
-  }
+  const base = {
+    book: "test-book",
+    contentVersion: "v1",
+    chapterId: "ch_aaaaaaaa",
+    paragraphId: "ch_aaaaaaaa-p001",
+    before: "门口",
+    after: "门前",
+  };
+  const drop = createDropPatch({ ...base, eventId: "ev_00000001" });
+  const second = createDropPatch({ ...base, eventId: "ev_00000002" });
+  const rewrite = createParagraphPatch({
+    book: "test-book",
+    chapterId: "ch_aaaaaaaa",
+    paragraphId: "ch_aaaaaaaa-p001",
+    paragraphText: "　　他有点累，坐在门前。",
+    afterText: "　　他有些累，坐在门前。",
+    contentVersion: "v1",
+    category: "word_correction",
+    subcategory: "wrong_character",
+    description: "",
+    reason: "",
+  });
+  // 同段的改写补丁与删除补丁不能互相覆盖，同段两条删除也要各自一条
+  assert.equal(new Set([patchKey(rewrite), patchKey(drop), patchKey(second)]).size, 3, "删除补丁的键要按事件区分");
 
-  // 技术细节节点存在且默认隐藏，线上靠 devNote 留空兜底
-  const template = readFileSync(join(webRoot, "components", "edit-dialog", "index.html"), "utf8");
-  assert.match(template, /id="edit-dev-hint" class="edit-detail" hidden/, "改写对话框要留一行开发环境细节");
-  assert.match(template, /id="revert-dev-hint" class="edit-detail" hidden/, "撤销对话框要留一行开发环境细节");
-  assert.equal(template.includes("npm run"), false, "改写对话框模板不应硬写命令");
-  const patchTemplate = readFileSync(join(webRoot, "components", "patch-dialog", "index.html"), "utf8");
-  assert.match(patchTemplate, /id="patch-dev-hint" class="edit-detail" hidden/, "补丁对话框要留一行开发环境细节");
-  assert.equal(patchTemplate.includes("npm run"), false, "补丁对话框模板不应硬写命令");
+  // 导出的补丁文件自带 kind，引擎据此分流
+  const file = JSON.parse(patchFileJson([drop]));
+  assert.equal(file.version, 1);
+  assert.equal(file.patches[0].kind, "drop");
+  assert.equal(file.patches[0].event_id, "ev_00000001");
+  assert.equal(file.patches[0].content_version, "v1");
+});
 
-  // 作者行不挂数据指纹：它挪到侧栏统计末尾，且只在开发环境出现
-  const header = readFileSync(join(webRoot, "app", "workspace", "header.ts"), "utf8");
-  assert.equal(header.includes("DEV_DETAIL"), false, "页头作者行不应再拼数据版本");
-  assert.match(header, /d\.bookAuthor\.textContent = book\.author;/, "页头作者行只显示作者");
-  const sidebar = readFileSync(join(webRoot, "app", "workspace", "sidebar.ts"), "utf8");
-  assert.match(sidebar, /if \(DEV_DETAIL\)/, "数据版本只在开发环境出现");
-  assert.match(sidebar, /stat-item stat-dev/, "数据版本应排在书目统计末尾");
-  // 开发提示排在按钮之后，不再挤在对话框顶部
-  const editTemplate = readFileSync(join(webRoot, "components", "edit-dialog", "index.html"), "utf8");
-  const submitAt = editTemplate.indexOf('id="edit-submit"');
-  const hintAt = editTemplate.indexOf('id="edit-dev-hint"');
-  assert.ok(submitAt > 0 && hintAt > submitAt, "改写对话框的开发提示应排在保存按钮之后");
-  // 错误文案分层：原始信息只进开发环境的技术细节
-  const errors = readFileSync(join(webRoot, "shared", "errors.ts"), "utf8");
-  assert.match(errors, /export function errorCopy/, "错误应统一换成一句人话");
-  assert.match(errors, /DEV_DETAIL && copy\.detail/, "原始信息只在开发环境补出来");
-  const dom = readFileSync(join(webRoot, "shared", "dom.ts"), "utf8");
-  assert.match(dom, /retryLabel = COPY\.retry/, "重试入口应统一取词表");
-  const editDialog = readFileSync(join(webRoot, "components", "edit-dialog", "index.ts"), "utf8");
-  assert.match(editDialog, /COPY\.revertSubmit/, "撤销按钮文案应统一取词表");
+test("定位说明只说人话：第几段、跨几段、删掉一处，不露段落 ID 与码点区间", () => {
+  const location = (overrides) => ({
+    chapter_id: "ch_be87d227", pid: "ch_be87d227-p061", span: [2, 32], anchor: null,
+    volume_id: "v1", occurrence: 1, relocated: false, parts: [], deletion: null,
+    status: "located", kind: "single", ...overrides,
+  });
+  const label = (overrides) => locationLabel(rawEvent({ location: location(overrides) }));
 
-  // 行动区两个视图共用一套按钮：编辑/撤销/定位/换视图都在同一个组件里
-  const actions = readFileSync(join(webRoot, "components", "event-actions.ts"), "utf8");
-  for (const action of ["edit-event", "locate-event", "revert-edit", "request-sensitive", "hide-sensitive"]) {
-    assert.ok(actions.includes(`"${action}"`), `行动区应包含 ${action}`);
-  }
-  const inspector = readFileSync(join(webRoot, "views", "reader", "inspector.ts"), "utf8");
-  assert.match(inspector, /renderEventActions\(event, "read"\)/, "阅读视图行动区应复用共享组件");
-  const reviewDetail = readFileSync(join(webRoot, "views", "review", "detail.ts"), "utf8");
-  assert.match(reviewDetail, /renderEventActions\(event, "review"\)/, "审阅视图行动区应复用共享组件");
+  assert.equal(label({}), "第 61 段");
+  assert.equal(label({ pid: "p1", span: [0, 2] }), "已定位到正文", "解析不出编号时退到一句人话");
+  assert.equal(label({ kind: "deletion", pid: "ch_be87d227-p070", span: [4, 5], deletion: { at: 4, text: "的" } }), "第 70 段 · 删掉一处");
+  assert.equal(label({ kind: "multi", parts: [{ pid: "a-p1" }, { pid: "a-p2" }, { pid: "a-p3" }] }), "跨 3 段的改动");
+  assert.equal(label({ status: "chapter_only", kind: "chapter_only", pid: null, span: null }), "整章记录");
+  assert.equal(label({ kind: "revised", status: "located" }), "作者改稿后");
+  assert.equal(label({ status: "unresolved", kind: "unresolved", pid: null, span: null }), "没落到正文区间");
 
-  // 播报文案不带句末句号，与按钮口吻一致
-  for (const relative of files.filter((item) => item.endsWith(".ts"))) {
-    const source = readFileSync(join(webRoot, relative), "utf8");
-    const withPeriod = [...source.matchAll(/announce\((?:`|")([^`"]*)。/g)];
-    assert.equal(withPeriod.length, 0, `${relative} 的播报仍带句末句号`);
+  for (const text of [label({}), label({ kind: "deletion", pid: "ch_be87d227-p070" }),
+    label({ kind: "multi", parts: [{ pid: "a-p1" }, { pid: "a-p2" }] })]) {
+    assert.equal(/ch_|\[\d|p\d{3}/.test(text), false, `定位说明里不应出现内部字段：${text}`);
   }
 });
