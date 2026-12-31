@@ -6,8 +6,8 @@ import { renderDiffView } from "../../components/diff-view.js";
 import { renderReferenceView } from "../../components/reference-view.js";
 import { chapterHash } from "../../app/router.js";
 import { announce } from "../../app/workspace/status.js";
+import { renderEventActions } from "../../components/event-actions.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
-import { canRevertEdit } from "../../core/edit.js";
 import type { ReaderDom } from "./dom.js";
 
 export function renderInspector(dom: ReaderDom): void {
@@ -58,35 +58,7 @@ export function renderInspector(dom: ReaderDom): void {
     fragment.append(element("p", "inspector-notice", "本条没有可唯一定位的正文区间，请在审阅视图核查来源。"));
   }
 
-  const actions = element("div", "inspector-actions");
-  if (isLocated(event)) {
-    const locate = element("button", "button secondary", "定位正文");
-    locate.type = "button";
-    locate.dataset.action = "locate-event";
-    locate.dataset.eid = event.eid;
-    actions.append(locate);
-  }
-  // 撤销只对本地 dev 写入的阅读页改写开放：正文还原并删除当时追加的两行
-  if (readerEdit && canRevertEdit()) {
-    const revert = element("button", "button secondary", "撤销改写");
-    revert.type = "button";
-    revert.dataset.action = "revert-edit";
-    revert.dataset.eid = event.eid;
-    actions.append(revert);
-  }
-  if (event.compliance) {
-    const sensitive = element("button", `button ${hidden ? "danger" : "secondary"}`, hidden ? "查看敏感原文" : "重新隐藏");
-    sensitive.type = "button";
-    sensitive.dataset.action = hidden ? "request-sensitive" : "hide-sensitive";
-    sensitive.dataset.eid = event.eid;
-    actions.append(sensitive);
-  }
-  const review = element("a", "button secondary", "在审阅视图打开");
-  const chapterId = state.chapterRef?.id;
-  const book = state.book;
-  review.href = book && chapterId ? chapterHash(book.slug, chapterId, "review", event.eid) : "#/";
-  actions.append(review);
-  fragment.append(actions);
+  fragment.append(renderEventActions(event, "read"));
   dom.inspector.replaceChildren(fragment);
 }
 

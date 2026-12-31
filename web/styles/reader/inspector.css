@@ -79,19 +79,6 @@
   overflow-wrap: anywhere;
 }
 
-.inspector-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-block-start: var(--space-4);
-}
-
-.inspector-actions .button {
-  min-height: var(--control-height);
-  padding: 0 var(--control-padding);
-  font-size: var(--text-small);
-}
-
 .inspector-notice {
   margin: var(--space-3) 0 0;
   padding: var(--space-3);

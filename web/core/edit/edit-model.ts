@@ -17,6 +17,38 @@ export interface EditRange {
   scope: EditScope;
 }
 
+// 整段范围：编辑整段与从事件进入改写都按这一段算
+export function paragraphRange(
+  chapterId: string,
+  chapterTitle: string,
+  paragraphId: string,
+  paragraphText: string,
+): EditRange {
+  const chars = Array.from(paragraphText);
+  return {
+    chapterId,
+    chapterTitle,
+    paragraphId,
+    paragraphText,
+    start: 0,
+    end: chars.length,
+    before: paragraphText,
+    scope: "paragraph",
+  };
+}
+
+// 从一条已定位的事件换算成它所在段落的整段范围；段落取不到时返回 null
+export function paragraphRangeOfEvent(
+  event: ProofEvent,
+  chapter: { id: string; title: string },
+  paragraphs: readonly { pid: string; text: string }[],
+): EditRange | null {
+  if (!isLocated(event)) return null;
+  const paragraph = paragraphs.find((item) => item.pid === event.location.pid);
+  if (!paragraph) return null;
+  return paragraphRange(chapter.id, chapter.title, paragraph.pid, paragraph.text);
+}
+
 export interface EditInput {
   after: string;
   category: string;

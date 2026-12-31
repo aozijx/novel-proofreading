@@ -18,28 +18,6 @@ export interface ReaderDom {
   settingsPanel: HTMLElement;
   settingsBody: HTMLElement;
   editTools: HTMLElement;
-  editDialog: HTMLDialogElement;
-  editForm: HTMLFormElement;
-  editTitle: HTMLElement;
-  editModeHint: HTMLElement;
-  editDevHint: HTMLElement;
-  editScopeHint: HTMLElement;
-  editReference: HTMLElement;
-  editAfter: HTMLTextAreaElement;
-  editCategory: HTMLSelectElement;
-  editSubcategory: HTMLSelectElement;
-  editDescription: HTMLTextAreaElement;
-  editReason: HTMLInputElement;
-  editError: HTMLElement;
-  editSubmit: HTMLButtonElement;
-  editCancel: HTMLButtonElement;
-  revertDialog: HTMLDialogElement;
-  revertForm: HTMLFormElement;
-  revertScope: HTMLElement;
-  revertDevHint: HTMLElement;
-  revertError: HTMLElement;
-  revertSubmit: HTMLButtonElement;
-  revertCancel: HTMLButtonElement;
 }
 
 export function queryReaderDom(): ReaderDom {
@@ -60,27 +38,5 @@ export function queryReaderDom(): ReaderDom {
     settingsPanel: "#reader-settings",
     settingsBody: "#reader-settings-body",
     editTools: "#reader-edit-tools",
-    editDialog: "#edit-dialog",
-    editForm: "#edit-form",
-    editTitle: "#edit-title",
-    editModeHint: "#edit-mode-hint",
-    editDevHint: "#edit-dev-hint",
-    editScopeHint: "#edit-scope-hint",
-    editReference: "#edit-reference",
-    editAfter: "#edit-after",
-    editCategory: "#edit-category",
-    editSubcategory: "#edit-subcategory",
-    editDescription: "#edit-description",
-    editReason: "#edit-reason",
-    editError: "#edit-error",
-    editSubmit: "#edit-submit",
-    editCancel: "#edit-cancel",
-    revertDialog: "#revert-dialog",
-    revertForm: "#revert-form",
-    revertScope: "#revert-scope",
-    revertDevHint: "#revert-dev-hint",
-    revertError: "#revert-error",
-    revertSubmit: "#revert-submit",
-    revertCancel: "#revert-cancel",
   });
 }

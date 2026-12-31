@@ -6,6 +6,7 @@ import { showEmpty } from "./shared.js";
 import { eventTitle } from "../../core/event-model.js";
 import { renderDiffView } from "../../components/diff-view.js";
 import { renderContextView } from "../../components/context-view.js";
+import { renderEventActions } from "../../components/event-actions.js";
 import { renderReferenceView } from "../../components/reference-view.js";
 import {
   renderReviewStrip,
@@ -45,6 +46,7 @@ export function renderDetail(dom: ReviewDom): void {
     for (const tag of tagsText) tags.append(element("span", "tag", tag));
     header.append(tags);
   }
+  header.append(renderEventActions(event, "review"));
   fragment.append(header, renderReviewStrip(event));
 
   if (event.compliance) fragment.append(renderSensitivePanel(event.compliance, hidden));

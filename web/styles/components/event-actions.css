@@ -1,0 +1,18 @@
+/* 事件行动区：阅读视图与审阅视图同一套按钮 */
+.event-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.event-actions .button {
+  min-height: var(--control-height);
+  padding: 0 var(--control-padding);
+  font-size: var(--text-small);
+}
+
+.event-actions .button[disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}

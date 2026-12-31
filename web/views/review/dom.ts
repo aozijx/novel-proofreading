@@ -6,6 +6,7 @@ export interface ReviewDom {
   chapterKicker: HTMLElement;
   chapterTitle: HTMLElement;
   chapterPager: HTMLElement;
+  tools: HTMLElement;
   eventList: HTMLElement;
   eventDetail: HTMLElement;
 }
@@ -16,6 +17,7 @@ export function queryReviewDom(): ReviewDom {
     chapterKicker: "#chapter-kicker",
     chapterTitle: "#chapter-title",
     chapterPager: "#chapter-pager",
+    tools: "#review-tools",
     eventList: "#event-list",
     eventDetail: "#event-detail",
   });

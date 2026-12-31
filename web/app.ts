@@ -5,6 +5,7 @@ import "./styles/components/badges.css";
 import "./styles/components/empty-state.css";
 import "./styles/components/forms.css";
 import "./styles/components/edit-dialog.css";
+import "./styles/components/event-actions.css";
 import "./styles/components/diff.css";
 import "./styles/shell/header.css";
 import "./styles/shell/controls.css";

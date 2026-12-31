@@ -6,12 +6,9 @@ import "../styles/reader/palette.css";
 import "../styles/reader/editor.css";
 import "../styles/reader/responsive.css";
 import readerHtml from "./reader/index.html?raw";
-import { COPY } from "../shared/labels.js";
-import { devNote } from "../shared/dev-detail.js";
 import { setChapterInHeader } from "../app/workspace/header.js";
 import { announce } from "../app/workspace/status.js";
 import { state } from "../app/store.js";
-import { child } from "../shared/dom.js";
 import { queryReaderDom } from "./reader/dom.js";
 import { renderChapter } from "./reader/chapter.js";
 import { renderContent, updateActiveMark } from "./reader/content.js";
@@ -23,21 +20,12 @@ import { isFocusMode, restoreFocus, toggleFocus } from "./reader/focus.js";
 import { createPanels } from "./reader/panels.js";
 import { renderReaderTools } from "./reader/tools.js";
 import { createReaderEdit } from "./reader/edit/index.js";
-import { revertReaderEdit } from "../core/edit.js";
+import { openEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
+import { eventParagraphRange } from "../shared/event-edit.js";
 import type { AppView } from "../types.js";
-
-// 改写与撤销对话框放在视图骨架的 <template> 里：创建视图时克隆进根节点，DOM 引用照旧按 id 取
-const DIALOG_TEMPLATES = ["reader-edit-dialog-template", "reader-revert-dialog-template"] as const;
-
-function mountDialogs(root: HTMLElement): void {
-  for (const id of DIALOG_TEMPLATES) {
-    root.append(child<HTMLTemplateElement>(root, `#${id}`, "阅读视图模板").content.cloneNode(true));
-  }
-}
 
 export function createReaderView(root: HTMLElement): AppView {
   root.innerHTML = readerHtml;
-  mountDialogs(root);
   const dom = queryReaderDom();
   const controller = new AbortController();
   const { signal } = controller;
@@ -114,61 +102,17 @@ export function createReaderView(root: HTMLElement): AppView {
     panels.close({ returnFocus: true });
   }
 
-  // 撤销一条阅读页改写：应用内确认框，成功后由 proofread:data-changed 触发静默重载
-  let revertPending: string | null = null;
-  let reverting = false;
-
-  function hideRevertError(): void {
-    dom.revertError.hidden = true;
-    dom.revertError.textContent = "";
-  }
-
-  function showRevertError(message: string): void {
-    dom.revertError.textContent = message;
-    dom.revertError.hidden = false;
-  }
-
-  function openRevertDialog(eventId: string): void {
+  // 改写与撤销都走应用级对话框：这里只负责把当前事件交给它
+  function editCurrent(control: HTMLElement): void {
     const event = state.event;
-    if (!event || event.eid !== eventId) return;
-    revertPending = eventId;
-    dom.revertScope.textContent = `「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
-    hideRevertError();
-    dom.revertSubmit.disabled = false;
-    dom.revertSubmit.textContent = COPY.revertSubmit;
-    dom.revertDevHint.textContent = devNote("删除 events.csv、review_decisions.csv 中对应的行后重建本书数据");
-    dom.revertDevHint.hidden = dom.revertDevHint.textContent === "";
-    dom.revertDialog.showModal();
+    if (!event || event.eid !== control.dataset.eid) return;
+    const range = eventParagraphRange(event);
+    if (!range) {
+      announce("这一处不在正文里，改不了");
+      return;
+    }
+    openEditDialog(range);
   }
-
-  dom.revertCancel.addEventListener("click", () => dom.revertDialog.close(), { signal });
-  dom.revertDialog.addEventListener("close", () => {
-    revertPending = null;
-  }, { signal });
-  dom.revertForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const eventId = revertPending;
-    const book = state.book;
-    if (!eventId || !book || reverting) return;
-    reverting = true;
-    dom.revertSubmit.disabled = true;
-    dom.revertSubmit.textContent = COPY.editBusy;
-    hideRevertError();
-    void revertReaderEdit(book.slug, eventId)
-      .then(() => {
-        dom.revertDialog.close();
-        announce("已撤销改写，数据已刷新");
-        window.dispatchEvent(new CustomEvent("proofread:data-changed"));
-      })
-      .catch((error: unknown) => {
-        showRevertError(error instanceof Error ? error.message : String(error));
-      })
-      .finally(() => {
-        reverting = false;
-        dom.revertSubmit.disabled = false;
-        dom.revertSubmit.textContent = COPY.revertSubmit;
-      });
-  }, { signal });
 
   document.addEventListener("click", (event) => {
     const control = (event.target as Element | null)?.closest<HTMLElement>("[data-action]");
@@ -178,11 +122,12 @@ export function createReaderView(root: HTMLElement): AppView {
     else if (action === "toggle-settings") panels.toggleSettings(undefined, control);
     else if (action === "close-settings") panels.closeSettings();
     else if (action === "toggle-focus") toggleFocus();
+    else if (action === "edit-event") editCurrent(control);
     else if (action === "reset-settings") settingsView.reset();
     else if (action === "locate-event") scrollToEvent(dom, control.dataset.eid);
     else if (action === "revert-edit") {
-      const eventId = control.dataset.eid;
-      if (eventId) openRevertDialog(eventId);
+      const event = state.event;
+      if (event && event.eid === control.dataset.eid) openRevertDialog(event);
     }
   }, { signal });
 

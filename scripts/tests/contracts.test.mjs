@@ -1135,9 +1135,9 @@ test("门面：server 模式 apply 失败后保持 server，不自动切到 patc
 });
 
 test("patch 模式保存：只派发 patch-added，不触发 data-changed", () => {
-  const source = readFileSync(join(webRoot, "views", "reader", "edit", "dialog.ts"), "utf8");
-  const saveStart = source.indexOf("async function save");
-  const start = source.indexOf('if (session.mode === "patch")', saveStart);
+  const source = readFileSync(join(webRoot, "components", "edit-dialog", "index.ts"), "utf8");
+  const saveStart = source.indexOf("async function submit");
+  const start = source.indexOf('if (mode === "patch")', saveStart);
   const end = source.indexOf("} else {", start);
   assert.ok(start >= 0 && end > start, "应存在 patch 分支");
   const branch = source.slice(start, end);
@@ -1232,9 +1232,10 @@ test("界面文案：技术细节只在开发环境出现，动作词与人话�
   }
 
   // 技术细节节点存在且默认隐藏，线上靠 devNote 留空兜底
-  const template = readFileSync(join(webRoot, "views", "reader", "index.html"), "utf8");
+  const template = readFileSync(join(webRoot, "components", "edit-dialog", "index.html"), "utf8");
   assert.match(template, /id="edit-dev-hint" class="edit-detail" hidden/, "改写对话框要留一行开发环境细节");
   assert.match(template, /id="revert-dev-hint" class="edit-detail" hidden/, "撤销对话框要留一行开发环境细节");
+  assert.equal(template.includes("npm run"), false, "改写对话框模板不应硬写命令");
   const patchTemplate = readFileSync(join(webRoot, "components", "patch-dialog", "index.html"), "utf8");
   assert.match(patchTemplate, /id="patch-dev-hint" class="edit-detail" hidden/, "补丁对话框要留一行开发环境细节");
   assert.equal(patchTemplate.includes("npm run"), false, "补丁对话框模板不应硬写命令");
@@ -1244,8 +1245,18 @@ test("界面文案：技术细节只在开发环境出现，动作词与人话�
   assert.match(header, /DEV_DETAIL \?/, "数据版本只在开发环境拼进作者行");
   const dom = readFileSync(join(webRoot, "shared", "dom.ts"), "utf8");
   assert.match(dom, /retryLabel = COPY\.retry/, "重试入口应统一取词表");
-  const readerView = readFileSync(join(webRoot, "views", "reader.ts"), "utf8");
-  assert.match(readerView, /COPY\.revertSubmit/, "撤销按钮文案应统一取词表");
+  const editDialog = readFileSync(join(webRoot, "components", "edit-dialog", "index.ts"), "utf8");
+  assert.match(editDialog, /COPY\.revertSubmit/, "撤销按钮文案应统一取词表");
+
+  // 行动区两个视图共用一套按钮：编辑/撤销/定位/换视图都在同一个组件里
+  const actions = readFileSync(join(webRoot, "components", "event-actions.ts"), "utf8");
+  for (const action of ["edit-event", "locate-event", "revert-edit", "request-sensitive", "hide-sensitive"]) {
+    assert.ok(actions.includes(`"${action}"`), `行动区应包含 ${action}`);
+  }
+  const inspector = readFileSync(join(webRoot, "views", "reader", "inspector.ts"), "utf8");
+  assert.match(inspector, /renderEventActions\(event, "read"\)/, "阅读视图行动区应复用共享组件");
+  const reviewDetail = readFileSync(join(webRoot, "views", "review", "detail.ts"), "utf8");
+  assert.match(reviewDetail, /renderEventActions\(event, "review"\)/, "审阅视图行动区应复用共享组件");
 
   // 播报文案不带句末句号，与按钮口吻一致
   for (const relative of files.filter((item) => item.endsWith(".ts"))) {

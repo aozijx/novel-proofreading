@@ -1,5 +1,6 @@
 // 阅读页改写的选区采集：把浏览器选区换算成按码点定位的改写范围
 import { state } from "../../../app/store.js";
+import { paragraphRange } from "../../../core/edit/edit-model.js";
 import type { EditRange } from "../../../core/edit/edit-model.js";
 
 function closestParagraph(node: Node | null): HTMLElement | null {
@@ -52,16 +53,7 @@ export function selectionHit(content: HTMLElement): SelectionHit | null {
 
   const chapterTitle = state.chapterData?.chapter.title ?? "";
   const chars = Array.from(paragraphText);
-  const whole: EditRange = {
-    chapterId,
-    chapterTitle,
-    paragraphId,
-    paragraphText,
-    start: 0,
-    end: chars.length,
-    before: paragraphText,
-    scope: "paragraph",
-  };
+  const whole = paragraphRange(chapterId, chapterTitle, paragraphId, paragraphText);
 
   // 点进段落（折叠光标）不弹编辑入口
   if (range.collapsed) return null;

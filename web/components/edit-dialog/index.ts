@@ -1,0 +1,372 @@
+// 阅读页改写与撤销：应用级对话框，阅读视图与审阅视图共用同一套入口与流程
+import { templatesFromHTML } from "../../shared/templates.js";
+import editDialogHtml from "./index.html?raw";
+import { announce } from "../../app/workspace/status.js";
+import { state } from "../../app/store.js";
+import { COPY } from "../../shared/labels.js";
+import { devNote, devSuffix } from "../../shared/dev-detail.js";
+import {
+  applyReaderEdit,
+  canApplyEdit,
+  createParagraphPatch,
+  currentEditCapabilities,
+  downloadPatchFile,
+  fetchCategoryVocabulary,
+  revertReaderEdit,
+  saveReaderPatch,
+} from "../../core/edit.js";
+import { buildReaderEdit, validateEditInput } from "../../core/edit/edit-model.js";
+import type { EditInput, EditRange } from "../../core/edit/edit-model.js";
+import type { CategoryVocabulary } from "../../../contracts/edit.ts";
+import type { ProofEvent } from "../../types.js";
+
+type DialogMode = "server" | "patch";
+
+const templates = templatesFromHTML(["edit-dialog-template", "edit-revert-template"], editDialogHtml);
+
+interface EditDialogDom {
+  dialog: HTMLDialogElement;
+  form: HTMLFormElement;
+  title: HTMLElement;
+  modeHint: HTMLElement;
+  devHint: HTMLElement;
+  scopeHint: HTMLElement;
+  reference: HTMLElement;
+  after: HTMLTextAreaElement;
+  category: HTMLSelectElement;
+  subcategory: HTMLSelectElement;
+  description: HTMLTextAreaElement;
+  reason: HTMLInputElement;
+  error: HTMLElement;
+  submit: HTMLButtonElement;
+  cancel: HTMLButtonElement;
+  revertDialog: HTMLDialogElement;
+  revertForm: HTMLFormElement;
+  revertScope: HTMLElement;
+  revertDevHint: HTMLElement;
+  revertError: HTMLElement;
+  revertSubmit: HTMLButtonElement;
+  revertCancel: HTMLButtonElement;
+}
+
+export interface EditDialogHooks {
+  // 打开前收起浮动工具条：选区触发时避免两套入口叠在一起
+  onBeforeOpen?: () => void;
+}
+
+let dialogHost: HTMLElement | null = null;
+let dom: EditDialogDom | null = null;
+let mode: DialogMode = "patch";
+let current: EditRange | null = null;
+let busy = false;
+let vocabulary: CategoryVocabulary | null = null;
+let vocabularyPromise: Promise<CategoryVocabulary> | null = null;
+let vocabularyError: string | null = null;
+
+let revertPending: string | null = null;
+let reverting = false;
+
+function requireElement<T extends Element>(root: ParentNode, selector: string): T {
+  const node = root.querySelector<T>(selector);
+  if (!node) throw new Error(`改写对话框缺少 ${selector}`);
+  return node;
+}
+
+function createDom(root: HTMLElement): EditDialogDom {
+  return {
+    dialog: requireElement<HTMLDialogElement>(root, "#edit-dialog"),
+    form: requireElement<HTMLFormElement>(root, "#edit-form"),
+    title: requireElement(root, "#edit-title"),
+    modeHint: requireElement(root, "#edit-mode-hint"),
+    devHint: requireElement(root, "#edit-dev-hint"),
+    scopeHint: requireElement(root, "#edit-scope-hint"),
+    reference: requireElement(root, "#edit-reference"),
+    after: requireElement<HTMLTextAreaElement>(root, "#edit-after"),
+    category: requireElement<HTMLSelectElement>(root, "#edit-category"),
+    subcategory: requireElement<HTMLSelectElement>(root, "#edit-subcategory"),
+    description: requireElement<HTMLTextAreaElement>(root, "#edit-description"),
+    reason: requireElement<HTMLInputElement>(root, "#edit-reason"),
+    error: requireElement(root, "#edit-error"),
+    submit: requireElement<HTMLButtonElement>(root, "#edit-submit"),
+    cancel: requireElement<HTMLButtonElement>(root, "#edit-cancel"),
+    revertDialog: requireElement<HTMLDialogElement>(root, "#revert-dialog"),
+    revertForm: requireElement<HTMLFormElement>(root, "#revert-form"),
+    revertScope: requireElement(root, "#revert-scope"),
+    revertDevHint: requireElement(root, "#revert-dev-hint"),
+    revertError: requireElement(root, "#revert-error"),
+    revertSubmit: requireElement<HTMLButtonElement>(root, "#revert-submit"),
+    revertCancel: requireElement<HTMLButtonElement>(root, "#revert-cancel"),
+  };
+}
+
+function showError(message: string): void {
+  if (!dom) return;
+  dom.error.textContent = message;
+  dom.error.hidden = false;
+}
+
+function hideError(): void {
+  if (!dom) return;
+  dom.error.textContent = "";
+  dom.error.hidden = true;
+}
+
+function showRevertError(message: string): void {
+  if (!dom) return;
+  dom.revertError.textContent = message;
+  dom.revertError.hidden = false;
+}
+
+function hideRevertError(): void {
+  if (!dom) return;
+  dom.revertError.textContent = "";
+  dom.revertError.hidden = true;
+}
+
+function populatePrimaries(value: CategoryVocabulary): void {
+  if (!dom) return;
+  dom.category.replaceChildren(new Option("请选择分类", ""));
+  for (const item of value.primaries) dom.category.append(new Option(item.label, item.code));
+  dom.subcategory.replaceChildren(new Option("不指定", ""));
+}
+
+function populateSecondaries(value: CategoryVocabulary, primary: string): void {
+  if (!dom) return;
+  const previous = dom.subcategory.value;
+  dom.subcategory.replaceChildren(new Option("不指定", ""));
+  for (const item of value.secondaries) {
+    if (item.parent === primary) dom.subcategory.append(new Option(item.label, item.code));
+  }
+  const exists = Array.from(dom.subcategory.options).some((option) => option.value === previous);
+  dom.subcategory.value = exists ? previous : "";
+}
+
+function ensureVocabulary(): void {
+  if (vocabulary || vocabularyPromise) return;
+  vocabularyError = null;
+  vocabularyPromise = fetchCategoryVocabulary();
+  void vocabularyPromise.then((value) => {
+    vocabulary = value;
+    vocabularyError = null;
+    populatePrimaries(value);
+    if (dom) populateSecondaries(value, dom.category.value);
+    if (dom?.dialog.open && !current) hideError();
+  }).catch((error: unknown) => {
+    vocabularyPromise = null;
+    vocabularyError = error instanceof Error ? error.message : String(error);
+    if (dom?.dialog.open) showError(vocabularyError);
+  });
+}
+
+function inputOf(): EditInput {
+  return {
+    after: dom?.after.value ?? "",
+    category: dom?.category.value ?? "",
+    subcategory: dom?.subcategory.value ?? "",
+    description: dom?.description.value ?? "",
+    reason: dom?.reason.value ?? "",
+  };
+}
+
+function closeEdit(): void {
+  if (dom?.dialog.open) dom.dialog.close();
+  current = null;
+}
+
+function closeRevert(): void {
+  if (dom?.revertDialog.open) dom.revertDialog.close();
+  revertPending = null;
+}
+
+function setHintTexts(range: EditRange): void {
+  if (!dom) return;
+  const patchMode = mode === "patch";
+  dom.title.textContent = range.scope === "paragraph" ? COPY.editTitleParagraph : COPY.editTitleRange;
+  dom.modeHint.textContent = patchMode
+    ? "这是只读站点：改动先存成待导出补丁，回到本机再导入。"
+    : "保存后会直接改正文，并记下改动前后的文字。";
+  dom.scopeHint.textContent = patchMode
+    ? (range.scope === "paragraph"
+      ? "这是只读站点：保存后生成待导出补丁，不会改正文。"
+      : "这是只读站点：下面填这段改完的样子，保存时并进同一段补丁。")
+    : (range.scope === "paragraph"
+      ? "整段改写：前后文字都按整段记录。"
+      : "只改选中的文字：前后文字都按选区记录。");
+  dom.devHint.textContent = devNote(patchMode
+    ? "导入命令：npm run engine -- patch <文件> --apply（补丁按整段合并保存）"
+    : "写入 events.csv、review_decisions.csv 后重建本书数据");
+  dom.devHint.hidden = dom.devHint.textContent === "";
+  dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
+}
+
+function ensureDialog(): EditDialogDom {
+  if (dom) return dom;
+  if (!dialogHost) {
+    dialogHost = document.createElement("edit-dialog");
+    document.body.append(dialogHost);
+  }
+  for (const id of ["edit-dialog-template", "edit-revert-template"] as const) {
+    dialogHost.append(templates[id].content.cloneNode(true));
+  }
+  dom = createDom(dialogHost);
+  const dialog = dom;
+
+  dialog.cancel.addEventListener("click", () => closeEdit());
+  dialog.dialog.addEventListener("close", () => {
+    current = null;
+    hideError();
+  });
+  dialog.after.addEventListener("input", hideError);
+  dialog.category.addEventListener("change", () => {
+    if (vocabulary) populateSecondaries(vocabulary, dialog.category.value);
+    hideError();
+  });
+  dialog.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submit();
+  });
+  dialog.revertCancel.addEventListener("click", () => closeRevert());
+  dialog.revertDialog.addEventListener("close", () => {
+    revertPending = null;
+  });
+  dialog.revertForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void submitRevert();
+  });
+  return dom;
+}
+
+export function editDialogOpen(): boolean {
+  return Boolean(dom?.dialog.open);
+}
+
+export function closeEditDialogs(): void {
+  closeEdit();
+  closeRevert();
+}
+
+export function openEditDialog(range: EditRange, hooks: EditDialogHooks = {}): void {
+  const dialog = ensureDialog();
+  if (dialog.dialog.open) return;
+  if (!canApplyEdit()) {
+    announce("当前不能改写正文");
+    return;
+  }
+  mode = currentEditCapabilities()?.mode === "server" ? "server" : "patch";
+  current = range;
+  if (!vocabulary) ensureVocabulary();
+  setHintTexts(range);
+  dialog.reference.textContent = range.before;
+  dialog.after.value = range.before;
+  if (vocabularyError) showError(vocabularyError);
+  else hideError();
+  hooks.onBeforeOpen?.();
+  dialog.dialog.showModal();
+  // 只把光标放到末尾，不整段选中：避免一打开就整块选中底色
+  dialog.after.focus();
+  dialog.after.setSelectionRange(range.before.length, range.before.length);
+}
+
+export function openRevertDialog(event: ProofEvent, hooks: EditDialogHooks = {}): void {
+  const dialog = ensureDialog();
+  if (dialog.revertDialog.open) return;
+  revertPending = event.eid;
+  dialog.revertScope.textContent = `「${event.change.before || "（空）"}」→「${event.change.after || "（空）"}」`;
+  hideRevertError();
+  dialog.revertSubmit.disabled = false;
+  dialog.revertSubmit.textContent = COPY.revertSubmit;
+  dialog.revertDevHint.textContent = devNote("删除 events.csv、review_decisions.csv 中对应的行后重建本书数据");
+  dialog.revertDevHint.hidden = dialog.revertDevHint.textContent === "";
+  hooks.onBeforeOpen?.();
+  dialog.revertDialog.showModal();
+}
+
+async function submit(): Promise<void> {
+  const dialog = dom;
+  if (!dialog || !current || busy) return;
+  const input = inputOf();
+  const validation = validateEditInput(current, input, state.chapterData?.events ?? []);
+  if (!validation.ok) {
+    showError(validation.message);
+    return;
+  }
+  const book = state.book;
+  if (!book) {
+    showError("没有可编辑的书籍");
+    return;
+  }
+  const range = current;
+  busy = true;
+  dialog.submit.disabled = true;
+  dialog.submit.textContent = COPY.editBusy;
+  try {
+    if (mode === "patch") {
+      const contentVersion = state.index?.content_version;
+      if (!contentVersion) {
+        showError(`缺少内容版本，存不了补丁${devSuffix("index.content_version 为空")}`);
+        return;
+      }
+      const chars = Array.from(range.paragraphText);
+      const afterText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
+      const patch = createParagraphPatch({
+        book: book.slug,
+        chapterId: range.chapterId,
+        paragraphId: range.paragraphId,
+        paragraphText: range.paragraphText,
+        afterText,
+        contentVersion,
+        category: input.category,
+        subcategory: input.subcategory,
+        description: input.description,
+        reason: input.reason,
+      });
+      try {
+        await saveReaderPatch(patch);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        downloadPatchFile([patch], `proofread-patch-${book.slug}-${range.paragraphId}.json`);
+        showError(`存不进浏览器，已改成下载补丁文件，请手动保存${devSuffix(reason)}`);
+        return;
+      }
+      closeEdit();
+      window.getSelection()?.removeAllRanges();
+      announce("已存为待导出补丁，正文没动");
+      window.dispatchEvent(new CustomEvent("proofread:patch-added"));
+    } else {
+      await applyReaderEdit(book.slug, buildReaderEdit(range, input));
+      closeEdit();
+      window.getSelection()?.removeAllRanges();
+      announce("已写入改写，数据已刷新");
+      window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+    }
+  } catch (error) {
+    showError(error instanceof Error ? error.message : String(error));
+  } finally {
+    busy = false;
+    dialog.submit.disabled = false;
+    dialog.submit.textContent = mode === "patch" ? COPY.editSubmitPatch : COPY.editSubmitServer;
+  }
+}
+
+async function submitRevert(): Promise<void> {
+  const dialog = dom;
+  const eventId = revertPending;
+  const book = state.book;
+  if (!dialog || !eventId || !book || reverting) return;
+  reverting = true;
+  dialog.revertSubmit.disabled = true;
+  dialog.revertSubmit.textContent = COPY.editBusy;
+  hideRevertError();
+  try {
+    await revertReaderEdit(book.slug, eventId);
+    dialog.revertDialog.close();
+    announce("已撤销改写，数据已刷新");
+    window.dispatchEvent(new CustomEvent("proofread:data-changed"));
+  } catch (error) {
+    showRevertError(error instanceof Error ? error.message : String(error));
+  } finally {
+    reverting = false;
+    dialog.revertSubmit.disabled = false;
+    dialog.revertSubmit.textContent = COPY.revertSubmit;
+  }
+}
