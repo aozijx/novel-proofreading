@@ -6,12 +6,19 @@
 
 ```
 小说校对/
+├── .github/              # GitHub Pages 发布工作流
 ├── docs/                 # 文档索引见 docs/README.md
-├── scripts/              # 外部脚本与引擎测试
-├── web/                  # 前端源码
+├── scripts/              # 外部脚本；tests/ 放单元、集成与契约测试
+├── web/                  # 前端源码（Vite 根）
 ├── contracts/            # 前后端共享契约与校对类型词表
-├── src/                  # 引擎
+├── src/
+│   ├── engine/           # 引擎：构建、校验、交互命令与写回支撑库（速览见 src/engine/README.md）
+│   └── server/           # 自托管写服务：静态托管与 /api/edit 写接口
 ├── baseline/             # 产物回归基线
+├── package.json          # npm 脚本与依赖
+├── vite.config.js        # 前端构建与开发服务器配置
+├── tsconfig.json         # TypeScript 复合工程根（引用 engine / web 两个工程）
+├── .env.example          # 自托管写服务环境变量示例
 └── <书名>/
     ├── 《书名》作者.txt    # 正文
     ├── book.json         # 书目配置：slug、封面、四份输入的位置
