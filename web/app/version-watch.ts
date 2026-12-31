@@ -3,7 +3,7 @@ import { fetchCatalog, findBook } from "../core/catalog.js";
 import { chapterHash, parseRoute, unassignedHash } from "./router.js";
 import { clearCache, clearSelection, fetchJSONFresh, setCatalog, state } from "./store.js";
 import { loadRoute } from "./route.js";
-import { workspaceDom } from "./workspace/dom.js";
+import { currentWorkspaceDom } from "./workspace/dom.js";
 import { renderShell } from "./workspace/frame.js";
 import { announce } from "./workspace/status.js";
 
@@ -25,8 +25,7 @@ export async function refreshIfStale(force = false, silent = false): Promise<voi
   if (!force && Date.now() - lastVersionCheck < VERSION_MIN_GAP_MS) return;
   checkingVersion = true;
   lastVersionCheck = Date.now();
-  const d = workspaceDom();
-  d.bookCoverButton.setAttribute("aria-busy", "true");
+  currentWorkspaceDom()?.bookCoverButton.setAttribute("aria-busy", "true");
   try {
     const nextBooks = await fetchCatalog((path) => fetchJSONFresh(path));
     const next = findBook(nextBooks, currentBook.slug);
@@ -64,7 +63,7 @@ export async function refreshIfStale(force = false, silent = false): Promise<voi
     // 构建正在写盘时目录会短暂不可用，下一轮再试
   } finally {
     checkingVersion = false;
-    d.bookCoverButton.removeAttribute("aria-busy");
+    currentWorkspaceDom()?.bookCoverButton.removeAttribute("aria-busy");
     const queued = queuedRefresh;
     queuedRefresh = null;
     if (queued) void refreshIfStale(true, queued.silent);
@@ -80,5 +79,6 @@ export function startVersionWatch(): void {
     if (!document.hidden) void refreshIfStale();
   });
   window.addEventListener("focus", () => void refreshIfStale());
-  workspaceDom().bookCoverButton.addEventListener("click", () => void refreshIfStale(true));
+  // 封面属于工作区，随页面挂载与卸载：由工作区发消息，这里只监听
+  window.addEventListener("proofread:check-update", () => void refreshIfStale(true));
 }

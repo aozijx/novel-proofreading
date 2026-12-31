@@ -17,40 +17,38 @@ function isMode(value: string | undefined): value is ViewMode {
   return value === "read" || value === "review";
 }
 
-// 路由：book/<slug>/chapter/<id>/(read|review)[/event/<eid>]、book/<slug>/(read|review)、unassigned/review
+// 路由：(read|review)/book/<slug>[/chapter/<id>|/unassigned][/event/<eid>]
+// 阅读与审阅是平级页面，首页占 #/；旧格式 hash 一律回落根路由
 export function parseRoute(hash: string = window.location.hash): RouteInfo {
+  const ROOT: RouteInfo = { kind: "root", slug: null, chapterId: null, unassigned: false, eventId: null, mode: "review" };
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodePart);
-  if (parts[0] !== "book" || !parts[1]) {
-    return { kind: "root", slug: null, chapterId: null, unassigned: false, eventId: null, mode: "review" };
+  const mode = parts[0];
+  if (!isMode(mode) || parts[1] !== "book" || !parts[2]) return ROOT;
+  const slug = parts[2];
+  // 尾部只接受 /event/<eid>：多出来的段按拼错的地址处理，回落首页，不猜
+  const tailOk = parts.length === 4 || (parts.length === 6 && Boolean(eventIdAt(parts, 4)));
+  if (parts[3] === "chapter" && parts[4] && (parts.length === 5 || (parts.length === 7 && Boolean(eventIdAt(parts, 5))))) {
+    return { kind: "chapter", slug, chapterId: parts[4], unassigned: false, eventId: eventIdAt(parts, 5), mode };
   }
-  const slug = parts[1];
-  if (parts[2] === "chapter" && parts[3]) {
-    const chapterId = parts[3];
-    const modePart = parts[4];
-    if (isMode(modePart)) {
-      return { kind: "chapter", slug, chapterId, unassigned: false, eventId: eventIdAt(parts, 5), mode: modePart };
-    }
-    return { kind: "root", slug: null, chapterId: null, unassigned: false, eventId: null, mode: "review" };
+  if (parts[3] === "unassigned" && mode === "review" && tailOk) {
+    return { kind: "unassigned", slug, chapterId: null, unassigned: true, eventId: eventIdAt(parts, 4), mode };
   }
-  if (parts[2] === "unassigned" && parts[3] === "review") {
-    return { kind: "unassigned", slug, chapterId: null, unassigned: true, eventId: eventIdAt(parts, 4), mode: "review" };
+  if (parts.length === 3) {
+    return { kind: "book", slug, chapterId: null, unassigned: false, eventId: null, mode };
   }
-  if (isMode(parts[2])) {
-    return { kind: "book", slug, chapterId: null, unassigned: false, eventId: null, mode: parts[2] };
-  }
-  return { kind: "root", slug: null, chapterId: null, unassigned: false, eventId: null, mode: "review" };
+  return ROOT;
 }
 
 export function bookHash(slug: string, mode: ViewMode): string {
-  return `#/book/${encodeURIComponent(slug)}/${mode}`;
+  return `#/${mode}/book/${encodeURIComponent(slug)}`;
 }
 
 export function chapterHash(slug: string, chapterId: string, mode: ViewMode, eventId: string | null = null): string {
-  const base = `#/book/${encodeURIComponent(slug)}/chapter/${encodeURIComponent(chapterId)}/${mode}`;
+  const base = `#/${mode}/book/${encodeURIComponent(slug)}/chapter/${encodeURIComponent(chapterId)}`;
   return eventId ? `${base}/event/${encodeURIComponent(eventId)}` : base;
 }
 
 export function unassignedHash(slug: string, eventId: string | null = null): string {
-  const base = `#/book/${encodeURIComponent(slug)}/unassigned/review`;
+  const base = `#/review/book/${encodeURIComponent(slug)}/unassigned`;
   return eventId ? `${base}/event/${encodeURIComponent(eventId)}` : base;
 }

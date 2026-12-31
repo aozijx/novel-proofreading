@@ -2,7 +2,7 @@
 import { bookHash } from "../router.js";
 import { state } from "../store.js";
 import { workspaceDom } from "./dom.js";
-import { renderHeaderTitle, renderModeSwitch, renderSkipLink } from "./header.js";
+import { renderHeaderTitle, renderModeSwitch } from "./header.js";
 import { renderCover, renderStats, renderVolumes } from "./sidebar.js";
 
 export function renderShell(): void {
@@ -15,7 +15,6 @@ export function renderShell(): void {
     currentSlug: book.slug,
     hrefFor: (slug) => bookHash(slug, state.mode),
   });
-  renderSkipLink(d);
   renderCover(d, book);
   renderStats(d, index);
   renderVolumes(d, book, index);

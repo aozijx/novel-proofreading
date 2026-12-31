@@ -1,15 +1,8 @@
-// 共享工作区壳层 DOM 结构：一次性收齐页头、目录、遮罩与状态元素
-import { whenHeaderReady } from "../../components/app-header/index.js";
-import { requireElements } from "../../shared/dom.js";
-import type {
-  BookListElement,
-  SensitiveGateElement,
-  VolumeTreeElement,
-} from "../../types.js";
+// 书目工作区 DOM：每个阅读/审阅页面各一份，外壳里不再有这些节点
+import type { BookListElement, VolumeTreeElement } from "../../types.js";
 
 export interface WorkspaceDom {
   workspace: HTMLElement;
-  skipLink: HTMLAnchorElement;
   tocPanel: HTMLElement;
   tocToggle: HTMLButtonElement;
   bookList: BookListElement;
@@ -27,41 +20,50 @@ export interface WorkspaceDom {
   modeReview: HTMLAnchorElement;
   viewRoot: HTMLElement;
   backdrop: HTMLButtonElement;
-  sensitiveDialog: SensitiveGateElement;
-  status: HTMLElement;
 }
 
 let dom: WorkspaceDom | null = null;
 
-export async function initWorkspaceDom(): Promise<WorkspaceDom> {
-  await whenHeaderReady();
-  dom = requireElements<WorkspaceDom>({
-    workspace: "#workspace",
-    skipLink: "#skip-link",
-    tocPanel: "#toc-panel",
-    tocToggle: "#toc-toggle",
-    bookList: "#book-list",
-    bookTitle: "#book-title",
-    bookAuthor: "#book-author",
-    bookCover: "#book-cover",
-    bookCoverFallback: "#book-cover-fallback",
-    bookCoverButton: "#book-cover-button",
-    bookStats: "#book-stats",
-    volumeList: "#volume-list",
-    chapterTotal: "#chapter-total",
-    unassignedLink: "#unassigned-link",
-    unassignedCount: "#unassigned-count",
-    modeRead: "#mode-read",
-    modeReview: "#mode-review",
-    viewRoot: "#view-root",
-    backdrop: "#workspace-backdrop",
-    sensitiveDialog: "#sensitive-dialog",
-    status: "#app-status",
-  });
+function pick<T extends Element = HTMLElement>(selector: string): T {
+  const node = document.querySelector<T>(selector);
+  if (!node) throw new Error(`书目工作区缺少 ${selector}`);
+  return node;
+}
+
+export function createWorkspaceDom(): WorkspaceDom {
+  dom = {
+    workspace: pick(".workspace"),
+    tocPanel: pick("#toc-panel"),
+    tocToggle: pick<HTMLButtonElement>("#toc-toggle"),
+    bookList: pick<BookListElement>("#book-list"),
+    bookTitle: pick("#book-title"),
+    bookAuthor: pick("#book-author"),
+    bookCover: pick<HTMLImageElement>("#book-cover"),
+    bookCoverFallback: pick("#book-cover-fallback"),
+    bookCoverButton: pick<HTMLButtonElement>("#book-cover-button"),
+    bookStats: pick("#book-stats"),
+    volumeList: pick<VolumeTreeElement>("#volume-list"),
+    chapterTotal: pick("#chapter-total"),
+    unassignedLink: pick<HTMLAnchorElement>("#unassigned-link"),
+    unassignedCount: pick("#unassigned-count"),
+    modeRead: pick<HTMLAnchorElement>("#mode-read"),
+    modeReview: pick<HTMLAnchorElement>("#mode-review"),
+    viewRoot: pick("#view-root"),
+    backdrop: pick<HTMLButtonElement>("#workspace-backdrop"),
+  };
+  return dom;
+}
+
+export function clearWorkspaceDom(): void {
+  dom = null;
+}
+
+// 当前挂载的书目工作区；没有挂载时返回 null，调用方自己决定降级
+export function currentWorkspaceDom(): WorkspaceDom | null {
   return dom;
 }
 
 export function workspaceDom(): WorkspaceDom {
-  if (!dom) throw new Error("工作区尚未初始化");
+  if (!dom) throw new Error("书目工作区尚未挂载");
   return dom;
 }

@@ -1,0 +1,56 @@
+<template id="workspace-template">
+  <div class="workspace">
+    <aside id="toc-panel" class="navigation-pane" aria-label="书籍、卷和章节导航">
+      <div class="toc-panel-head">
+        <span class="navigation-label">目录</span>
+        <button class="reader-tool" type="button" data-action="close-panels" aria-label="关闭目录">关闭</button>
+      </div>
+      <div class="book-control">
+        <div class="book-control-label">当前书目</div>
+        <book-list id="book-list" class="book-list" role="list" aria-label="当前书目">
+          <p class="loading-copy">正在载入…</p>
+        </book-list>
+      </div>
+
+      <dl id="book-stats" class="book-stats" aria-label="书籍统计"></dl>
+
+      <nav class="volume-navigation" aria-label="卷章列表">
+        <div class="navigation-label">
+          <span>卷章目录</span>
+          <span id="chapter-total" class="navigation-count"></span>
+        </div>
+        <volume-tree id="volume-list" class="volume-list">
+          <p class="loading-copy">正在载入目录…</p>
+        </volume-tree>
+      </nav>
+
+      <a id="unassigned-link" class="unassigned-link" hidden>
+        <span>未分章事件</span>
+        <span id="unassigned-count" class="count-badge"></span>
+      </a>
+    </aside>
+
+    <div id="view-root" class="view-root"></div>
+
+    <button id="workspace-backdrop" class="workspace-backdrop" type="button" data-action="close-panels" aria-label="关闭侧栏" hidden></button>
+  </div>
+</template>
+
+<template id="book-heading-template">
+  <button id="book-cover-button" class="book-cover-button" type="button" aria-label="检查更新" title="检查更新">
+    <img id="book-cover" class="book-cover" alt="" width="600" height="800" decoding="async" fetchpriority="high">
+    <span id="book-cover-fallback" class="book-cover book-cover-fallback" aria-hidden="true" hidden></span>
+  </button>
+  <div class="book-heading-copy">
+    <p id="book-author" class="eyebrow">正在读取书目</p>
+    <h1 id="book-title">小说校对</h1>
+  </div>
+</template>
+
+<template id="book-actions-template">
+  <button id="toc-toggle" class="reader-tool toc-toggle" type="button" data-action="toggle-toc" aria-controls="toc-panel" aria-expanded="false" aria-label="打开目录">目录</button>
+  <nav class="mode-switch" aria-label="视图切换">
+    <a id="mode-read" class="mode-option" data-mode="read" href="#/">阅读</a>
+    <a id="mode-review" class="mode-option" data-mode="review" href="#/">审阅</a>
+  </nav>
+</template>

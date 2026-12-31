@@ -1,18 +1,8 @@
-// 页头壳：跳过链接、模式切换与随滚动切换的页头标题（阅读工具已移到阅读视图自己的工具条）
+// 页头书目信息：模式切换与随滚动切换的标题（挂在页头槽位里，随工作区一起卸载）
 import { bookHash, chapterHash, unassignedHash } from "../router.js";
 import { state } from "../store.js";
-import { workspaceDom, type WorkspaceDom } from "./dom.js";
+import { workspaceDom } from "./dom.js";
 import { DEV_DETAIL } from "../../shared/dev-detail.js";
-
-export function renderSkipLink(d: WorkspaceDom): void {
-  if (state.mode === "read") {
-    d.skipLink.href = "#reader-content";
-    d.skipLink.textContent = "跳到正文";
-  } else {
-    d.skipLink.href = "#event-detail";
-    d.skipLink.textContent = "跳到事件详情";
-  }
-}
 
 function setModeLink(link: HTMLAnchorElement, href: string, current: boolean): void {
   link.href = href;

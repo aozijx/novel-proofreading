@@ -65,6 +65,11 @@
   padding: var(--space-3) var(--space-8);
 }
 
+/* 书目页之外（首页等）页头不显示书目区 */
+.book-heading[hidden] {
+  display: none;
+}
+
 .book-heading-copy {
   min-width: 0;
 }
@@ -130,6 +135,17 @@
   align-items: center;
   gap: var(--space-3);
   margin-inline-end: var(--space-6);
+}
+
+/* 页面自己的操作（目录、视图切换）挂在这里，主题开关始终在最后 */
+.header-actions-slot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.header-actions-slot:empty {
+  display: none;
 }
 
 .theme-toggle {

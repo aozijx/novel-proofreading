@@ -1,12 +1,13 @@
-// 壳层抽屉与弹窗：窄屏目录抽屉、共享遮罩与敏感确认弹窗入口
+// 工作区抽屉与弹窗：窄屏目录抽屉、遮罩与敏感确认弹窗入口
 import { FOCUSABLE_SELECTOR } from "../../shared/dom.js";
 import { setPendingSensitive } from "../store.js";
-import { workspaceDom } from "./dom.js";
+import { shellDom } from "../shell.js";
+import { currentWorkspaceDom } from "./dom.js";
 
 let tocTrigger: HTMLElement | null = null;
 
 function isTocOpen(): boolean {
-  return workspaceDom().workspace.classList.contains("toc-open");
+  return Boolean(currentWorkspaceDom()?.workspace.classList.contains("toc-open"));
 }
 
 function tocIsDrawer(): boolean {
@@ -14,13 +15,15 @@ function tocIsDrawer(): boolean {
 }
 
 function syncTocState(): void {
-  const d = workspaceDom();
+  const d = currentWorkspaceDom();
+  if (!d) return;
   d.tocToggle.setAttribute("aria-expanded", String(isTocOpen()));
   syncBackdrop();
 }
 
 function openToc(trigger: HTMLElement | null): void {
-  const d = workspaceDom();
+  const d = currentWorkspaceDom();
+  if (!d) return;
   d.workspace.classList.add("toc-open");
   tocTrigger = trigger || (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   syncTocState();
@@ -32,7 +35,8 @@ function openToc(trigger: HTMLElement | null): void {
 }
 
 export function closeToc({ returnFocus = true }: { returnFocus?: boolean } = {}): void {
-  const d = workspaceDom();
+  const d = currentWorkspaceDom();
+  if (!d) return;
   if (!isTocOpen()) {
     syncTocState();
     return;
@@ -50,7 +54,8 @@ export function toggleToc(trigger: HTMLElement | null = null): void {
 }
 
 export function syncBackdrop(): void {
-  const d = workspaceDom();
+  const d = currentWorkspaceDom();
+  if (!d) return;
   const anyOpen = isTocOpen()
     || d.workspace.classList.contains("issues-open")
     || d.workspace.classList.contains("settings-open");
@@ -59,7 +64,7 @@ export function syncBackdrop(): void {
 
 export function openSensitiveDialog(eid: string | null): void {
   setPendingSensitive(eid);
-  const dialog = workspaceDom().sensitiveDialog;
+  const dialog = shellDom().sensitiveDialog;
   dialog.returnValue = "cancel";
   dialog.showModal();
 }

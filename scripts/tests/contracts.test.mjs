@@ -522,45 +522,41 @@ test("请求闸门：快速切章时旧请求晚到不能覆盖新页面，并�
 });
 
 test("路由解析：新路由与链接生成", () => {
-  const read = parseRoute("#/book/b/chapter/ch1/read");
+  const read = parseRoute("#/read/book/b/chapter/ch1");
   assert.equal(read.kind, "chapter");
   assert.equal(read.mode, "read");
+  assert.equal(read.slug, "b");
   assert.equal(read.chapterId, "ch1");
-  assert.equal(read.eventId, null);
-
-  const reviewEvent = parseRoute("#/book/b/chapter/ch1/review/event/ev1");
+  const reviewEvent = parseRoute("#/review/book/b/chapter/ch1/event/ev1");
   assert.equal(reviewEvent.mode, "review");
   assert.equal(reviewEvent.eventId, "ev1");
-
-  const bookRead = parseRoute("#/book/b/read");
+  const bookRead = parseRoute("#/read/book/b");
   assert.equal(bookRead.kind, "book");
-  assert.equal(bookRead.mode, "read");
-
-  const unassigned = parseRoute("#/book/b/unassigned/review/event/ev3");
+  assert.equal(bookRead.chapterId, null);
+  const unassigned = parseRoute("#/review/book/b/unassigned/event/ev3");
   assert.equal(unassigned.kind, "unassigned");
-  assert.equal(unassigned.mode, "review");
+  assert.equal(unassigned.unassigned, true);
   assert.equal(unassigned.eventId, "ev3");
-
+  // 阅读与审阅平级：首页与旧格式都回落到根路由
   for (const old of [
-    "#/book/b/chapter/ch1/event/ev2",
-    "#/book/b/unassigned/event/ev4",
+    "#/book/b/chapter/ch1/read",
+    "#/book/b/read",
+    "#/review/book/b/chapter/ch1/unassigned/event/ev4",
     "#/book/b",
+    "#/read/book",
   ]) {
     assert.equal(parseRoute(old).kind, "root", old);
   }
-
   const root = parseRoute("#/");
   assert.equal(root.kind, "root");
-  assert.equal(root.mode, "review");
-
-  const decoded = parseRoute("#/book/%E4%B9%A6/chapter/c%201/read");
+  assert.equal(root.slug, null);
+  const decoded = parseRoute("#/read/book/%E4%B9%A6/chapter/c%201");
   assert.equal(decoded.slug, "书");
   assert.equal(decoded.chapterId, "c 1");
-
-  assert.equal(bookHash("书", "read"), "#/book/%E4%B9%A6/read");
-  assert.equal(chapterHash("b", "c 1", "review", "ev/1"), "#/book/b/chapter/c%201/review/event/ev%2F1");
-  assert.equal(unassignedHash("b"), "#/book/b/unassigned/review");
-  assert.equal(unassignedHash("b", "ev1"), "#/book/b/unassigned/review/event/ev1");
+  assert.equal(bookHash("书", "read"), "#/read/book/%E4%B9%A6");
+  assert.equal(chapterHash("b", "c 1", "review", "ev/1"), "#/review/book/b/chapter/c%201/event/ev%2F1");
+  assert.equal(unassignedHash("b"), "#/review/book/b/unassigned");
+  assert.equal(unassignedHash("b", "ev1"), "#/review/book/b/unassigned/event/ev1");
 });
 
 test("审阅页加载：章节定位与正文按需请求", async () => {
@@ -859,6 +855,26 @@ test("页面元信息：单入口带 favicon、theme-color 与共享外框资源
   const reviewView = readFileSync(join(webRoot, "views", "review.ts"), "utf8");
   assert.match(readerView, /styles\/reader\/layout\.css/, "阅读视图应动态加载自身样式");
   assert.match(reviewView, /styles\/review\/list\.css/, "审阅视图应动态加载自身样式");
+});
+
+test("外壳纯框架：只留页面容器与页头插槽，书目与视图由工作区模板生成", () => {
+  const html = readFileSync(join(webRoot, "index.html"), "utf8");
+  assert.match(html, /<main id="page-root"[^>]*><\/main>/, "外壳应只有一个空的页面容器");
+  assert.match(html, /<a id="skip-link"[^>]*href="#page-root"/, "跳过链接应指向页面容器");
+  for (const fragment of ["toc-panel", "volume-tree", "book-list", "book-stats", "view-root", "workspace-backdrop"]) {
+    assert.equal(html.includes(fragment), false, `外壳不应内嵌 ${fragment}，它属于书目工作区`);
+  }
+  const workspaceTemplate = readFileSync(join(webRoot, "app", "workspace", "index.html"), "utf8");
+  for (const id of ["workspace-template", "book-heading-template", "book-actions-template"]) {
+    assert.match(workspaceTemplate, new RegExp(`<template id="${id}">`), `工作区模板缺少 ${id}`);
+  }
+  assert.match(workspaceTemplate, /id="toc-panel"/, "侧栏应在工作区模板里");
+  assert.match(workspaceTemplate, /id="view-root"/, "视图容器应在工作区模板里");
+  const viewHost = readFileSync(join(webRoot, "app", "view-host.ts"), "utf8");
+  assert.match(viewHost, /mountWorkspace\(shellDom\(\)\.pageRoot\)/, "阅读与审阅都应先挂工作区再建视图");
+  const headerTemplate = readFileSync(join(webRoot, "components", "app-header", "index.html"), "utf8");
+  assert.match(headerTemplate, /id="header-book-slot"[^>]*hidden/, "页头书目插槽默认隐藏，由工作区填充");
+  assert.match(headerTemplate, /id="header-actions-slot"/, "页头动作插槽由工作区填充");
 });
 
 test("排版面板：设置控件渲染进带内边距的 body 容器，不覆盖面板表头", () => {

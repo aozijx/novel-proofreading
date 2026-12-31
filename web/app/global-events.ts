@@ -1,7 +1,8 @@
 // 全局事件：跳过链接、目录与面板开合、行内操作按钮、敏感原文对话框
 import { handlePatchAction, refreshPatchUI } from "./workspace/patches.js";
 import { closeToc, openSensitiveDialog, toggleToc } from "./workspace/overlays.js";
-import { workspaceDom } from "./workspace/dom.js";
+import { shellDom } from "./shell.js";
+import { currentWorkspaceDom } from "./workspace/dom.js";
 import { hideSensitive, revealSensitive, setPendingSensitive, state } from "./store.js";
 import { loadRoute } from "./route.js";
 import { refreshIfStale } from "./version-watch.js";
@@ -59,7 +60,8 @@ export function bindGlobalEvents(): void {
   });
 
   window.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || workspaceDom().sensitiveDialog.open) return;
+    if (event.key !== "Escape" || shellDom().sensitiveDialog.open) return;
+    if (!currentWorkspaceDom()) return;
     closeToc({ returnFocus: true });
     closePanels();
   });
@@ -78,7 +80,7 @@ export function bindGlobalEvents(): void {
     void refreshPatchUI();
   });
 
-  const dialog = workspaceDom().sensitiveDialog;
+  const dialog = shellDom().sensitiveDialog;
   dialog.addEventListener("close", () => {
     const pending = state.pendingSensitive;
     setPendingSensitive(null);

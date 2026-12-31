@@ -14,45 +14,11 @@
   <script type="module" src="app.ts"></script>
 </head>
 <body>
-  <a id="skip-link" class="skip-link" href="#view-root">跳到主要内容</a>
+  <a id="skip-link" class="skip-link" href="#page-root">跳到主要内容</a>
 
   <app-header data-placeholder="小说校对"></app-header>
 
-  <div id="workspace" class="workspace">
-    <aside id="toc-panel" class="navigation-pane" aria-label="书籍、卷和章节导航">
-      <div class="toc-panel-head">
-        <span class="navigation-label">目录</span>
-        <button class="reader-tool" type="button" data-action="close-panels" aria-label="关闭目录">关闭</button>
-      </div>
-      <div class="book-control">
-        <div class="book-control-label">当前书目</div>
-        <book-list id="book-list" class="book-list" role="list" aria-label="当前书目">
-          <p class="loading-copy">正在载入…</p>
-        </book-list>
-      </div>
-
-      <dl id="book-stats" class="book-stats" aria-label="书籍统计"></dl>
-
-      <nav class="volume-navigation" aria-label="卷章列表">
-        <div class="navigation-label">
-          <span>卷章目录</span>
-          <span id="chapter-total" class="navigation-count"></span>
-        </div>
-        <volume-tree id="volume-list" class="volume-list">
-          <p class="loading-copy">正在载入目录…</p>
-        </volume-tree>
-      </nav>
-
-      <a id="unassigned-link" class="unassigned-link" hidden>
-        <span>未分章事件</span>
-        <span id="unassigned-count" class="count-badge"></span>
-      </a>
-    </aside>
-
-    <div id="view-root" class="view-root"></div>
-  </div>
-
-  <button id="workspace-backdrop" class="workspace-backdrop" type="button" data-action="close-panels" aria-label="关闭侧栏" hidden></button>
+  <main id="page-root" class="page-root"></main>
 
   <sensitive-gate id="sensitive-dialog"></sensitive-gate>
 

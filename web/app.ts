@@ -17,14 +17,14 @@ import "./components/navigation/index.js";
 import "./components/patch-dialog/index.js";
 import "./components/sensitive-gate/index.js";
 import { getEditCapabilities } from "./core/edit.js";
-import { initWorkspace } from "./app/workspace.js";
+import { initShell } from "./app/shell.js";
 import { bindGlobalEvents } from "./app/global-events.js";
 import { loadRoute } from "./app/route.js";
 import { startVersionWatch } from "./app/version-watch.js";
 
 async function start(): Promise<void> {
   await getEditCapabilities();
-  await initWorkspace();
+  initShell();
   bindGlobalEvents();
   startVersionWatch();
   await loadRoute();

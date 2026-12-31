@@ -15,8 +15,9 @@ import {
 import { destroyView, mountView, mountedMode, render, renderSelection } from "./view-host.js";
 import { renderShell } from "./workspace/frame.js";
 import { renderModeSwitch, setChapterInHeader } from "./workspace/header.js";
-import { workspaceDom } from "./workspace/dom.js";
+import { currentWorkspaceDom } from "./workspace/dom.js";
 import { announce, setLoading } from "./workspace/status.js";
+import { shellDom } from "./shell.js";
 
 function canonicalHash(): string {
   const book = state.book;
@@ -30,10 +31,11 @@ function renderError(error: unknown): void {
   const message = error instanceof Error ? error.message : String(error);
   announce(`内容没能打开：${message}`);
   destroyView();
-  const d = workspaceDom();
+  // 工作区可能还没挂上（例如书目本身取不到）：那就把错误态直接放进外壳的页面容器
+  const host = currentWorkspaceDom()?.viewRoot ?? shellDom().pageRoot;
   const holder = element("div", "view-error");
   holder.append(errorState("内容没能打开", message));
-  d.viewRoot.replaceChildren(holder);
+  host.replaceChildren(holder);
 }
 
 /** 按当前地址重载；静默时只更新界面不播报，full 强制整页重绘 */
