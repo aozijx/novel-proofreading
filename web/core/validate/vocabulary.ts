@@ -8,21 +8,24 @@ function fail(path: string, message: string): never {
 
 const { asObject, asArray, asString, asNumber } = createValidators(fail);
 
-function parseOption(value: unknown, path: string): CategoryOption {
+// 一级与二级分类都有 code 和 label，共用一个基础解析
+function parseCodeLabel(value: unknown, path: string) {
   const obj = asObject(value, path);
   return {
+    obj,
     code: asString(obj.code, `${path}.code`),
     label: asString(obj.label, `${path}.label`),
   };
 }
 
+function parseOption(value: unknown, path: string): CategoryOption {
+  const { code, label } = parseCodeLabel(value, path);
+  return { code, label };
+}
+
 function parseSecondary(value: unknown, path: string): SecondaryCategoryOption {
-  const obj = asObject(value, path);
-  return {
-    code: asString(obj.code, `${path}.code`),
-    label: asString(obj.label, `${path}.label`),
-    parent: asString(obj.parent, `${path}.parent`),
-  };
+  const { obj, code, label } = parseCodeLabel(value, path);
+  return { code, label, parent: asString(obj.parent, `${path}.parent`) };
 }
 
 export function parseCategoryVocabulary(value: unknown): CategoryVocabulary {

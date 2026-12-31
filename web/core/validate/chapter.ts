@@ -9,11 +9,21 @@ import {
   fail,
 } from "./shared.js";
 
-function parseChapterRef(value: unknown, path: string): ChapterRef {
+// 卷、章引用与章元数据都以 id 和 title 开头，先统一取出再补各自字段
+function parseIdTitle(value: unknown, path: string) {
   const obj = asObject(value, path);
   return {
+    obj,
     id: asString(obj.id, `${path}.id`),
     title: asString(obj.title, `${path}.title`),
+  };
+}
+
+function parseChapterRef(value: unknown, path: string): ChapterRef {
+  const { obj, id, title } = parseIdTitle(value, path);
+  return {
+    id,
+    title,
     file: asString(obj.file, `${path}.file`),
     text_file: asString(obj.text_file, `${path}.text_file`),
     event_count: asNumber(obj.event_count, `${path}.event_count`),
@@ -21,10 +31,10 @@ function parseChapterRef(value: unknown, path: string): ChapterRef {
 }
 
 export function parseVolume(value: unknown, path: string): VolumeRef {
-  const obj = asObject(value, path);
+  const { obj, id, title } = parseIdTitle(value, path);
   return {
-    id: asString(obj.id, `${path}.id`),
-    title: asString(obj.title, `${path}.title`),
+    id,
+    title,
     chapter_count: asNumber(obj.chapter_count, `${path}.chapter_count`),
     event_count: asNumber(obj.event_count, `${path}.event_count`),
     chapters: asArray(obj.chapters, `${path}.chapters`)
@@ -42,10 +52,10 @@ function parseLineGap(value: unknown, path: string): [number, number] {
 }
 
 function parseChapterInfo(value: unknown, path: string): ChapterInfo {
-  const obj = asObject(value, path);
+  const { obj, id, title } = parseIdTitle(value, path);
   return {
-    id: asString(obj.id, `${path}.id`),
-    title: asString(obj.title, `${path}.title`),
+    id,
+    title,
     volume_id: asString(obj.volume_id, `${path}.volume_id`),
     source_line: asNumber(obj.source_line, `${path}.source_line`),
     paragraph_count: asNumber(obj.paragraph_count, `${path}.paragraph_count`),

@@ -80,13 +80,14 @@ function parseReferenceSources(value: unknown, path: string): Record<string, Ref
   const obj = asObject(value, path);
   const result: Record<string, ReferenceSourceInfo> = {};
   for (const [key, item] of Object.entries(obj)) {
-    const source = asObject(item, `${path}.${key}`);
-    const label = asString(source.label, `${path}.${key}.label`);
-    if (!label) fail(`${path}.${key}.label`, "不能为空");
+    const itemPath = `${path}.${key}`;
+    const source = asObject(item, itemPath);
+    const label = asString(source.label, `${itemPath}.label`);
+    if (!label) fail(`${itemPath}.label`, "不能为空");
     result[key] = {
-      source_id: asString(source.source_id, `${path}.${key}.source_id`),
+      source_id: asString(source.source_id, `${itemPath}.source_id`),
       label,
-      official: asBoolean(source.official, `${path}.${key}.official`),
+      official: asBoolean(source.official, `${itemPath}.official`),
     };
   }
   return result;
