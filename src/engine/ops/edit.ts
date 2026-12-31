@@ -253,6 +253,196 @@ export async function applyEdit(
   return { applied: 1, eventId, decisionId, ...result };
 }
 
+interface RestoreMessages {
+  noParagraphId: string;
+  noChapter: string;
+  noParagraph: string;
+  noSpan: string;
+  mismatch: string;
+  empty: string;
+}
+
+type RestorePlan =
+  | { ok: true; chapterId: string; paragraphIndex: number; newText: string }
+  | { ok: false; code: "state" | "stale" | "invalid"; message: string };
+
+// 按事件行反推「把正文改回 before」的区间：span 记的是改动核起点，减去公共前缀即改动起点。
+// 正文该位置已经不是 after 了（被后续改动覆盖或本来就没落地）时返回失败，由调用方决定降级还是拒绝。
+function planRestore(
+  chapterById: ReturnType<typeof loadChapters>["chapterById"],
+  row: CsvRecord,
+  messages: RestoreMessages,
+): RestorePlan {
+  const chapterId = row.chapter_id ?? "";
+  const paragraphId = row.paragraph_id ?? "";
+  if (!chapterId || !paragraphId) return { ok: false, code: "state", message: messages.noParagraphId };
+  const chapter = chapterById.get(chapterId);
+  if (!chapter) return { ok: false, code: "state", message: messages.noChapter };
+  const paragraphIndex = chapter.paragraphs.findIndex((item) => item.pid === paragraphId);
+  if (paragraphIndex < 0) return { ok: false, code: "stale", message: messages.noParagraph };
+  const paragraph = chapter.paragraphs[paragraphIndex] as { pid: string; text: string; source_line: number };
+
+  const before = row.before_text ?? "";
+  const after = row.after_text ?? "";
+  const core = changeCore(before, after);
+  const spanStart = Number(row.start_offset);
+  if (!Number.isInteger(spanStart)) return { ok: false, code: "state", message: messages.noSpan };
+  const chars = codePointArray(paragraph.text);
+  const width = codePointLength(after);
+  // 台账里两种区间口径并存：阅读页改写存的是改动核起点（要减公共前缀），历史行存的是整段 after 起点。
+  // 按「哪一种能在正文里对上 after」取用，不靠猜。
+  const candidates = [spanStart - core.prefixLength, spanStart];
+  const start = candidates.find((point) => {
+    if (point < 0 || point + width > chars.length) return false;
+    return chars.slice(point, point + width).join("") === after;
+  });
+  if (start === undefined) return { ok: false, code: "stale", message: messages.mismatch };
+  const end = start + width;
+  const newText = chars.slice(0, start).join("") + before + chars.slice(end).join("");
+  if (stripUnicodeSpace(newText) === "") return { ok: false, code: "invalid", message: messages.empty };
+  return { ok: true, chapterId, paragraphIndex, newText };
+}
+
+export interface DropOptions {
+  apply?: boolean;
+  outDir?: string;
+  updateCatalog?: boolean;
+}
+
+export interface DropResult {
+  applied: number;
+  eventId: string;
+  dataVersion: string;
+  stats: EditStats;
+  // 正文里那次改动也改回去了（删除不能留下改过的正文）
+  restoredText: boolean;
+  // 是否打算把正文改回原文：干跑时正文没动，靠它说明真跑会发生什么
+  restorePlanned: boolean;
+}
+
+const DROP_MESSAGES: RestoreMessages = {
+  noParagraphId: "这条记录没有段落信息",
+  noChapter: "这条记录标注的章节已不存在",
+  noParagraph: "这条记录标注的段落已不存在",
+  noSpan: "这条记录没有区间，正文里找不到它",
+  mismatch: "正文这一处已经和记录对不上",
+  empty: "改回去会删空整段",
+};
+
+// 删除一条校对记录：删掉事件行与它的审阅状态后重建本书。
+// 正文已经落地过（阅读页改写、或 applied / verified）的记录，先把正文按改动核改回 before，再删，
+// 否则正文会留着那次改动却没有任何记录说明它从哪来。
+export async function dropEdit(
+  bookDir: string,
+  input: unknown,
+  options: DropOptions = {},
+): Promise<DropResult> {
+  const { eventId } = parseRevertInput(input);
+  const apply = options.apply ?? true;
+  const outDir = options.outDir ?? OUT;
+  const updateCatalog = options.updateCatalog ?? true;
+
+  const book = loadBook(bookDir);
+  const eventsPath = resolveInside(bookDir, book.sources.events_csv);
+  const eventsTable = readCsvFields(eventsPath);
+  const events = rowsAsRecords(eventsTable);
+  const rowIndex = events.findIndex((row) => row.event_id === eventId);
+  if (rowIndex < 0) throw new EditError("invalid", "找不到要删除的事件");
+  const row = events[rowIndex] as CsvRecord;
+
+  // 阅读页改写写入的记录走撤销：它连正文一起还原，逻辑只有一处
+  if (splitTags(row.tags).includes("阅读页改写")) {
+    const reverted = await revertEdit(bookDir, { eventId }, options);
+    return {
+      applied: reverted.applied,
+      eventId,
+      dataVersion: reverted.dataVersion,
+      stats: reverted.stats,
+      restoredText: reverted.applied > 0,
+      restorePlanned: reverted.applied > 0,
+    };
+  }
+
+  const reviewPath = resolveInside(bookDir, book.sources.review_csv);
+  const decisionsTable = readCsvFields(reviewPath);
+  const decisions = rowsAsRecords(decisionsTable);
+  const decision = decisions.find((item) => item.event_id === eventId);
+  if (!decision) throw new EditError("state", "找不到这条记录对应的审阅状态，请先修复台账");
+  const landed = decision.execution_status === "applied" || decision.execution_status === "verified";
+
+  const { chapters, chapterById } = loadChapters(bookDir, book);
+  const plan = landed ? planRestore(chapterById, row, DROP_MESSAGES) : null;
+  const restore = plan !== null && plan.ok ? plan : null;
+
+  // 删行不能让其余行的 ID 漂移（同 payload 兄弟行的 dup_index 会前移）
+  const remaining = events.filter((_, index) => index !== rowIndex);
+  const idsBefore = idsFor(events);
+  const idsAfter = idsFor(remaining);
+  for (let index = 0; index < events.length; index += 1) {
+    if (index === rowIndex) continue;
+    const target = index < rowIndex ? index : index - 1;
+    if (idsBefore[index]?.[0] !== idsAfter[target]?.[0]) {
+      throw new EditError("conflict", "删除这条记录会改变其他事件的 ID，已取消删除");
+    }
+  }
+
+  const kept = decisions.filter((item) => item.event_id !== eventId);
+  const keptEvents = remaining;
+  const dataDir = join(outDir, "data", book.slug);
+  const currentIndex = editableIndex(dataDir, bookDir, book);
+
+  if (!apply) {
+    return {
+      applied: 0,
+      eventId,
+      dataVersion: currentIndex.data_version,
+      stats: {
+        unresolved: currentIndex.stats.unresolved,
+        needs_review: currentIndex.stats.needs_review,
+        conflicts: currentIndex.stats.conflicts,
+      },
+      restoredText: false,
+      restorePlanned: restore !== null,
+    };
+  }
+
+  if (!restore) {
+    // 正文没落地（或已经对不上），只删两行；重建校验兜住「删完让别的记录失去依据」
+    const result = await writeAndRebuild({
+      files: [eventsPath, reviewPath],
+      dataDir, outDir, bookDir, currentIndex, updateCatalog,
+      conflictMessage: "删除这条记录会让其他校对记录失去依据，已取消删除",
+      write: () => {
+        writeCsv(eventsPath, eventsTable.fields, keptEvents);
+        writeCsv(reviewPath, decisionsTable.fields, kept);
+      },
+    });
+    return { applied: 1, eventId, dataVersion: result.dataVersion, stats: result.stats, restoredText: false, restorePlanned: false };
+  }
+
+  const rawPath = resolveInside(bookDir, book.sources.main_text);
+  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, rawPath, restore.newText);
+  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
+  const chaptersTable = readCsvFields(chaptersPath);
+  const chapterRows = rowsAsRecords(chaptersTable);
+  const chapterRow = chapterRows.find((item) => item.chapter_id === restore.chapterId);
+  if (!chapterRow) throw new EditError("state", "找不到这一章的分片信息");
+  chapterRow.content_hash = sourceChange.hash;
+
+  const result = await writeAndRebuild({
+    files: [rawPath, chaptersPath, eventsPath, reviewPath],
+    dataDir, outDir, bookDir, currentIndex, updateCatalog,
+    conflictMessage: "改回原文后既有校对记录无法定位或产生冲突，已取消删除",
+    write: () => {
+      writeFileSync(rawPath, sourceChange.text, "utf8");
+      writeCsv(chaptersPath, chaptersTable.fields, chapterRows);
+      writeCsv(eventsPath, eventsTable.fields, keptEvents);
+      writeCsv(reviewPath, decisionsTable.fields, kept);
+    },
+  });
+  return { applied: 1, eventId, dataVersion: result.dataVersion, stats: result.stats, restoredText: true, restorePlanned: true };
+}
+
 export interface RevertOptions {
   apply?: boolean;
   outDir?: string;
@@ -292,27 +482,16 @@ export async function revertEdit(
   if (!splitTags(row.tags).includes("阅读页改写")) {
     throw new EditError("invalid", "只有阅读页改写写入的记录可以撤销");
   }
-  if (!row.chapter_id || !row.paragraph_id) throw new EditError("state", "该事件没有段落信息，无法撤销");
-  const chapter = chapterById.get(row.chapter_id);
-  if (!chapter) throw new EditError("state", "事件标注的章节已不存在");
-  const paragraphIndex = chapter.paragraphs.findIndex((item) => item.pid === row.paragraph_id);
-  if (paragraphIndex < 0) throw new EditError("stale", "事件标注的段落已不存在，无法撤销");
-  const paragraph = chapter.paragraphs[paragraphIndex] as { pid: string; text: string; source_line: number };
-
-  // 反推当时的编辑范围：span 是改动核起点，减去公共前缀即改动起点
-  const before = row.before_text ?? "";
-  const after = row.after_text ?? "";
-  const core = changeCore(before, after);
-  const spanStart = Number(row.start_offset);
-  if (!Number.isInteger(spanStart)) throw new EditError("state", "该事件没有记录区间，无法撤销");
-  const start = spanStart - core.prefixLength;
-  const chars = codePointArray(paragraph.text);
-  const end = start + codePointLength(after);
-  if (start < 0 || end > chars.length || chars.slice(start, end).join("") !== after) {
-    throw new EditError("stale", "正文已被改动，无法撤销这条改写");
-  }
-  const newText = chars.slice(0, start).join("") + before + chars.slice(end).join("");
-  if (stripUnicodeSpace(newText) === "") throw new EditError("invalid", "撤销后会删空整段，已取消");
+  // 反推当时的编辑范围，把正文改回 before
+  const restore = planRestore(chapterById, row, {
+    noParagraphId: "该事件没有段落信息，无法撤销",
+    noChapter: "事件标注的章节已不存在",
+    noParagraph: "事件标注的段落已不存在，无法撤销",
+    noSpan: "该事件没有记录区间，无法撤销",
+    mismatch: "正文已被改动，无法撤销这条改写",
+    empty: "撤销后会删空整段，已取消",
+  });
+  if (!restore.ok) throw new EditError(restore.code, restore.message);
 
   // 删行不能让其余行的 ID 漂移（同 payload 兄弟行的 dup_index 会前移）
   const remaining = events.filter((_, index) => index !== rowIndex);
@@ -334,11 +513,11 @@ export async function revertEdit(
   events.splice(rowIndex, 1);
 
   const rawPath = resolveInside(bookDir, book.sources.main_text);
-  const sourceChange = prepareSourceChange(book, chapters, chapter.id, paragraphIndex, rawPath, newText);
+  const sourceChange = prepareSourceChange(book, chapters, restore.chapterId, restore.paragraphIndex, rawPath, restore.newText);
   const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   const chaptersTable = readCsvFields(chaptersPath);
   const chapterRows = rowsAsRecords(chaptersTable);
-  const chapterRow = chapterRows.find((item) => item.chapter_id === chapter.id);
+  const chapterRow = chapterRows.find((item) => item.chapter_id === restore.chapterId);
   if (!chapterRow) throw new EditError("state", "chapters.csv 中找不到该章节");
   chapterRow.content_hash = sourceChange.hash;
 
