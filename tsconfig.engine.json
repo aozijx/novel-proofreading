@@ -4,5 +4,5 @@
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "contracts/**/*.ts"]
+  "include": ["src/engine/**/*.ts", "src/server/**/*.ts", "contracts/**/*.ts"]
 }

@@ -162,7 +162,7 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 
 ## 运行与代码约定
 
-- `src/engine/` 内相对导入写 `.ts` 后缀；`web/` 仍写 `.js` 后缀由 Vite 解析。引擎与前端各自在独立的 TS 复合工程里检查（`tsconfig.engine.json` 带 `node` 类型、`tsconfig.web.json` 带 `DOM` 与 `vite/client` 类型，共享 `tsconfig.base.json`），根 `tsconfig.json` 仅引用两者，`npm run typecheck` 即 `tsc -b`。
+- `src/engine/` 内相对导入写 `.ts` 后缀；`web/` 仍写 `.js` 后缀由 Vite 解析。引擎与前端各自在独立的 TS 复合工程里检查：`tsconfig.engine.json` 带 `node` 类型，只收 `src/engine/`、`src/server/` 与 `contracts/`；`tsconfig.web.json` 带 `DOM` 与 `vite/client` 类型，收 `web/` 与 `contracts/`；两者共享 `tsconfig.base.json`，根 `tsconfig.json` 仅引用两者，`npm run typecheck` 即 `tsc -b`。
 - 只用可擦除的 TS 语法：不用 `enum`、`namespace`、构造函数参数属性；类型导入用 `import type`（`verbatimModuleSyntax`）。
 - 命令行参数统一由 `ops/args.ts` 解析：用法错误退出 `2`，业务失败退出 `1`，成功退出 `0`。
 - 配置（`src/engine/common/config.ts`）在加载时整体校验，未知键、类型或范围不符都报错；错误信息带键路径并一次性列出。
