@@ -1,7 +1,7 @@
 // 展示层派生：从改前/改后 diff 计算阅读页与审阅上下文的多片段高亮区间
 // 只读现有事件与正文；派生失败回退原 span，不改保存、构建或撤销语义
 import { diffTextsDetailed } from "./diff.js";
-import { changeCore } from "../../contracts/edit.ts";
+import { changeCore } from "../../contracts/write.ts";
 import type { EventLocation } from "../types.js";
 
 export interface DisplayHunksInput {

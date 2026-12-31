@@ -1,12 +1,12 @@
-// 阅读页改写的共享契约：编辑请求、写入结果、分类词表与最小改动核（引擎与前端共用）
+// 写接口的共享契约：正文改动请求、写入结果、分类词表与最小改动核（引擎与前端共用）
 // 直接由引擎与前端 import；不从 contracts/index.ts 再导出（ledger/vocabulary.ts 引用 CategoryMapData，仍计入构建指纹）
 
-export interface ReaderEdit {
+export interface TextChange {
   chapter_id: string;
   paragraph_id: string;
-  // 编辑时该段的完整文本：服务端据此确认偏移仍对应当前正文
+  // 写入时该段的完整文本：服务端据此确认偏移仍对应当前正文
   paragraph_text: string;
-  // 编辑范围在 paragraph_text 中的码点区间 [start, end)
+  // 改动范围在 paragraph_text 中的码点区间 [start, end)
   start: number;
   end: number;
   before: string;
@@ -17,18 +17,18 @@ export interface ReaderEdit {
   reason: string;
 }
 
-export interface EditStats {
+export interface WriteStats {
   unresolved: number;
   needs_review: number;
   conflicts: number;
 }
 
-export interface EditResult {
+export interface WriteResult {
   applied: number;
   eventId: string;
   decisionId: string;
   dataVersion: string;
-  stats: EditStats;
+  stats: WriteStats;
 }
 
 export interface CategoryOption {
@@ -71,25 +71,27 @@ export function categoryVocabularyFromMap(map: CategoryMapData): CategoryVocabul
   };
 }
 
-export type EditMode = "server" | "patch" | "off";
+export type WriteMode = "server" | "patch" | "off";
 
-export const EDIT_API_VERSION = 1;
+export const WRITE_API_VERSION = 2;
 
 // 能力探测响应：前端只认 mode 与 api_version，其余字段按需使用
-export interface EditCapabilities {
-  mode: EditMode;
+export interface WriteCapabilities {
+  mode: WriteMode;
   api_version: number;
-  apply: boolean;
-  revert: boolean;
-  drop: boolean;
-  patches: boolean;
+  write_text: boolean;
+  restore_text: boolean;
+  delete_event: boolean;
+  import_patches: boolean;
   vocabulary: boolean;
 }
 
 export type PatchStatus = "pending" | "exported";
 
-// 补丁粒度是整段：base 是编辑时的原段与内容版本，edit 是整段改写请求
-export interface EditPatchBase {
+export const PATCH_VERSION = 2;
+
+// 补丁粒度是整段：base 是写入时的原段与内容版本，change 是整段改动请求
+export interface TextPatchBase {
   book: string;
   chapter_id: string;
   paragraph_id: string;
@@ -97,19 +99,19 @@ export interface EditPatchBase {
   content_version: string;
 }
 
-export interface EditPatch {
-  version: 1;
-  kind: "edit";
+export interface TextPatch {
+  version: 2;
+  kind: "text";
   id: string;
-  base: EditPatchBase;
-  edit: ReaderEdit;
+  base: TextPatchBase;
+  change: TextChange;
   created_at: string;
 }
 
-// 删除补丁：patch 模式（静态站、本地 dev 无写服务）落成补丁，导入时删记录，已落地的改动一并改回正文
-export interface DropPatch {
-  version: 1;
-  kind: "drop";
+// 删除记录补丁：patch 模式（静态站、本地 dev 无写服务）落成补丁，导入时删记录，已落地的改动一并改回正文
+export interface DeleteEventPatch {
+  version: 2;
+  kind: "delete-event";
   id: string;
   book: string;
   content_version: string;
@@ -122,21 +124,21 @@ export interface DropPatch {
   created_at: string;
 }
 
-// 一条补丁要么是整段改写，要么是删一条记录
-export type PatchEntry = EditPatch | DropPatch;
+// 一条补丁要么是整段文本改动，要么是删一条记录
+export type PatchEntry = TextPatch | DeleteEventPatch;
 
-export function isDropPatch(entry: PatchEntry): entry is DropPatch {
-  return entry.kind === "drop";
+export function isDeleteEventPatch(entry: PatchEntry): entry is DeleteEventPatch {
+  return entry.kind === "delete-event";
 }
 
-export interface StoredEditPatch {
+export interface StoredPatch {
   patch: PatchEntry;
   status: PatchStatus;
 }
 
 // 导出文件与 HTTP 导入共用：单文件可含多条补丁
-export interface EditPatchFile {
-  version: 1;
+export interface PatchFile {
+  version: 2;
   patches: PatchEntry[];
 }
 

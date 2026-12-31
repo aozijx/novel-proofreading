@@ -1,10 +1,10 @@
-// 补丁导入集成测试：整段补丁成功导入、重复导入 409、旧版本 409、结构非法 400、干跑不改文件
+// 补丁导入集成测试：整段补丁成功导入、重复导入 409、内容版本旧 409、结构非法 400、旧补丁版本拒绝、干跑不改文件
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyPatch, parseEditPatch } from "../../../src/engine/write/patch.ts";
-import { EditError } from "../../../src/engine/write/errors.ts";
+import { importPatchEntry, parseTextPatch } from "../../../src/engine/write/patch.ts";
+import { WriteError } from "../../../src/engine/write/errors.ts";
 import { buildBook } from "../../../src/engine/build/assemble.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
 import { chapterHash, readJsonFile } from "../../../src/engine/io/json.ts";
@@ -92,8 +92,8 @@ async function setup(dir) {
 
 function makePatch(contentVersion, overrides = {}) {
   return {
-    version: 1,
-    kind: "edit",
+    version: 2,
+    kind: "text",
     id: "test-book:ch_bbbbbbbb:ch_bbbbbbbb-p001",
     base: {
       book: "test-book",
@@ -102,7 +102,7 @@ function makePatch(contentVersion, overrides = {}) {
       paragraph_text: ORIGINAL,
       content_version: contentVersion,
     },
-    edit: {
+    change: {
       chapter_id: "ch_bbbbbbbb",
       paragraph_id: "ch_bbbbbbbb-p001",
       paragraph_text: ORIGINAL,
@@ -122,8 +122,8 @@ function makePatch(contentVersion, overrides = {}) {
 
 function makeSecondPatch(contentVersion) {
   return {
-    version: 1,
-    kind: "edit",
+    version: 2,
+    kind: "text",
     id: "test-book:ch_bbbbbbbb:ch_bbbbbbbb-p002",
     base: {
       book: "test-book",
@@ -132,7 +132,7 @@ function makeSecondPatch(contentVersion) {
       paragraph_text: ORIGINAL2,
       content_version: contentVersion,
     },
-    edit: {
+    change: {
       chapter_id: "ch_bbbbbbbb",
       paragraph_id: "ch_bbbbbbbb-p002",
       paragraph_text: ORIGINAL2,
@@ -165,9 +165,9 @@ test("补丁导入：整段补丁成功后事件与决策各加一行并重建",
     const indexPath = join(fixture.outDir, "data/test-book/index.json");
     const index = readJsonFile(indexPath);
     const patch = makePatch(index.content_version);
-    assert.deepEqual(parseEditPatch(patch).id, patch.id);
+    assert.deepEqual(parseTextPatch(patch).id, patch.id);
 
-    const result = await applyPatch(fixture.bookDir, patch, { outDir: fixture.outDir });
+    const result = await importPatchEntry(fixture.bookDir, patch, { outDir: fixture.outDir });
     assert.equal(result.applied, 1);
     assert.equal(readFileSync(join(fixture.bookDir, "main.txt"), "utf8").includes("远处"), true);
     assert.equal(rowsAsRecords(readCsvFields(join(fixture.bookDir, "ledger/events.csv"))).length, 2);
@@ -179,8 +179,8 @@ test("补丁导入：整段补丁成功后事件与决策各加一行并重建",
     // 重复导入：段落已变且版本已变，409 且文件未变
     const before = snapshotFiles(fixture);
     await assert.rejects(
-      () => applyPatch(fixture.bookDir, patch, { outDir: fixture.outDir }),
-      (error) => error instanceof EditError && error.code === "stale",
+      () => importPatchEntry(fixture.bookDir, patch, { outDir: fixture.outDir }),
+      (error) => error instanceof WriteError && error.code === "stale",
     );
     assert.deepEqual(snapshotFiles(fixture), before);
   });
@@ -193,18 +193,27 @@ test("补丁导入：content_version 不匹配 409，结构非法 400，干跑�
     const index = readJsonFile(indexPath);
 
     await assert.rejects(
-      () => applyPatch(fixture.bookDir, makePatch("old-version"), { outDir: fixture.outDir }),
-      (error) => error instanceof EditError && error.code === "stale",
+      () => importPatchEntry(fixture.bookDir, makePatch("old-version"), { outDir: fixture.outDir }),
+      (error) => error instanceof WriteError && error.code === "stale",
     );
     await assert.rejects(
-      () => applyPatch(fixture.bookDir, makePatch(index.content_version, {
-        edit: { ...makePatch(index.content_version).edit, start: 1 },
+      () => importPatchEntry(fixture.bookDir, makePatch(index.content_version, {
+        change: { ...makePatch(index.content_version).change, start: 1 },
       }), { outDir: fixture.outDir }),
-      (error) => error instanceof EditError && error.code === "invalid",
+      (error) => error instanceof WriteError && error.code === "invalid",
+    );
+    // 旧版补丁（version 1，旧 kind）不再兼容：直接按格式错误拒绝
+    await assert.rejects(
+      () => importPatchEntry(fixture.bookDir, makePatch(index.content_version, { version: 1 }), { outDir: fixture.outDir }),
+      (error) => error instanceof WriteError && error.code === "invalid" && /仅支持 2/.test(error.message),
+    );
+    await assert.rejects(
+      () => importPatchEntry(fixture.bookDir, makePatch(index.content_version, { kind: "edit" }), { outDir: fixture.outDir }),
+      (error) => error instanceof WriteError && error.code === "invalid",
     );
 
     const before = snapshotFiles(fixture);
-    const dry = await applyPatch(fixture.bookDir, makePatch(index.content_version), { apply: false, outDir: fixture.outDir });
+    const dry = await importPatchEntry(fixture.bookDir, makePatch(index.content_version), { write: false, outDir: fixture.outDir });
     assert.equal(dry.applied, 0);
     assert.deepEqual(snapshotFiles(fixture), before);
   });
@@ -216,13 +225,13 @@ test("补丁导入：正文与 base 不符 409，且不改文件", async () => {
     const index = readJsonFile(join(fixture.outDir, "data/test-book/index.json"));
     const patch = makePatch(index.content_version);
     patch.base.paragraph_text = "　　旧段";
-    patch.edit.paragraph_text = "　　旧段";
-    patch.edit.before = "　　旧段";
-    patch.edit.end = Array.from("　　旧段").length;
+    patch.change.paragraph_text = "　　旧段";
+    patch.change.before = "　　旧段";
+    patch.change.end = Array.from("　　旧段").length;
     const before = snapshotFiles(fixture);
     await assert.rejects(
-      () => applyPatch(fixture.bookDir, patch, { outDir: fixture.outDir }),
-      (error) => error instanceof EditError && error.code === "stale",
+      () => importPatchEntry(fixture.bookDir, patch, { outDir: fixture.outDir }),
+      (error) => error instanceof WriteError && error.code === "stale",
     );
     assert.deepEqual(snapshotFiles(fixture), before);
   });
@@ -232,17 +241,17 @@ test("批量导入：同一构建的多条补丁按批次起始 content_version 
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
     const index = readJsonFile(join(fixture.outDir, "data/test-book/index.json"));
-    const first = await applyPatch(fixture.bookDir, makePatch(index.content_version), { outDir: fixture.outDir });
+    const first = await importPatchEntry(fixture.bookDir, makePatch(index.content_version), { outDir: fixture.outDir });
     assert.equal(first.applied, 1);
 
     // 第一条落盘后 content_version 已变，单条导入会按当前构建拒绝
     const second = makeSecondPatch(index.content_version);
     await assert.rejects(
-      () => applyPatch(fixture.bookDir, second, { outDir: fixture.outDir }),
-      (error) => error instanceof EditError && error.code === "stale",
+      () => importPatchEntry(fixture.bookDir, second, { outDir: fixture.outDir }),
+      (error) => error instanceof WriteError && error.code === "stale",
     );
     // 批量导入带上批次起始版本，第二条仍可应用
-    const result = await applyPatch(fixture.bookDir, second, {
+    const result = await importPatchEntry(fixture.bookDir, second, {
       outDir: fixture.outDir,
       baseContentVersion: index.content_version,
     });
@@ -251,11 +260,11 @@ test("批量导入：同一构建的多条补丁按批次起始 content_version 
   });
 });
 
-function makeDropPatch(contentVersion, eventId, overrides = {}) {
+function makeDeleteEventPatch(contentVersion, eventId, overrides = {}) {
   return {
-    version: 1,
-    kind: "drop",
-    id: `test-book:drop:${eventId}`,
+    version: 2,
+    kind: "delete-event",
+    id: `test-book:delete-event:${eventId}`,
     book: "test-book",
     content_version: contentVersion,
     event_id: eventId,
@@ -268,20 +277,20 @@ function makeDropPatch(contentVersion, eventId, overrides = {}) {
   };
 }
 
-test("删除补丁：导入后删掉记录，已落地的正文改回原文", async () => {
+test("删除记录补丁：导入后删掉记录，已落地的正文改回原文", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
     const version = readJsonFile(join(fixture.outDir, "data/test-book/index.json")).content_version;
-    const patch = makeDropPatch(version, fixture.existing.event_id);
+    const patch = makeDeleteEventPatch(version, fixture.existing.event_id);
     const mainPath = join(fixture.bookDir, "main.txt");
     assert.match(readFileSync(mainPath, "utf8"), /坐在门前/);
 
     // 干跑：只校验，不动文件
-    const dry = await applyPatch(fixture.bookDir, patch, { apply: false, outDir: fixture.outDir, updateCatalog: false });
+    const dry = await importPatchEntry(fixture.bookDir, patch, { write: false, outDir: fixture.outDir, updateCatalog: false });
     assert.equal(dry.restorePlanned, true);
     assert.match(readFileSync(mainPath, "utf8"), /坐在门前/);
 
-    const result = await applyPatch(fixture.bookDir, patch, { apply: true, outDir: fixture.outDir, updateCatalog: false });
+    const result = await importPatchEntry(fixture.bookDir, patch, { write: true, outDir: fixture.outDir, updateCatalog: false });
     assert.equal(result.restoredText, true);
     assert.match(readFileSync(mainPath, "utf8"), /坐在门口/);
     assert.equal(rowsAsRecords(readCsvFields(join(fixture.bookDir, "ledger/events.csv"))).length, 0);
@@ -289,21 +298,21 @@ test("删除补丁：导入后删掉记录，已落地的正文改回原文", as
   });
 });
 
-test("删除补丁：基于旧构建或被删记录已不存在时拒绝", async () => {
+test("删除记录补丁：基于旧构建或被删记录已不存在时拒绝", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
     const version = readJsonFile(join(fixture.outDir, "data/test-book/index.json")).content_version;
     await assert.rejects(
-      () => applyPatch(fixture.bookDir, makeDropPatch("old-version", fixture.existing.event_id), {
-        apply: true, outDir: fixture.outDir, updateCatalog: false,
+      () => importPatchEntry(fixture.bookDir, makeDeleteEventPatch("old-version", fixture.existing.event_id), {
+        write: true, outDir: fixture.outDir, updateCatalog: false,
       }),
-      (error) => error instanceof EditError && error.code === "stale",
+      (error) => error instanceof WriteError && error.code === "stale",
     );
     await assert.rejects(
-      () => applyPatch(fixture.bookDir, makeDropPatch(version, "ev_deadbeef"), {
-        apply: true, outDir: fixture.outDir, updateCatalog: false,
+      () => importPatchEntry(fixture.bookDir, makeDeleteEventPatch(version, "ev_deadbeef"), {
+        write: true, outDir: fixture.outDir, updateCatalog: false,
       }),
-      (error) => error instanceof EditError && error.code === "invalid",
+      (error) => error instanceof WriteError && error.code === "invalid",
     );
   });
 });

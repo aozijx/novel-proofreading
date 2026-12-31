@@ -1,5 +1,5 @@
 // 阅读页改写的场景装配：选区触发浮动工具条，对话框本体在 components/edit-dialog
-import { getEditCapabilities } from "../../../core/edit.js";
+import { getWriteCapabilities } from "../../../core/write.js";
 import { closeEditDialogs, editDialogOpen, openEditDialog } from "../../../components/edit-dialog/index.js";
 import { selectionHit } from "./selection.js";
 import { hideTools, showTools } from "./tools.js";
@@ -14,8 +14,8 @@ export function createReaderEdit(dom: ReaderDom, signal: AbortSignal): ReaderEdi
   let selectionFrame = 0;
 
   // 能力探测完成后才启用选区入口；探测失败按 patch 模式处理，不在这里猜
-  void getEditCapabilities().then((capabilities) => {
-    if (!capabilities.apply || capabilities.mode === "off") return;
+  void getWriteCapabilities().then((capabilities) => {
+    if (!capabilities.write_text || capabilities.mode === "off") return;
     enabled = true;
   });
 

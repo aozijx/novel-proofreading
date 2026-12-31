@@ -1,10 +1,10 @@
-// 阅读页改写集成测试：在临时目录建最小书，走完写入、重建、拒绝与回滚
+// 文本写入集成测试：在临时目录建最小书，走完写入、重建、拒绝与回滚
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { applyEdit, dropEdit, revertEdit } from "../../../src/engine/ops/edit.ts";
-import { EditError } from "../../../src/engine/write/errors.ts";
+import { writeText, deleteEvent, restoreText } from "../../../src/engine/ops/text.ts";
+import { WriteError } from "../../../src/engine/write/errors.ts";
 import { buildBook } from "../../../src/engine/build/assemble.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
 import { chapterHash, readJsonFile } from "../../../src/engine/io/json.ts";
@@ -117,10 +117,10 @@ function snapshotFiles(fixture) {
   return paths.map((path) => readFileSync(path));
 }
 
-test("阅读页改写：段内替换写回正文与三表并重建", async () => {
+test("文本写入：段内替换写回正文与三表并重建", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
-    const result = await applyEdit(fixture.bookDir, editFor(), {
+    const result = await writeText(fixture.bookDir, editFor(), {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -191,12 +191,12 @@ test("阅读页改写：段内替换写回正文与三表并重建", async () =>
   });
 });
 
-test("阅读页改写：整段编辑时 reference/after 存整段，高亮仍是最小核", async () => {
+test("文本写入：整段编辑时 reference/after 存整段，高亮仍是最小核", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
     const paragraph = "　　她看着远方，没有说话。";
     const rewritten = "　　她眺望远处，沉默不语。";
-    const result = await applyEdit(fixture.bookDir, editFor({
+    const result = await writeText(fixture.bookDir, editFor({
       start: 0,
       end: Array.from(paragraph).length,
       before: paragraph,
@@ -223,10 +223,10 @@ test("阅读页改写：整段编辑时 reference/after 存整段，高亮仍是
   });
 });
 
-test("阅读页改写：纯删字写删除窗口，既有事件按 anchor 重定位", async () => {
+test("文本写入：纯删字写删除窗口，既有事件按 anchor 重定位", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
-    const result = await applyEdit(fixture.bookDir, editFor({
+    const result = await writeText(fixture.bookDir, editFor({
       chapter_id: "ch_aaaaaaaa",
       paragraph_id: "ch_aaaaaaaa-p001",
       paragraph_text: "　　他有点累，坐在门前。",
@@ -263,12 +263,12 @@ test("阅读页改写：纯删字写删除窗口，既有事件按 anchor 重定
   });
 });
 
-test("阅读页改写：干跑不写文件，拒绝场景保持原样", async () => {
+test("文本写入：干跑不写文件，拒绝场景保持原样", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
     const before = snapshotFiles(fixture);
-    const dry = await applyEdit(fixture.bookDir, editFor(), {
-      apply: false,
+    const dry = await writeText(fixture.bookDir, editFor(), {
+      write: false,
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -306,15 +306,15 @@ test("阅读页改写：干跑不写文件，拒绝场景保持原样", async ()
     ];
     for (const [edit, code] of cases) {
       await assert.rejects(
-        () => applyEdit(fixture.bookDir, edit, { outDir: fixture.outDir, updateCatalog: false }),
-        (error) => error instanceof EditError && error.code === code,
+        () => writeText(fixture.bookDir, edit, { outDir: fixture.outDir, updateCatalog: false }),
+        (error) => error instanceof WriteError && error.code === code,
       );
       assert.deepEqual(snapshotFiles(fixture), before, `拒绝后文件应保持原样：${JSON.stringify(edit.after)}`);
     }
   });
 });
 
-test("阅读页改写：重建后 unresolved 增加则整体回滚", async () => {
+test("文本写入：重建后 unresolved 增加则整体回滚", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
     const before = snapshotFiles(fixture);
@@ -329,14 +329,14 @@ test("阅读页改写：重建后 unresolved 增加则整体回滚", async () =>
       after: "门前　",
     });
     await assert.rejects(
-      () => applyEdit(fixture.bookDir, edit, { outDir: fixture.outDir, updateCatalog: false }),
-      (error) => error instanceof EditError && error.code === "conflict",
+      () => writeText(fixture.bookDir, edit, { outDir: fixture.outDir, updateCatalog: false }),
+      (error) => error instanceof WriteError && error.code === "conflict",
     );
     assert.deepEqual(snapshotFiles(fixture), before);
   });
 });
 
-test("阅读页改写：既有行 ID 与现规则不一致时仍可追加，既有 ID 不变", async () => {
+test("文本写入：既有行 ID 与现规则不一致时仍可追加，既有 ID 不变", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = createBook(dir);
     // 模拟历史上 before/after 口径变过、表里 ID 还没 regen 的现状
@@ -351,7 +351,7 @@ test("阅读页改写：既有行 ID 与现规则不一致时仍可追加，既�
     writeCsv(decisionsPath, DECISION_FIELDS, decisions);
     await buildBook(fixture.bookDir, { outDir: fixture.outDir });
 
-    const result = await applyEdit(fixture.bookDir, editFor(), {
+    const result = await writeText(fixture.bookDir, editFor(), {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -363,10 +363,10 @@ test("阅读页改写：既有行 ID 与现规则不一致时仍可追加，既�
   });
 });
 
-test("阅读页改写：改后正文可重新构建且新事件被定位", async () => {
+test("文本写入：改后正文可重新构建且新事件被定位", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
-    const result = await applyEdit(fixture.bookDir, editFor(), {
+    const result = await writeText(fixture.bookDir, editFor(), {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -381,14 +381,14 @@ test("阅读页改写：改后正文可重新构建且新事件被定位", async
   });
 });
 
-test("阅读页改写：撤销后正文还原、追加的两行被删除", async () => {
+test("文本写入：撤销后正文还原、追加的两行被删除", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
-    const applied = await applyEdit(fixture.bookDir, editFor(), {
+    const applied = await writeText(fixture.bookDir, editFor(), {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
-    const reverted = await revertEdit(fixture.bookDir, { eventId: applied.eventId }, {
+    const reverted = await restoreText(fixture.bookDir, { eventId: applied.eventId }, {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -404,8 +404,8 @@ test("阅读页改写：撤销后正文还原、追加的两行被删除", async
     assert.equal(index.stats.unresolved, 0);
     // 再撤销一次：事件已不存在，直接拒绝
     await assert.rejects(
-      () => revertEdit(fixture.bookDir, { eventId: applied.eventId }, { outDir: fixture.outDir, updateCatalog: false }),
-      (error) => error instanceof EditError && error.code === "invalid",
+      () => restoreText(fixture.bookDir, { eventId: applied.eventId }, { outDir: fixture.outDir, updateCatalog: false }),
+      (error) => error instanceof WriteError && error.code === "invalid",
     );
   });
 });
@@ -417,7 +417,7 @@ test("删除记录：未落地的记录只删两行，正文与其他事件不�
     const decisionsPath = join(fixture.bookDir, "review/review_decisions.csv");
     const mainPath = join(fixture.bookDir, "main.txt");
     // 再追加一条改写事件，让表里有两行，删除才有「其余事件」可核对
-    const added = await applyEdit(fixture.bookDir, editFor(), {
+    const added = await writeText(fixture.bookDir, editFor(), {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -431,7 +431,7 @@ test("删除记录：未落地的记录只删两行，正文与其他事件不�
     const textBefore = readFileSync(mainPath, "utf8");
     const target = fixture.existing.event_id;
 
-    const result = await dropEdit(fixture.bookDir, { eventId: target }, {
+    const result = await deleteEvent(fixture.bookDir, { eventId: target }, {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -455,8 +455,8 @@ test("删除记录：未落地的记录只删两行，正文与其他事件不�
 
     // 已删掉的记录再删一次：直接拒绝
     await assert.rejects(
-      () => dropEdit(fixture.bookDir, { eventId: target }, { outDir: fixture.outDir, updateCatalog: false }),
-      (error) => error instanceof EditError && error.code === "invalid",
+      () => deleteEvent(fixture.bookDir, { eventId: target }, { outDir: fixture.outDir, updateCatalog: false }),
+      (error) => error instanceof WriteError && error.code === "invalid",
     );
   });
 });
@@ -464,11 +464,11 @@ test("删除记录：未落地的记录只删两行，正文与其他事件不�
 test("删除记录：改写写入的那条走撤销，正文回到原文", async () => {
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
-    const applied = await applyEdit(fixture.bookDir, editFor(), {
+    const applied = await writeText(fixture.bookDir, editFor(), {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
-    const result = await dropEdit(fixture.bookDir, { eventId: applied.eventId }, {
+    const result = await deleteEvent(fixture.bookDir, { eventId: applied.eventId }, {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -489,7 +489,7 @@ test("删除记录：已落地的记录会把正文里那次改动一起改回�
     // fixture 里那条记录是 applied：正文已经是 after（门前）
     assert.match(readFileSync(mainPath, "utf8"), /坐在门前/);
 
-    const result = await dropEdit(fixture.bookDir, { eventId: fixture.existing.event_id }, {
+    const result = await deleteEvent(fixture.bookDir, { eventId: fixture.existing.event_id }, {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -507,14 +507,14 @@ test("删除记录：连改两次后删后一条回到上一次的状态，再�
   await withTempDirAsync(async (dir) => {
     const fixture = await setup(dir);
     const mainPath = join(fixture.bookDir, "main.txt");
-    const first = await applyEdit(fixture.bookDir, editFor(), {
+    const first = await writeText(fixture.bookDir, editFor(), {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
     const afterFirst = readFileSync(mainPath, "utf8");
     assert.match(afterFirst, /看着远处/);
 
-    const second = await applyEdit(fixture.bookDir, editFor({
+    const second = await writeText(fixture.bookDir, editFor({
       paragraph_text: "　　她看着远处，没有说话。",
       start: 10,
       end: 12,
@@ -523,7 +523,7 @@ test("删除记录：连改两次后删后一条回到上一次的状态，再�
     }), { outDir: fixture.outDir, updateCatalog: false });
     assert.match(readFileSync(mainPath, "utf8"), /没有出声/);
 
-    const droppedSecond = await dropEdit(fixture.bookDir, { eventId: second.eventId }, {
+    const droppedSecond = await deleteEvent(fixture.bookDir, { eventId: second.eventId }, {
       outDir: fixture.outDir,
       updateCatalog: false,
     });
@@ -536,7 +536,7 @@ test("删除记录：连改两次后删后一条回到上一次的状态，再�
     assert.equal(events.some((row) => row.event_id === second.eventId), false);
     assert.equal(events.some((row) => row.event_id === first.eventId), true);
 
-    const droppedFirst = await dropEdit(fixture.bookDir, { eventId: first.eventId }, {
+    const droppedFirst = await deleteEvent(fixture.bookDir, { eventId: first.eventId }, {
       outDir: fixture.outDir,
       updateCatalog: false,
     });

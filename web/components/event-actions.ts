@@ -3,7 +3,7 @@ import { element } from "../shared/dom.js";
 import { chapterHash } from "../app/router.js";
 import { isSensitiveHidden, state } from "../app/store.js";
 import { isLocated } from "../core/event-model.js";
-import { canApplyEdit, canDropEvent, canRevertEdit, editMode } from "../core/edit.js";
+import { canWriteText, canDeleteEvent, canRestoreText, writeMode } from "../core/write.js";
 import type { ProofEvent } from "../types.js";
 
 export type EventActionsMode = "read" | "review";
@@ -21,7 +21,7 @@ export function renderEventActions(event: ProofEvent, mode: EventActionsMode): H
   const located = isLocated(event);
   const readerEdit = event.problem.tags.includes("阅读页改写");
   const hidden = isSensitiveHidden(event);
-  const editable = canApplyEdit();
+  const editable = canWriteText();
 
   // 改写过的条目只给撤销，不再给编辑：避免同一条事件被改写两次
   if (!readerEdit) {
@@ -43,16 +43,16 @@ export function renderEventActions(event: ProofEvent, mode: EventActionsMode): H
     actions.append(locate);
   }
 
-  if (readerEdit && canRevertEdit()) {
+  if (readerEdit && canRestoreText()) {
     const revert = actionButton("撤销改写", "revert-edit", event);
     revert.title = "把正文改回原文，并删掉这条改写记录与它的审阅状态";
     actions.append(revert);
   }
 
   // 存错的记录可以直接删掉：已经落到正文的改动会先改回原文，不留半截
-  if (canDropEvent()) {
+  if (canDeleteEvent()) {
     const landed = event.execution.status === "applied" || event.execution.status === "verified";
-    const patchMode = editMode() === "patch";
+    const patchMode = writeMode() === "patch";
     const drop = actionButton("删除这条", "drop-event", event, "button danger");
     // 没有写服务时删除只能存成待导出的一步，提示要说清此刻正文不动
     drop.title = patchMode

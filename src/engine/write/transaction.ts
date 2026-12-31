@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { commitBuild, prepareBuild, writeBooksIndex } from "../build/assemble.ts";
 import { stateFileFor } from "../build/incremental.ts";
-import { EditError } from "./errors.ts";
+import { WriteError } from "./errors.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
-import type { EditStats } from "../../../contracts/edit.ts";
+import type { WriteStats } from "../../../contracts/write.ts";
 
 interface FileBackup {
   path: string;
@@ -74,7 +74,7 @@ export async function writeAndRebuild(options: {
   conflictMessage: string;
   changedChapters: readonly string[];
   write: () => void;
-}): Promise<{ dataVersion: string; stats: EditStats }> {
+}): Promise<{ dataVersion: string; stats: WriteStats }> {
   const {
     files,
     dataDir,
@@ -98,7 +98,7 @@ export async function writeAndRebuild(options: {
       || next.stats.needs_review > currentIndex.stats.needs_review
       || next.stats.conflicts > currentIndex.stats.conflicts
     ) {
-      throw new EditError("conflict", conflictMessage);
+      throw new WriteError("conflict", conflictMessage);
     }
     const statePath = stateFileFor(outDir, prepared.model.book.slug);
     outputSnapshot = prepared.incremental === null
@@ -118,13 +118,13 @@ export async function writeAndRebuild(options: {
   } catch (error) {
     restoreFileBackups(sourceBackups);
     outputSnapshot?.restore();
-    if (error instanceof EditError) throw error;
+    if (error instanceof WriteError) throw error;
     const message = error instanceof Error ? error.message : String(error);
     // 构建校验失败多半是旧事件被改得无法定位：给出可读原因，详细报错留在服务端日志
     if (message.includes("构建校验失败")) {
       console.error(message);
-      throw new EditError("conflict", "此改动无法通过构建校验，已取消写入（可能影响既有校对记录）。");
+      throw new WriteError("conflict", "此改动无法通过构建校验，已取消写入（可能影响既有校对记录）。");
     }
-    throw new EditError("build", message);
+    throw new WriteError("build", message);
   }
 }

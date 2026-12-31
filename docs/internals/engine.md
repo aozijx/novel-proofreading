@@ -16,10 +16,10 @@
 src/engine/
 ├── README.md            # 目录约定与边界
 ├── cli/
-│   ├── main.ts          # 统一入口：build / check / locate / review / scan / trim / event / patch
+│   ├── main.ts          # 统一入口：build / check / locate / review / scan / trim / event / import-patch
 │   ├── build.ts         # build 命令入口：参数解析与逐书构建
 │   ├── products.ts      # check products 命令入口：逐书输出产物校验结果
-│   ├── patch.ts         # patch 命令入口：导入补丁文件（默认干跑）
+│   ├── import-patch.ts  # import-patch 命令入口：导入补丁文件（默认干跑，--write 落盘）
 │   └── baseline.ts      # 产物回归基线：capture / verify
 ├── ops/
 │   ├── args.ts          # 命令行参数解析（长/短选项、位置参数、--help、UsageError）
@@ -27,14 +27,14 @@ src/engine/
 │   ├── review.ts        # review：导出人工复核表 CSV
 │   ├── scan.ts          # scan：在正文中重新扫描错字（5-gram 投票 + 相似度）
 │   ├── trim.ts          # trim：jieba 词边界候选，只报告；--apply 仅写定位白名单
-│   ├── edit.ts          # 阅读页改写：校验、最小改动核定位、事务写回正文与三表并重建
+│   ├── text.ts          # 正文文本写操作：写入改动、还原文本、删除记录，写回正文与三表并重建
 │   └── event.ts         # event：事件 id / add / regen
 ├── write/
-│   ├── input.ts         # 编辑与撤销请求解析
-│   ├── errors.ts        # EditError 错误码
+│   ├── input.ts         # 文本改动与事件 ID 请求解析
+│   ├── errors.ts        # WriteError 错误码
 │   ├── text.ts          # 文本清理与最小改动核辅助
 │   ├── transaction.ts   # 写回事务：源文件与产物快照、校验失败回滚、增量/全量重建
-│   └── patch.ts         # 补丁解析与 applyPatch 导入
+│   └── patch.ts         # 补丁解析与 importPatchEntry 导入
 ├── books/
 │   ├── cover.ts         # 封面查找、首字占位、webp 转码（Sharp）
 │   └── reference.ts     # 参照来源字典与标签
@@ -83,14 +83,14 @@ src/engine/
 
 ```
 src/server/
-├── config.ts      # EDIT_ROOT / EDIT_DIST_DIR / EDIT_HOST / EDIT_PORT / 鉴权 / EDIT_PATCH_HTTP
-├── edit-api.ts    # handleEditApi：五条路由的编排、书籍解析与错误映射
+├── config.ts      # WRITE_ROOT / WRITE_DIST_DIR / WRITE_HOST / WRITE_PORT / 鉴权 / WRITE_PATCH_HTTP / SITE_BASE
+├── write-api.ts   # handleWriteApi：六条路由的编排、书籍解析与错误映射
 ├── jsend.ts       # JSend 封套与 JSON 写出（sendJson / sendSuccess / sendFail / sendError）
-├── request.ts     # 请求体读取、POST / 同源 / JSON / 编辑头校验与 loopback Host 判定
+├── request.ts     # 请求体读取、POST / 同源 / JSON / 写请求头校验与 loopback Host 判定
 ├── auth.ts        # token / basic 鉴权、时序安全比对与来源失败限流
 ├── queue.ts       # 进程内串行写队列与排队深度限制
 ├── capabilities.ts# 能力探测响应
-├── vocabulary.ts  # 分类词表响应（经 contracts/edit.ts 的 categoryVocabularyFromMap 适配）
+├── vocabulary.ts  # 分类词表响应（经 contracts/write.ts 的 categoryVocabularyFromMap 适配）
 ├── static.ts      # 静态服务：缓存头、MIME、SPA fallback、无 Range、无目录列表
 └── main.ts        # npm run serve 入口：API → 静态 → SPA fallback
 ```
@@ -99,13 +99,13 @@ src/server/
 
 ## 共享数据文件
 
-- `contracts/category_map.json`：校对类型词表（primary 9 类 / secondary 85 类），引擎、服务端与 patch 模式共读；`check tables` 与构建校验据此检查归属，`contracts/edit.ts` 的 `categoryVocabularyFromMap()` 统一转成前端的 `CategoryVocabulary`。
-- 词表路径口径：`src/engine/ledger/vocabulary.ts` 的 `CATEGORY_MAP_PATH` 按代码模块位置定位到**代码检出根目录**的 `contracts/category_map.json`，与 `EDIT_ROOT` 无关；因此服务端写入校验、构建校验与 `GET /api/edit/vocabulary` 下发始终是同一份、自洽的。换部署目录时改词表要改代码检出里的文件（并重建，会改变 `build_version`），不要寄望于 `EDIT_ROOT` 下的副本。
+- `contracts/category_map.json`：校对类型词表（primary 9 类 / secondary 85 类），引擎、服务端与 patch 模式共读；`check tables` 与构建校验据此检查归属，`contracts/write.ts` 的 `categoryVocabularyFromMap()` 统一转成前端的 `CategoryVocabulary`。
+- 词表路径口径：`src/engine/ledger/vocabulary.ts` 的 `CATEGORY_MAP_PATH` 按代码模块位置定位到**代码检出根目录**的 `contracts/category_map.json`，与 `WRITE_ROOT` 无关；因此服务端写入校验、构建校验与 `GET /api/write/vocabulary` 下发始终是同一份、自洽的。换部署目录时改词表要改代码检出里的文件（并重建，会改变 `build_version`），不要寄望于 `WRITE_ROOT` 下的副本。
 - `validate/schemas/book.schema.json`、`validate/schemas/event.schema.json`：JSON Schema，由 Ajv 加载；修改 Schema 会改变 `build_version`。
 
 ## 共享数据契约与运行时校验
 
-- 仓库根 `contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`；阅读页改写的 `edit.ts`（`ReaderEdit` / `EditResult` / `CategoryVocabulary` / `CategoryMapData` / `categoryVocabularyFromMap` / `EditCapabilities` / `EditPatch` / `changeCore` 等）与 `api.ts`（JSend 封套类型）由服务端与前端直接 import，不从 `index.ts` 再导出。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
+- 仓库根 `contracts/` 是唯一类型来源：`event.ts`、`chapter.ts`、`catalog.ts`、`book.ts`、`json.ts`；写接口的 `write.ts`（`TextChange` / `WriteResult` / `CategoryVocabulary` / `CategoryMapData` / `categoryVocabularyFromMap` / `WriteCapabilities` / `TextPatch` / `DeleteEventPatch` / `changeCore` 等）与 `api.ts`（JSend 封套类型）由服务端与前端直接 import，不从 `index.ts` 再导出。前端 `web/types/` 只做转发；契约目录不导入 Node 内置模块。
 - 事件枚举在 `contracts/event.ts` 导出为 `as const` 常量数组，类型由数组派生；前端校验与事件 Schema 复用这些数组，契约测试逐项比对。
 - 契约同时定义两套形态：
   - **归一化形态**（`ProofEvent`、`EventLocation` 判别联合、`ChapterData` 等）：前端在载入边界校验后消费，缺省字段已补齐（`tags`、`origin`、`relocated`、`parts`、`deletion` 等）。
@@ -127,22 +127,23 @@ src/server/
 - `@node-rs/jieba` 是预编译 N-API 模块，默认词典来自 `@node-rs/jieba/dict`；只有 `text/segment.ts` 在 `trim` 首次调用时通过 `createRequire` 按需加载（`Jieba.withDict(dict)`），构建、前端与其他命令不加载。
 - `validate/schemas/book.schema.json` 的 `cover.pattern` 使用字符类写法（`\.[Pp][Nn][Gg]$|...`），因为 Ajv 使用 JS 正则，不支持内联标志。
 
-## 写接口（阅读页改写）
+## 写接口
 
-`src/server/` 是唯一写接口实现：`edit-api.ts`（五条路由编排、书籍解析与错误映射）、`jsend.ts`（JSend 响应）、`request.ts`（请求体读取与入口校验）、`auth.ts`（鉴权与失败限流）、`queue.ts`（进程内写队列）、`capabilities.ts`、`vocabulary.ts`、`static.ts`（自托管静态服务）、`config.ts`（环境变量）、`main.ts`（`npm run serve` 入口）。`vite.config.js` 的 `editApi()` 插件在 `npm run dev` 时调用同一个 `handleEditApi`；`npm run serve` 调用 `handleEditApi` 后再接静态服务。前端不再依赖构建期注入，通过 `GET /api/edit/capabilities` 探测 `mode`（`server` / `patch` / `off`）。
+`src/server/` 是唯一写接口实现：`write-api.ts`（六条路由编排、书籍解析与错误映射）、`jsend.ts`（JSend 响应）、`request.ts`（请求体读取与入口校验）、`auth.ts`（鉴权与失败限流）、`queue.ts`（进程内写队列）、`capabilities.ts`、`vocabulary.ts`、`static.ts`（自托管静态服务）、`config.ts`（环境变量）、`main.ts`（`npm run serve` 入口）。`vite.config.js` 的 `writeApi()` 插件在 `npm run dev` 时调用同一个 `handleWriteApi`；`npm run serve` 调用 `handleWriteApi` 后再接静态服务。前端不再依赖构建期注入，通过 `GET /api/write/capabilities` 探测 `mode`（`server` / `patch` / `off`）。
 
-- 路由：`GET /api/edit/capabilities`（`data` 固定六项：`mode`、`api_version`、`apply`、`revert`、`patches`、`vocabulary`，响应头 `Cache-Control: no-store` 与 `application/json`）、`GET /api/edit/vocabulary`（`data` 由 `src/server/vocabulary.ts` 调 `ledger/vocabulary.ts` 的 `loadCategoryMap()`，再经 `contracts/edit.ts` 的 `categoryVocabularyFromMap()` 生成 `CategoryVocabulary`）、`POST /api/edit/apply`（`{ book, edit }`）、`POST /api/edit/revert`（`{ book, eventId }`，只撤销 `tags` 含「阅读页改写」的行）、`POST /api/edit/patches`（补丁导入，`EDIT_PATCH_HTTP=on` 时开放，默认关）。`/api/edit` 下未知子路径一律回 JSON `404`，不会落到 SPA fallback。
-- 响应封套：JSON 响应统一遵循 [JSend](https://github.com/omniti-labs/jsend)（`src/server/jsend.ts` 提供 `sendJson` / `sendSuccess` / `sendFail` / `sendError`，`edit-api.ts` 与 `main.ts` 共用）。成功为 `{ status: "success", data }`，`GET` 的 `capabilities` / `vocabulary` 也同样放进 `data`；请求数据或前置条件不满足（400 / 401 / 403 / 404 / 405 / 409 / 413 / 415 / 429）为 `{ status: "fail", data: { message, reason? } }`，`data.message` 是可直接展示给用户的中文说明，`data.reason` 是机器可读原因（如 `stale`）；服务端异常（500）为 `{ status: "error", message, code }`，`message` 是说明、`code` 与 HTTP 状态码一致，必要时附带 `data.reason`。响应体状态与实际 HTTP 状态码保持一致，不另造数字业务码。
-- 前端解析：`web/core/edit/http-backend.ts` 与 `web/core/edit/capabilities.ts` 只接受 JSend 封套，错误文案在 `fail` 时取 `data.message`、在 `error` 时取 `message`；共享类型定义在 `contracts/api.ts`（不从 `contracts/index.ts` 再导出，不进入引擎构建指纹）。
-- 校验：仅 GET/POST；写请求要求 `application/json`、自定义头 `X-Proofread-Edit: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `src/engine/common/paths.ts` 的 `resolveBook(book, root)` 解析并做包含校验，带 `../` 指向根目录外回 `400`。
-- 鉴权：`EDIT_AUTH_MODE=none`（默认，只能绑定 loopback，且只接受 loopback `Host` 直连，检测到 `X-Forwarded-*` / `Forwarded` 代理头直接拒绝）、`token`（`Authorization: Bearer <EDIT_TOKEN>`）、`basic`（`EDIT_BASIC_USER` / `EDIT_BASIC_PASSWORD`，401 带 `WWW-Authenticate`）；`none` 绑定非 loopback 地址、`token`/`basic` 缺凭据时启动直接失败。启动时打印实际监听地址与鉴权模式；非 loopback 明文 HTTP 会打印 TLS 代理警告。请求体超过 1 MB 时读完并回 413 JSON，不重置连接；认证失败按来源限速（20 次/分钟）。写队列深度 8，批补丁最多 50 条。
+- 路由：`GET /api/write/capabilities`（`data` 固定七项：`mode`、`api_version`、`write_text`、`restore_text`、`delete_event`、`import_patches`、`vocabulary`，响应头 `Cache-Control: no-store` 与 `application/json`）、`GET /api/write/vocabulary`（`data` 由 `src/server/vocabulary.ts` 调 `ledger/vocabulary.ts` 的 `loadCategoryMap()`，再经 `contracts/write.ts` 的 `categoryVocabularyFromMap()` 生成 `CategoryVocabulary`）、`POST /api/write/text`（`{ book, change }`，写入一处段落文本改动）、`POST /api/write/restore-text`（`{ book, eventId }`，只还原 `tags` 含「阅读页改写」的行，把正文改回并删掉对应两行）、`POST /api/write/delete-event`（`{ book, eventId }`，删除任意一条记录，已落到正文的先改回）、`POST /api/write/import-patches`（补丁导入，`WRITE_PATCH_HTTP=on` 时开放，默认关）。`/api/write` 下未知子路径一律回 JSON `404`，不会落到 SPA fallback。
+- 响应封套：JSON 响应统一遵循 [JSend](https://github.com/omniti-labs/jsend)（`src/server/jsend.ts` 提供 `sendJson` / `sendSuccess` / `sendFail` / `sendError`，`write-api.ts` 与 `main.ts` 共用）。成功为 `{ status: "success", data }`，`GET` 的 `capabilities` / `vocabulary` 也同样放进 `data`；请求数据或前置条件不满足（400 / 401 / 403 / 404 / 405 / 409 / 413 / 415 / 429）为 `{ status: "fail", data: { message, reason? } }`，`data.message` 是可直接展示给用户的中文说明，`data.reason` 是机器可读原因（如 `stale`）；服务端异常（500）为 `{ status: "error", message, code }`，`message` 是说明、`code` 与 HTTP 状态码一致，必要时附带 `data.reason`。响应体状态与实际 HTTP 状态码保持一致，不另造数字业务码。
+- 前端解析：`web/core/write/http-backend.ts` 与 `web/core/write/capabilities.ts` 只接受 JSend 封套，错误文案在 `fail` 时取 `data.message`、在 `error` 时取 `message`；共享类型定义在 `contracts/api.ts`（不从 `contracts/index.ts` 再导出，不进入引擎构建指纹）。
+- 校验：仅 GET/POST；写请求要求 `application/json`、自定义头 `X-Proofread-Write: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `src/engine/common/paths.ts` 的 `resolveBook(book, root)` 解析并做包含校验，带 `../` 指向根目录外回 `400`。
+- 鉴权：`WRITE_AUTH_MODE=none`（默认，只能绑定 loopback，且只接受 loopback `Host` 直连，检测到 `X-Forwarded-*` / `Forwarded` 代理头直接拒绝）、`token`（`Authorization: Bearer <WRITE_TOKEN>`）、`basic`（`WRITE_BASIC_USER` / `WRITE_BASIC_PASSWORD`，401 带 `WWW-Authenticate`）；`none` 绑定非 loopback 地址、`token`/`basic` 缺凭据时启动直接失败。启动时打印实际监听地址与鉴权模式；非 loopback 明文 HTTP 会打印 TLS 代理警告。请求体超过 1 MB 时读完并回 413 JSON，不重置连接；认证失败按来源限速（20 次/分钟）。写队列深度 8，批补丁最多 50 条。
 - 路径安全：`book.json` 的 `sources.*` / `cover` 与书目解析都走 `resolveInside`，拒绝绝对路径、`..` 与符号链接；静态服务拒绝 dotfile、符号链接、未知扩展名、`manifest.json` 与 `needs_review.csv`，并输出 `nosniff` / `frame-ancestors 'none'`。
 - 静态服务：`/data/books.json` 为 `no-store`，`/data/*` 与 `/assets/*` 为长缓存（`?v=` 失效），`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表；顺序为 API → 静态 → SPA fallback。
-- 补丁导入：`src/engine/write/patch.ts` 的 `applyPatch` 先核对 `base.content_version`，再交给 `applyEdit` 做 `paragraph_text` 精确比对与整段结构校验；`npm run engine -- patch <文件> [--apply]` 与 `POST /api/edit/patches` 都是薄壳，默认干跑。
-- 写入：`ops/edit.ts` 的 `applyEdit` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后经 `write/transaction.ts` 的 `writeAndRebuild` 改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再用 `prepareBuild` 组装全书模型并核对 `unresolved` / `needs_review` / `conflicts` 不增加（核对在落盘前，不靠写完再回滚），随后按增量清单（受影响章节分片 + `index.json` / `manifest.json` / `needs_review.csv` + `books.json` + 构建状态）做文件级快照并 `commitBuild`，最后 `writeBooksIndex`；增量不可用时回落全量（整目录快照 `dist/data/<slug>`、`books.json` 与状态文件），失败或校验不通过即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。增量判定与状态格式见 [pipeline.md](pipeline.md) 的「⑤ 落盘」。
-- 撤销：`ops/edit.ts` 的 `revertEdit` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的编辑范围，校验当前段落仍是改写后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
+- 补丁导入：`src/engine/write/patch.ts` 的 `importPatchEntry` 先核对 `base.content_version`，再交给 `writeText` / `deleteEvent` 做 `paragraph_text` 精确比对与整段结构校验；补丁文件与条目版本为 2，`kind` 为 `text` 或 `delete-event`，旧版本直接按格式错误拒绝。`npm run engine -- import-patch <文件> [--write]` 与 `POST /api/write/import-patches` 都是薄壳，默认干跑。
+- 写入：`ops/text.ts` 的 `writeText` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后经 `write/transaction.ts` 的 `writeAndRebuild` 改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再用 `prepareBuild` 组装全书模型并核对 `unresolved` / `needs_review` / `conflicts` 不增加（核对在落盘前，不靠写完再回滚），随后按增量清单（受影响章节分片 + `index.json` / `manifest.json` / `needs_review.csv` + `books.json` + 构建状态）做文件级快照并 `commitBuild`，最后 `writeBooksIndex`；增量不可用时回落全量（整目录快照 `dist/data/<slug>`、`books.json` 与状态文件），失败或校验不通过即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。增量判定与状态格式见 [pipeline.md](pipeline.md) 的「⑤ 落盘」。
+- 还原文本：`ops/text.ts` 的 `restoreText` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的改动范围，校验当前段落仍是改动后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
+- 删除记录：`ops/text.ts` 的 `deleteEvent` 删除一条事件行与其决策行；若改动已落到正文（`applied` / `verified` 或 `tags` 含「阅读页改写」），先把正文改回 before 再删，其余情况只删两行后重建。
 - 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。
-- 错误码：`EditError.code` 为 `invalid`（400）、`stale` / `conflict` / `state`（409）时按 JSend `fail` 返回，`data.message` 是可直接展示给用户的中文说明，`data.reason` 保留原错误码；`build` 与未知异常按 JSend `error` 返回 500（`code: 500`，`build` 在 `data.reason` 标出，构建细节只写服务端日志）。
+- 错误码：`WriteError.code` 为 `invalid`（400）、`stale` / `conflict` / `state`（409）时按 JSend `fail` 返回，`data.message` 是可直接展示给用户的中文说明，`data.reason` 保留原错误码；`build` 与未知异常按 JSend `error` 返回 500（`code: 500`，`build` 在 `data.reason` 标出，构建细节只写服务端日志）。
 
 ## 回归基线
 

@@ -1,28 +1,29 @@
-// 阅读页补丁：结构解析、基于当前构建的整段改写导入
+// 补丁：结构解析、基于当前构建的整段文本改动导入
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadBook } from "../build/inputs.ts";
 import { readJsonFile } from "../io/json.ts";
 import { OUT } from "../common/paths.ts";
 import { codePointLength } from "../text/unicode.ts";
-import { EditError } from "./errors.ts";
-import { parseReaderEdit } from "./input.ts";
-import { applyEdit, dropEdit } from "../ops/edit.ts";
-import type { ApplyEditOptions, DropResult } from "../ops/edit.ts";
+import { WriteError } from "./errors.ts";
+import { parseTextChange } from "./input.ts";
+import { writeText, deleteEvent } from "../ops/text.ts";
+import type { WriteTextOptions, DeleteEventResult } from "../ops/text.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
-import type { DropPatch, EditPatch, EditPatchBase, EditResult, PatchEntry } from "../../../contracts/edit.ts";
+import { PATCH_VERSION } from "../../../contracts/write.ts";
+import type { DeleteEventPatch, TextPatch, TextPatchBase, WriteResult, PatchEntry } from "../../../contracts/write.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function requireString(value: unknown, name: string): string {
-  if (typeof value !== "string" || value === "") throw new EditError("invalid", `补丁缺少字段：${name}`);
+  if (typeof value !== "string" || value === "") throw new WriteError("invalid", `补丁缺少字段：${name}`);
   return value;
 }
 
-function parseBase(value: unknown): EditPatchBase {
-  if (!isRecord(value)) throw new EditError("invalid", "补丁缺少 base");
+function parseBase(value: unknown): TextPatchBase {
+  if (!isRecord(value)) throw new WriteError("invalid", "补丁缺少 base");
   // base 版本按内容版本判定：只随 schema/book.json/三表正文变化，不受代码指纹影响
   return {
     book: requireString(value.book, "base.book"),
@@ -33,39 +34,40 @@ function parseBase(value: unknown): EditPatchBase {
   };
 }
 
-// 补丁只接受整段改写：before=原段、after=当前段、区间覆盖整段
-export function parseEditPatch(value: unknown): EditPatch {
-  if (!isRecord(value)) throw new EditError("invalid", "补丁格式错误");
-  if (value.version !== 1) throw new EditError("invalid", "不支持的补丁版本");
-  if (value.kind !== "edit") throw new EditError("invalid", "补丁类型不是整段改写");
+// 文本改动补丁只接受整段提交：before=原段、after=当前段、区间覆盖整段
+export function parseTextPatch(value: unknown): TextPatch {
+  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
+  if (value.version !== PATCH_VERSION) throw new WriteError("invalid", `不支持的补丁版本：仅支持 ${PATCH_VERSION}`);
+  if (value.kind !== "text") throw new WriteError("invalid", "补丁类型不是文本改动");
   const base = parseBase(value.base);
-  const edit = parseReaderEdit(value.edit);
-  if (base.chapter_id !== edit.chapter_id || base.paragraph_id !== edit.paragraph_id) {
-    throw new EditError("invalid", "补丁的段落与 base 不一致");
+  const change = parseTextChange(value.change);
+  if (base.chapter_id !== change.chapter_id || base.paragraph_id !== change.paragraph_id) {
+    throw new WriteError("invalid", "补丁的段落与 base 不一致");
   }
-  if (base.paragraph_text !== edit.paragraph_text) {
-    throw new EditError("invalid", "补丁的 base 原文与 edit 不一致");
+  if (base.paragraph_text !== change.paragraph_text) {
+    throw new WriteError("invalid", "补丁的 base 原文与 change 不一致");
   }
-  if (edit.start !== 0 || edit.end !== codePointLength(edit.paragraph_text) || edit.before !== edit.paragraph_text) {
-    throw new EditError("invalid", "补丁必须按整段提交（before=原段、after=当前段）");
+  if (change.start !== 0 || change.end !== codePointLength(change.paragraph_text) || change.before !== change.paragraph_text) {
+    throw new WriteError("invalid", "补丁必须按整段提交（before=原段、after=当前段）");
   }
   return {
-    version: 1,
-    kind: "edit",
+    version: PATCH_VERSION,
+    kind: "text",
     id: requireString(value.id, "id"),
     base,
-    edit,
+    change,
     created_at: requireString(value.created_at, "created_at"),
   };
 }
 
-// 删除补丁：只需要书、内容版本与事件 ID；章节与段落只用于展示
-export function parseDropPatch(value: unknown): DropPatch {
-  if (!isRecord(value)) throw new EditError("invalid", "补丁格式错误");
-  if (value.version !== 1) throw new EditError("invalid", "不支持的补丁版本");
+// 删除记录补丁：只需要书、内容版本与事件 ID；章节与段落只用于展示
+export function parseDeleteEventPatch(value: unknown): DeleteEventPatch {
+  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
+  if (value.version !== PATCH_VERSION) throw new WriteError("invalid", `不支持的补丁版本：仅支持 ${PATCH_VERSION}`);
+  if (value.kind !== "delete-event") throw new WriteError("invalid", "补丁类型不是删除记录");
   return {
-    version: 1,
-    kind: "drop",
+    version: PATCH_VERSION,
+    kind: "delete-event",
     id: requireString(value.id, "id"),
     book: requireString(value.book, "book"),
     content_version: requireString(value.content_version, "content_version"),
@@ -79,68 +81,72 @@ export function parseDropPatch(value: unknown): DropPatch {
 }
 
 export function parsePatchEntry(value: unknown): PatchEntry {
-  if (isRecord(value) && value.kind === "drop") return parseDropPatch(value);
-  return parseEditPatch(value);
+  if (!isRecord(value)) throw new WriteError("invalid", "补丁格式错误");
+  if (value.kind === "text") return parseTextPatch(value);
+  if (value.kind === "delete-event") return parseDeleteEventPatch(value);
+  throw new WriteError("invalid", "不支持的补丁类型：仅支持 text 与 delete-event");
 }
 
-// 导出文件：单条补丁或 { version: 1, patches: [...] }
+// 导出文件：单条补丁或 { version: 2, patches: [...] }
 export function parsePatchFile(value: unknown): PatchEntry[] {
   if (isRecord(value) && Array.isArray(value.patches)) {
-    if (value.version !== 1) throw new EditError("invalid", "不支持的补丁文件版本");
+    if (value.version !== PATCH_VERSION) {
+      throw new WriteError("invalid", `不支持的补丁文件版本：仅支持 ${PATCH_VERSION}`);
+    }
     return value.patches.map((item) => parsePatchEntry(item));
   }
   return [parsePatchEntry(value)];
 }
 
-export interface ApplyPatchOptions extends ApplyEditOptions {
+export interface ImportPatchOptions extends WriteTextOptions {
   // 批量导入时以批次开始时的内容版本为准；单条导入不传，按当前构建校验
   baseContentVersion?: string;
 }
 
-// 读当前构建的 content_version；缺少构建数据时返回 null，由 applyPatch 报 state
+// 读当前构建的 content_version；缺少构建数据时返回 null，由 importPatchEntry 报 state
 export function currentContentVersion(outDir: string, slug: string): string | null {
   const indexPath = join(outDir, "data", slug, "index.json");
   if (!existsSync(indexPath)) return null;
   return readJsonFile<BookIndex>(indexPath).content_version;
 }
 
-// 导入一条补丁：先核对 base.content_version，再交给 applyEdit / dropEdit 做正文精确比对与结构校验
-export async function applyPatch(
+// 导入一条补丁：先核对 base.content_version，再交给 writeText / deleteEvent 做正文精确比对与结构校验
+export async function importPatchEntry(
   bookDir: string,
   input: unknown,
-  options: ApplyPatchOptions = {},
-): Promise<EditResult | DropResult> {
+  options: ImportPatchOptions = {},
+): Promise<WriteResult | DeleteEventResult> {
   const patch = parsePatchEntry(input);
-  if (patch.kind === "drop") return applyDropPatch(bookDir, patch, options);
+  if (patch.kind === "delete-event") return importDeleteEventPatch(bookDir, patch, options);
   const book = loadBook(bookDir);
-  if (patch.base.book !== book.slug) throw new EditError("invalid", "补丁与书籍不匹配");
+  if (patch.base.book !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
   const outDir = options.outDir ?? OUT;
   const dataDir = join(outDir, "data", book.slug);
   const indexPath = join(dataDir, "index.json");
-  if (!existsSync(indexPath)) throw new EditError("state", "缺少构建数据，请先执行 npm run build:data");
+  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
   const currentIndex = readJsonFile<BookIndex>(indexPath);
   const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
   if (patch.base.content_version !== expectedVersion) {
-    throw new EditError("stale", "补丁基于旧构建，请重新基于最新正文再编辑");
+    throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑");
   }
-  return applyEdit(bookDir, patch.edit, options);
+  return writeText(bookDir, patch.change, options);
 }
 
-// 删除补丁按当前构建校验内容版本，再走与服务器同一套删除逻辑（已落地的改动先改回正文）
-async function applyDropPatch(
+// 删除记录补丁按当前构建校验内容版本，再走与服务器同一套删除逻辑（已落地的改动先改回正文）
+async function importDeleteEventPatch(
   bookDir: string,
-  patch: DropPatch,
-  options: ApplyPatchOptions,
-): Promise<DropResult> {
+  patch: DeleteEventPatch,
+  options: ImportPatchOptions,
+): Promise<DeleteEventResult> {
   const book = loadBook(bookDir);
-  if (patch.book !== book.slug) throw new EditError("invalid", "补丁与书籍不匹配");
+  if (patch.book !== book.slug) throw new WriteError("invalid", "补丁与书籍不匹配");
   const outDir = options.outDir ?? OUT;
   const indexPath = join(outDir, "data", book.slug, "index.json");
-  if (!existsSync(indexPath)) throw new EditError("state", "缺少构建数据，请先执行 npm run build:data");
+  if (!existsSync(indexPath)) throw new WriteError("state", "缺少构建数据，请先执行 npm run build:data");
   const currentIndex = readJsonFile<BookIndex>(indexPath);
   const expectedVersion = options.baseContentVersion ?? currentIndex.content_version;
   if (patch.content_version !== expectedVersion) {
-    throw new EditError("stale", "补丁基于旧构建，请重新基于最新正文再编辑导出");
+    throw new WriteError("stale", "补丁基于旧构建，请重新基于最新正文再编辑导出");
   }
-  return dropEdit(bookDir, { eventId: patch.event_id }, options);
+  return deleteEvent(bookDir, { eventId: patch.event_id }, options);
 }

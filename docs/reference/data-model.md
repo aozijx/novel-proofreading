@@ -135,7 +135,7 @@ ID 由统一函数计算，`npm run engine -- event id|add|regen`（即 `node sr
 
 ### 阅读页改写生成的行
 
-server 模式（`npm run dev` 或 `npm run serve`）的阅读页改写（`src/engine/ops/edit.ts`，写接口见 [../internals/engine.md](../internals/engine.md)）按编辑单位是「整段」或「段内选区」各生成一行事件与一行决策，口径固定：
+server 模式（`npm run dev` 或 `npm run serve`）的阅读页改写（`src/engine/ops/text.ts`，写接口见 [../internals/engine.md](../internals/engine.md)）按编辑单位是「整段」或「段内选区」各生成一行事件与一行决策，口径固定：
 
 - `before_text` 与 `reference_text` 都写编辑前的完整原文（整段或选区，按用户口径作比对原文）；`after_text` 写改写后的完整文本，纯删为空。高亮与定位仍只用最小改动核，不把整段涂亮。
 - 定位：按码点去掉 `before` / `after` 的公共前后缀得到改动核，替换与补入取 `afterCore` 在新段中的区间，`anchor_text=afterCore`；纯删取删除点到句末标点（。！？…）或最多 40 码点的窗口作 `anchor_text`，`span` 为同一窗口。`occurrence` 按最终段落文本重算。
@@ -143,11 +143,11 @@ server 模式（`npm run dev` 或 `npm run serve`）的阅读页改写（`src/en
 - `category` 由用户在对话框选择，`subcategory` 可空，服务端按词表与归属校验。`description` 留空时按核生成（`「beforeCore」→「afterCore」。`、`删去「…」。`、`补入「…」。`，核超过 30 码点截断加 `…`），`reason` 留空为 `本地自判`。
 - 决策行：`status=approved`、`execution_status=applied`、`priority=normal`、`note=阅读页改写`，`reviewer` / `action_override` / `final_text` 空，`decided_at` / `applied_at` 写 UTC 秒级 ISO。
 - 新行追加到两张表末尾（与 `event add` 一致），不改既有行的顺序与区间；正文改动后既有事件按各自 `anchor_text` 由构建重定位，`event_id` 不漂移。
-- 撤销（阅读页纠错栏的「撤销改写」，或 `POST /api/edit/revert`）会把正文按同一改动核改回，并删除这条事件行与对应决策行；删除前会核对其余事件 ID 不因 `dup_index` 前移而变化，改不回去（正文已被改动）时整条拒绝。
-- 删除（行动区「删除这条」，或 `POST /api/edit/drop`）要看这条改动在不在正文里，不能只删行：`tags` 含「阅读页改写」的行委托撤销处理；其余行按决策的 `execution_status` 判断，`applied` / `verified` 表示替换已经落到正文，先按改动核把正文改回 `before`（同时更新 `chapters.csv` 的 `content_hash`），再删事件行与决策行；`not_applied` / `failed` / `rolled_back` 或正文已对不上时只删两行，交给重建校验把关，`unresolved` / `needs_review` / `conflicts` 任一变大即整条回滚。与撤销同口径核对其余事件 ID 不因 `dup_index` 前移而漂移。删除不写日志，审计记录由调用方另行追加。
+- 还原文本（阅读页纠错栏的「撤销改写」，或 `POST /api/write/restore-text`）会把正文按同一改动核改回，并删除这条事件行与对应决策行；删除前会核对其余事件 ID 不因 `dup_index` 前移而变化，改不回去（正文已被改动）时整条拒绝。
+- 删除记录（行动区「删除这条」，或 `POST /api/write/delete-event`）要看这条改动在不在正文里，不能只删行：`tags` 含「阅读页改写」的行委托还原文本处理；其余行按决策的 `execution_status` 判断，`applied` / `verified` 表示替换已经落到正文，先按改动核把正文改回 `before`（同时更新 `chapters.csv` 的 `content_hash`），再删事件行与决策行；`not_applied` / `failed` / `rolled_back` 或正文已对不上时只删两行，交给重建校验把关，`unresolved` / `needs_review` / `conflicts` 任一变大即整条回滚。与撤销同口径核对其余事件 ID 不因 `dup_index` 前移而漂移。删除不写日志，审计记录由调用方另行追加。
 - 还原区间有两种口径：阅读页改写写的是改动核起点（需减公共前后缀），历史人工台账写的多是整段 `after` 起点。还原时两种起点都试，取「正文里确实等于 `after`」的那一个，都不命中视为正文已对不上，不猜。段落里被删的若只是较早一条，同段其余事件的 `start_offset` 会随之漂移，重建会按 `anchor_text` 重新定位，不需要回写坐标。
 - 写入是事务：正文只改目标段落那一行并重算该章 `content_hash`，同时快照正文、三张表与本书产物；构建失败或 `unresolved` / `needs_review` / `conflicts` 任一增加即整体回滚。
-- patch 模式（静态站、`npm run preview`）不写服务器：页面把同段多次编辑合并成一条整段补丁（`before` 为原段、`after` 为当前整段）存在浏览器 IndexedDB，回到仓库后用 `npm run engine -- patch <文件> --apply` 导入。删除同样能走补丁：`kind: "drop"` 的条目只带书、`content_version`、`event_id` 与展示用的章节/段落/前后文字，导入时按同一套删除逻辑执行（已落地的改动先改回正文），不做整段合并。导入仍走同一套 `applyEdit`，按整段生成事件与决策行，因此台账口径与「编辑整段」一致；补丁的 `base.content_version` 不匹配或正文已变化时拒绝导入（409），不覆盖文件。
+- patch 模式（静态站、`npm run preview`）不写服务器：页面把同段多次编辑合并成一条整段补丁（`before` 为原段、`after` 为当前整段）存在浏览器 IndexedDB，回到仓库后用 `npm run engine -- import-patch <文件> --write` 导入。删除同样能走补丁：`kind: "delete-event"` 的条目只带书、`content_version`、`event_id` 与展示用的章节/段落/前后文字，导入时按同一套删除逻辑执行（已落地的改动先改回正文），不做整段合并。导入仍走同一套 `writeText`，按整段生成事件与决策行，因此台账口径与「编辑整段」一致；补丁文件与条目版本为 2（`kind` 为 `text` / `delete-event`），旧版本直接拒绝；补丁的 `base.content_version` 不匹配或正文已变化时拒绝导入（409），不覆盖文件。
 
 ### 起点证据
 

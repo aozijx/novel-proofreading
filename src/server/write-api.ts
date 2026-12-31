@@ -1,13 +1,13 @@
-// 统一编辑接口路由：能力探测、分类词表、应用/撤销与补丁导入；dev 中间件与自托管入口共用
+// 统一写接口路由：能力探测、分类词表、正文写入、文本还原、删除记录与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
-import { applyEdit, dropEdit, revertEdit } from "../engine/ops/edit.ts";
-import { EditError } from "../engine/write/errors.ts";
-import { parseReaderEdit } from "../engine/write/input.ts";
-import { applyPatch, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
+import { writeText, deleteEvent, restoreText } from "../engine/ops/text.ts";
+import { WriteError } from "../engine/write/errors.ts";
+import { parseTextChange } from "../engine/write/input.ts";
+import { importPatchEntry, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
 import { isWithin, resolveBook } from "../engine/common/paths.ts";
-import { isDropPatch } from "../../contracts/edit.ts";
-import type { ReaderEdit } from "../../contracts/edit.ts";
+import { isDeleteEventPatch } from "../../contracts/write.ts";
+import type { TextChange } from "../../contracts/write.ts";
 import type { ServerConfig } from "./config.ts";
 import { authorized } from "./auth.ts";
 import { capabilitiesFor } from "./capabilities.ts";
@@ -43,13 +43,13 @@ function resolveBookOrSend(book: unknown, res: ServerResponse, config: ServerCon
   }
 }
 
-function sendEditError(res: ServerResponse, error: unknown): void {
+function sendWriteError(res: ServerResponse, error: unknown): void {
   if (error instanceof QueueFullError) {
     sendFail(res, 429, error.message);
     return;
   }
-  if (error instanceof EditError) {
-    console.error(`[edit] ${error.code}: ${error.message}`);
+  if (error instanceof WriteError) {
+    console.error(`[write] ${error.code}: ${error.message}`);
     if (error.code === "build") {
       sendError(res, 500, "写入失败：重建校验未通过，请查看服务端日志", error.code);
       return;
@@ -57,17 +57,17 @@ function sendEditError(res: ServerResponse, error: unknown): void {
     sendFail(res, statusFor(error.code), error.message, error.code);
     return;
   }
-  console.error("[edit] 未处理异常", error);
+  console.error("[write] 未处理异常", error);
   sendError(res, 500, "服务端内部错误");
 }
 
-export async function handleEditApi(
+export async function handleWriteApi(
   req: IncomingMessage,
   res: ServerResponse,
   config: ServerConfig,
 ): Promise<boolean> {
   const url = new URL(req.url ?? "/", "http://localhost");
-  // 基址由挂载点推出（根站点 /api/edit，/novel/ 站点 /novel/api/edit），不硬编码
+  // 基址由挂载点推出（根站点 /api/write，/novel/ 站点 /novel/api/write），不硬编码
   const base = config.apiBase;
   if (url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return false;
   const route = url.pathname === base ? "" : url.pathname.slice(base.length + 1);
@@ -92,58 +92,58 @@ export async function handleEditApi(
     sendSuccess(res, vocabulary());
     return true;
   }
-  if (route === "apply") {
+  if (route === "text") {
     if (!authorized(req, res, config)) return true;
     const body = await readPostBody(req, res);
     if (!body) return true;
     const bookDir = resolveBookOrSend(body.book, res, config);
     if (!bookDir) return true;
-    let edit: ReaderEdit;
+    let change: TextChange;
     try {
-      edit = parseReaderEdit(body.edit);
+      change = parseTextChange(body.change);
     } catch (error) {
-      sendEditError(res, error);
+      sendWriteError(res, error);
       return true;
     }
     try {
-      const result = await enqueue(() => applyEdit(bookDir, edit, { apply: true, outDir: config.distDir }));
+      const result = await enqueue(() => writeText(bookDir, change, { write: true, outDir: config.distDir }));
       sendSuccess(res, result);
     } catch (error) {
-      sendEditError(res, error);
+      sendWriteError(res, error);
     }
     return true;
   }
-  if (route === "revert") {
+  if (route === "restore-text") {
     if (!authorized(req, res, config)) return true;
     const body = await readPostBody(req, res);
     if (!body) return true;
     const bookDir = resolveBookOrSend(body.book, res, config);
     if (!bookDir) return true;
     try {
-      const result = await enqueue(() => revertEdit(bookDir, { eventId: body.eventId }, { apply: true, outDir: config.distDir }));
+      const result = await enqueue(() => restoreText(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
       sendSuccess(res, result);
     } catch (error) {
-      sendEditError(res, error);
+      sendWriteError(res, error);
     }
     return true;
   }
-  if (route === "drop") {
+  if (route === "delete-event") {
     if (!authorized(req, res, config)) return true;
     const body = await readPostBody(req, res);
     if (!body) return true;
     const bookDir = resolveBookOrSend(body.book, res, config);
     if (!bookDir) return true;
     try {
-      const result = await enqueue(() => dropEdit(bookDir, { eventId: body.eventId }, { apply: true, outDir: config.distDir }));
+      const result = await enqueue(() => deleteEvent(bookDir, { eventId: body.eventId }, { write: true, outDir: config.distDir }));
       sendSuccess(res, result);
     } catch (error) {
-      sendEditError(res, error);
+      sendWriteError(res, error);
     }
     return true;
   }
-  if (route === "patches") {
+  if (route === "import-patches") {
     if (!config.patchHttp) {
-      sendFail(res, 404, "未知的编辑接口");
+      sendFail(res, 404, "未知的写接口");
       return true;
     }
     if (!authorized(req, res, config)) return true;
@@ -153,7 +153,7 @@ export async function handleEditApi(
     try {
       patches = parsePatchFile(body.patch ?? body);
     } catch (error) {
-      sendEditError(res, error);
+      sendWriteError(res, error);
       return true;
     }
     if (patches.length > MAX_PATCHES) {
@@ -163,8 +163,8 @@ export async function handleEditApi(
     const results: Array<{ id: string; eventId: string; decisionId: string; dataVersion: string }> = [];
     const versions = new Map<string, string>();
     for (const patch of patches) {
-      // 删除补丁没有 base，书与版本直接挂在条目上
-      const slug = isDropPatch(patch) ? patch.book : patch.base.book;
+      // 删除记录补丁没有 base，书与版本直接挂在条目上
+      const slug = isDeleteEventPatch(patch) ? patch.book : patch.base.book;
       const bookDir = resolveBookOrSend(slug, res, config);
       if (!bookDir) return true;
       try {
@@ -176,8 +176,8 @@ export async function handleEditApi(
             baseVersion = version;
           }
         }
-        const result = await enqueue(() => applyPatch(bookDir, patch, {
-          apply: true,
+        const result = await enqueue(() => importPatchEntry(bookDir, patch, {
+          write: true,
           outDir: config.distDir,
           ...(baseVersion !== undefined ? { baseContentVersion: baseVersion } : {}),
         }));
@@ -188,13 +188,13 @@ export async function handleEditApi(
           dataVersion: result.dataVersion,
         });
       } catch (error) {
-        sendEditError(res, error);
+        sendWriteError(res, error);
         return true;
       }
     }
     sendSuccess(res, { results });
     return true;
   }
-  sendFail(res, 404, "未知的编辑接口");
+  sendFail(res, 404, "未知的写接口");
   return true;
 }

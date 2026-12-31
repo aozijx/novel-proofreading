@@ -17,11 +17,11 @@
 | 构建中途失败，目标书籍旧数据仍在 | 只原子替换有变化的文件并记住旧字节，校验不通过即按备份原样还原 | 按报错修复后重新执行构建 |
 | `dist/` 只有页面没有 `data/` | `build:web` 清空了 `dist/`，之后未重建数据 | 执行 `npm run build` 或补 `npm run build:data` |
 | `npm run dev` 页面报 404 / 无法读取 `data/books.json` | 尚未生成数据 | 先执行 `npm run build:data`，再刷新页面 |
-| `npm run serve` 启动失败，报 `EDIT_AUTH_MODE=none 只能绑定 loopback` | `none` 模式下 `EDIT_HOST` 不是 loopback 地址 | 改回 `127.0.0.1` / `localhost`，或改用 `EDIT_AUTH_MODE=token` / `basic` 并提供凭据 |
-| `npm run serve` 启动失败，报 `EDIT_DIST_DIR 必须落在 EDIT_ROOT 内` | 静态目录越出仓库根 | 把 `EDIT_DIST_DIR` 改成 `EDIT_ROOT` 内的相对路径（默认 `dist`），不要指向根目录或外部目录 |
-| `npm run serve` 页面 404 / 无 `index.html` | 启动前没有构建，或 `EDIT_DIST_DIR` 指错 | 先执行 `npm run build`，确认 `dist/index.html` 存在 |
-| `npm run serve` 写入一直 401 | `token` / `basic` 模式凭据不匹配，或浏览器保存了旧令牌 | 核对 `.env` 的 `EDIT_TOKEN` / `EDIT_BASIC_*`；`token` 模式清掉 `localStorage` 的 `proofread:edit-token` 后重试 |
-| `npm run serve` 写接口回 403 `Host 不允许` | `none` 模式只接受 loopback 直连，反向代理转发了公网 `Host` | 改用 `EDIT_AUTH_MODE=token` / `basic`，或直接访问 `127.0.0.1` / `localhost` |
+| `npm run serve` 启动失败，报 `WRITE_AUTH_MODE=none 只能绑定 loopback` | `none` 模式下 `WRITE_HOST` 不是 loopback 地址 | 改回 `127.0.0.1` / `localhost`，或改用 `WRITE_AUTH_MODE=token` / `basic` 并提供凭据 |
+| `npm run serve` 启动失败，报 `WRITE_DIST_DIR 必须落在 WRITE_ROOT 内` | 静态目录越出仓库根 | 把 `WRITE_DIST_DIR` 改成 `WRITE_ROOT` 内的相对路径（默认 `dist`），不要指向根目录或外部目录 |
+| `npm run serve` 页面 404 / 无 `index.html` | 启动前没有构建，或 `WRITE_DIST_DIR` 指错 | 先执行 `npm run build`，确认 `dist/index.html` 存在 |
+| `npm run serve` 写入一直 401 | `token` / `basic` 模式凭据不匹配，或浏览器保存了旧令牌 | 核对 `.env` 的 `WRITE_TOKEN` / `WRITE_BASIC_*`；`token` 模式清掉 `localStorage` 的 `proofread:write-token` 后重试 |
+| `npm run serve` 写接口回 403 `Host 不允许` | `none` 模式只接受 loopback 直连，反向代理转发了公网 `Host` | 改用 `WRITE_AUTH_MODE=token` / `basic`，或直接访问 `127.0.0.1` / `localhost` |
 | 封面转码失败（`封面转码失败：…`） | 源图损坏、格式不支持，或 Sharp 未正确安装 | 先执行 `npm install` 确认 Sharp 可用；仍失败时检查书目录里的封面源文件，必要时换成标准 PNG/WebP/JPG |
 | `npm run build` 在 `tsc -b` 阶段报类型错误 | 前端模块与共享契约（`contracts/`）、`web/types/` 或 DOM 类型不符；引擎侧则可能误用了前端/Node 之外的类型 | 按报错文件与所属工程（`tsconfig.engine.json` / `tsconfig.web.json`）修正；可单独执行 `npm run typecheck` 复现 |
 | `npm test` 失败，报产物字段缺失或定位形态不符 | 真实产物与 Schema、类型或解析不同步 | 先跑 `npm run build:data`；仍失败时按报错检查 `web/core/validate/`、`src/engine/validate/` 与 schema |
@@ -34,7 +34,7 @@
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 页面上没有「改写选区 / 编辑整段」浮动按钮 | 能力探测为只读（`mode=off` 或 `apply=false`），或只点了段落没有选中文字（折叠光标），或选区跨段、落在正文之外，或段落带敏感占位（`data-masked`） | 静态站与 `npm run preview` 是 patch 模式，`npm run dev` 与 `npm run serve` 是 server 模式；在同一个 `.reader-paragraph` 内选中文字；带敏感占位的段落先在纠错栏确认查看、重渲染后再改 |
+| 页面上没有「改写选区 / 编辑整段」浮动按钮 | 能力探测为只读（`mode=off` 或 `write_text=false`），或只点了段落没有选中文字（折叠光标），或选区跨段、落在正文之外，或段落带敏感占位（`data-masked`） | 静态站与 `npm run preview` 是 patch 模式，`npm run dev` 与 `npm run serve` 是 server 模式；在同一个 `.reader-paragraph` 内选中文字；带敏感占位的段落先在纠错栏确认查看、重渲染后再改 |
 | 保存报「当前数据不是最新构建，请先执行 npm run build:data」 | `dist/data` 与源文件摘要不一致，前后统计与重叠判断不可信 | 先跑 `npm run build:data`，刷新页面再改 |
 | 保存报「正文已变化，请重新选择」 | 段落文本或选区切片与当前正文不一致（正文被外部改动，或页面还是旧数据） | 刷新页面重新选中；确认没有别的进程同时改正文 |
 | 保存报「选区与既有校对记录重叠，请先处理已有记录或缩小范围」 | 改动核落在本章既有已定位事件的区间内 | 先处理或删除旧事件，或把选区缩到不与旧记录重叠的位置 |
@@ -45,10 +45,10 @@
 | 纠错栏没有「撤销改写」按钮 | 该事件不是阅读页改写（`tags` 无「阅读页改写」），或当前是 patch / 只读模式 | 普通事件改表回退；server 模式（`npm run dev` / `npm run serve`）下才会出现该按钮；patch 模式删除待导出补丁即可 |
 | 撤销报「正文已被改动，无法撤销这条改写」 | 改写后正文又被改过，按改动核还原不上 | 用 git 还原该书的正文与三张表，或手工改回后再删行 |
 | 撤销报「删除这条记录会改变其他事件的 ID」 | 删掉这行会让同 payload 的兄弟行 `dup_index` 前移 | 先 `event regen` 干跑确认，再手工删除两张表的对应行 |
-| `/api/edit/*` 返回 404 / 403 / 401 | 编辑接口只在 `npm run dev` 与 `npm run serve` 存在，要求同源、`Content-Type: application/json` 与 `X-Proofread-Edit: 1`；`serve` 的 `token` / `basic` 模式还要求鉴权 | 用对应服务器打开页面；`token` 模式在提示时输入 `EDIT_TOKEN`，`basic` 模式按浏览器提示登录 |
-| 静态站保存后提示待导出，但正文没变 | patch 模式只把补丁存在浏览器，不写服务器 | 在顶栏「待导出」下载补丁文件，回到仓库执行 `npm run engine -- patch <文件> --apply` |
+| `/api/write/*` 返回 404 / 403 / 401 | 写接口只在 `npm run dev` 与 `npm run serve` 存在，要求同源、`Content-Type: application/json` 与 `X-Proofread-Write: 1`；`serve` 的 `token` / `basic` 模式还要求鉴权 | 用对应服务器打开页面；`token` 模式在提示时输入 `WRITE_TOKEN`，`basic` 模式按浏览器提示登录 |
+| 静态站保存后提示待导出，但正文没变 | patch 模式只把补丁存在浏览器，不写服务器 | 在顶栏「待导出」下载补丁文件，回到仓库执行 `npm run engine -- import-patch <文件> --write` |
 
-`/api/edit/*` 与自托管 JSON 响应遵循 JSend：`status` 为 `success` 时数据在 `data`；为 `fail` 时说明在 `data.message`（`data.reason` 是机器可读原因）；为 `error` 时看 `message` 与数字 `code`。
+`/api/write/*` 与自托管 JSON 响应遵循 JSend：`status` 为 `success` 时数据在 `data`；为 `fail` 时说明在 `data.message`（`data.reason` 是机器可读原因）；为 `error` 时看 `message` 与数字 `code`。
 
 ## 事件 ID 与重铸
 

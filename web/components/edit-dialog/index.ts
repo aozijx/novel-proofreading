@@ -7,22 +7,22 @@ import { COPY } from "../../shared/labels.js";
 import { saveErrorCopy } from "../../shared/errors.js";
 import { devNote, devSuffix } from "../../shared/dev-detail.js";
 import {
-  applyReaderEdit,
-  canApplyEdit,
-  createDropPatch,
-  createParagraphPatch,
-  currentEditCapabilities,
-  editMode,
+  writeText,
+  canWriteText,
+  createDeleteEventPatch,
+  createTextPatch,
+  currentWriteCapabilities,
+  writeMode,
   downloadPatchFile,
   fetchCategoryVocabulary,
-  revertReaderEdit,
-  dropReaderEvent,
-  saveReaderPatch,
-} from "../../core/edit.js";
-import { buildReaderEdit, validateEditInput } from "../../core/edit/edit-model.js";
+  restoreText,
+  deleteEvent,
+  savePatch,
+} from "../../core/write.js";
+import { buildTextChange, validateTextInput } from "../../core/write/text-model.js";
 import { eventTitle } from "../../core/event-model.js";
-import type { EditInput, EditRange } from "../../core/edit/edit-model.js";
-import type { CategoryVocabulary } from "../../../contracts/edit.ts";
+import type { TextInput, TextRange } from "../../core/write/text-model.js";
+import type { CategoryVocabulary } from "../../../contracts/write.ts";
 import type { ProofEvent } from "../../types.js";
 
 type DialogMode = "server" | "patch";
@@ -68,7 +68,7 @@ export interface EditDialogHooks {
 let dialogHost: HTMLElement | null = null;
 let dom: EditDialogDom | null = null;
 let mode: DialogMode = "patch";
-let current: EditRange | null = null;
+let current: TextRange | null = null;
 let busy = false;
 let vocabulary: CategoryVocabulary | null = null;
 let vocabularyPromise: Promise<CategoryVocabulary> | null = null;
@@ -177,7 +177,7 @@ function ensureVocabulary(): void {
   });
 }
 
-function inputOf(): EditInput {
+function inputOf(): TextInput {
   return {
     after: dom?.after.value ?? "",
     category: dom?.category.value ?? "",
@@ -213,7 +213,7 @@ function closeRevert(): void {
   revertPending = null;
 }
 
-function setHintTexts(range: EditRange): void {
+function setHintTexts(range: TextRange): void {
   if (!dom) return;
   const patchMode = mode === "patch";
   dom.title.textContent = range.scope === "paragraph" ? COPY.editTitleParagraph : COPY.editTitleRange;
@@ -229,7 +229,7 @@ function setHintTexts(range: EditRange): void {
       : "只改选中的文字：前后文字都按选区记录。");
   // 只读站点要告诉用户补丁怎么带走，其余写入细节不展示
   dom.devHint.textContent = devNote(patchMode
-    ? "导入命令：npm run engine -- patch <文件> --apply（补丁按整段合并保存）"
+    ? "导入命令：npm run engine -- import-patch <文件> --write（补丁按整段合并保存）"
     : "");
   dom.devHint.hidden = dom.devHint.textContent === "";
   dom.submit.textContent = patchMode ? COPY.editSubmitPatch : COPY.editSubmitServer;
@@ -310,14 +310,14 @@ export function closeEditDialogs(): void {
   closeDrop();
 }
 
-export function openEditDialog(range: EditRange, hooks: EditDialogHooks = {}): void {
+export function openEditDialog(range: TextRange, hooks: EditDialogHooks = {}): void {
   const dialog = ensureDialog();
   if (dialog.dialog.open) return;
-  if (!canApplyEdit()) {
+  if (!canWriteText()) {
     announce("当前不能改写正文");
     return;
   }
-  mode = currentEditCapabilities()?.mode === "server" ? "server" : "patch";
+  mode = currentWriteCapabilities()?.mode === "server" ? "server" : "patch";
   current = range;
   if (!vocabulary) ensureVocabulary();
   setHintTexts(range);
@@ -349,7 +349,7 @@ async function submit(): Promise<void> {
   const dialog = dom;
   if (!dialog || !current || busy) return;
   const input = inputOf();
-  const validation = validateEditInput(current, input, state.chapterData?.events ?? []);
+  const validation = validateTextInput(current, input, state.chapterData?.events ?? []);
   if (!validation.ok) {
     showError(validation.message);
     return;
@@ -372,7 +372,7 @@ async function submit(): Promise<void> {
       }
       const chars = Array.from(range.paragraphText);
       const afterText = chars.slice(0, range.start).join("") + input.after + chars.slice(range.end).join("");
-      const patch = createParagraphPatch({
+      const patch = createTextPatch({
         book: book.slug,
         chapterId: range.chapterId,
         paragraphId: range.paragraphId,
@@ -385,7 +385,7 @@ async function submit(): Promise<void> {
         reason: input.reason,
       });
       try {
-        await saveReaderPatch(patch);
+        await savePatch(patch);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         downloadPatchFile([patch], `proofread-patch-${book.slug}-${range.paragraphId}.json`);
@@ -397,7 +397,7 @@ async function submit(): Promise<void> {
       announce("已存为待导出补丁，正文没动");
       window.dispatchEvent(new CustomEvent("proofread:patch-added"));
     } else {
-      await applyReaderEdit(book.slug, buildReaderEdit(range, input));
+      await writeText(book.slug, buildTextChange(range, input));
       closeEdit();
       window.getSelection()?.removeAllRanges();
       announce("已写入改写，数据已刷新");
@@ -417,7 +417,7 @@ export function openDropDialog(event: ProofEvent, hooks: EditDialogHooks = {}): 
   if (dialog.dropDialog.open) return;
   const readerEdit = event.problem.tags.includes("阅读页改写");
   const landed = event.execution.status === "applied" || event.execution.status === "verified";
-  const patchMode = editMode() === "patch";
+  const patchMode = writeMode() === "patch";
   dropPending = event;
   dialog.dropNote.textContent = patchMode
     ? readerEdit || landed ? COPY.dropNotePatchRestore : COPY.dropNotePatch
@@ -441,14 +441,14 @@ async function submitDrop(): Promise<void> {
   dialog.dropSubmit.textContent = COPY.editBusy;
   hideDropError();
   try {
-    if (editMode() === "patch") {
+    if (writeMode() === "patch") {
       await saveDroppedPatch(event);
       dialog.dropDialog.close();
       announce("已存为待导出的一步，正文没动");
       window.dispatchEvent(new CustomEvent("proofread:patch-added"));
       return;
     }
-    const result = await dropReaderEvent(book.slug, eventId);
+    const result = await deleteEvent(book.slug, eventId);
     dialog.dropDialog.close();
     announce(result.applied > 0 ? "已删除这条记录，数据已刷新" : "没有改动");
     window.dispatchEvent(new CustomEvent("proofread:data-changed"));
@@ -457,7 +457,7 @@ async function submitDrop(): Promise<void> {
   } finally {
     dropping = false;
     dialog.dropSubmit.disabled = false;
-    dialog.dropSubmit.textContent = editMode() === "patch" ? COPY.dropSubmitPatch : COPY.dropSubmit;
+    dialog.dropSubmit.textContent = writeMode() === "patch" ? COPY.dropSubmitPatch : COPY.dropSubmit;
   }
 }
 
@@ -473,7 +473,7 @@ async function saveDroppedPatch(event: ProofEvent): Promise<void> {
     : location.kind === "multi"
       ? location.parts[0]?.pid ?? ""
       : "";
-  const patch = createDropPatch({
+  const patch = createDeleteEventPatch({
     book: book.slug,
     contentVersion,
     eventId: event.eid,
@@ -483,7 +483,7 @@ async function saveDroppedPatch(event: ProofEvent): Promise<void> {
     after: event.change.after ?? "",
   });
   try {
-    await saveReaderPatch(patch);
+    await savePatch(patch);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     downloadPatchFile([patch], `proofread-drop-${event.eid}.json`);
@@ -501,7 +501,7 @@ async function submitRevert(): Promise<void> {
   dialog.revertSubmit.textContent = COPY.editBusy;
   hideRevertError();
   try {
-    await revertReaderEdit(book.slug, eventId);
+    await restoreText(book.slug, eventId);
     dialog.revertDialog.close();
     announce("已撤销改写，数据已刷新");
     window.dispatchEvent(new CustomEvent("proofread:data-changed"));

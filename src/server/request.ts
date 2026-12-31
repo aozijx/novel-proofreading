@@ -1,9 +1,9 @@
-// 写接口请求读取与入口校验：请求体大小、POST / 同源 / JSON 类型 / 编辑请求头、loopback Host 判定
+// 写接口请求读取与入口校验：请求体大小、POST / 同源 / JSON 类型 / 写请求头、loopback Host 判定
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { sendFail } from "./jsend.ts";
 
 const MAX_BODY = 1024 * 1024;
-const EDIT_HEADER = "x-proofread-edit";
+const WRITE_HEADER = "x-proofread-write";
 
 class BodyTooLarge extends Error {}
 
@@ -79,8 +79,8 @@ export async function readPostBody(
     sendFail(res, 415, "请求必须为 application/json");
     return null;
   }
-  if (req.headers[EDIT_HEADER] !== "1") {
-    sendFail(res, 403, "缺少编辑请求头");
+  if (req.headers[WRITE_HEADER] !== "1") {
+    sendFail(res, 403, "缺少写请求头");
     return null;
   }
   let payload: unknown;

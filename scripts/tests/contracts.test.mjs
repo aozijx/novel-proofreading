@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
-import { EDIT_API_SEGMENT, editApiBasePath, normalizeSiteBase, siteBasePath } from "../../contracts/api.ts";
+import { WRITE_API_SEGMENT, writeApiBasePath, normalizeSiteBase, siteBasePath } from "../../contracts/api.ts";
 
 const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const webRoot = join(root, "web");
@@ -32,11 +32,11 @@ const { errorCopy } = await server.ssrLoadModule("/shared/errors.ts");
 const { locateChapter } = await server.ssrLoadModule("/core/book-model.ts");
 const { loadWorkspaceRoute } = await server.ssrLoadModule("/app/loader.ts");
 const { parseRoute, bookHash, chapterHash, unassignedHash } = await server.ssrLoadModule("/app/router.ts");
-const editModel = await server.ssrLoadModule("/core/edit/edit-model.ts");
+const editModel = await server.ssrLoadModule("/core/write/text-model.ts");
 const { parseCategoryVocabulary } = await server.ssrLoadModule("/core/validate/vocabulary.ts");
-const { detectCapabilities, normalizeCapabilities, PATCH_CAPABILITIES } = await server.ssrLoadModule("/core/edit/capabilities.ts");
-const { mergePatch, patchKey } = await server.ssrLoadModule("/core/edit/patch-store.ts");
-const { offlineCategoryVocabulary, createParagraphPatch, createDropPatch, patchFileJson } = await server.ssrLoadModule("/core/edit/patch-backend.ts");
+const { detectCapabilities, normalizeCapabilities, PATCH_CAPABILITIES } = await server.ssrLoadModule("/core/write/capabilities.ts");
+const { mergePatch, patchKey } = await server.ssrLoadModule("/core/write/patch-store.ts");
+const { offlineCategoryVocabulary, createTextPatch, createDeleteEventPatch, patchFileJson } = await server.ssrLoadModule("/core/write/patch-backend.ts");
 const { deriveDisplayHunks } = await server.ssrLoadModule("/shared/change-hunks.ts");
 
 function rawEvent(overrides = {}) {
@@ -852,7 +852,7 @@ test("错误文案：英文原始报错换成一句人话，中文领域提示�
   assert.equal(errorCopy(null).detail, "");
 });
 
-test("阅读页改写：重叠判断、提交前校验与分类词表解析", () => {
+test("文本改动：重叠判断、提交前校验与分类词表解析", () => {
   const events = validate.parseChapterData(rawChapterData()).events;
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 1, 3), true);
   assert.equal(editModel.overlapsExistingEvents(events, "p1", 2, 3), false);
@@ -871,20 +871,20 @@ test("阅读页改写：重叠判断、提交前校验与分类词表解析", ()
     scope: "range",
   };
   const input = { after: "乏", category: "style", subcategory: "", description: "", reason: "" };
-  assert.equal(editModel.validateEditInput(range, input, events).ok, true);
-  assert.match(editModel.validateEditInput(range, { ...input, after: "累" }, events).message, /没有变化/);
-  assert.match(editModel.validateEditInput(range, { ...input, after: "很\n累" }, events).message, /不能包含换行/);
-  assert.match(editModel.validateEditInput(range, { ...input, after: "" }, events).message, /删除段尾文字/);
-  assert.match(editModel.validateEditInput(range, { ...input, category: "" }, events).message, /请选择分类/);
+  assert.equal(editModel.validateTextInput(range, input, events).ok, true);
+  assert.match(editModel.validateTextInput(range, { ...input, after: "累" }, events).message, /没有变化/);
+  assert.match(editModel.validateTextInput(range, { ...input, after: "很\n累" }, events).message, /不能包含换行/);
+  assert.match(editModel.validateTextInput(range, { ...input, after: "" }, events).message, /删除段尾文字/);
+  assert.match(editModel.validateTextInput(range, { ...input, category: "" }, events).message, /请选择分类/);
   assert.match(
-    editModel.validateEditInput({ ...range, start: 0, end: 2, before: "有点" }, { ...input, after: "优点" }, events).message,
+    editModel.validateTextInput({ ...range, start: 0, end: 2, before: "有点" }, { ...input, after: "优点" }, events).message,
     /重叠/,
   );
   assert.match(
-    editModel.validateEditInput({ ...range, start: 0, end: 3, before: "有点累" }, { ...input, after: "" }, events).message,
+    editModel.validateTextInput({ ...range, start: 0, end: 3, before: "有点累" }, { ...input, after: "" }, events).message,
     /不能删掉整段/,
   );
-  assert.deepEqual(editModel.buildReaderEdit(range, input), {
+  assert.deepEqual(editModel.buildTextChange(range, input), {
     chapter_id: "ch1",
     paragraph_id: "p1",
     paragraph_text: "有点累",
@@ -908,7 +908,7 @@ test("阅读页改写：重叠判断、提交前校验与分类词表解析", ()
   assert.throws(() => parseCategoryVocabulary({ version: 3, primaries: "x" }), /分类词表格式错误/);
 });
 
-test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch，apply=false 与未知 mode 按只读", async () => {
+test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch，write_text=false 与未知 mode 按只读", async () => {
   const json = (body, status = 200) => new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json; charset=utf-8" },
@@ -917,7 +917,7 @@ test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch�
     status: 200,
     headers: { "content-type": "text/html; charset=utf-8" },
   });
-  const serverBody = { mode: "server", api_version: 1, apply: true, revert: true, patches: false, vocabulary: true };
+  const serverBody = { mode: "server", api_version: 2, write_text: true, restore_text: true, delete_event: true, import_patches: false, vocabulary: true };
   const success = (data) => ({ status: "success", data });
 
   const detect = (response) => detectCapabilities({
@@ -934,19 +934,19 @@ test("能力探测：JSON/HTML/404/超时分别得到 server/patch/patch/patch�
   const timedOut = await detectCapabilities({ fetchImpl: timeoutFetch, baseUrl: "http://example.test/", timeoutMs: 20 });
   assert.equal(timedOut.mode, "patch");
 
-  assert.equal(normalizeCapabilities(success({ ...serverBody, apply: false })).mode, "off");
+  assert.equal(normalizeCapabilities(success({ ...serverBody, write_text: false })).mode, "off");
   assert.equal(normalizeCapabilities(success({ ...serverBody, mode: "weird" })).mode, "off");
   assert.equal(normalizeCapabilities(success({ ...serverBody, api_version: 99 })).mode, "off");
-  assert.equal(normalizeCapabilities(success({ mode: "patch", api_version: 1, apply: true })).mode, "off", "patch 模式只由探测失败分支给出");
+  assert.equal(normalizeCapabilities(success({ mode: "patch", api_version: 2, write_text: true })).mode, "off", "patch 模式只由探测失败分支给出");
   assert.equal(normalizeCapabilities(serverBody).mode, "off", "裸能力对象不再被接受");
 });
 
 test("部署挂载点：一处声明决定 vite base 与接口基址，页面位置不参与", async () => {
-  const { detectCapabilities, API_BASE, editApiHref } = await server.ssrLoadModule("/core/edit/capabilities.ts")
-    .then(async (mod) => ({ ...mod, ...(await server.ssrLoadModule("/core/edit/api-base.ts")) }));
+  const { detectCapabilities, API_BASE, writeApiHref } = await server.ssrLoadModule("/core/write/capabilities.ts")
+    .then(async (mod) => ({ ...mod, ...(await server.ssrLoadModule("/core/write/api-base.ts")) }));
 
   // 测试构建的 base 为 "./"，接口基址落在站点根
-  assert.equal(API_BASE, `/${EDIT_API_SEGMENT}`);
+  assert.equal(API_BASE, `/${WRITE_API_SEGMENT}`);
 
   const seen = [];
   await detectCapabilities({
@@ -955,11 +955,11 @@ test("部署挂载点：一处声明决定 vite base 与接口基址，页面位
       return new Response("", { status: 404 });
     },
   });
-  assert.deepEqual(seen, [`/${EDIT_API_SEGMENT}/capabilities`], "接口地址只由基址决定");
+  assert.deepEqual(seen, [`/${WRITE_API_SEGMENT}/capabilities`], "接口地址只由基址决定");
 
   // 页面挂在子路径 / 无尾斜杠 / 带 hash，都不再让接口跑到上一级目录
   for (const page of ["http://example.test/novel", "http://example.test/novel/index.html#/book/b/x"]) {
-    assert.equal(editApiHref("capabilities", page), "http://example.test/api/edit/capabilities");
+    assert.equal(writeApiHref("capabilities", page), "http://example.test/api/write/capabilities");
   }
 
   // 挂载点规范化：尾斜杠、根、相对值；拒绝协议地址与 ..
@@ -969,14 +969,14 @@ test("部署挂载点：一处声明决定 vite base 与接口基址，页面位
   assert.equal(normalizeSiteBase("/novel/"), "/novel/");
   assert.equal(siteBasePath("./"), "");
   assert.equal(siteBasePath("/novel/"), "/novel");
-  assert.equal(editApiBasePath(undefined), "/api/edit");
-  assert.equal(editApiBasePath("/novel/"), "/novel/api/edit");
+  assert.equal(writeApiBasePath(undefined), "/api/write");
+  assert.equal(writeApiBasePath("/novel/"), "/novel/api/write");
   assert.throws(() => normalizeSiteBase("novel/"), /必须以 \/ 开头/);
   assert.throws(() => normalizeSiteBase("/api/../etc"), /不能包含 \.\./);
   assert.throws(() => normalizeSiteBase("https://cdn.example.test/novel/"), /只能是站内路径/);
 });
 
-test("patch 模式：同段多次编辑合并为一条整段补丁，离线词表不依赖网络", () => {
+test("patch 模式：同段多次改动合并为一条整段文本补丁，离线词表不依赖网络", () => {
   const input = {
     book: "b",
     chapterId: "ch1",
@@ -988,22 +988,23 @@ test("patch 模式：同段多次编辑合并为一条整段补丁，离线词�
     description: "",
     reason: "",
   };
-  const first = createParagraphPatch({ ...input, afterText: "优点累" });
-  const second = createParagraphPatch({ ...input, afterText: "优点乏" });
+  const first = createTextPatch({ ...input, afterText: "优点累" });
+  const second = createTextPatch({ ...input, afterText: "优点乏" });
   const merged = mergePatch(first, second);
   assert.equal(merged.base.paragraph_text, "有点累");
-  assert.equal(merged.edit.before, "有点累");
-  assert.equal(merged.edit.after, "优点乏");
-  assert.equal(merged.edit.start, 0);
-  assert.equal(merged.edit.end, Array.from("有点累").length);
+  assert.equal(merged.change.before, "有点累");
+  assert.equal(merged.change.after, "优点乏");
+  assert.equal(merged.change.start, 0);
+  assert.equal(merged.change.end, Array.from("有点累").length);
   assert.equal(merged.id, first.id);
   assert.equal(patchKey(merged), patchKey(first));
   const file = JSON.parse(patchFileJson([merged]));
-  assert.equal(file.patches[0].kind, "edit", "改写补丁导出时带上类型");
+  assert.equal(file.version, 2);
+  assert.equal(file.patches[0].kind, "text", "文本改动补丁导出时带上类型");
   assert.equal(file.patches[0].base.paragraph_text, "有点累");
 
   // 原段已变时不做合并，直接采用新补丁
-  const rebased = createParagraphPatch({ ...input, paragraphText: "新段", afterText: "新段改" });
+  const rebased = createTextPatch({ ...input, paragraphText: "新段", afterText: "新段改" });
   assert.equal(mergePatch(first, rebased).base.paragraph_text, "新段");
 
   const vocabulary = offlineCategoryVocabulary();
@@ -1011,8 +1012,8 @@ test("patch 模式：同段多次编辑合并为一条整段补丁，离线词�
   assert.ok(vocabulary.secondaries.some((item) => item.code === "wrong_character"));
 });
 
-test("门面：server 模式 apply 失败后保持 server，不自动切到 patch", async () => {
-  const client = await server.ssrLoadModule("/core/edit.ts");
+test("门面：server 模式写入失败后保持 server，不自动切到 patch", async () => {
+  const client = await server.ssrLoadModule("/core/write.ts");
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   try {
@@ -1025,20 +1026,20 @@ test("门面：server 模式 apply 失败后保持 server，不自动切到 patc
       if (String(url).includes("capabilities")) {
         return new Response(JSON.stringify({
           status: "success",
-          data: { mode: "server", api_version: 1, apply: true, revert: true, patches: false, vocabulary: true },
+          data: { mode: "server", api_version: 2, write_text: true, restore_text: true, delete_event: true, import_patches: false, vocabulary: true },
         }), { status: 200, headers: { "content-type": "application/json" } });
       }
       throw new Error("network down");
     };
-    client.resetEditCapabilities();
-    const capabilities = await client.getEditCapabilities();
+    client.resetWriteCapabilities();
+    const capabilities = await client.getWriteCapabilities();
     assert.equal(capabilities.mode, "server");
-    await assert.rejects(() => client.applyReaderEdit("b", {
+    await assert.rejects(() => client.writeText("b", {
       chapter_id: "c", paragraph_id: "p", paragraph_text: "甲", start: 0, end: 1,
       before: "甲", after: "乙", category: "word_correction", subcategory: "",
       description: "", reason: "",
     }), /network down/);
-    assert.equal(client.currentEditCapabilities().mode, "server", "apply 失败不得自动降级 patch");
+    assert.equal(client.currentWriteCapabilities().mode, "server", "写入失败不得自动降级 patch");
   } finally {
     globalThis.window = originalWindow;
     globalThis.fetch = originalFetch;
@@ -1098,7 +1099,7 @@ test("多片段展示：按码点派生染色区间，条件不符时回退原 s
 
 test("静态站删除：补丁模式也能删，落成待导出补丁且不动正文", () => {
   assert.equal(PATCH_CAPABILITIES.mode, "patch");
-  assert.equal(PATCH_CAPABILITIES.drop, true, "没有写服务时也要能发起删除");
+  assert.equal(PATCH_CAPABILITIES.delete_event, true, "没有写服务时也要能发起删除");
 
   const base = {
     book: "test-book",
@@ -1108,9 +1109,9 @@ test("静态站删除：补丁模式也能删，落成待导出补丁且不动�
     before: "门口",
     after: "门前",
   };
-  const drop = createDropPatch({ ...base, eventId: "ev_00000001" });
-  const second = createDropPatch({ ...base, eventId: "ev_00000002" });
-  const rewrite = createParagraphPatch({
+  const drop = createDeleteEventPatch({ ...base, eventId: "ev_00000001" });
+  const second = createDeleteEventPatch({ ...base, eventId: "ev_00000002" });
+  const rewrite = createTextPatch({
     book: "test-book",
     chapterId: "ch_aaaaaaaa",
     paragraphId: "ch_aaaaaaaa-p001",
@@ -1122,13 +1123,13 @@ test("静态站删除：补丁模式也能删，落成待导出补丁且不动�
     description: "",
     reason: "",
   });
-  // 同段的改写补丁与删除补丁不能互相覆盖，同段两条删除也要各自一条
+  // 同段的文本改动补丁与删除记录补丁不能互相覆盖，同段两条删除也要各自一条
   assert.equal(new Set([patchKey(rewrite), patchKey(drop), patchKey(second)]).size, 3, "删除补丁的键要按事件区分");
 
   // 导出的补丁文件自带 kind，引擎据此分流
   const file = JSON.parse(patchFileJson([drop]));
-  assert.equal(file.version, 1);
-  assert.equal(file.patches[0].kind, "drop");
+  assert.equal(file.version, 2);
+  assert.equal(file.patches[0].kind, "delete-event");
   assert.equal(file.patches[0].event_id, "ev_00000001");
   assert.equal(file.patches[0].content_version, "v1");
 });

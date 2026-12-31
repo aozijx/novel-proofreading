@@ -1,22 +1,23 @@
 // patch 模式：离线词表、整段补丁构造与补丁文件导出
 import categoryMap from "../../../contracts/category_map.json";
-import { categoryVocabularyFromMap } from "../../../contracts/edit.ts";
+import { categoryVocabularyFromMap } from "../../../contracts/write.ts";
+import { PATCH_VERSION } from "../../../contracts/write.ts";
 import type {
   CategoryMapData,
   CategoryVocabulary,
-  DropPatch,
-  EditPatch,
-  EditPatchFile,
+  DeleteEventPatch,
+  TextPatch,
+  PatchFile,
   PatchEntry,
-  ReaderEdit,
-} from "../../../contracts/edit.ts";
+  TextChange,
+} from "../../../contracts/write.ts";
 
 // 与服务端、引擎读同一份 contracts/category_map.json，patch 模式无需网络即可选分类
 export function offlineCategoryVocabulary(): CategoryVocabulary {
   return categoryVocabularyFromMap(categoryMap as CategoryMapData);
 }
 
-export interface ParagraphPatchInput {
+export interface TextPatchInput {
   book: string;
   chapterId: string;
   paragraphId: string;
@@ -30,8 +31,8 @@ export interface ParagraphPatchInput {
 }
 
 // 补丁粒度是整段：before=原段、after=当前整段、区间覆盖整段
-export function createParagraphPatch(input: ParagraphPatchInput): EditPatch {
-  const edit: ReaderEdit = {
+export function createTextPatch(input: TextPatchInput): TextPatch {
+  const change: TextChange = {
     chapter_id: input.chapterId,
     paragraph_id: input.paragraphId,
     paragraph_text: input.paragraphText,
@@ -45,8 +46,8 @@ export function createParagraphPatch(input: ParagraphPatchInput): EditPatch {
     reason: input.reason,
   };
   return {
-    version: 1,
-    kind: "edit",
+    version: PATCH_VERSION,
+    kind: "text",
     id: `${input.book}:${input.chapterId}:${input.paragraphId}`,
     base: {
       book: input.book,
@@ -55,13 +56,13 @@ export function createParagraphPatch(input: ParagraphPatchInput): EditPatch {
       paragraph_text: input.paragraphText,
       content_version: input.contentVersion,
     },
-    edit,
+    change,
     created_at: new Date().toISOString(),
   };
 }
 
-// 删除补丁：只带书、内容版本与事件 ID，章节与前后文字用于列表展示
-export interface DropPatchInput {
+// 删除记录补丁：只带书、内容版本与事件 ID，章节与前后文字用于列表展示
+export interface DeleteEventPatchInput {
   book: string;
   contentVersion: string;
   eventId: string;
@@ -71,11 +72,11 @@ export interface DropPatchInput {
   after: string;
 }
 
-export function createDropPatch(input: DropPatchInput): DropPatch {
+export function createDeleteEventPatch(input: DeleteEventPatchInput): DeleteEventPatch {
   return {
-    version: 1,
-    kind: "drop",
-    id: `${input.book}:drop:${input.eventId}`,
+    version: PATCH_VERSION,
+    kind: "delete-event",
+    id: `${input.book}:delete-event:${input.eventId}`,
     book: input.book,
     content_version: input.contentVersion,
     event_id: input.eventId,
@@ -88,7 +89,7 @@ export function createDropPatch(input: DropPatchInput): DropPatch {
 }
 
 export function patchFileJson(patches: readonly PatchEntry[]): string {
-  const file: EditPatchFile = { version: 1, patches: [...patches] };
+  const file: PatchFile = { version: PATCH_VERSION, patches: [...patches] };
   return `${JSON.stringify(file, null, 2)}\n`;
 }
 

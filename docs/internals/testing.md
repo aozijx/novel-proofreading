@@ -20,8 +20,8 @@ npm run check   # typecheck → test → check all（单独校验用）
 
 - 对照真实产物与事件 Schema 的必需字段、定位形态覆盖、分类分组；
 - 阅读设置恢复与范围收敛、配置结构检查、请求闸门（旧请求晚到不得覆盖新状态）、路由解析、审阅正文按需请求与失败/取消区分、阅读分片合并、跨视图请求复用与 LRU 缓存淘汰；
-- 阅读页改写的纯模块：最小改动核、选区与既有事件区间重叠判断、提交前预校验、`ReaderEdit` 组装与分类词表响应解析；
-- 编辑能力探测：JSON/HTML/404/超时分别得到 server / patch / patch / patch，`apply=false` 与未知 mode 按只读；server 模式 apply 失败不自动降级；patch 模式同段合并为一条整段补丁、离线词表不依赖网络；补丁模式也能删（`drop` 能力、删除补丁的键与改写补丁互不覆盖、导出文件带 `kind`）；
+- 文本改动的纯模块：最小改动核、选区与既有事件区间重叠判断、提交前预校验、`TextChange` 组装与分类词表响应解析；
+- 写能力探测：JSON/HTML/404/超时分别得到 server / patch / patch / patch，`write_text=false` 与未知 mode 按只读；server 模式写入失败不自动降级；patch 模式同段合并为一条整段文本补丁、离线词表不依赖网络；补丁模式也能删（`delete_event` 能力、删除记录补丁的键与文本改动补丁互不覆盖、导出文件带 `kind` 与版本 2）；
 - 定位说明与多片段展示：定位文案只说第几段 / 跨几段 / 删掉一处，`deriveDisplayHunks` 的染色区间与回退条件。
 
 只测运行时行为：不扫描源码文本、不比对实现细节字面量——改名、挪函数或换写法都不该让测试变红。前端与引擎的类型环境隔离（前端不得引用 `src/engine`、契约不得依赖 Node）由 `tsc -b` 的两个复合工程保证。
@@ -48,7 +48,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `schemas.test.mjs` | Schema、词表与共享契约枚举对齐 |
 | `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |
 | `ops.test.mjs` | 交互命令（`locate` / `review` / `scan` / `trim` / `event`）；分词 `tokens` / `covers` / `grow` 与拼接不变；trim 只读候选、白名单写回、重复锚点与重叠跳过 |
-| `edit.test.mjs` | 阅读页改写：最小改动核按码点计算、编辑请求形状校验 |
+| `text.test.mjs` | 文本改动：最小改动核按码点计算、改动请求形状校验 |
 
 ### `integration/`：真实数据与构建
 
@@ -63,7 +63,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `server.test.mjs` | 自托管写服务：dev / serve capabilities 一致、JSend 封套（`success` / `fail`）、API 未知子路径 JSON 404、静态缓存头与 SPA fallback、路径越界 400、符号链接与 `book.json` sources/cover 越界拒绝、静态内部文件与 dotfile 404、`none` 非 loopback Host / 非法 loopback Host 403、请求体过大 413、token / basic 鉴权 |
 | `patch.test.mjs` | 补丁导入：整段导入成功、重复导入与旧 `content_version` 409、结构非法 400、正文不符 409、干跑不改文件 |
 | `trim.test.mjs` | 临时书验证 trim 默认只报告不写回、阅读页改写记录受保护、`--apply` 只写定位白名单字段并保护原始证据 |
-| `edit.test.mjs` | 阅读页改写：临时目录建最小书后整段/段内改写、纯删窗口、干跑、拒绝场景与回滚（断言只改目标行、行尾与 BOM 保持、`content_hash` 更新、两张表追加且既有 ID 不漂移、既有行 ID 与现规则不一致时仍可追加、`unresolved` 增加时整体回滚）；撤销后正文还原、追加的两行被删除、重复撤销被拒 |
+| `text.test.mjs` | 文本写入：临时目录建最小书后整段/段内改动、纯删窗口、干跑、拒绝场景与回滚（断言只改目标行、行尾与 BOM 保持、`content_hash` 更新、两张表追加且既有 ID 不漂移、既有行 ID 与现规则不一致时仍可追加、`unresolved` 增加时整体回滚）；撤销后正文还原、追加的两行被删除、重复撤销被拒 |
 
 ### 固定样本 `scripts/tests/fixtures/`
 

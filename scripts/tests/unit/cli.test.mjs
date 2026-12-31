@@ -11,7 +11,7 @@ import * as tables from "../../../src/engine/ledger/tables.ts";
 import * as scan from "../../../src/engine/ops/scan.ts";
 import * as event from "../../../src/engine/ops/event.ts";
 import * as baseline from "../../../src/engine/cli/baseline.ts";
-import * as patch from "../../../src/engine/cli/patch.ts";
+import * as importPatch from "../../../src/engine/cli/import-patch.ts";
 import { ROOT } from "../helpers.mjs";
 
 test("命令行：参数解析错误统一为 UsageError", async () => {
@@ -32,7 +32,7 @@ test("命令行：参数解析错误统一为 UsageError", async () => {
   await assert.rejects(() => build.main(["夜明珠", "--chapter", " , "]), UsageError);
   await assert.rejects(() => products.main(["--bad"]), UsageError);
   await assert.rejects(() => products.main(["a", "b"]), UsageError);
-  await assert.rejects(() => patch.main(["--bad"]), UsageError);
+  await assert.rejects(() => importPatch.main(["--bad"]), UsageError);
 });
 
 test("命令行：入口退出码与 stderr 约定", () => {

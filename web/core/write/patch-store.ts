@@ -1,26 +1,26 @@
-// 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再编辑覆盖合并
-import type { PatchEntry, PatchStatus, StoredEditPatch } from "../../../contracts/edit.ts";
+// 待导出补丁的 IndexedDB 存储：键为书籍 slug + 段落 pid，同段再写入覆盖合并
+import type { PatchEntry, PatchStatus, StoredPatch } from "../../../contracts/write.ts";
 import { devSuffix } from "../../shared/dev-detail.js";
 
 const DB_NAME = "proofread-patches";
 const STORE_NAME = "patches";
 const DB_VERSION = 1;
 
-interface PatchRecord extends StoredEditPatch {
+interface PatchRecord extends StoredPatch {
   key: string;
 }
 
 export function patchKey(patch: PatchEntry): string {
-  // 删除补丁一条记录一条，不能和同段的改写补丁互相覆盖
-  if (patch.kind === "drop") return `${patch.book}:drop:${patch.event_id}`;
+  // 删除记录补丁一条记录一条，不能和同段的文本改动补丁互相覆盖
+  if (patch.kind === "delete-event") return `${patch.book}:delete-event:${patch.event_id}`;
   return `${patch.base.book}:${patch.base.chapter_id}:${patch.base.paragraph_id}`;
 }
 
-// 同段多次编辑合并为一条整段改写：before 永远保持第一次的原段，after 取最新整段
+// 同段多次改动合并为一条整段文本改动：before 永远保持第一次的原段，after 取最新整段
 export function mergePatch(existing: PatchEntry | null, next: PatchEntry): PatchEntry {
   if (!existing) return next;
-  // 删除补丁不参与整段合并：键已按事件区分，同一条再删就替换
-  if (next.kind === "drop" || existing.kind === "drop") return next;
+  // 删除记录补丁不参与整段合并：键已按事件区分，同一条再删就替换
+  if (next.kind === "delete-event" || existing.kind === "delete-event") return next;
   // 原段已变（例如数据已重建）：旧补丁不再是同一基线，直接用新补丁替换
   if (existing.base.paragraph_text !== next.base.paragraph_text) return next;
   return {
@@ -28,8 +28,8 @@ export function mergePatch(existing: PatchEntry | null, next: PatchEntry): Patch
     id: existing.id,
     created_at: existing.created_at,
     base: { ...next.base, paragraph_text: existing.base.paragraph_text },
-    edit: {
-      ...next.edit,
+    change: {
+      ...next.change,
       paragraph_text: existing.base.paragraph_text,
       before: existing.base.paragraph_text,
     },
@@ -138,10 +138,10 @@ export async function saveStoredPatch(patch: PatchEntry): Promise<PatchEntry> {
 }
 
 function patchBook(patch: PatchEntry): string {
-  return patch.kind === "drop" ? patch.book : patch.base.book;
+  return patch.kind === "delete-event" ? patch.book : patch.base.book;
 }
 
-export async function listStoredPatches(book?: string): Promise<StoredEditPatch[]> {
+export async function listStoredPatches(book?: string): Promise<StoredPatch[]> {
   const records = await getAllRecords();
   return records
     .filter((record) => !book || patchBook(record.patch) === book)

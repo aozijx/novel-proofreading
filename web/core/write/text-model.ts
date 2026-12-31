@@ -1,12 +1,12 @@
 // 阅读页改写：客户端预校验与请求构造
-import { changeCore } from "../../../contracts/edit.ts";
+import { changeCore } from "../../../contracts/write.ts";
 import { isLocated } from "../event-model.js";
-import type { ReaderEdit } from "../../../contracts/edit.ts";
+import type { TextChange } from "../../../contracts/write.ts";
 import type { ProofEvent } from "../../types.js";
 
-export type EditScope = "paragraph" | "range";
+export type TextScope = "paragraph" | "range";
 
-export interface EditRange {
+export interface TextRange {
   chapterId: string;
   chapterTitle: string;
   paragraphId: string;
@@ -14,7 +14,7 @@ export interface EditRange {
   start: number;
   end: number;
   before: string;
-  scope: EditScope;
+  scope: TextScope;
 }
 
 // 整段范围：编辑整段与从事件进入改写都按这一段算
@@ -23,7 +23,7 @@ export function paragraphRange(
   chapterTitle: string,
   paragraphId: string,
   paragraphText: string,
-): EditRange {
+): TextRange {
   const chars = Array.from(paragraphText);
   return {
     chapterId,
@@ -42,14 +42,14 @@ export function paragraphRangeOfEvent(
   event: ProofEvent,
   chapter: { id: string; title: string },
   paragraphs: readonly { pid: string; text: string }[],
-): EditRange | null {
+): TextRange | null {
   if (!isLocated(event)) return null;
   const paragraph = paragraphs.find((item) => item.pid === event.location.pid);
   if (!paragraph) return null;
   return paragraphRange(chapter.id, chapter.title, paragraph.pid, paragraph.text);
 }
 
-export interface EditInput {
+export interface TextInput {
   after: string;
   category: string;
   subcategory: string;
@@ -57,12 +57,12 @@ export interface EditInput {
   reason: string;
 }
 
-export interface EditValidation {
+export interface TextValidation {
   ok: boolean;
   message: string;
 }
 
-const VALID: EditValidation = { ok: true, message: "" };
+const VALID: TextValidation = { ok: true, message: "" };
 
 // 旧正文坐标里的改动核与既有已定位事件比较；纯补入（空区间）落在既有区间内部才算重叠
 export function overlapsExistingEvents(
@@ -93,11 +93,11 @@ export function overlapsExistingEvents(
   return false;
 }
 
-export function validateEditInput(
-  range: EditRange,
-  input: EditInput,
+export function validateTextInput(
+  range: TextRange,
+  input: TextInput,
   events: readonly ProofEvent[],
-): EditValidation {
+): TextValidation {
   if (input.after === range.before) return { ok: false, message: "改写前后没有变化。" };
   if (input.after.includes("\n") || input.after.includes("\r")) {
     return { ok: false, message: "改写内容不能包含换行。" };
@@ -124,7 +124,7 @@ export function validateEditInput(
   return VALID;
 }
 
-export function buildReaderEdit(range: EditRange, input: EditInput): ReaderEdit {
+export function buildTextChange(range: TextRange, input: TextInput): TextChange {
   return {
     chapter_id: range.chapterId,
     paragraph_id: range.paragraphId,

@@ -13,7 +13,7 @@
 ├── contracts/            # 前后端共享契约与校对类型词表
 ├── src/
 │   ├── engine/           # 引擎：构建、校验、交互命令与写回支撑库（速览见 src/engine/README.md）
-│   └── server/           # 自托管写服务：静态托管与 /api/edit 写接口
+│   └── server/           # 自托管写服务：静态托管与 /api/write 写接口
 ├── baseline/             # 产物回归基线
 ├── package.json          # npm 脚本与依赖
 ├── vite.config.js        # 前端构建与开发服务器配置
@@ -52,7 +52,7 @@ node src/engine/cli/baseline.ts capture|verify  # 产物回归基线
 
 一本书的数据是三张表加一份正文：`chapters.csv`（章节索引）、`events.csv`（校对事件）、`review_decisions.csv`（人工决策）与正文 txt。**CSV 是唯一权威**：改数据只改 `ledger/` 与 `review/` 里的表，然后重建；`dist/` 是产物，不手改。列定义、状态机与 ID 规则见 [docs/reference/data-model.md](docs/reference/data-model.md)。
 
-改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。静态站（`npm run preview`、Pages）的阅读页改写只保存为浏览器内的待导出补丁，不写服务器，回到仓库后用 `npm run engine -- patch <文件> --apply` 导入；本地 `npm run dev` 与自托管 `npm run serve` 的阅读页可直接选中段落改写，写回正文与三张 CSV 后自动重建。见 [docs/reference/frontend.md](docs/reference/frontend.md) 的「阅读页改写」。
+改判定的流程只有一条：改 `review/review_decisions.csv` → 重跑构建 → 刷新页面。静态站（`npm run preview`、Pages）的阅读页改写只保存为浏览器内的待导出补丁，不写服务器，回到仓库后用 `npm run engine -- import-patch <文件> --write` 导入；本地 `npm run dev` 与自托管 `npm run serve` 的阅读页可直接选中段落改写，写回正文与三张 CSV 后自动重建。见 [docs/reference/frontend.md](docs/reference/frontend.md) 的「阅读页改写」。
 
 ## 说明
 

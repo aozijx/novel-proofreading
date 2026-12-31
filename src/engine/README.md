@@ -26,7 +26,7 @@ src/engine/
 
 ## 共享数据
 
-- `contracts/category_map.json`：校对类型词表，`check tables` 与构建校验据此检查归属；服务端与 patch 模式经 `contracts/edit.ts` 的 `categoryVocabularyFromMap()` 共用同一份适配。路径按代码模块位置定位，与 `EDIT_ROOT` 无关；写入校验与下发前端的词表始终同源。
+- `contracts/category_map.json`：校对类型词表，`check tables` 与构建校验据此检查归属；服务端与 patch 模式经 `contracts/write.ts` 的 `categoryVocabularyFromMap()` 共用同一份适配。路径按代码模块位置定位，与 `WRITE_ROOT` 无关；写入校验与下发前端的词表始终同源。
 - `validate/schemas/*.json`：JSON Schema，由 Ajv 加载；修改 Schema 会改变 `build_version`。
 
 ## 文档

@@ -4,7 +4,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { loadServerConfig } from "./config.ts";
-import { handleEditApi } from "./edit-api.ts";
+import { handleWriteApi } from "./write-api.ts";
 import { sendError, sendFail } from "./jsend.ts";
 import { handleStatic } from "./static.ts";
 import type { ServerConfig } from "./config.ts";
@@ -13,7 +13,7 @@ export function createRequestHandler(config: ServerConfig) {
   return (req: IncomingMessage, res: ServerResponse): void => {
     void (async () => {
       try {
-        if (await handleEditApi(req, res, config)) return;
+        if (await handleWriteApi(req, res, config)) return;
         if (await handleStatic(req, res, config)) return;
         if (req.method !== "GET" && req.method !== "HEAD") {
           sendFail(res, 405, "只支持 GET / HEAD");

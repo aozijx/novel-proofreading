@@ -1,7 +1,7 @@
 // 阅读页改写的选区采集：把浏览器选区换算成按码点定位的改写范围
 import { state } from "../../../app/store.js";
-import { paragraphRange } from "../../../core/edit/edit-model.js";
-import type { EditRange } from "../../../core/edit/edit-model.js";
+import { paragraphRange } from "../../../core/write/text-model.js";
+import type { TextRange } from "../../../core/write/text-model.js";
 
 function closestParagraph(node: Node | null): HTMLElement | null {
   const target = node instanceof Element ? node : node?.parentElement ?? null;
@@ -28,9 +28,9 @@ function offsetAt(paragraph: HTMLElement, container: Node, offset: number, max: 
 
 export interface SelectionHit {
   // 只改写选中的文字
-  range: EditRange;
+  range: TextRange;
   // 整段编辑用：段落全文
-  whole: EditRange;
+  whole: TextRange;
   rect: DOMRect;
 }
 

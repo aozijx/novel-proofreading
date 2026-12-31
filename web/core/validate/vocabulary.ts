@@ -1,6 +1,6 @@
-// 阅读页改写：分类词表响应校验（本地接口 /api/edit/vocabulary）
+// 分类词表响应校验（写接口 /api/write/vocabulary）
 import { createValidators } from "./shared.js";
-import type { CategoryOption, CategoryVocabulary, SecondaryCategoryOption } from "../../../contracts/edit.ts";
+import type { CategoryOption, CategoryVocabulary, SecondaryCategoryOption } from "../../../contracts/write.ts";
 
 function fail(path: string, message: string): never {
   throw new Error(`分类词表格式错误（${path}）：${message}`);

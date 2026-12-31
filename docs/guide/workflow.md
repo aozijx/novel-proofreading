@@ -84,7 +84,7 @@ npm run check
 
 阅读页改写由前端启动时的能力探测决定模式：
 
-- **server 模式**：`npm run dev` 或自托管 `npm run serve`。页面直接调用 `/api/edit/apply` 写回正文与三张表并重建。
+- **server 模式**：`npm run dev` 或自托管 `npm run serve`。页面直接调用 `/api/write/text` 写回正文与三张表并重建。
 - **patch 模式**：静态站（GitHub Pages 等）或 `npm run preview`。页面只把补丁保存在浏览器 IndexedDB，不写服务器；回到仓库后导入。
 
 ### server 模式（本地 dev / 自托管 serve）
@@ -123,8 +123,8 @@ node src/engine/cli/baseline.ts verify   # 数据已变，基线通常需要重�
 3. 回到持有仓库副本的环境，先干跑确认，再落盘：
 
 ```bash
-npm run engine -- patch <补丁文件>          # 干跑：校验结构、正文与版本
-npm run engine -- patch <补丁文件> --apply  # 落盘并重建
+npm run engine -- import-patch <补丁文件>          # 干跑：校验结构、正文与版本
+npm run engine -- import-patch <补丁文件> --write  # 落盘并重建
 ```
 
 4. 按 server 模式的收尾检查执行 `check all` 与 `baseline verify`。
@@ -154,7 +154,7 @@ npm run engine -- patch <补丁文件> --apply  # 落盘并重建
 ```bash
 npm run verify     # 构建 → 测试 → 三表 / 正文编码 / 产物校验（一次跑完，不重复）
 npm run preview    # 本地预览
-npm run serve      # 自托管：静态 + /api/edit（先 npm run build；配置见 .env.example）
+npm run serve      # 自托管：静态 + /api/write（先 npm run build；配置见 .env.example）
 ```
 
 推送到 `master` 后，GitHub Actions 会执行 `npm run verify` 并部署 Pages。部署配置见 [deploy.md](deploy.md)。

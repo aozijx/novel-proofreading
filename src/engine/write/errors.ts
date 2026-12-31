@@ -1,11 +1,11 @@
-export type EditErrorCode = "invalid" | "stale" | "conflict" | "state" | "build";
+export type WriteErrorCode = "invalid" | "stale" | "conflict" | "state" | "build";
 
-export class EditError extends Error {
-  readonly code: EditErrorCode;
+export class WriteError extends Error {
+  readonly code: WriteErrorCode;
 
-  constructor(code: EditErrorCode, message: string) {
+  constructor(code: WriteErrorCode, message: string) {
     super(message);
-    this.name = "EditError";
+    this.name = "WriteError";
     this.code = code;
   }
 }

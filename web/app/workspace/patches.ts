@@ -1,14 +1,14 @@
 // 顶栏待导出补丁入口与列表：仅 patch 模式出现，可查看 diff、下载与删除
 import { renderDiffView } from "../../components/diff-view.js";
 import {
-  currentEditCapabilities,
+  currentWriteCapabilities,
   downloadPatchFile,
-  getEditCapabilities,
-  listReaderPatches,
-  markReaderPatchExported,
+  getWriteCapabilities,
+  listPatches,
+  markPatchExported,
   patchKey,
-  removeReaderPatch,
-} from "../../core/edit.js";
+  deletePatch,
+} from "../../core/write.js";
 import { element } from "../../shared/dom.js";
 import { COPY } from "../../shared/labels.js";
 import { devNote } from "../../shared/dev-detail.js";
@@ -49,14 +49,14 @@ function updateButton(): void {
 }
 
 export async function refreshPatchCount(): Promise<void> {
-  const capabilities = await getEditCapabilities();
+  const capabilities = await getWriteCapabilities();
   if (capabilities.mode !== "patch") {
     count = 0;
     updateButton();
     return;
   }
   try {
-    count = (await listReaderPatches()).filter((item) => item.status === "pending").length;
+    count = (await listPatches()).filter((item) => item.status === "pending").length;
   } catch {
     count = 0;
   }
@@ -64,7 +64,7 @@ export async function refreshPatchCount(): Promise<void> {
 }
 
 export function mountPatchButton(toolbar: HTMLElement): void {
-  if (currentEditCapabilities()?.mode !== "patch") return;
+  if (currentWriteCapabilities()?.mode !== "patch") return;
   // 顶栏按钮的 aria-controls 指向对话框 id：先挂上组件，打开时直接 showModal
   ensurePatchDialog();
   const target = document.createElement("button");
@@ -94,7 +94,7 @@ async function renderList(): Promise<void> {
   list.replaceChildren();
   let patches;
   try {
-    patches = await listReaderPatches();
+    patches = await listPatches();
   } catch (error) {
     patchError(saveErrorCopy(error));
     return;
@@ -105,29 +105,29 @@ async function renderList(): Promise<void> {
   }
   for (const item of patches) {
     const entry = item.patch;
-    const drop = entry.kind === "drop";
+    const deletesEvent = entry.kind === "delete-event";
     const section = element("section", "patch-item");
     const head = element("div", "patch-item-head");
-    const paragraphId = drop ? entry.paragraph_id : entry.base.paragraph_id;
+    const paragraphId = deletesEvent ? entry.paragraph_id : entry.base.paragraph_id;
     const paragraph = /-p(\d+)$/.exec(paragraphId);
     const where = paragraph ? `第 ${Number(paragraph[1])} 段` : "";
     const title = element(
       "p",
       "patch-item-title",
-      drop ? (where ? `删掉一条记录 · ${where}` : "删掉一条记录") : where || entry.base.book,
+      deletesEvent ? (where ? `删掉一条记录 · ${where}` : "删掉一条记录") : where || entry.base.book,
     );
-    title.title = drop ? "导入后这条记录不再出现" : where || entry.base.paragraph_id;
+    title.title = deletesEvent ? "导入后这条记录不再出现" : where || entry.base.paragraph_id;
     const status = element("span", item.status === "exported" ? "patch-status exported" : "patch-status", item.status === "exported" ? "已导出" : "待导出");
     head.append(title, status);
     section.append(
       head,
       renderDiffView({
-        before: drop ? entry.before : entry.base.paragraph_text,
-        after: drop ? entry.after : entry.edit.after,
+        before: deletesEvent ? entry.before : entry.base.paragraph_text,
+        after: deletesEvent ? entry.after : entry.change.after,
         action: "replace",
-        heading: drop ? "要删掉的这条记录" : "修改前后",
-        beforeLabel: drop ? "这条的原文" : "原文",
-        afterLabel: drop ? "这条的改正" : "改正",
+        heading: deletesEvent ? "要删掉的这条记录" : "修改前后",
+        beforeLabel: deletesEvent ? "这条的原文" : "原文",
+        afterLabel: deletesEvent ? "这条的改正" : "改正",
       }),
     );
     const actions = element("div", "patch-item-actions");
@@ -156,7 +156,7 @@ export async function openPatchDialog(): Promise<void> {
   await import("../../styles/components/dialog.css");
   const devHint = document.getElementById("patch-dev-hint");
   if (devHint) {
-    devHint.textContent = devNote("导入命令：npm run engine -- patch <文件> --apply（改写按整段合并，删除按记录执行）");
+    devHint.textContent = devNote("导入命令：npm run engine -- import-patch <文件> --write（文本改动按整段合并，删除按记录执行）");
     devHint.hidden = devHint.textContent === "";
   }
   dialog.showModal();
@@ -170,7 +170,7 @@ export function closePatchDialog(): void {
 }
 
 async function findPatch(key: string) {
-  const patches = await listReaderPatches();
+  const patches = await listPatches();
   return patches.find((item) => patchKey(item.patch) === key) ?? null;
 }
 
@@ -186,7 +186,7 @@ export async function handlePatchAction(action: string, key: string | null): Pro
   if (action === "patch-delete") {
     if (!key) return true;
     try {
-      await removeReaderPatch(key);
+      await deletePatch(key);
       announce("已删除这条待导出改动");
     } catch (error) {
       patchError(saveErrorCopy(error));
@@ -201,9 +201,9 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       const item = await findPatch(key);
       if (!item) return true;
       const entry = item.patch;
-      const name = entry.kind === "drop" ? `proofread-drop-${entry.event_id}.json` : `proofread-patch-${entry.base.paragraph_id}.json`;
+      const name = entry.kind === "delete-event" ? `proofread-delete-event-${entry.event_id}.json` : `proofread-text-${entry.base.paragraph_id}.json`;
       downloadPatchFile([entry], name);
-      await markReaderPatchExported(key);
+      await markPatchExported(key);
       announce("已导出补丁文件");
     } catch (error) {
       patchError(saveErrorCopy(error));
@@ -214,10 +214,10 @@ export async function handlePatchAction(action: string, key: string | null): Pro
   }
   if (action === "patch-download-all") {
     try {
-      const patches = await listReaderPatches();
+      const patches = await listPatches();
       if (patches.length === 0) return true;
       downloadPatchFile(patches.map((item) => item.patch), "proofread-patches.json");
-      for (const item of patches) await markReaderPatchExported(patchKey(item.patch));
+      for (const item of patches) await markPatchExported(patchKey(item.patch));
       announce("已导出全部待导出改动");
     } catch (error) {
       patchError(saveErrorCopy(error));

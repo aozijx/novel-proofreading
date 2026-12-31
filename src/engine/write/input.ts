@@ -1,25 +1,25 @@
-// 阅读页编辑与撤销请求的解析
-import type { ReaderEdit } from "../../../contracts/edit.ts";
-import { EditError } from "./errors.ts";
+// 正文改动与事件 ID 请求的解析
+import type { TextChange } from "../../../contracts/write.ts";
+import { WriteError } from "./errors.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // 请求形状校验：字段类型不对直接拒绝，不把半截数据带进后面的比较
-export function parseReaderEdit(value: unknown): ReaderEdit {
-  if (!isRecord(value)) throw new EditError("invalid", "编辑请求格式错误");
+export function parseTextChange(value: unknown): TextChange {
+  if (!isRecord(value)) throw new WriteError("invalid", "改动请求格式错误");
   const keys = [
     "chapter_id", "paragraph_id", "paragraph_text", "before", "after",
     "category", "subcategory", "description", "reason",
   ] as const;
   for (const key of keys) {
-    if (typeof value[key] !== "string") throw new EditError("invalid", `编辑请求缺少字段：${key}`);
+    if (typeof value[key] !== "string") throw new WriteError("invalid", `改动请求缺少字段：${key}`);
   }
   const start = value.start;
   const end = value.end;
   if (typeof start !== "number" || !Number.isInteger(start) || typeof end !== "number" || !Number.isInteger(end)) {
-    throw new EditError("invalid", "编辑范围必须是整数");
+    throw new WriteError("invalid", "改动范围必须是整数");
   }
   return {
     chapter_id: value.chapter_id as string,
@@ -36,10 +36,10 @@ export function parseReaderEdit(value: unknown): ReaderEdit {
   };
 }
 
-export function parseRevertInput(value: unknown): { eventId: string } {
-  if (!isRecord(value)) throw new EditError("invalid", "撤销请求格式错误");
+export function parseEventIdInput(value: unknown): { eventId: string } {
+  if (!isRecord(value)) throw new WriteError("invalid", "事件请求格式错误");
   if (typeof value.eventId !== "string" || value.eventId === "") {
-    throw new EditError("invalid", "缺少要撤销的事件");
+    throw new WriteError("invalid", "缺少事件 ID");
   }
   return { eventId: value.eventId };
 }

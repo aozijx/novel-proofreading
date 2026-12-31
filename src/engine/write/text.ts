@@ -3,9 +3,9 @@ import { chapterHash } from "../io/json.ts";
 import type { loadBook, loadChapters } from "../build/inputs.ts";
 // 阅读页改写的文本处理与正文结构校验
 import { codePointArray } from "../text/unicode.ts";
-import type { ChangeCore } from "../../../contracts/edit.ts";
+import type { ChangeCore } from "../../../contracts/write.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
-import { EditError } from "./errors.ts";
+import { WriteError } from "./errors.ts";
 
 export function trimAscii(value: string): string {
   return value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");
@@ -53,7 +53,7 @@ export function replaceLine(text: string, lineNumber: number, expected: string, 
   let start = 0;
   for (let line = 1; line < lineNumber; line += 1) {
     const newline = text.indexOf("\n", start);
-    if (newline < 0) throw new EditError("state", `正文行号越界：${lineNumber}`);
+    if (newline < 0) throw new WriteError("state", `正文行号越界：${lineNumber}`);
     start = newline + 1;
   }
   let end = text.indexOf("\n", start);
@@ -61,7 +61,7 @@ export function replaceLine(text: string, lineNumber: number, expected: string, 
   let contentEnd = end;
   if (end < text.length && contentEnd > start && text[contentEnd - 1] === "\r") contentEnd -= 1;
   if (text.slice(start, contentEnd) !== expected) {
-    throw new EditError("state", "正文行内容与解析结果不一致，已取消");
+    throw new WriteError("state", "正文行内容与解析结果不一致，已取消");
   }
   return text.slice(0, start) + replacement + text.slice(contentEnd);
 }
@@ -75,7 +75,7 @@ export function validateStructure(
   replacement: string,
 ): void {
   const fail = (): never => {
-    throw new EditError("invalid", "改写会改变卷章或段落结构，已取消");
+    throw new WriteError("invalid", "改写会改变卷章或段落结构，已取消");
   };
   if (original.volumes.length !== updated.volumes.length) fail();
   for (let index = 0; index < original.volumes.length; index += 1) {
@@ -111,7 +111,7 @@ export function prepareSourceChange(
   const chapterIndex = chapters.findIndex((chapter) => chapter.id === chapterId);
   const chapter = chapters[chapterIndex];
   const paragraph = chapter?.paragraphs[paragraphIndex];
-  if (!chapter || !paragraph) throw new EditError("state", "章节索引与正文不一致");
+  if (!chapter || !paragraph) throw new WriteError("state", "章节索引与正文不一致");
   const bom = raw.charCodeAt(0) === 0xfeff;
   const text = bom ? raw.slice(1) : raw;
   const updated = replaceLine(text, paragraph.source_line, paragraph.text, replacement);
@@ -119,6 +119,6 @@ export function prepareSourceChange(
   const updatedParsed = parseMainText(book, updated);
   validateStructure(originalParsed, updatedParsed, chapterIndex, paragraphIndex, replacement);
   const updatedChapter = updatedParsed.chapters[chapterIndex];
-  if (!updatedChapter) throw new EditError("state", "改写后的章节不存在");
+  if (!updatedChapter) throw new WriteError("state", "改写后的章节不存在");
   return { text: (bom ? "\uFEFF" : "") + updated, hash: chapterHash(updatedChapter) };
 }

@@ -1,14 +1,14 @@
 // server 模式：HTTP 写接口、分类词表与鉴权头
-import { editApiHref } from "./api-base.ts";
+import { writeApiHref } from "./api-base.ts";
 import { parseCategoryVocabulary } from "../validate/vocabulary.js";
 import { devSuffix } from "../../shared/dev-detail.js";
-import type { CategoryVocabulary, EditResult, ReaderEdit } from "../../../contracts/edit.ts";
+import type { CategoryVocabulary, WriteResult, TextChange } from "../../../contracts/write.ts";
 
-const EDIT_HEADER = "X-Proofread-Edit";
-const TOKEN_KEY = "proofread:edit-token";
+const WRITE_HEADER = "X-Proofread-Write";
+const TOKEN_KEY = "proofread:write-token";
 
 function apiUrl(path: string): string {
-  return editApiHref(path);
+  return writeApiHref(path);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -75,10 +75,10 @@ export async function fetchCategoryVocabulary(): Promise<CategoryVocabulary> {
   return parseCategoryVocabulary(payload.data);
 }
 
-async function postEdit(path: string, body: unknown): Promise<Record<string, unknown>> {
+async function postWrite(path: string, body: unknown): Promise<Record<string, unknown>> {
   const response = await requestWithAuth(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", [EDIT_HEADER]: "1" },
+    headers: { "Content-Type": "application/json", [WRITE_HEADER]: "1" },
     body: JSON.stringify(body),
   });
   const payload = await readJson(response);
@@ -89,45 +89,45 @@ async function postEdit(path: string, body: unknown): Promise<Record<string, unk
   return payload.data;
 }
 
-export async function applyReaderEdit(book: string, edit: ReaderEdit): Promise<EditResult> {
-  const result = await postEdit("apply", { book, edit });
+export async function writeText(book: string, change: TextChange): Promise<WriteResult> {
+  const result = await postWrite("text", { book, change });
   if (
     typeof result.applied !== "number"
     || typeof result.eventId !== "string"
     || typeof result.decisionId !== "string"
     || typeof result.dataVersion !== "string"
   ) {
-    throw new Error(`写入结果不完整${devSuffix("apply 返回缺字段")}`);
+    throw new Error(`写入结果不完整${devSuffix("text 返回缺字段")}`);
   }
   return {
     applied: result.applied,
     eventId: result.eventId,
     decisionId: result.decisionId,
     dataVersion: result.dataVersion,
-    stats: (result.stats as EditResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
   };
 }
 
-export async function revertReaderEdit(book: string, eventId: string): Promise<EditResult> {
-  const result = await postEdit("revert", { book, eventId });
+export async function restoreText(book: string, eventId: string): Promise<WriteResult> {
+  const result = await postWrite("restore-text", { book, eventId });
   if (
     typeof result.applied !== "number"
     || typeof result.eventId !== "string"
     || typeof result.dataVersion !== "string"
   ) {
-    throw new Error("撤销接口返回格式不正确");
+    throw new Error("还原接口返回格式不正确");
   }
   return {
     applied: result.applied,
     eventId: result.eventId,
     decisionId: "",
     dataVersion: result.dataVersion,
-    stats: (result.stats as EditResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
   };
 }
 
-export async function dropReaderEvent(book: string, eventId: string): Promise<EditResult> {
-  const result = await postEdit("drop", { book, eventId });
+export async function deleteEvent(book: string, eventId: string): Promise<WriteResult> {
+  const result = await postWrite("delete-event", { book, eventId });
   if (
     typeof result.applied !== "number"
     || typeof result.eventId !== "string"
@@ -140,6 +140,6 @@ export async function dropReaderEvent(book: string, eventId: string): Promise<Ed
     eventId: result.eventId,
     decisionId: "",
     dataVersion: result.dataVersion,
-    stats: (result.stats as EditResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
+    stats: (result.stats as WriteResult["stats"]) ?? { unresolved: 0, needs_review: 0, conflicts: 0 },
   };
 }

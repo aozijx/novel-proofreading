@@ -3,7 +3,7 @@ import { createReadStream, existsSync, lstatSync, readFileSync, realpathSync, st
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig, loadEnv } from "vite";
-import { EDIT_API_SEGMENT, normalizeSiteBase, siteBasePath } from "./contracts/api.ts";
+import { WRITE_API_SEGMENT, normalizeSiteBase, siteBasePath } from "./contracts/api.ts";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 const webRoot = resolve(projectRoot, "web");
@@ -114,16 +114,16 @@ function generatedData() {
   };
 }
 
-// 本地编辑接口：只在开发服务器挂载；构建与静态托管不提供写入口
-function editApi(apiBase, mountPrefix, mountBase) {
-  const apiEntry = pathToFileURL(resolve(projectRoot, "src/server/edit-api.ts")).href;
+// 本地写接口：只在开发服务器挂载；构建与静态托管不提供写入口
+function writeApi(apiBase, mountPrefix, mountBase) {
+  const apiEntry = pathToFileURL(resolve(projectRoot, "src/server/write-api.ts")).href;
   const configEntry = pathToFileURL(resolve(projectRoot, "src/server/config.ts")).href;
   // 子路径开发时 vite 可能先剥掉 base 再进插件中间件，两种形态都接受，统一改写成完整基址
   const candidates = mountPrefix !== "" && apiBase.startsWith(mountPrefix)
     ? [apiBase, apiBase.slice(mountPrefix.length)]
     : [apiBase];
   return {
-    name: "proofread-edit-api",
+    name: "proofread-write-api",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
@@ -140,15 +140,15 @@ function editApi(apiBase, mountPrefix, mountBase) {
         }
         req.url = `${apiBase}${match.rest}${raw.slice(pathname.length)}`;
         try {
-          const { handleEditApi } = await import(apiEntry);
+          const { handleWriteApi } = await import(apiEntry);
           const { loadServerConfig } = await import(configEntry);
           const config = loadServerConfig({
             ...process.env,
-            EDIT_ROOT: projectRoot,
-            EDIT_HOST: "127.0.0.1",
-            EDIT_BASE: mountBase,
+            WRITE_ROOT: projectRoot,
+            WRITE_HOST: "127.0.0.1",
+            SITE_BASE: mountBase,
           }, projectRoot);
-          const handled = await handleEditApi(req, res, config);
+          const handled = await handleWriteApi(req, res, config);
           if (!handled) next();
         } catch (error) {
           if (res.headersSent) {
@@ -170,19 +170,19 @@ function editApi(apiBase, mountPrefix, mountBase) {
   };
 }
 
-// 部署挂载点：vite 的 base 与接口基址都由 EDIT_BASE 一处推出（缺省 ./，即随页面相对）。
+// 部署挂载点：vite 的 base 与接口基址都由 SITE_BASE 一处推出（缺省 ./，即随页面相对）。
 // 前端只用 import.meta.env.BASE_URL 读同一真源，不再从页面位置推导接口地址。
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, projectRoot, "");
-  const base = normalizeSiteBase(env.EDIT_BASE);
-  const mountPrefix = siteBasePath(env.EDIT_BASE);
-  const apiBase = `${mountPrefix}/${EDIT_API_SEGMENT}`;
+  const base = normalizeSiteBase(env.SITE_BASE);
+  const mountPrefix = siteBasePath(env.SITE_BASE);
+  const apiBase = `${mountPrefix}/${WRITE_API_SEGMENT}`;
   return {
     root: webRoot,
     base,
     publicDir: false,
     appType: "spa",
-    plugins: [inlineBootstraps(), generatedData(), editApi(apiBase, mountPrefix, base)],
+    plugins: [inlineBootstraps(), generatedData(), writeApi(apiBase, mountPrefix, base)],
     server: {
       open: true,
       port: 5173,
