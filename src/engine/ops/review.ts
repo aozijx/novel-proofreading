@@ -10,6 +10,7 @@ import { appendCsv, readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readText } from "../io/fs.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
 import { dictText } from "../common/display.ts";
+import { incrementCount } from "../common/counts.ts";
 import { codePointArray, compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { sentenceBounds } from "../text/textunits.ts";
 import { expectPositionals, optionString, parseArgs } from "./args.ts";
@@ -93,7 +94,7 @@ export function main(argv: string[] = []): number {
     if (paragraph === undefined) continue;
     const sentence = sentenceAt(paragraph.text, Number.parseInt(startText, 10));
     const verdict = verdictOf(event.reference_status ?? "", norm(sentence), reference);
-    counts.set(verdict, (counts.get(verdict) ?? 0) + 1);
+    incrementCount(counts, verdict);
     rows.push({
       book: bookArg,
       event_id: event.event_id ?? "",

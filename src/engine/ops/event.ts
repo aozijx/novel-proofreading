@@ -10,7 +10,7 @@
 // 才可能让后面那条的 dup_index 挪位。
 import { basename, join } from "node:path";
 import { errorMessage } from "../common/error.ts";
-import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
+import { emptyCsvRecord, readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
 import { discoverBooks, resolveBook, resolveInside } from "../common/paths.ts";
@@ -67,10 +67,10 @@ function bookPaths(book: string): { eventsPath: string; reviewPath: string } {
 // 只收冒号：区间是半开的，`12-14` 容易被读成「12 到 14 都含」，与产物里
 // `[start, end)` 的表达也不一致。
 export function parseSpan(text: string): [number, number] {
-  if (!text.includes(":")) {
+  const colon = text.indexOf(":");
+  if (colon < 0) {
     throw new UsageError(`区间写成 开始:结束（如 12:14，半开不含 end），收到 ${quoteText(text)}`);
   }
-  const colon = text.indexOf(":");
   const startText = text.slice(0, colon);
   const endText = text.slice(colon + 1);
   if (!/^[+-]?\d+$/.test(startText.trim()) || !/^[+-]?\d+$/.test(endText.trim())) {
@@ -152,7 +152,7 @@ function cmdAdd(argv: string[]): number {
   const { eventsPath, reviewPath } = bookPaths(book);
   const eventsTable = readCsvFields(eventsPath);
   const events = rowsAsRecords(eventsTable);
-  const newRow: CsvRecord = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
+  const newRow = emptyCsvRecord(eventsTable.fields);
   for (const [key, value] of Object.entries(payload)) {
     if (value === null || value === undefined) newRow[key] = "";
     else if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {

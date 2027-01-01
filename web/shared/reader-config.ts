@@ -136,22 +136,26 @@ function parsePresets(value: unknown): Record<ReadingPresetKey, ReadingPreset> {
   return result;
 }
 
-function isFontKey(value: string): value is FontFamilyKey {
+export function isFontFamilyKey(value: string): value is FontFamilyKey {
   return (FONT_KEYS as readonly string[]).includes(value);
 }
 
-function isPresetNameValue(value: string): value is ReaderSettings["preset"] {
-  return value === "" || value === "custom" || (PRESET_KEYS as readonly string[]).includes(value);
+export function isPresetKey(value: string): value is ReadingPresetKey {
+  return (PRESET_KEYS as readonly string[]).includes(value);
+}
+
+export function isPresetName(value: string): value is ReaderSettings["preset"] {
+  return value === "" || value === "custom" || isPresetKey(value);
 }
 
 function parseDefaults(value: unknown): ReaderSettings {
   const obj = asRecord(value, "defaults");
   const fontFamily = asString(obj.fontFamily, "defaults.fontFamily");
-  if (!isFontKey(fontFamily)) failConfig(`defaults.fontFamily 应为 ${FONT_KEYS.join(" / ")} 之一`);
+  if (!isFontFamilyKey(fontFamily)) failConfig(`defaults.fontFamily 应为 ${FONT_KEYS.join(" / ")} 之一`);
   const textAlign = asString(obj.textAlign, "defaults.textAlign");
   if (textAlign !== "left" && textAlign !== "justify") failConfig("defaults.textAlign 应为 left / justify 之一");
   const preset = asString(obj.preset, "defaults.preset");
-  if (!isPresetNameValue(preset)) failConfig(`defaults.preset 应为 ${PRESET_KEYS.join(" / ")} / custom / 空串 之一`);
+  if (!isPresetName(preset)) failConfig(`defaults.preset 应为 ${PRESET_KEYS.join(" / ")} / custom / 空串 之一`);
   return {
     fontSize: asNumber(obj.fontSize, "defaults.fontSize"),
     fontFamily,
@@ -202,14 +206,3 @@ export const SETTING_CONTROLS: readonly SettingControl[] = READER_CONFIG.control
 
 export const DEFAULT_SETTINGS: ReaderSettings = READER_CONFIG.defaults;
 
-export function isFontFamilyKey(value: string): value is FontFamilyKey {
-  return Object.hasOwn(FONT_FAMILIES, value);
-}
-
-export function isPresetKey(value: string): value is ReadingPresetKey {
-  return Object.hasOwn(READING_PRESETS, value);
-}
-
-export function isPresetName(value: string): value is ReaderSettings["preset"] {
-  return value === "custom" || value === "" || isPresetKey(value);
-}

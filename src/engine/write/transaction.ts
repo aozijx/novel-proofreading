@@ -11,6 +11,14 @@ import { WriteError } from "./errors.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
 import type { WriteStats } from "../../../contracts/write.ts";
 
+export function statsOf(index: BookIndex): WriteStats {
+  return {
+    unresolved: index.stats.unresolved,
+    needs_review: index.stats.needs_review,
+    conflicts: index.stats.conflicts,
+  };
+}
+
 function readFileBackups(paths: readonly string[]): FileBackup[] {
   return [...new Set(paths)].map((path) => ({
     path,
@@ -94,14 +102,7 @@ export async function writeAndRebuild(options: {
     logBuild(prepared.model, dataDir, result);
     if (updateCatalog) writeBooksIndex(outDir);
     outputSnapshot.cleanup();
-    return {
-      dataVersion: next.data_version,
-      stats: {
-        unresolved: next.stats.unresolved,
-        needs_review: next.stats.needs_review,
-        conflicts: next.stats.conflicts,
-      },
-    };
+    return { dataVersion: next.data_version, stats: statsOf(next) };
   } catch (error) {
     restoreOutputBackups(sourceBackups);
     outputSnapshot?.restore();

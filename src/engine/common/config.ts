@@ -147,11 +147,11 @@ function readConfig(merged: ConfigObject, source: string): ProofConfig {
   for (const key of Object.keys(merged)) {
     if (!Object.hasOwn(DEFAULTS, key)) errors.push(`${key}：未知配置项`);
   }
-  const paths = readSection(merged, "paths", ["web", "out"], errors);
-  const scan = readSection(merged, "scan", ["min_ratio", "min_ratio_fill"], errors);
-  const display = readSection(merged, "display", ["context", "limit"], errors);
-  const hygiene = readSection(merged, "hygiene", ["skip_dirs"], errors);
-  const reference = readSection(merged, "reference", ["source_hints"], errors);
+  const paths = readSection(merged, "paths", Object.keys(DEFAULTS.paths), errors);
+  const scan = readSection(merged, "scan", Object.keys(DEFAULTS.scan), errors);
+  const display = readSection(merged, "display", Object.keys(DEFAULTS.display), errors);
+  const hygiene = readSection(merged, "hygiene", Object.keys(DEFAULTS.hygiene), errors);
+  const reference = readSection(merged, "reference", Object.keys(DEFAULTS.reference), errors);
   const config: ProofConfig = {
     paths: {
       web: readString(paths.web, "paths.web", DEFAULTS.paths.web, errors),

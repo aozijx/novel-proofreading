@@ -2,7 +2,7 @@
 import type { ChapterInfo, ChapterRef, VolumeRef } from "../../contracts/index.ts";
 
 export function allChapters(volumes: VolumeRef[]): ChapterRef[] {
-  return volumes.flatMap((volume) => volume.chapters || []);
+  return volumes.flatMap((volume) => volume.chapters);
 }
 
 function findChapterLocation(
@@ -10,7 +10,7 @@ function findChapterLocation(
   chapterId: string | null | undefined,
 ): { volume: VolumeRef; chapter: ChapterRef } | null {
   for (const volume of volumes) {
-    const chapter = (volume.chapters || []).find((item) => item.id === chapterId);
+    const chapter = volume.chapters.find((item) => item.id === chapterId);
     if (chapter) return { volume, chapter };
   }
   return null;

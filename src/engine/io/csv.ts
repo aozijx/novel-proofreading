@@ -1,7 +1,7 @@
 // CSV 读写：UTF-8（可带 BOM）、LF、最小引号策略
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { readTextStripBom, stripBom } from "./fs.ts";
+import { readText, stripBom } from "./fs.ts";
 
 export interface CsvRowData {
   // 一行记录：缺列的字段值为 null，多出的单元格放在 extra
@@ -99,7 +99,7 @@ export function recordsToTable(records: string[][]): CsvTable {
 }
 
 export function readCsvFields(path: string): CsvTable {
-  return recordsToTable(parseCsv(readTextStripBom(path)));
+  return recordsToTable(parseCsv(readText(path)));
 }
 
 // 已读进内存的 CSV 文本直接解析，不再重读文件
@@ -115,6 +115,10 @@ export function readCsvValues(path: string): Array<Record<string, string | null>
 // 按表头把行值补齐成字符串记录（缺列补空串）；ops 层的读改写统一走这里
 export type CsvRecord = Record<string, string>;
 
+export function emptyCsvRecord(fields: readonly string[]): CsvRecord {
+  return Object.fromEntries(fields.map((field) => [field, ""]));
+}
+
 export function rowsAsRecords(table: CsvTable): CsvRecord[] {
   return table.rows.map((row) => {
     const result: CsvRecord = {};
@@ -124,7 +128,7 @@ export function rowsAsRecords(table: CsvTable): CsvRecord[] {
 }
 
 function readHeader(path: string): string[] {
-  const records = parseCsv(readTextStripBom(path));
+  const records = parseCsv(readText(path));
   const header = records[0];
   if (!header) throw new Error(`CSV 为空：${basename(path)}`);
   return header;
@@ -174,13 +178,7 @@ export function writeCsv(path: string, fields: readonly string[], rows: Readonly
 // 追加：文件已存在就不再写表头，避免中途多出一行列名
 export function appendCsv(path: string, fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): void {
   mkdirSync(dirname(path), { recursive: true });
-  let exists = false;
-  try {
-    readFileSync(path);
-    exists = true;
-  } catch {
-    exists = false;
-  }
+  const exists = existsSync(path);
   const header = csvHeader(fields);
   const body = formatCsvRows(fields, rows);
   const prefix = exists ? "" : `\uFEFF${header}\n`;

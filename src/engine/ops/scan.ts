@@ -16,6 +16,7 @@ import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
 import { SequenceMatcher } from "../proofread/match.ts";
 import { CONFIG } from "../common/config.ts";
+import { incrementCount } from "../common/counts.ts";
 import { sentenceBounds } from "../text/textunits.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
 import {
@@ -127,7 +128,7 @@ export function locate(
     if (!grams) continue;
     for (const pos of grams.slice(0, 60)) {
       const key = pos - i;
-      votes.set(key, (votes.get(key) ?? 0) + 1);
+      incrementCount(votes, key);
     }
   }
   if (votes.size === 0) return null;
@@ -287,7 +288,7 @@ export function main(argv: string[] = []): number {
   const outRows: Array<Record<string, string>> = [];
   const stat = new Map<string, number>();
   const bump = (key: string): void => {
-    stat.set(key, (stat.get(key) ?? 0) + 1);
+    incrementCount(stat, key);
   };
   for (const row of events) {
     const text = paragraphs.get(row.paragraph_id ?? "") ?? "";

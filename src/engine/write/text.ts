@@ -3,6 +3,7 @@ import { chapterHash } from "../io/json.ts";
 import type { loadBook, loadChapters } from "../build/inputs.ts";
 // 阅读页改写的文本处理与正文结构校验
 import { codePointArray } from "../text/unicode.ts";
+import { isSentenceEnd } from "../text/textunits.ts";
 import type { ChangeCore } from "../../../contracts/write.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
 import { WriteError } from "./errors.ts";
@@ -30,8 +31,6 @@ export function defaultDescription(core: ChangeCore): string {
   return `补入「${truncateCore(core.afterCore)}」。`;
 }
 
-const SENTENCE_ENDS = new Set(["。", "！", "？", "…"]);
-
 // 纯删字：正文里已没有可定位的字，取删除点起、到句末标点或 40 码点为止的窗口作 anchor
 export function deletionWindow(chars: readonly string[], point: number): string | null {
   if (point < 0 || point >= chars.length) return null;
@@ -39,7 +38,7 @@ export function deletionWindow(chars: readonly string[], point: number): string 
   let end = point;
   while (end < chars.length && end - point < max) {
     end += 1;
-    if (SENTENCE_ENDS.has(chars[end - 1] as string)) break;
+    if (isSentenceEnd(chars[end - 1] as string)) break;
   }
   return chars.slice(point, end).join("");
 }

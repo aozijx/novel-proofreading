@@ -11,6 +11,7 @@ import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { splitTags } from "../ledger/rows.ts";
 import { changeCore } from "../../../contracts/write.ts";
 import { CONFIG } from "../common/config.ts";
+import { incrementCount } from "../common/counts.ts";
 import { quoteText } from "../common/display.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
 import {
@@ -166,7 +167,7 @@ export function main(argv: string[] = [], root?: string): number {
   events.forEach((event, index) => {
     if (isProtectedTrimRow(event)) {
       const reason = "阅读页改写记录受保护（不改选区证据与撤销坐标）";
-      skipped.set(reason, (skipped.get(reason) ?? 0) + 1);
+      incrementCount(skipped, reason);
       return;
     }
     const chapter = byId.get(event.chapter_id ?? "");
@@ -178,7 +179,7 @@ export function main(argv: string[] = [], root?: string): number {
       .map((item) => item.span);
     const plan = planEventTrim(event, paragraph.text, others);
     if (plan.status === "skip") {
-      skipped.set(plan.reason, (skipped.get(plan.reason) ?? 0) + 1);
+      incrementCount(skipped, plan.reason);
       return;
     }
     if (plan.status === "none") return;

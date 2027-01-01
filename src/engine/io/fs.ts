@@ -31,11 +31,6 @@ export function stripBom(text: string): string {
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 
-// 按 UTF-8 读取并去掉开头的 BOM，其余原样
-export function readTextStripBom(path: string): string {
-  return stripBom(readText(path));
-}
-
 export function writeText(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text, "utf8");

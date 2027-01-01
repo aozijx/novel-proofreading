@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { loadBook, loadChapters, loadSourceFiles, sourceRawText, sourceText } from "../build/inputs.ts";
 import type { SourceFiles } from "../build/inputs.ts";
 import { sourceManifestFromFiles } from "../build/manifest.ts";
-import { parseCsvTable, rowsAsRecords, writeCsv } from "../io/csv.ts";
+import { emptyCsvRecord, parseCsvTable, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { readJsonFile } from "../io/json.ts";
 import { chapterIndexKeys, decisionIndexKeys, eventIndexKeys, splitTags } from "../ledger/rows.ts";
 import { indexRows } from "../ledger/row-index.ts";
@@ -16,7 +16,7 @@ import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } f
 import { idsFor } from "./event.ts";
 import { WriteError } from "../write/errors.ts";
 import { parseTextChange, parseEventIdInput, parseEventUpdate } from "../write/input.ts";
-import { writeAndRebuild } from "../write/transaction.ts";
+import { statsOf, writeAndRebuild } from "../write/transaction.ts";
 import { trimAscii, normalizeSentence, defaultDescription, deletionWindow, prepareSourceChange } from "../write/text.ts";
 import { nowIsoUtcSeconds } from "../common/time.ts";
 import type { CsvRecord } from "../io/csv.ts";
@@ -156,14 +156,6 @@ function isLandedStatus(status: string | undefined): boolean {
   return status === "applied" || status === "verified";
 }
 
-function statsOf(index: BookIndex): WriteStats {
-  return {
-    unresolved: index.stats.unresolved,
-    needs_review: index.stats.needs_review,
-    conflicts: index.stats.conflicts,
-  };
-}
-
 interface SourceEdit {
   rawPath: string;
   chaptersPath: string;
@@ -261,7 +253,7 @@ export async function writeText(
   }
 
   const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
-  const newRow: CsvRecord = Object.fromEntries(eventsTable.fields.map((field) => [field, ""]));
+  const newRow = emptyCsvRecord(eventsTable.fields);
   const now = nowIsoUtcSeconds();
   newRow.chapter_id = chapter.id;
   newRow.paragraph_id = paragraph.pid;
@@ -298,7 +290,7 @@ export async function writeText(
   newRow.event_id = eventId;
 
   const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
-  const newDecision: CsvRecord = Object.fromEntries(decisionsTable.fields.map((field) => [field, ""]));
+  const newDecision = emptyCsvRecord(decisionsTable.fields);
   Object.assign(newDecision, {
     decision_id: decisionId,
     event_id: eventId,

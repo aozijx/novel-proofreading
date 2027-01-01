@@ -32,18 +32,22 @@ export function isOpener(char: string): boolean {
 
 const SENTENCE_ENDS = new Set("。！？…");
 
+export function isSentenceEnd(char: string): boolean {
+  return SENTENCE_ENDS.has(char);
+}
+
 // 按句末标点取 at 所在整句的字符范围（不含标点在句内，含句末标点）
 export function sentenceBounds(chars: readonly string[], at: number): [number, number] {
   let left = -1;
   for (let index = Math.min(at, chars.length) - 1; index >= 0; index -= 1) {
-    if (SENTENCE_ENDS.has(chars[index] as string)) {
+    if (isSentenceEnd(chars[index] as string)) {
       left = index;
       break;
     }
   }
   let right = chars.length;
   for (let index = Math.max(0, at); index < chars.length; index += 1) {
-    if (SENTENCE_ENDS.has(chars[index] as string)) {
+    if (isSentenceEnd(chars[index] as string)) {
       right = index + 1;
       break;
     }
