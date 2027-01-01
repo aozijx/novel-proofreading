@@ -20,7 +20,8 @@ npm run engine -- locate <书名> <事件ID>            # 等价的 npm 入口�
 | 条数上限 | `--limit N` | `trim <书名> --limit 20` |
 | 外部输入路径 | `--path` | `scan <书名> --path <OCR目录>`、`check hygiene --path <目录>` |
 
-- 书目既认目录名（`<书名>`）也认 slug（`<slug>`），由 `src/engine/common/paths.ts` 的 `resolveBook()` 解析。
+- 书目既认目录名（`<书名>`）也认 slug（`<slug>`），由存储层解析（`src/engine/storage/`，CSV 后端即扫书目录找 `book.json`）。
+- **存储后端**由 `config.json` 的 `storage.backend` 决定（默认 `csv`），环境变量 `PROOF_STORAGE_BACKEND` 优先覆盖；未知后端名直接报错。书籍记录与三张台账都经存储层读写，正文与产物仍是文件。
 - **退出码统一**：`0` 通过，`1` 有失败项，`2` 用法错误；用法错误（缺参数、未知选项、类型不对、`--json` 非法等）统一打印到 stderr，其余错误打印错误信息并返回 `1`。
 - **默认值不在命令中硬编码**，统一集中于 `src/engine/common/config.ts`（阈值、显示条数、产物路径、来源识别别名）。临时修改时提供一份配置即可，无需修改代码：
 

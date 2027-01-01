@@ -50,7 +50,7 @@ src/engine/
 ├── ledger/
 │   ├── rows.ts          # 三表行模型、字段读取、索引键列与问题定位
 │   ├── row-index.ts     # 表行内存索引：按主键与分组列取行（整表读入后建 Map，不跨请求缓存）
-│   ├── inputs.ts        # 读 book.json、正文、三表并与 chapters.csv 对齐
+│   ├── inputs.ts        # 经存储层读书籍记录与三表、读正文，并把章节与 chapters 表对齐
 │   ├── event-ids.ts     # 事件与决策 ID 的确定性生成规则
 │   ├── vocabulary.ts    # 读 contracts/category_map.json 的词表与 labels
 │   └── tables.ts        # 三表自身校验（表头、ID、引用、状态机）
@@ -76,6 +76,10 @@ src/engine/
 │   ├── schemas.ts       # book.json / 事件对象 / 补丁的运行时校验入口
 │   ├── products.ts      # 统一产物校验：manifest/索引/分片/事件/定位/统计与体积告警
 │   └── hygiene.ts       # 正文 .txt 编码检查（BOM、UTF-8）
+├── storage/
+│   ├── types.ts         # 存储层契约：书籍记录、三张台账、读取器、写会话
+│   ├── store.ts         # 后端注册表：按 config.storage.backend 取实现（默认 csv）
+│   └── csv.ts           # CSV 后端：书目录定位与 book.json 读取、台账读写、写会话
 ├── io/
 │   ├── json.ts          # 紧凑 JSON、规范化 JSON、哈希
 │   ├── csv.ts           # 带 BOM CSV 读写与表头检查
@@ -107,6 +111,15 @@ src/server/
 ```
 
 `src/engine/` 只管数据构建与写回业务；HTTP 入口、鉴权与静态托管归 `src/server/`，不参与前端打包，也不进入 `build_version` 指纹。
+
+## 存储层
+
+- **职责**：书籍记录（`book.json` 校验后的配置对象）与三张台账（`chapters` / `events` / `decisions`）的读写统一经 `src/engine/storage/`。正文 `.txt`、封面、产物 JSON、`export` 导出的 CSV 都不进存储层，仍按文件处理。
+- **接口按数据动作定义**，不按 SQL 语义：`listBooks`（列书）/ `resolveBook`（按目录名或 slug 定位）/ `getBook`（取校验后的配置）/ `reader`（只读：整表快照 + 台账源摘要）/ `session`（写会话：整表替换 → `commit` 或 `rollback`）。后端取最小数据动作，不需要支持任意查询。
+- **后端选择**：`config.json` 的 `storage.backend`（默认 `csv`），环境变量 `PROOF_STORAGE_BACKEND` 覆盖；未知后端名直接报错并列出可用项。实例在命令执行或写请求处理时按当前配置创建，不含跨请求状态。
+- **CSV 后端**：列书＝扫书目录找 `book.json`；取书＝读 JSON + `assertBookConfig` + `volume_mode` 与 `sources` / `cover` 的 `resolveInside` 校验；台账路径取自 `book.sources` 的 `chapters_csv` / `events_csv` / `review_csv`；源摘要按文件字节算 `sha256`，与旧路径逐字节一致，因此 `content_version` 不变；写会话首次替换前备份原字节，`rollback` 写回，`commit` 后会话定型。
+- **写事务**：`write/transaction.ts` 的 `writeAndRebuild` 顺序为正文（先备份原字节）→ 会话替换台账 → 同一会话内重建并校验 → 冲突检查 → 产物快照 → 提交构建 → 更新书目 → 会话 `commit`；失败按相反顺序恢复：产物快照 → 会话 `rollback` → 正文原字节。
+- **为什么不做 SQL 中间件**：不同数据库的方言、类型与事务语义差异无法用一层薄适配抹平，而本项目对台账的访问只有「整表读、按主键取行、整表替换」三件事，抽象成接口即可换后端；接数据库时由后端实现内部决定表结构与语句。
 
 ## 共享数据文件
 
