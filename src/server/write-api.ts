@@ -12,7 +12,8 @@ import { authorized } from "./auth.ts";
 import { capabilitiesFor } from "./capabilities.ts";
 import { sendError, sendFail, sendSuccess } from "./jsend.ts";
 import { enqueue, QueueFullError } from "./queue.ts";
-import { isLoopbackHost, readPostBody, viaProxy } from "./request.ts";
+import { readPostBody, viaProxy } from "./request.ts";
+import { isLoopbackHostHeader } from "./address.ts";
 import { vocabulary } from "./vocabulary.ts";
 
 const MAX_PATCHES = 50;
@@ -85,7 +86,7 @@ export async function handleWriteApi(
   const base = config.apiBase;
   if (url.pathname !== base && !url.pathname.startsWith(`${base}/`)) return false;
   const route = url.pathname === base ? "" : url.pathname.slice(base.length + 1);
-  if (config.authMode === "none" && (viaProxy(req) || !isLoopbackHost(req.headers.host))) {
+  if (config.authMode === "none" && (viaProxy(req) || !isLoopbackHostHeader(req.headers.host))) {
     sendFail(res, 403, "Host 不允许：none 模式只接受 loopback 直连");
     return true;
   }

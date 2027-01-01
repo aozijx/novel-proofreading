@@ -1,5 +1,5 @@
 // 路由加载：按地址取数、判断要不要整页重绘，并把结果播报给读屏
-import { element, errorState } from "../shared/dom.js";
+import { announce, element, errorState } from "../shared/dom.js";
 import { COPY } from "../shared/labels.js";
 import { devSuffix } from "../shared/dev-detail.js";
 import { errorCopy } from "../shared/errors.js";
@@ -19,7 +19,7 @@ import { destroyView, mountView, mountedMode, render, renderSelection } from "./
 import { renderShell } from "./workspace/frame.js";
 import { renderModeSwitch, setChapterInHeader } from "./workspace/header.js";
 import { currentWorkspaceDom } from "./workspace/dom.js";
-import { announce, setLoading } from "./workspace/status.js";
+import { setLoading } from "./workspace/status.js";
 import { shellDom } from "./shell.js";
 
 function canonicalHash(): string {

@@ -1,8 +1,9 @@
 // 交互命令：事件 ID、句级取句、收敛分词与扫描映射
 import test from "node:test";
 import assert from "node:assert/strict";
-import { idsFor, parseSpan } from "../../../src/engine/ops/event.ts";
-import { sentenceAt } from "../../../src/engine/ops/review.ts";
+import { parseSpan } from "../../../src/engine/ops/event.ts";
+import { idsFor } from "../../../src/engine/ledger/event-ids.ts";
+import { sentenceAt } from "../../../src/engine/text/textunits.ts";
 import {
   applyTrimCandidate,
   coreDiff,

@@ -5,7 +5,7 @@ import { clearCache, clearSelection, fetchJSONFresh, setCatalog, state } from ".
 import { loadRoute } from "./route.js";
 import { currentWorkspaceDom } from "./workspace/dom.js";
 import { renderShell } from "./workspace/frame.js";
-import { announce } from "./workspace/status.js";
+import { announce } from "../shared/dom.js";
 
 const VERSION_POLL_MS = 60000;
 // 切标签、点窗口、定时器三处都会触发，30 秒内的重复查询直接跳过，手动点封面不受限

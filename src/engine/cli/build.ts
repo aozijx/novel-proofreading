@@ -4,7 +4,8 @@ import { readJsonFile } from "../io/json.ts";
 import { CONFIG } from "../common/config.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "../ops/args.ts";
 import { discoverBooks, displayPath, outputDir, resolveBook } from "../common/paths.ts";
-import { buildBook, pruneStaleBooks, writeBooksIndex } from "../build/assemble.ts";
+import { buildBook } from "../build/assemble.ts";
+import { pruneStaleBooks, writeBooksIndex } from "../build/catalog.ts";
 import type { BookConfig } from "../../../contracts/index.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events] [--changed | --chapter <章ID>[,<章ID>...]]";

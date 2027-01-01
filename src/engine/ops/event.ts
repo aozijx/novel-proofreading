@@ -1,30 +1,16 @@
-// 铸事件 ID、加一条事件（含决策）、整表重铸。
-// ID 规则（确定性，只有一条）：
-//   event_id    = "ev_" + sha256(规范化 JSON{chapter_id, paragraph_id,
-//                 start_offset, end_offset, before_text, after_text,
-//                 subcategory, dup_index}) 的前 8 位十六进制
-//   decision_id = "dec_" + event_id 的后 8 位
-// `dup_index` 是「同一份 payload 在本表里第几次出现」（0 起），只用来区分同章两处
-// 「同一段 → 断为两段」这类版式事件；不写进 CSV，重算时按文件行序现数。
-// 所以：位置和改动不变 → ID 不变；描述改字 → ID 不变；只有增删同 payload 的兄弟行
-// 才可能让后面那条的 dup_index 挪位。
+// 事件子命令：算 ID、加一条事件（含决策）、整表重铸；ID 规则见 ledger/event-ids.ts
 import { basename, join } from "node:path";
 import { errorMessage } from "../common/error.ts";
 import { emptyCsvRecord, readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
-import { sha256Hex } from "../io/hash.ts";
 import { canonicalJson, readJsonFile } from "../io/json.ts";
 import { discoverBooks, resolveBook, resolveInside } from "../common/paths.ts";
 import { quoteText } from "../common/display.ts";
 import { isRecord } from "../../../contracts/json.ts";
 import { REVIEW_STATUSES } from "../../../contracts/event.ts";
+import { idsFor, identityPayloadOf } from "../ledger/event-ids.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { BookConfig } from "../../../contracts/index.ts";
-
-const IDENTITY_FIELDS = [
-  "chapter_id", "paragraph_id", "start_offset", "end_offset",
-  "before_text", "after_text", "subcategory",
-] as const;
 
 const USAGE = `用法：node src/engine/cli/main.ts event <子命令> [...参数]
 
@@ -32,27 +18,6 @@ const USAGE = `用法：node src/engine/cli/main.ts event <子命令> [...参数
   id     算一条的 ID，不写文件
   add    追加一条事件和它的决策
   regen  按统一规则重铸整表 ID`;
-
-function payloadOf(row: Record<string, unknown>, dupIndex = 0): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const key of IDENTITY_FIELDS) out[key] = String(row[key] ?? "");
-  out.dup_index = dupIndex;
-  return out;
-}
-
-// 按行序给整表铸 ID，同 payload 自动递增 dup_index
-export function idsFor(rows: ReadonlyArray<Record<string, unknown>>): Array<[string, string]> {
-  const seen = new Map<string, number>();
-  const result: Array<[string, string]> = [];
-  for (const row of rows) {
-    const base = canonicalJson(payloadOf(row, 0));
-    const index = seen.get(base) ?? 0;
-    seen.set(base, index + 1);
-    const digest = sha256Hex(canonicalJson(payloadOf(row, index))).slice(0, 8);
-    result.push([`ev_${digest}`, `dec_${digest}`]);
-  }
-  return result;
-}
 
 function bookPaths(book: string): { eventsPath: string; reviewPath: string } {
   const bookDir = resolveBook(book);
@@ -117,7 +82,7 @@ function cmdId(argv: string[]): number {
     row.end_offset = end;
   }
   const [eid, did] = idsFor([row])[0] as [string, string];
-  console.log(`${eid}\t${did}\t${canonicalJson(payloadOf(row, 0))}`);
+  console.log(`${eid}\t${did}\t${canonicalJson(identityPayloadOf(row, 0))}`);
   return 0;
 }
 

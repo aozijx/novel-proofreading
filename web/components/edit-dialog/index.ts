@@ -1,12 +1,11 @@
 // 阅读页改写与撤销：应用级对话框，阅读视图与审阅视图共用同一套入口与流程
 import { templatesFromHTML } from "../../shared/templates.js";
 import editDialogHtml from "./index.html?raw";
-import { announce } from "../../app/workspace/status.js";
 import { state } from "../../app/store.js";
 import { COPY } from "../../shared/labels.js";
 import { saveErrorCopy } from "../../shared/errors.js";
 import { detailText, devNote, devSuffix } from "../../shared/dev-detail.js";
-import { setNotice } from "../../shared/dom.js";
+import { announce, setNotice } from "../../shared/dom.js";
 import {
   writeText,
   updateEvent,

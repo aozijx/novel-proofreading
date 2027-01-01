@@ -5,6 +5,12 @@ import { DEV_DETAIL } from "./dev-detail.js";
 // 面板内首个可聚焦元素：目录抽屉、纠错栏与排版侧栏共用同一条规则
 export const FOCUSABLE_SELECTOR = 'button, a[href], select, input, summary, [tabindex]:not([tabindex="-1"])';
 
+// 读屏播报：状态节点在外壳，调用方不依赖应用层模块
+export function announce(message: string): void {
+  const node = document.getElementById("app-status");
+  if (node) node.textContent = message;
+}
+
 // 就地提示：传空串即收起，所有错误/状态小条共用同一条切换规则
 export function setNotice(node: HTMLElement | null | undefined, message: string): void {
   if (!node) return;

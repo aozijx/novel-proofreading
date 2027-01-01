@@ -1,15 +1,13 @@
 // 构建编排：装载与组装（compose）→ 决定全量或增量（prepare）→ 落盘与校验（commit）
-import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { validateBook } from "../validate/products.ts";
-import { readJsonFile, writeJson } from "../io/json.ts";
-import { isDirectory, isFile, pruneEmptyDirs } from "../io/fs.ts";
+import { readJsonFile } from "../io/json.ts";
+import { isFile, pruneEmptyDirs } from "../io/fs.ts";
 import { markConflicts } from "../proofread/conflicts.ts";
 import { placeEvents } from "../proofread/locate.ts";
-import { OUT, discoverBooks, displayPath } from "../common/paths.ts";
-import { compareCodePoints } from "../text/unicode.ts";
+import { OUT, displayPath } from "../common/paths.ts";
 import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
-import { coverTextOf, encodeCoverWebp, findCover } from "../books/cover.ts";
+import { encodeCoverWebp, findCover } from "../books/cover.ts";
 import { assembleEvents } from "../proofread/events.ts";
 import { loadBook, loadChapters, loadEventRows, loadSourceFiles } from "./inputs.ts";
 import { sourceManifestFromFiles } from "./manifest.ts";
@@ -35,36 +33,14 @@ import {
   writeFullBuildState,
 } from "./incremental.ts";
 import type { IncrementalPlan } from "./incremental.ts";
-import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
+import type { BookModel, BuildCommitResult } from "./model.ts";
 import type {
   BookConfig,
   BookIndex,
   BookManifest,
-  BooksCatalogEntry,
   NeedsReviewRow,
-  SourceManifestEntry,
-  WireBookStats,
   WireProofEvent,
 } from "../../../contracts/index.ts";
-
-// 一本书在内存里的完整模型：输入摘要、章与事件、全局产物对象都在这里，落盘与校验只读它
-export interface BookModel {
-  bookDir: string;
-  book: BookConfig;
-  onlyWithEvents: boolean;
-  sources: Record<string, SourceManifestEntry>;
-  contentVersion: string;
-  dataVersion: string;
-  volumes: ParsedVolume[];
-  chapters: ParsedChapter[];
-  chapterById: Map<string, ParsedChapter>;
-  events: WireProofEvent[];
-  unassigned: WireProofEvent[];
-  stats: WireBookStats;
-  issues: NeedsReviewRow[];
-  index: BookIndex;
-  manifest: BookManifest;
-}
 
 export interface ComposeOptions {
   onlyWithEvents?: boolean;
@@ -140,15 +116,6 @@ export interface PreparedBuild {
   dataDir: string;
   // null 表示走全量；非空时只重写这些章节的分片与全书级小文件
   incremental: IncrementalPlan | null;
-}
-
-export interface BuildCommitResult {
-  index: BookIndex;
-  mode: "full" | "incremental";
-  written: number;
-  removed: number;
-  // 本次实际重写分片的章节 ID（按正文顺序），全量未变或仅全书级文件变化时为空
-  changedChapters: string[];
 }
 
 // 装载并决定落盘方式：增量不满足前置条件（无构建状态、代码或开关变了、章节结构变了）时回落全量
@@ -273,48 +240,4 @@ export async function buildBook(bookDir: string, options: BuildOptions = {}): Pr
   const result = await commitBuild(prepared);
   logBuild(prepared.model, prepared.dataDir, result);
   return result.index;
-}
-
-export function writeBooksIndex(outDir: string = OUT): void {
-  const dataRoot = join(outDir, "data");
-  const books: BooksCatalogEntry[] = [];
-  for (const bookDir of discoverBooks()) {
-    const book = readJsonFile<BookConfig>(join(bookDir, "book.json"));
-    const bookDataDir = join(dataRoot, book.slug);
-    if (!isFile(join(bookDataDir, "index.json"))) continue;
-    // 只需版本号：读同目录的小清单 manifest.json，不必解析可能几百 KB 的 index.json
-    const manifest = readJsonFile<Partial<BookManifest>>(join(bookDataDir, "manifest.json"));
-    const entry: BooksCatalogEntry = {
-      slug: book.slug,
-      title: book.title,
-      author: book.author,
-      visibility: book.visibility,
-      data_path: `data/${book.slug}/index.json`,
-      data_version: manifest.data_version ?? "",
-      cover_text: coverTextOf(book.title),
-    };
-    if (isFile(join(bookDataDir, "cover.webp"))) {
-      entry.cover = `data/${book.slug}/cover.webp`;
-    }
-    books.push(entry);
-  }
-  const sortedBooks = books.toSorted((left, right) => compareCodePoints(left.title, right.title));
-  writeJson(join(dataRoot, "books.json"), { books: sortedBooks });
-  console.log(`[书目] ${displayPath(join(dataRoot, "books.json"))}（收录 ${books.length} 本）`);
-}
-
-// 全量构建时删掉已不在仓库里的书籍数据目录；data 根下的文件（如 books.json）不动
-export function pruneStaleBooks(dataRoot: string, validSlugs: Set<string>): string[] {
-  if (!isDirectory(dataRoot)) return [];
-  const removed: string[] = [];
-  const names = readdirSync(dataRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .toSorted(compareCodePoints);
-  for (const name of names) {
-    if (validSlugs.has(name)) continue;
-    rmSync(join(dataRoot, name), { recursive: true, force: true });
-    removed.push(name);
-  }
-  return removed;
 }

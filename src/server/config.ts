@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { existsSync, realpathSync } from "node:fs";
 import { ROOT, isWithin } from "../engine/common/paths.ts";
 import { writeApiBasePath, siteBasePath } from "../../contracts/api.ts";
+import { isLoopbackBindHost } from "./address.ts";
 
 export type AuthMode = "none" | "token" | "basic";
 
@@ -23,12 +24,6 @@ export interface ServerConfig {
 }
 
 export const DEFAULT_PORT = 4174;
-
-export function isLoopback(host: string): boolean {
-  const value = host.trim().toLowerCase();
-  if (value === "localhost" || value === "::1" || value === "0:0:0:0:0:0:0:1") return true;
-  return /^127(?:\.\d{1,3}){3}$/.test(value);
-}
 
 function readAuthMode(raw: string | undefined): AuthMode {
   const value = (raw ?? "none").trim().toLowerCase();
@@ -69,7 +64,7 @@ export function loadServerConfig(
   if (authMode === "basic" && (basicUser === "" || basicPassword === "")) {
     throw new Error("WRITE_AUTH_MODE=basic 需要 WRITE_BASIC_USER 与 WRITE_BASIC_PASSWORD");
   }
-  if (authMode === "none" && !isLoopback(host)) {
+  if (authMode === "none" && !isLoopbackBindHost(host)) {
     throw new Error(`WRITE_AUTH_MODE=none 只能绑定 loopback 地址，当前 WRITE_HOST=${host}`);
   }
 

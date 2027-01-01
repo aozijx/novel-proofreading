@@ -13,7 +13,7 @@ import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { OUT, resolveInside } from "../common/paths.ts";
 import { changeCore, locateSegment } from "../../../contracts/write.ts";
 import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
-import { idsFor } from "./event.ts";
+import { idsFor } from "../ledger/event-ids.ts";
 import { WriteError } from "../write/errors.ts";
 import { parseTextChange, parseEventIdInput, parseEventUpdate } from "../write/input.ts";
 import { statsOf, writeAndRebuild } from "../write/transaction.ts";

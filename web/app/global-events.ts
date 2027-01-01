@@ -7,7 +7,7 @@ import { hideSensitive, revealSensitive, setPendingSensitive, state } from "./st
 import { loadRoute } from "./route.js";
 import { refreshIfStale } from "./version-watch.js";
 import { afterReveal, closePanels, onNavigate, render } from "./view-host.js";
-import { announce } from "./workspace/status.js";
+import { announce } from "../shared/dom.js";
 
 export function bindGlobalEvents(): void {
   document.addEventListener("click", (event) => {

@@ -5,7 +5,7 @@ import { categoryLabel, eventDisplayBefore, isLocated, isReaderEdit } from "../.
 import { renderDiffView } from "../../components/diff-view.js";
 import { renderReferenceView } from "../../components/reference-view.js";
 import { chapterHash } from "../../app/router.js";
-import { announce } from "../../app/workspace/status.js";
+import { announce } from "../../shared/dom.js";
 import { renderEventActions } from "../../components/event-actions.js";
 import { isSensitiveHidden, state } from "../../app/store.js";
 import type { ReaderDom } from "./dom.js";

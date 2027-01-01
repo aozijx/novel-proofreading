@@ -8,7 +8,7 @@ import { WriteError } from "../../../src/engine/write/errors.ts";
 import { buildBook } from "../../../src/engine/build/assemble.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
 import { chapterHash, readJsonFile } from "../../../src/engine/io/json.ts";
-import { idsFor } from "../../../src/engine/ops/event.ts";
+import { idsFor } from "../../../src/engine/ledger/event-ids.ts";
 import { parseMainText } from "../../../src/engine/text/parse.ts";
 import { withTempDirAsync } from "../helpers.mjs";
 

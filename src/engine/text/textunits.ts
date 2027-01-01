@@ -1,4 +1,5 @@
 // 标点与空白的统一口径
+import { codePointArray } from "./unicode.ts";
 // 中文标点：收窄 span 时修掉句末标点、判断删除点是否落在引号前
 const PUNCT = "，。、；：！？…—～·“”‘’（）【】《》「」『』〈〉﹏";
 // 段首缩进：全角空格、制表、半角空格都算，比较文本时统一抹掉
@@ -53,4 +54,10 @@ export function sentenceBounds(chars: readonly string[], at: number): [number, n
     }
   }
   return [left + 1, right];
+}
+
+export function sentenceAt(text: string, at: number): string {
+  const chars = codePointArray(text);
+  const [start, end] = sentenceBounds(chars, at);
+  return chars.slice(start, end).join("");
 }

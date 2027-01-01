@@ -11,8 +11,8 @@ import { isDirectory, isFile, readText } from "../io/fs.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";
 import { dictText } from "../common/display.ts";
 import { incrementCount } from "../common/counts.ts";
-import { codePointArray, compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
-import { sentenceBounds } from "../text/textunits.ts";
+import { compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
+import { sentenceAt } from "../text/textunits.ts";
 import { expectPositionals, optionString, parseArgs } from "./args.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts review <book> [-o/--out <复核表 CSV>]";
@@ -27,12 +27,6 @@ const VERDICT_BY_STATUS: Readonly<Record<string, string>> = {
 
 function norm(text: string): string {
   return text.replace(/[\s\u3000]/gu, "");
-}
-
-export function sentenceAt(text: string, at: number): string {
-  const chars = codePointArray(text);
-  const [start, end] = sentenceBounds(chars, at);
-  return chars.slice(start, end).join("");
 }
 
 // 来源原句：起点正文不入库（见 reference/qidian/README.md），按三级取。

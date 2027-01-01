@@ -15,7 +15,7 @@ import { BUILD_VERSION } from "./meta.ts";
 import { chapterPayloadText, chapterShardFiles, textPayloadText } from "./payload.ts";
 import type { BookConfig, BookIndex, BookManifest, WireChapterRef, WireVolumeRef } from "../../../contracts/index.ts";
 import type { ParsedChapter } from "../text/parse.ts";
-import type { BookModel, BuildCommitResult } from "./assemble.ts";
+import type { BookModel, BuildCommitResult } from "./model.ts";
 
 const STATE_DIR = ".build-state";
 

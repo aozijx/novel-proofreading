@@ -9,19 +9,6 @@ const WRITE_HEADER = "x-proofread-write";
 
 class BodyTooLarge extends Error {}
 
-export function isLoopbackHost(host: string | undefined): boolean {
-  if (!host) return false;
-  const value = host.trim().toLowerCase();
-  if (value.startsWith("[")) {
-    const end = value.indexOf("]");
-    return end > 0 && value.slice(1, end) === "::1";
-  }
-  const hostname = value.includes(":") ? value.slice(0, value.lastIndexOf(":")) : value;
-  if (hostname === "localhost") return true;
-  if (!/^127(?:\.\d{1,3}){3}$/.test(hostname)) return false;
-  return hostname.split(".").every((part) => Number(part) <= 255);
-}
-
 export function viaProxy(req: IncomingMessage): boolean {
   return Boolean(
     req.headers["x-forwarded-for"]

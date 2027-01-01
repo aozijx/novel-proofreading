@@ -9,12 +9,11 @@ import {
   patchKey,
   deletePatch,
 } from "../../core/write.js";
-import { element, setNotice } from "../../shared/dom.js";
+import { element, setNotice, announce } from "../../shared/dom.js";
 import { COPY } from "../../shared/labels.js";
 import { devNote } from "../../shared/dev-detail.js";
 import { saveErrorCopy } from "../../shared/errors.js";
 import { paragraphNumber } from "../../core/event-model.js";
-import { announce } from "./status.js";
 
 let count = 0;
 let button: HTMLButtonElement | null = null;

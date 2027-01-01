@@ -22,7 +22,7 @@ import {
 } from "../text/unicode.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, parseIntOption } from "./args.ts";
 import { grow } from "../text/segment.ts";
-import { sentenceAt } from "./review.ts";
+import { sentenceAt } from "../text/textunits.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts trim <book> [--apply] [--limit N]";
 
