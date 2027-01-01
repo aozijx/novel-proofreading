@@ -3,7 +3,7 @@
 构建、校验与面向人的交互命令全部从 `src/engine/cli/main.ts`（Node.js 24+ 直接运行 TS）进入。`scripts/` 下的外部工具（抓取起点、转码、合并与 CRLF 导出，均为 Node 脚本）另见 [scripts.md](scripts.md)。
 
 ```bash
-node src/engine/cli/main.ts <命令> [...参数]        # 全部命令：build / check / locate / review / scan / trim / event
+node src/engine/cli/main.ts <命令> [...参数]        # 全部命令：build / check / locate / review / scan / trim / event / export
 node src/engine/cli/main.ts <命令> --help           # 单个命令的帮助
 npm run engine -- locate <书名> <事件ID>            # 等价的 npm 入口（engine 后面接子命令）
 ```
@@ -68,6 +68,7 @@ PROOF_CONFIG=/tmp/proof.json node src/engine/cli/main.ts build
 | `scan 书 --path 路径` | 与 OCR 对照 | `events.csv` + OCR 文本 | `--apply` 时写 `events.csv` |
 | `trim 书` | 收敛核对 | `events.csv` + 正文 | `--apply` 时写 `events.csv` |
 | `event id/add/regen` | 铸 ID / 加事件 / 重铸 | 三表 | `--apply` 时写表 |
+| `export 书` | 导出待复核问题清单（列 `eid/章节/问题/说明`） | 正文 + 三表 + `book.json` | `-o` 时写 CSV |
 
 ## `build`
 
@@ -85,7 +86,7 @@ node src/engine/cli/main.ts build <书名> --chapter ch_a,ch_b   # 增量：额�
 | `book` | 空＝全部 | 书目目录名（`<书名>`）或 slug（`<slug>`） |
 | `-o, --out <目录>` | `config.paths.out`（`dist`） | 数据输出根目录，只写 `<out>/data/` 与 `<out>/.build-state/` |
 | `--only-with-events` | 关 | 没有事件的章节不写正文段落：校对台不展示这些章节（对长书可省下数 MB） |
-| `--changed` | 关 | 与上次构建状态比对章节摘要，只重写变化的章节分片与 `index.json` / `manifest.json` / `needs_review.csv`；首次、代码或构建开关变化、章节结构变化、换封面时自动回落全量 |
+| `--changed` | 关 | 与上次构建状态比对章节摘要，只重写变化的章节分片与 `index.json` / `manifest.json`；首次、代码或构建开关变化、章节结构变化、换封面时自动回落全量 |
 | `--chapter <章ID>[,<章ID>...]` | 无 | 只重写指定章节的分片与全书级小文件；需指定一本书，不能与 `--changed` 同用，章节 ID 不存在会报错 |
 
 数据构建流程：全量构建先清理 `<out>/data/` 下已失效的书籍目录 → 内存里生成全书产物 → 与 `<out>/data/<slug>/` 逐文件比对，只原子替换有变化的文件、删掉多余旧产物 → 有改动时全量校验（失败按备份还原）→ 写构建状态 → 重写 `<out>/data/books.json`。因此内容没变时全量构建不写盘；只构建一本时，其余在册书目的旧产物与目录保持不变。增量构建只把受影响章节交给同一套差异落盘并做差量校验；细节见 [../internals/pipeline.md](../internals/pipeline.md) 的「⑤ 落盘」。
@@ -112,7 +113,7 @@ node src/engine/cli/main.ts check hygiene --path <书名>
 | `--path <目录>` | `hygiene` | 仓库根 | 只查某个目录下的 `.txt` |
 | `--quiet` | `hygiene` | 关 | 只打印问题，不打印统计 |
 
-`pre` 只跑三表与正文编码，`post` 只跑产物校验，`all` 是两者之和，不会重复扫描；子检查按顺序执行，任一失败整体返回 1，并打印失败环节名。`check products` 是产物校验的唯一入口：一次读取每本书的产物，校验 Schema、版本与源摘要、封面、事件唯一性与引用、定位区间/跨段/删字点/occurrence、统计计数与分布、`needs_review` 与失效分片；`index.json` 不再按固定字节数判失败，而是输出 `[统计]`（原始/gzip 大小、章均字节）并在超过告警线时打印 `[告警]`。`hygiene` 只扫 `.txt` 并跳过 `config.hygiene.skip_dirs` 里的生成目录（`node_modules`、`dist` 等）。
+`pre` 只跑三表与正文编码，`post` 只跑产物校验，`all` 是两者之和，不会重复扫描；子检查按顺序执行，任一失败整体返回 1，并打印失败环节名。`check products` 是产物校验的唯一入口：一次读取每本书的产物，校验 Schema、版本与源摘要、封面、事件唯一性与引用、定位区间/跨段/删字点/occurrence、统计计数与分布与失效分片；`index.json` 不再按固定字节数判失败，而是输出 `[统计]`（原始/gzip 大小、章均字节）并在超过告警线时打印 `[告警]`。`hygiene` 只扫 `.txt` 并跳过 `config.hygiene.skip_dirs` 里的生成目录（`node_modules`、`dist` 等）。
 
 ## `locate`
 

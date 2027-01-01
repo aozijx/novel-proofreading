@@ -115,7 +115,7 @@ export async function handleStatic(
   }
   if (isDataOrAsset(mountPath)) {
     const normalized = pathname.replace(/\/+/g, "/").toLowerCase();
-    if (/^\/data\/[^/]+\/(?:manifest\.json|needs_review\.csv)$/.test(normalized)) {
+    if (/^\/data\/[^/]+\/manifest\.json$/.test(normalized)) {
       return reject(res, 404, "未找到");
     }
   }

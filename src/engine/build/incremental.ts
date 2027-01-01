@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../../contracts/json.ts";
 import { findCover } from "../books/cover.ts";
-import { needsReviewCsvText } from "../io/csv.ts";
 import { isFile, writeTextAtomic } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { jsonText, readJsonFile } from "../io/json.ts";
@@ -30,7 +29,7 @@ interface BuildState {
 export interface IncrementalPlan {
   // 需要重写分片的章节 ID（按正文顺序）
   chapters: string[];
-  // 本次可能写入的产物文件：改动章节的两份分片 + index.json / manifest.json / needs_review.csv
+  // 本次可能写入的产物文件：改动章节的两份分片 + index.json / manifest.json
   files: string[];
   // 本次全部章节的摘要，提交成功后写回构建状态
   digests: Record<string, string>;
@@ -42,16 +41,15 @@ export function stateFileFor(outDir: string, slug: string): string {
 }
 
 // 每次构建都要重写的全书级小文件：全量与增量共用同一份清单
-export const BOOK_LEVEL_FILES = ["index.json", "manifest.json", "needs_review.csv"] as const;
+export const BOOK_LEVEL_FILES = ["index.json", "manifest.json"] as const;
 
 export function bookLevelUpdates(
-  model: Pick<BookModel, "index" | "manifest" | "issues">,
+  model: Pick<BookModel, "index" | "manifest">,
   dataDir: string,
 ): OutputUpdate[] {
   return [
     { path: join(dataDir, "index.json"), content: jsonText(model.index) },
     { path: join(dataDir, "manifest.json"), content: jsonText(model.manifest) },
-    { path: join(dataDir, "needs_review.csv"), content: needsReviewCsvText(model.issues) },
   ];
 }
 

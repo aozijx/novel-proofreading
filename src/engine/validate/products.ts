@@ -6,7 +6,6 @@ import { gzipSync } from "node:zlib";
 import { findCover } from "../books/cover.ts";
 import { buildFingerprint } from "../build/meta.ts";
 import { sourcesOf } from "../books/reference.ts";
-import { readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readBytes, readFilesConcurrently } from "../io/fs.ts";
 import type { FileReadResult } from "../io/fs.ts";
 import { sha256Hex } from "../io/hash.ts";
@@ -575,24 +574,6 @@ function validateStats(
   return expected;
 }
 
-function validateNeedsReview(
-  dataDir: string,
-  index: BookIndex,
-  expected: Record<string, number>,
-  errors: string[],
-): void {
-  const path = join(dataDir, "needs_review.csv");
-  if (!isFile(path)) {
-    errors.push("缺少 needs_review.csv");
-    return;
-  }
-  const rows = readCsvValues(path);
-  if (index.stats?.needs_review !== rows.length) {
-    errors.push("index.json stats.needs_review 与 CSV 行数不一致");
-  }
-  expected.needs_review = rows.length;
-}
-
 // 读取构建产物里的清单与索引：两边校验共用同一份失败文案
 function readProductFiles(
   bookDir: string,
@@ -646,8 +627,7 @@ export async function validateBookDelta({ bookDir, dataDir, changedChapterIds, e
   });
   const chapterEvents = events.filter((event) => chapterIds.has(event.location?.chapter_id ?? ""));
   validateEventGraph(chapterEvents, index, checker, errors);
-  const expected = validateStats(index, chapterEvents, chapterIds, errors);
-  validateNeedsReview(dataDir, index, expected, errors);
+  validateStats(index, chapterEvents, chapterIds, errors);
   return errors;
 }
 
@@ -688,7 +668,6 @@ export async function validateBook(bookDir: string, dataDir?: string): Promise<B
   const { events, chapterIds } = await loadChapters(index, resolvedDataDir, checker, errors);
   validateEventGraph(events, index, checker, errors);
   const expected = validateStats(index, events, chapterIds, errors);
-  validateNeedsReview(resolvedDataDir, index, expected, errors);
 
   // index.json 体积只做统计告警：随章节数增长，不能再用固定字节数一票否决
   const indexBytes = statSync(indexPath).size;

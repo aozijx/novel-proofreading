@@ -9,7 +9,6 @@ dist/data/
 │   ├── manifest.json                     # 版本、源摘要、统计
 │   ├── index.json                        # 卷目录（内联章节引用）、统计、未定位事件、来源字典
 │   ├── cover.webp                        # 封面缩略图（高度 ≤168px，满足 3 倍屏）
-│   ├── needs_review.csv                  # 待人工确认清单
 │   ├── volumes/vol01/ch_e5d3aa0e.json    # 事件分片：章元数据 + 事件
 │   └── texts/vol01/ch_e5d3aa0e.json      # 正文分片：段落正文
 ```
@@ -119,7 +118,7 @@ dist/data/
 | `revised` | 作者改稿、旧句不在正文的事件数 |
 | `unassigned` | **没有章节归属**的事件数（全书级规则） |
 | `conflicts` | 同段区间重叠的事件数 |
-| `needs_review` | `needs_review.csv` 行数 |
+| `needs_review` | 待复核问题数（锚点不符 + 段落缺失 + 冲突） |
 | `sensitive` | 带 `compliance` 块的事件数 |
 | `by_review_status` | 决策状态分布 |
 | `by_execution_status` | 执行状态分布 |
@@ -258,9 +257,9 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `sources` | 每份输入一项：`path` / `bytes` / `sha256` |
 | `stats` | 必须与 `index.json` 的 `stats` 逐字相同 |
 
-## needs_review.csv
+## 待复核清单（`export` 命令导出）
 
-表头固定四列：`eid`、`章节`、`问题`、`说明`，四类问题：
+待复核清单不再作为构建产物落盘，由 `node src/engine/cli/main.ts export <书> [-o 文件]` 按需导出，文件本身不属于静态站产物。表头固定四列：`eid`、`章节`、`问题`、`说明`，四类问题：
 
 | `问题` | 触发条件 |
 |---|---|
@@ -269,4 +268,4 @@ JSON Schema 里的 `default` 只是文档说明，**不参与校验、不会在�
 | `conflict` | 同段区间与其他事件重叠 |
 | `status` | 决策状态为空 |
 
-行数必须等于 `stats.needs_review`。
+导出前请先重建产物，行数与 `stats.needs_review` 对齐。

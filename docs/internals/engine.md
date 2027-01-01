@@ -147,10 +147,10 @@ src/server/
 - 前端解析：`web/core/write/http-backend.ts` 与 `web/core/write/capabilities.ts` 只接受 JSend 封套，错误文案在 `fail` 时取 `data.message`、在 `error` 时取 `message`；共享类型定义在 `contracts/api.ts`（不从 `contracts/index.ts` 再导出，不进入引擎构建指纹）。
 - 校验：仅 GET/POST；写请求要求 `application/json`、自定义头 `X-Proofread-Write: 1`、有 `Origin` 时与 `Host` 同源；请求体上限 1 MB；`book` 经 `src/engine/common/paths.ts` 的 `resolveBook(book, root)` 解析并做包含校验，带 `../` 指向根目录外回 `400`。
 - 鉴权：`WRITE_AUTH_MODE=none`（默认，只能绑定 loopback，且只接受 loopback `Host` 直连，检测到 `X-Forwarded-*` / `Forwarded` 代理头直接拒绝）、`token`（`Authorization: Bearer <WRITE_TOKEN>`）、`basic`（`WRITE_BASIC_USER` / `WRITE_BASIC_PASSWORD`，401 带 `WWW-Authenticate`）；`none` 绑定非 loopback 地址、`token`/`basic` 缺凭据时启动直接失败。启动时打印实际监听地址与鉴权模式；非 loopback 明文 HTTP 会打印 TLS 代理警告。请求体超过 1 MB 时读完并回 413 JSON，不重置连接；认证失败按来源限速（20 次/分钟）。写队列深度 8，批补丁最多 50 条。
-- 路径安全：`book.json` 的 `sources.*` / `cover` 与书目解析都走 `resolveInside`，拒绝绝对路径、`..` 与符号链接；静态服务拒绝 dotfile、符号链接、未知扩展名、`manifest.json` 与 `needs_review.csv`，并输出 `nosniff` / `frame-ancestors 'none'`。
+- 路径安全：`book.json` 的 `sources.*` / `cover` 与书目解析都走 `resolveInside`，拒绝绝对路径、`..` 与符号链接；静态服务拒绝 dotfile、符号链接、未知扩展名与 `manifest.json`，并输出 `nosniff` / `frame-ancestors 'none'`。
 - 静态服务：`/data/books.json` 为 `no-store`，`/data/*` 与 `/assets/*` 为长缓存（`?v=` 失效），`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表；顺序为 API → 静态 → SPA fallback。
 - 补丁导入：`src/engine/write/patch.ts` 的 `importPatchEntry` 先核对补丁的 `content_version`，再按 `kind` 交给 `writeText`（文本补丁的 `base.content_version` 与 `paragraph_text` 精确比对）/ `deleteEvent` / `updateEvent`；补丁文件与条目版本为 2，`kind` 为 `text`、`delete-event` 或 `update-event`，旧版本直接按格式错误拒绝。`npm run engine -- import-patch <文件> [--write]` 与 `POST /api/write/import-patches` 都是薄壳，默认干跑。
-- 写入：`write/edit.ts` 的 `writeText` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后经 `write/transaction.ts` 的 `writeAndRebuild` 改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再用 `prepareBuild` 组装全书模型并核对 `unresolved` / `needs_review` / `conflicts` 不增加（核对在落盘前，不靠写完再回滚），随后按增量清单（受影响章节分片 + `index.json` / `manifest.json` / `needs_review.csv` + `books.json` + 构建状态）做文件级快照并 `commitBuild`，最后 `writeBooksIndex`；增量不可用时回落全量（整目录快照 `dist/data/<slug>`、`books.json` 与状态文件），失败或校验不通过即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。增量判定与状态格式见 [pipeline.md](pipeline.md) 的「⑤ 落盘」。
+- 写入：`write/edit.ts` 的 `writeText` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后经 `write/transaction.ts` 的 `writeAndRebuild` 改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再用 `prepareBuild` 组装全书模型并核对 `unresolved` / `needs_review` / `conflicts` 不增加（核对在落盘前，不靠写完再回滚），随后按增量清单（受影响章节分片 + `index.json` / `manifest.json` + `books.json` + 构建状态）做文件级快照并 `commitBuild`，最后 `writeBooksIndex`；增量不可用时回落全量（整目录快照 `dist/data/<slug>`、`books.json` 与状态文件），失败或校验不通过即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。增量判定与状态格式见 [pipeline.md](pipeline.md) 的「⑤ 落盘」。
 - 还原文本：`write/restore.ts` 的 `restoreText` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的改动范围，校验当前段落仍是改动后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
 - 删除记录：`write/restore.ts` 的 `deleteEvent` 删除一条事件行与其决策行；若改动已落到正文（`applied` / `verified` 或 `tags` 含「阅读页改写」），先把正文改回 before 再删，其余情况只删两行后重建。
 - 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。
@@ -192,7 +192,7 @@ node src/engine/cli/baseline.ts verify   # 当前产物与基线逐项对照，�
 
 全量与增量共用 `build/commit.ts` 的差异落盘：`applyOutputUpdates` 把内存里生成的产物文本/封面字节与目标文件逐字节比较，内容相同跳过，不同则记下旧字节后原子替换；`deleteStaleOutputs` 删掉不在产出清单里的旧文件与空目录。全量构建（`build/assemble.ts` 的 `commitFull`）据此只重写变化章节的分片，全部未变时不写盘也不重复校验；只要有改动就调 `validateBook` 全量校验，失败时按备份还原。不再有书目录临时目录与整目录同步。
 
-增量构建（`build/incremental.ts`）先按每章两份分片内容的摘要找出受影响章节，只把受影响章节分片与 `index.json` / `manifest.json` / `needs_review.csv` 交给同一套差异落盘，封面不参与；写完后用 `validateBookDelta` 只重读受影响章节并核对全书级内容，失败按备份还原，最后更新 `<out>/.build-state/<slug>.json`。全量构建成功后也会写同一份状态，供下一次增量使用；`build/meta.ts` 的 `buildFingerprint` 在进程内缓存结果，避免校验与构建重复遍历源码。内存里仍按全书装配与统计，增量只收窄落盘、校验与快照。
+增量构建（`build/incremental.ts`）先按每章两份分片内容的摘要找出受影响章节，只把受影响章节分片与 `index.json` / `manifest.json` 交给同一套差异落盘，封面不参与；写完后用 `validateBookDelta` 只重读受影响章节并核对全书级内容，失败按备份还原，最后更新 `<out>/.build-state/<slug>.json`。全量构建成功后也会写同一份状态，供下一次增量使用；`build/meta.ts` 的 `buildFingerprint` 在进程内缓存结果，避免校验与构建重复遍历源码。内存里仍按全书装配与统计，增量只收窄落盘、校验与快照。
 
 ## Unicode 与序列化口径
 

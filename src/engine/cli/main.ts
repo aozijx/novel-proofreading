@@ -12,6 +12,7 @@ const COMMANDS = {
   scan: "扫描对照：对 OCR 文本回填 reference_status",
   trim: "收敛核对：列出被词切断的改动区间",
   event: "铸事件 ID / 加一条事件 / 整表重铸",
+  export: "导出待复核问题清单：<book> [-o 文件]",
   "import-patch": "导入补丁：<文件> [--write]",
 } as const satisfies Record<string, string>;
 
@@ -24,6 +25,7 @@ const USAGE = `用法：node src/engine/cli/main.ts <命令> [...参数]
   scan     扫描对照：对 OCR 文本回填 reference_status
   trim     收敛核对：列出被词切断的改动区间
   event    铸事件 ID / 加一条事件 / 整表重铸
+  export   导出待复核问题清单：<book> [-o 文件]
   import-patch  导入补丁：<文件> [--write]`;
 
 const CHECK_USAGE = "用法：node src/engine/cli/main.ts check <pre|post|all|tables|products|hygiene> [--out <目录>]";
@@ -87,6 +89,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     return await runCheck(rest[0] as string, rest.slice(1));
   }
   if (name === "build") return await (await import("./build.ts")).main(rest);
+  if (name === "export") return (await import("./export.ts")).main(rest);
   if (name === "import-patch") return await (await import("./import-patch.ts")).main(rest);
   if (name === "locate") return (await import("../ops/locate.ts")).main(rest);
   if (name === "review") return (await import("../ops/review.ts")).main(rest);

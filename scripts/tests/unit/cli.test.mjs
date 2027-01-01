@@ -12,6 +12,7 @@ import * as scan from "../../../src/engine/cli/scan.ts";
 import * as event from "../../../src/engine/ops/event.ts";
 import * as baseline from "../../../src/engine/cli/baseline.ts";
 import * as importPatch from "../../../src/engine/cli/import-patch.ts";
+import * as exportCommand from "../../../src/engine/cli/export.ts";
 import { ROOT } from "../helpers.mjs";
 
 test("命令行：参数解析错误统一为 UsageError", async () => {
@@ -33,6 +34,9 @@ test("命令行：参数解析错误统一为 UsageError", async () => {
   await assert.rejects(() => products.main(["--bad"]), UsageError);
   await assert.rejects(() => products.main(["a", "b"]), UsageError);
   await assert.rejects(() => importPatch.main(["--bad"]), UsageError);
+  assert.throws(() => exportCommand.main(["--bad"]), UsageError);
+  assert.throws(() => exportCommand.main([]), UsageError);
+  assert.throws(() => exportCommand.main(["a", "b"]), UsageError);
 });
 
 test("命令行：入口退出码与 stderr 约定", () => {

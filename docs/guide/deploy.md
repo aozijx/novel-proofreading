@@ -147,7 +147,7 @@ SITE_BASE=./            # 站点挂载点，构建与服务共用一个值
 | `basic` | `WRITE_BASIC_USER`、`WRITE_BASIC_PASSWORD` | 浏览器直接登录 | 401 返回 `WWW-Authenticate: Basic`，按浏览器提示登录 |
 
 - `none` 绑定非 loopback 地址会直接拒绝启动，且只接受 loopback `Host` 直连；检测到 `X-Forwarded-For` / `X-Forwarded-Host` / `Forwarded` / `X-Real-IP` 等代理头也回 403。把 `serve` 暴露到公网前必须改用 `token` 或 `basic`，并在反向代理上启用 TLS。反向代理层鉴权不能替代 `serve` 鉴权。
-- 当前 `visibility`（`private` / `public`）只是产物元数据，**不是访问控制**；静态站会暴露 `dist/data/` 下所有已构建书籍。`serve` 不提供 `manifest.json`、`needs_review.csv`、dotfile 与符号链接，但 Pages/自有 nginx 仍需自行限制私密数据。
+- 当前 `visibility`（`private` / `public`）只是产物元数据，**不是访问控制**；静态站会暴露 `dist/data/` 下所有已构建书籍。`serve` 不提供 `manifest.json`、dotfile 与符号链接，但 Pages/自有 nginx 仍需自行限制私密数据。
 - 令牌/密码只放 `.env` 或进程环境，不写进前端、不提交；泄露后更换并重启 `serve`，已保存旧令牌的浏览器会收到 401 并重新提示。
 - `WRITE_PATCH_HTTP` 默认 `off`：补丁导入走仓库内 CLI；确需 HTTP 导入时设 `on`，`POST /api/write/import-patches` 仍需同源、`X-Proofread-Write: 1` 与鉴权。
 
@@ -222,12 +222,12 @@ WantedBy=multi-user.target
 
 - **路径与符号链接**：`book.json` 的 `sources.*` 与 `cover` 必须是书目录内的相对路径，不能含 `..`、不能是绝对路径、路径上不能有符号链接；否则 `loadBook` / 构建直接报错。`WRITE_ROOT` 同时包含书目录与 `dist/data`，`WRITE_DIST_DIR` 必须落在 `WRITE_ROOT` 内且不能通过软链逃出。`dist/` 内不要放符号链接。
 - **`visibility` 不是访问控制**：当前 `private` / `public` 只是产物元数据，静态站会暴露 `dist/data/` 下所有已构建书籍。仓库两本书目前都是 `private`；若需要真正私密，必须做部署隔离（单独构建公开书目、私有内容放独立受保护的部署/分支），或在反向代理上做访问控制。不要把含私有书的 `dist/` 直接发布到公开 Pages。
-- **静态托管的内部文件**：`serve` 与 `npm run dev` 会拒绝 dotfile、符号链接、未知扩展名、`.map`、`manifest.json`、`needs_review.csv`；但 Pages 与直接托管 `dist/` 的 nginx 不会自动继承这些限制。Pages 无法配置自定义拒绝规则，发布前确认 `dist/` 不含不能公开的内容；nginx 至少加下面的规则：
+- **静态托管的内部文件**：`serve` 与 `npm run dev` 会拒绝 dotfile、符号链接、未知扩展名、`.map`、`manifest.json`；但 Pages 与直接托管 `dist/` 的 nginx 不会自动继承这些限制。Pages 无法配置自定义拒绝规则，发布前确认 `dist/` 不含不能公开的内容；nginx 至少加下面的规则：
 
 ```nginx
 autoindex off;
 disable_symlinks on;              # 若运行环境不支持或无权限，改为确保 dist 内没有任何软链
-location ~* /(?:manifest\.json|needs_review\.csv)$ { return 404; }
+location ~* /manifest\.json$ { return 404; }
 location ~ /\. { return 404; }
 location ~* \.map$ { return 404; }
 ```

@@ -117,7 +117,6 @@ test("自带静态服务：缓存头、MIME、SPA fallback 与无目录列表", 
     writeFileSync(join(dir, "dist", "robots.txt"), "User-agent: *");
     mkdirSync(join(dir, "dist", "data", "test-book"), { recursive: true });
     writeFileSync(join(dir, "dist", "data", "test-book", "manifest.json"), "{}");
-    writeFileSync(join(dir, "dist", "data", "test-book", "needs_review.csv"), "");
     const config = loadServerConfig({ WRITE_ROOT: dir, WRITE_DIST_DIR: "dist" }, dir);
     await withServer(config, async (base) => {
       const books = await fetch(`${base}/data/books.json`);
@@ -152,8 +151,6 @@ test("自带静态服务：缓存头、MIME、SPA fallback 与无目录列表", 
 
       const manifest = await fetch(`${base}/data/test-book/manifest.json`);
       assert.equal(manifest.status, 404);
-      const needsReview = await fetch(`${base}/data/test-book/needs_review.csv`);
-      assert.equal(needsReview.status, 404);
       const dotfile = await fetch(`${base}/.env`);
       assert.equal(dotfile.status, 404);
     });

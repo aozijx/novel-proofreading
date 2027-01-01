@@ -187,14 +187,6 @@ export function appendCsv(path: string, fields: readonly string[], rows: Readonl
   else writeFileSync(path, content, "utf8");
 }
 
-const NEEDS_REVIEW_FIELDS = ["eid", "章节", "问题", "说明"] as const;
-
-type NeedsReviewRecord = Readonly<Record<(typeof NEEDS_REVIEW_FIELDS)[number], string>>;
-
-export function needsReviewCsvText(rows: ReadonlyArray<NeedsReviewRecord>): string {
-  return csvText(NEEDS_REVIEW_FIELDS, rows);
-}
-
 export function checkCsvFields(path: string, actual: readonly string[], required: readonly string[]): void {
   const missing = required.filter((name) => !actual.includes(name));
   if (missing.length > 0) {
