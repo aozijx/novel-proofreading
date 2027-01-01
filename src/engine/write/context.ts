@@ -4,18 +4,17 @@ import { join } from "node:path";
 import { loadBook, loadChapters, loadSourceFiles, sourceRawText } from "../ledger/inputs.ts";
 import type { SourceFiles } from "../ledger/inputs.ts";
 import { sourceManifestFromFiles } from "../build/manifest.ts";
-import { rowsAsRecords, writeCsv } from "../io/csv.ts";
+import { rowsAsRecords } from "../io/csv.ts";
 import { readJsonFile } from "../io/json.ts";
 import { chapterIndexKeys } from "../ledger/rows.ts";
 import { indexRows } from "../ledger/row-index.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { OUT, resolveInside } from "../common/paths.ts";
 import { storage } from "../storage/store.ts";
-import { TABLE_SOURCE_KEYS } from "../storage/types.ts";
 import { WriteError } from "./errors.ts";
 import { prepareSourceChange } from "./text.ts";
 import type { CsvRecord } from "../io/csv.ts";
-import type { LedgerReader, LedgerTableName, TableSnapshot } from "../storage/types.ts";
+import type { LedgerReader, LedgerSession, LedgerTableName, TableSnapshot } from "../storage/types.ts";
 import type { BookConfig, BookIndex, BookManifest, VolumePayload } from "../../../contracts/index.ts";
 
 export interface WriteTextOptions {
@@ -51,16 +50,22 @@ export function overlapsCore(spans: readonly Span[], oldStart: number, oldEnd: n
   return spans.some((span) => span.start < oldStart && oldStart < span.end);
 }
 
-// 写操作共用前置：读源文本、章节与当前构建索引，三者必须互相对得上
+// 写操作共用前置：开会话、读源文本与章节、核对当前构建索引
+// 会话从读完到写完就收在同一事务里：干跑或异常由调用方的 finally 统一 rollback
 export function loadWriteContext(bookDir: string, outDir: string) {
   const book = loadBook(bookDir);
   const files = loadSourceFiles(bookDir, book);
-  const ledger = storage().reader(bookDir, book);
-  const contentVersion = sourceManifestFromFiles(book, files, ledger.sourceDigests(), false).contentVersion;
-  const { chapters, chapterById } = loadChapters(book, files, ledger);
-  const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, contentVersion);
-  return { book, files, ledger, chapters, chapterById, dataDir, currentIndex };
+  const ledger = storage().session(bookDir, book);
+  try {
+    const contentVersion = sourceManifestFromFiles(book, files, ledger.sourceDigests(), false).contentVersion;
+    const { chapters, chapterById } = loadChapters(book, files, ledger);
+    const dataDir = join(outDir, "data", book.slug);
+    const currentIndex = editableIndex(dataDir, contentVersion);
+    return { book, files, ledger, chapters, chapterById, dataDir, currentIndex };
+  } catch (error) {
+    ledger.rollback();
+    throw error;
+  }
 }
 
 // 阅读页改写只在全量构建产物上工作；瘦身构建里章节/正文分片不完整，直接给出准确提示
@@ -83,17 +88,11 @@ export function editableIndex(dataDir: string, contentVersion: string): BookInde
 
 // 台账表通过存储层现读：事件表与决策表在各写操作里都走同一套解析
 export function loadLedgerTable(
-  bookDir: string,
-  book: BookConfig,
   ledger: LedgerReader,
   table: LedgerTableName,
-): { path: string; table: TableSnapshot; rows: CsvRecord[] } {
+): { table: TableSnapshot; rows: CsvRecord[] } {
   const snapshot = ledger.readTable(table);
-  return {
-    path: resolveInside(bookDir, book.sources[TABLE_SOURCE_KEYS[table]]),
-    table: snapshot,
-    rows: rowsAsRecords(snapshot),
-  };
+  return { table: snapshot, rows: rowsAsRecords(snapshot) };
 }
 
 export function validateCategory(category: string, subcategory: string): void {
@@ -128,7 +127,6 @@ export function isLandedStatus(status: string | undefined): boolean {
 
 export interface SourceEdit {
   rawPath: string;
-  chaptersPath: string;
   text: string;
   chapterFields: readonly string[];
   chapterRows: CsvRecord[];
@@ -147,7 +145,6 @@ export function prepareSourceEdit(
 ): SourceEdit {
   const rawPath = resolveInside(bookDir, book.sources.main_text);
   const sourceChange = prepareSourceChange(book, chapters, chapterId, paragraphIndex, sourceRawText(files, book, "main_text"), newText);
-  const chaptersPath = resolveInside(bookDir, book.sources.chapters_csv);
   const chaptersTable = ledger.readTable("chapters");
   const chapterRows = rowsAsRecords(chaptersTable);
   const chapterRow = indexRows(chapterRows, chapterIndexKeys).find(chapterId);
@@ -155,18 +152,14 @@ export function prepareSourceEdit(
   chapterRow.content_hash = sourceChange.hash;
   return {
     rawPath,
-    chaptersPath,
     text: sourceChange.text,
     chapterFields: chaptersTable.fields,
     chapterRows,
   };
 }
 
-export function writeSourceEdit(edit: SourceEdit): void {
+// 写回正文文件，并在同一会话里整表替换 chapters 表
+export function writeSourceEdit(ledger: LedgerSession, edit: SourceEdit): void {
   writeFileSync(edit.rawPath, edit.text, "utf8");
-  writeCsv(edit.chaptersPath, edit.chapterFields, edit.chapterRows);
-}
-
-export function sourceEditFiles(edit: SourceEdit, ...otherPaths: string[]): string[] {
-  return [edit.rawPath, edit.chaptersPath, ...otherPaths];
+  ledger.replaceTable("chapters", edit.chapterFields, edit.chapterRows);
 }

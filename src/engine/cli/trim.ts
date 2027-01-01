@@ -1,10 +1,11 @@
 // trim 命令入口：逐条生成词边界收紧候选，按需只写回定位白名单
 import { loadBook, loadBookChapters } from "../ledger/inputs.ts";
-import { readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
+import { rowsAsRecords } from "../io/csv.ts";
 import { CONFIG } from "../common/config.ts";
 import { incrementCount } from "../common/counts.ts";
 import { quoteText } from "../common/display.ts";
-import { resolveBook, resolveInside } from "../common/paths.ts";
+import { resolveBook } from "../common/paths.ts";
+import { storage } from "../storage/store.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, parseIntOption } from "../ops/args.ts";
 import { applyTrimCandidate, isProtectedTrimRow, planEventTrim } from "../proofread/trim.ts";
 
@@ -32,8 +33,8 @@ export function main(argv: string[] = [], root?: string): number {
   const book = loadBook(bookDir);
   const byId = loadBookChapters(bookDir, book).chapterById;
 
-  const path = resolveInside(bookDir, book.sources.events_csv);
-  const table = readCsvFields(path);
+  const session = storage().session(bookDir, book);
+  const table = session.readTable("events");
   const events = rowsAsRecords(table);
   const spansByPid = new Map<string, Array<{ index: number; span: [number, number] }>>();
   events.forEach((row, index) => {
@@ -87,11 +88,17 @@ export function main(argv: string[] = [], root?: string): number {
   }
   console.log(`[收敛改动核] ${bookArg}：${changed} 条区间切断了词，待定`);
   if (!apply) {
+    session.rollback();
     console.log("（只报告，未写回；确认后加 --apply）");
     return 0;
   }
+  if (changed === 0) {
+    session.rollback();
+    return 0;
+  }
   if (changed > 0) {
-    writeCsv(path, table.fields, events);
+    session.replaceTable("events", table.fields, events);
+    session.commit();
     console.log("已写回：仅更新 anchor_text / start_offset / end_offset / occurrence；before_text / after_text / reference_text / description 与正文未改动。");
     console.log(`start_offset / end_offset 参与事件 ID；请按现有流程运行 npm run engine -- event regen ${bookArg} 同步 ID（先干跑确认）。`);
   }

@@ -1,4 +1,4 @@
-// 写入事务：备份源文件与将被改写的产物，重建或复核不通过时整体恢复，供阅读页应用、撤销与删除共用
+// 写入事务：正文原字节与台账走写会话，重建或复核不通过时一起恢复，供阅读页应用、撤销与删除共用
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { errorMessage } from "../common/error.ts";
 import { tmpdir } from "node:os";
@@ -9,6 +9,7 @@ import { restoreOutputBackups } from "../build/commit.ts";
 import type { FileBackup } from "../build/commit.ts";
 import { stateFileFor } from "../build/incremental.ts";
 import { WriteError } from "./errors.ts";
+import type { LedgerSession } from "../storage/types.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
 import type { WriteStats } from "../../../contracts/write.ts";
 
@@ -59,8 +60,11 @@ function snapshotFiles(paths: readonly string[]): OutputSnapshot {
 }
 
 // 应用与撤销共用写入、重建及统计检查，任一步失败均恢复原样。
+// 写入顺序：正文（先备份原字节）→ 会话替换台账 → 同会话重建 → 冲突检查 → 产物快照 → 提交构建 → 更新书目 → 会话提交。
+// 失败回滚顺序与写入相反：产物快照 → 会话回滚 → 正文原字节。
 export async function writeAndRebuild(options: {
-  files: readonly string[];
+  // 本次改写过的正文文件；只动台账时为 null
+  rawPath: string | null;
   dataDir: string;
   outDir: string;
   bookDir: string;
@@ -68,10 +72,11 @@ export async function writeAndRebuild(options: {
   updateCatalog: boolean;
   conflictMessage: string;
   changedChapters: readonly string[];
-  write: () => void;
+  ledger: LedgerSession;
+  write: (ledger: LedgerSession) => void;
 }): Promise<{ dataVersion: string; stats: WriteStats }> {
   const {
-    files,
+    rawPath,
     dataDir,
     outDir,
     bookDir,
@@ -79,14 +84,15 @@ export async function writeAndRebuild(options: {
     updateCatalog,
     conflictMessage,
     changedChapters,
+    ledger,
     write,
   } = options;
-  const sourceBackups = readFileBackups(files);
+  const sourceBackups = readFileBackups(rawPath === null ? [] : [rawPath]);
   const booksPath = join(outDir, "data", "books.json");
   let outputSnapshot: OutputSnapshot | null = null;
   try {
-    write();
-    const prepared = prepareBuild(bookDir, { outDir, changedChapters });
+    write(ledger);
+    const prepared = prepareBuild(bookDir, { outDir, changedChapters, ledger });
     const next = prepared.model.index;
     if (
       next.stats.unresolved > currentIndex.stats.unresolved
@@ -102,11 +108,13 @@ export async function writeAndRebuild(options: {
     const result = await commitBuild(prepared);
     logBuild(prepared.model, dataDir, result);
     if (updateCatalog) writeBooksIndex(outDir);
+    ledger.commit();
     outputSnapshot.cleanup();
     return { dataVersion: next.data_version, stats: statsOf(next) };
   } catch (error) {
-    restoreOutputBackups(sourceBackups);
     outputSnapshot?.restore();
+    ledger.rollback();
+    restoreOutputBackups(sourceBackups);
     if (error instanceof WriteError) throw error;
     const message = errorMessage(error);
     // 构建校验失败多半是旧事件被改得无法定位：给出可读原因，详细报错留在服务端日志

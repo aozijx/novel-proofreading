@@ -2,13 +2,15 @@
 import { readdirSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { loadBook, loadBookChapters } from "../ledger/inputs.ts";
-import { readCsvFields, readCsvValues, rowsAsRecords, writeCsv } from "../io/csv.ts";
+import { rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";
 import { CONFIG } from "../common/config.ts";
 import { incrementCount } from "../common/counts.ts";
-import { resolveBook, resolveInside } from "../common/paths.ts";
+import { resolveBook } from "../common/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
+import { storage } from "../storage/store.ts";
+import type { LedgerSession } from "../storage/types.ts";
 import {
   expectPositionals,
   optionFlag,
@@ -28,13 +30,14 @@ const SCAN_FIELDS = [
   "source", "where", "scan_sentence", "scan_ctx", "local_ctx",
 ] as const;
 
+// 回填对齐结果：整表在会话里改好后替换，写盘与提交由调用方决定
 function fillEvents(
-  path: string,
+  session: LedgerSession,
   rows: ReadonlyArray<Record<string, string>>,
   minRatio: number,
   onlyMissing = false,
 ): number {
-  const table = readCsvFields(path);
+  const table = session.readTable("events");
   const events = rowsAsRecords(table);
   const byId = new Map(rows.map((row) => [row.event_id ?? "", row]));
   let count = 0;
@@ -55,7 +58,7 @@ function fillEvents(
     row.reference_note = "";
     count += 1;
   }
-  writeCsv(path, table.fields, events);
+  session.replaceTable("events", table.fields, events);
   return count;
 }
 
@@ -119,7 +122,8 @@ export function main(argv: string[] = []): number {
   })));
   const index = buildIndex(scan.corpus);
 
-  const events = readCsvValues(resolveInside(bookDir, book.sources.events_csv));
+  const session = storage().session(bookDir, book);
+  const events = rowsAsRecords(session.readTable("events"));
   const outRows: Array<Record<string, string>> = [];
   const stat = new Map<string, number>();
   const bump = (key: string): void => {
@@ -169,13 +173,11 @@ export function main(argv: string[] = []): number {
     .join(" ");
   console.log(`[扫描对照] ${book.title}：事件 ${events.length}，出结论 ${outRows.length}（${statLine}）`);
   if (apply) {
-    const filled = fillEvents(
-      resolveInside(bookDir, book.sources.events_csv),
-      outRows,
-      minRatioFill,
-      onlyMissing,
-    );
+    const filled = fillEvents(session, outRows, minRatioFill, onlyMissing);
+    session.commit();
     console.log(`[回填] 写入 ${filled} 条（对齐率 ≥ ${minRatioFill}，来源 ${sourceId}）`);
+  } else {
+    session.rollback();
   }
   if (out) {
     writeCsv(out, SCAN_FIELDS, outRows);

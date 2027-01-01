@@ -1,16 +1,17 @@
 // 事件子命令：算 ID、加一条事件（含决策）、整表重铸；ID 规则见 ledger/event-ids.ts
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { errorMessage } from "../common/error.ts";
-import { emptyCsvRecord, readCsvFields, rowsAsRecords, writeCsv } from "../io/csv.ts";
-import { canonicalJson, readJsonFile } from "../io/json.ts";
-import { discoverBooks, resolveBook, resolveInside } from "../common/paths.ts";
+import { emptyCsvRecord, rowsAsRecords } from "../io/csv.ts";
+import { canonicalJson } from "../io/json.ts";
+import { discoverBooks, resolveBook } from "../common/paths.ts";
 import { quoteText } from "../common/display.ts";
 import { isRecord } from "../../../contracts/json.ts";
 import { REVIEW_STATUSES } from "../../../contracts/event.ts";
 import { idsFor, identityPayloadOf } from "../ledger/event-ids.ts";
+import { storage } from "../storage/store.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "./args.ts";
 import type { CsvRecord } from "../io/csv.ts";
-import type { BookConfig } from "../../../contracts/index.ts";
+import type { LedgerSession } from "../storage/types.ts";
 
 const USAGE = `用法：node src/engine/cli/main.ts event <子命令> [...参数]
 
@@ -19,13 +20,21 @@ const USAGE = `用法：node src/engine/cli/main.ts event <子命令> [...参数
   add    追加一条事件和它的决策
   regen  按统一规则重铸整表 ID`;
 
-function bookPaths(book: string): { eventsPath: string; reviewPath: string } {
+// 打开一本书的写会话：事件表与决策表的读写都在会话里完成
+function openSession(book: string): LedgerSession {
   const bookDir = resolveBook(book);
-  const meta = readJsonFile<BookConfig>(join(bookDir, "book.json"));
-  return {
-    eventsPath: resolveInside(bookDir, meta.sources.events_csv),
-    reviewPath: resolveInside(bookDir, meta.sources.review_csv),
-  };
+  const store = storage();
+  return store.session(bookDir, store.getBook(bookDir));
+}
+
+function loadEvents(session: LedgerSession) {
+  const table = session.readTable("events");
+  return { table, rows: rowsAsRecords(table) };
+}
+
+function loadDecisions(session: LedgerSession) {
+  const table = session.readTable("decisions");
+  return { table, rows: rowsAsRecords(table) };
 }
 
 // 解析 `开始:结束`，半开区间，偏移从段落首字算 0。
@@ -114,9 +123,8 @@ function cmdAdd(argv: string[]): number {
     throw new UsageError("--json 需要 JSON 对象");
   }
 
-  const { eventsPath, reviewPath } = bookPaths(book);
-  const eventsTable = readCsvFields(eventsPath);
-  const events = rowsAsRecords(eventsTable);
+  const session = openSession(book);
+  const { table: eventsTable, rows: events } = loadEvents(session);
   const newRow = emptyCsvRecord(eventsTable.fields);
   for (const [key, value] of Object.entries(payload)) {
     if (value === null || value === undefined) newRow[key] = "";
@@ -130,8 +138,7 @@ function cmdAdd(argv: string[]): number {
   const [eid, did] = idsFor(events).at(-1) as [string, string];
   newRow.event_id = eid;
 
-  const decisionsTable = readCsvFields(reviewPath);
-  const decisions = rowsAsRecords(decisionsTable);
+  const { table: decisionsTable, rows: decisions } = loadDecisions(session);
   decisions.push({
     decision_id: did,
     event_id: eid,
@@ -146,10 +153,12 @@ function cmdAdd(argv: string[]): number {
     applied_at: "",
   });
   if (optionFlag(parsed, "apply")) {
-    writeCsv(eventsPath, eventsTable.fields, events);
-    writeCsv(reviewPath, decisionsTable.fields, decisions);
+    session.replaceTable("events", eventsTable.fields, events);
+    session.replaceTable("decisions", decisionsTable.fields, decisions);
+    session.commit();
     console.log(`已写入 ${eid} / ${did}`);
   } else {
+    session.rollback();
     console.log(`干跑：会写入 ${eid} / ${did}（加 --apply 落盘）`);
   }
   return 0;
@@ -168,11 +177,9 @@ function cmdRegen(argv: string[]): number {
     : discoverBooks().map((path) => basename(path));
   let failed = false;
   for (const book of books) {
-    const { eventsPath, reviewPath } = bookPaths(book);
-    const eventsTable = readCsvFields(eventsPath);
-    const events = rowsAsRecords(eventsTable);
-    const decisionsTable = readCsvFields(reviewPath);
-    const decisions = rowsAsRecords(decisionsTable);
+    const session = openSession(book);
+    const { table: eventsTable, rows: events } = loadEvents(session);
+    const { table: decisionsTable, rows: decisions } = loadDecisions(session);
     const ids = idsFor(events);
     const mapping = new Map<string, [string, string]>();
     let changed = 0;
@@ -194,13 +201,17 @@ function cmdRegen(argv: string[]): number {
     const warning = unique === events.length ? "" : "  ← 有碰撞，先别写";
     console.log(`[${book}] ${events.length} 条，ID 变化 ${changed} 条，去重后 ${unique} 个${warning}`);
     if (unique !== events.length) {
+      session.rollback();
       failed = true;
       continue;
     }
     if (optionFlag(parsed, "apply")) {
-      writeCsv(eventsPath, eventsTable.fields, events);
-      writeCsv(reviewPath, decisionsTable.fields, decisions);
+      session.replaceTable("events", eventsTable.fields, events);
+      session.replaceTable("decisions", decisionsTable.fields, decisions);
+      session.commit();
       console.log(`[${book}] 已重写两表`);
+    } else {
+      session.rollback();
     }
   }
   return failed ? 1 : 0;

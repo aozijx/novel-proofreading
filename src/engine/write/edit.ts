@@ -1,5 +1,5 @@
 // 正文写入与既有记录更新：校验、最小改动核定位、写回正文与三表并重建
-import { emptyCsvRecord, writeCsv } from "../io/csv.ts";
+import { emptyCsvRecord } from "../io/csv.ts";
 import { decisionIndexKeys, eventIndexKeys, splitTags } from "../ledger/rows.ts";
 import { indexRows } from "../ledger/row-index.ts";
 import { changeCore, locateSegment } from "../../../contracts/write.ts";
@@ -18,7 +18,6 @@ import {
   loadWriteContext,
   overlapsCore,
   prepareSourceEdit,
-  sourceEditFiles,
   validateCategory,
   writeSettings,
   writeSourceEdit,
@@ -97,7 +96,7 @@ export async function writeText(
     throw new WriteError("conflict", "选区与既有校对记录重叠，请先处理已有记录或缩小范围");
   }
 
-  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, ledger, "events");
+  const { table: eventsTable, rows: events } = loadLedgerTable(ledger, "events");
   const newRow = emptyCsvRecord(eventsTable.fields);
   const now = nowIsoUtcSeconds();
   newRow.chapter_id = chapter.id;
@@ -134,7 +133,7 @@ export async function writeText(
   }
   newRow.event_id = eventId;
 
-  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, ledger, "decisions");
+  const { table: decisionsTable, rows: decisions } = loadLedgerTable(ledger, "decisions");
   const newDecision = emptyCsvRecord(decisionsTable.fields);
   Object.assign(newDecision, {
     decision_id: decisionId,
@@ -152,17 +151,21 @@ export async function writeText(
   decisions.push(newDecision);
 
   const sourceEdit = prepareSourceEdit(bookDir, book, files, ledger, chapters, chapter.id, paragraphIndex, newText);
-  if (!write) return { applied: 0, eventId, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
+  if (!write) {
+    ledger.rollback();
+    return { applied: 0, eventId, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
+  }
 
   const result = await writeAndRebuild({
-    files: sourceEditFiles(sourceEdit, eventsPath, reviewPath),
+    rawPath: sourceEdit.rawPath,
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapter.id],
     conflictMessage: "此改动会使既有校对记录无法定位或产生冲突，已取消写入。",
-    write: () => {
-      writeSourceEdit(sourceEdit);
-      writeCsv(eventsPath, eventsTable.fields, events);
-      writeCsv(reviewPath, decisionsTable.fields, decisions);
+    ledger,
+    write: (session) => {
+      writeSourceEdit(session, sourceEdit);
+      session.replaceTable("events", eventsTable.fields, events);
+      session.replaceTable("decisions", decisionsTable.fields, decisions);
     },
   });
   return { applied: 1, eventId, decisionId, ...result };
@@ -180,7 +183,7 @@ export async function updateEvent(
 
   const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
 
-  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, ledger, "events");
+  const { table: eventsTable, rows: events } = loadLedgerTable(ledger, "events");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(edit.event_id);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要改的记录");
   const row = events[rowIndex] as CsvRecord;
@@ -202,7 +205,7 @@ export async function updateEvent(
 
   validateCategory(edit.category, edit.subcategory);
 
-  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, ledger, "decisions");
+  const { table: decisionsTable, rows: decisions } = loadLedgerTable(ledger, "decisions");
   const decisionIndex = indexRows(decisions, decisionIndexKeys).indexOf(edit.event_id);
   if (decisionIndex < 0) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
   const decision = decisions[decisionIndex] as CsvRecord;
@@ -277,20 +280,24 @@ export async function updateEvent(
   row.reason = trimAscii(edit.reason).replace(/\s*\n\s*/g, " ") || (row.reason ?? "") || "本地自判";
 
   const decisionId = decision.decision_id ?? "";
-  if (!write) return { applied: 0, eventId: edit.event_id, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
+  if (!write) {
+    ledger.rollback();
+    return { applied: 0, eventId: edit.event_id, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
+  }
 
   const sourceEdit = textChanged && newBody !== null
     ? prepareSourceEdit(bookDir, book, files, ledger, chapters, chapterId, paragraphIndex, newBody)
     : null;
   const result = await writeAndRebuild({
-    files: sourceEdit ? sourceEditFiles(sourceEdit, eventsPath, reviewPath) : [eventsPath],
+    rawPath: sourceEdit === null ? null : sourceEdit.rawPath,
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapterId],
     conflictMessage: "这次改动会使既有校对记录无法定位或产生冲突，已取消写入。",
-    write: () => {
-      if (sourceEdit) writeSourceEdit(sourceEdit);
-      writeCsv(eventsPath, eventsTable.fields, events);
-      if (textChanged) writeCsv(reviewPath, decisionsTable.fields, decisions);
+    ledger,
+    write: (session) => {
+      if (sourceEdit) writeSourceEdit(session, sourceEdit);
+      session.replaceTable("events", eventsTable.fields, events);
+      session.replaceTable("decisions", decisionsTable.fields, decisions);
     },
   });
   return { applied: 1, eventId: edit.event_id, decisionId, ...result };
