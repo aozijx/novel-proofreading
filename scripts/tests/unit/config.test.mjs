@@ -89,6 +89,33 @@ test("配置：字段类型、范围与未知键校验", () => {
   });
 });
 
+test("配置：storage 节与环境变量覆盖", () => {
+  assert.equal(DEFAULTS.storage.backend, "csv");
+  withTempDir((dir) => {
+    const path = join(dir, "storage.json");
+    writeFileSync(path, JSON.stringify({ storage: { backend: "jsonl" } }), "utf8");
+    assert.equal(loadConfig(path).storage.backend, "jsonl");
+
+    const bad = join(dir, "bad-storage.json");
+    writeFileSync(bad, JSON.stringify({ storage: { backend: "" } }), "utf8");
+    assert.throws(() => loadConfig(bad), /storage\.backend：应为非空字符串/);
+    writeFileSync(bad, JSON.stringify({ storage: { extra: 1 } }), "utf8");
+    assert.throws(() => loadConfig(bad), /storage\.extra：未知配置项/);
+
+    const previous = process.env.PROOF_STORAGE_BACKEND;
+    process.env.PROOF_STORAGE_BACKEND = "db";
+    try {
+      assert.equal(loadConfig(path).storage.backend, "db");
+      assert.equal(loadConfig(null).storage.backend, "db");
+      process.env.PROOF_STORAGE_BACKEND = "";
+      assert.throws(() => loadConfig(null), /storage\.backend：应为非空字符串/);
+    } finally {
+      if (previous === undefined) delete process.env.PROOF_STORAGE_BACKEND;
+      else process.env.PROOF_STORAGE_BACKEND = previous;
+    }
+  });
+});
+
 test("配置正则：JS 语法、match 语义与错误提示", () => {
   assert.equal(compileConfigPattern("^第[一二三四五六七八九十]+部(?:$|[　 ])").test("第一部　风起"), true);
   assert.equal(compileConfigPattern("[Aa]bc").test("Abc"), true);

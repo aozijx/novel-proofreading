@@ -1,11 +1,10 @@
 // 仓库路径与书目解析
-import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isDirectory, isFile, toPosixPath } from "../io/fs.ts";
-import { readJsonFile } from "../io/json.ts";
+import { toPosixPath } from "../io/fs.ts";
 import { CONFIG } from "./config.ts";
-import { compareCodePoints } from "../text/unicode.ts";
+import { storage } from "../storage/store.ts";
 
 // src/engine/common/paths.ts → 仓库根
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -69,26 +68,14 @@ export function outputDir(value?: string | null): string {
 
 // 构建产物落在 <out>/data/<slug>/；默认输出根见 config.paths.out
 export function dataDirFor(bookDir: string, outDir?: string | null): string {
-  const book = readJsonFile<{ slug: string }>(join(bookDir, "book.json"));
-  return join(outDir ?? OUT, "data", book.slug);
+  return join(outDir ?? OUT, "data", storage().getBook(bookDir).slug);
 }
 
+// 列书与取书统一委托存储层；书目录定位由后端决定，CSV 后端即仓库里的书目录
 export function discoverBooks(root: string = ROOT): string[] {
-  const books: string[] = [];
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const bookDir = join(root, entry.name);
-    if (isFile(join(bookDir, "book.json"))) books.push(bookDir);
-  }
-  return books.toSorted((left, right) => compareCodePoints(basename(left), basename(right)));
+  return storage().listBooks(root);
 }
 
 export function resolveBook(value: string, root: string = ROOT): string {
-  const direct = resolveInside(root, value);
-  if (isDirectory(direct) && isFile(resolveInside(direct, "book.json"))) return direct;
-  const matches = discoverBooks(root).filter(
-    (bookDir) => readJsonFile<{ slug?: string }>(join(bookDir, "book.json")).slug === value,
-  );
-  if (matches.length !== 1) throw new Error(`找不到唯一书籍：${value}`);
-  return matches[0] as string;
+  return storage().resolveBook(value, root);
 }

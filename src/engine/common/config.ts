@@ -22,6 +22,9 @@ interface ProofConfig {
   reference: {
     source_hints: Record<string, string>;
   };
+  storage: {
+    backend: string;
+  };
 }
 
 export const DEFAULTS = {
@@ -42,6 +45,9 @@ export const DEFAULTS = {
   },
   reference: {
     source_hints: {},
+  },
+  storage: {
+    backend: "csv",
   },
 } satisfies ProofConfig;
 
@@ -152,6 +158,7 @@ function readConfig(merged: ConfigObject, source: string): ProofConfig {
   const display = readSection(merged, "display", Object.keys(DEFAULTS.display), errors);
   const hygiene = readSection(merged, "hygiene", Object.keys(DEFAULTS.hygiene), errors);
   const reference = readSection(merged, "reference", Object.keys(DEFAULTS.reference), errors);
+  const storage = readSection(merged, "storage", Object.keys(DEFAULTS.storage), errors);
   const config: ProofConfig = {
     paths: {
       web: readString(paths.web, "paths.web", DEFAULTS.paths.web, errors),
@@ -176,6 +183,9 @@ function readConfig(merged: ConfigObject, source: string): ProofConfig {
         errors,
       ),
     },
+    storage: {
+      backend: readString(storage.backend, "storage.backend", DEFAULTS.storage.backend, errors),
+    },
   };
   if (errors.length > 0) {
     throw new Error(`配置无效：${source}\n${errors.map((error) => `  - ${error}`).join("\n")}`);
@@ -183,9 +193,17 @@ function readConfig(merged: ConfigObject, source: string): ProofConfig {
   return config;
 }
 
+// 环境变量覆盖：PROOF_STORAGE_BACKEND 优先于配置文件
+const STORAGE_ENV = "PROOF_STORAGE_BACKEND";
+
 // 读一份覆盖配置；不给路径就用默认值
 export function loadConfig(path?: string | null): ProofConfig {
-  if (!path) return DEFAULTS;
+  const envBackend = process.env[STORAGE_ENV];
+  if (!path) {
+    if (envBackend === undefined) return DEFAULTS;
+    const withEnv = mergeConfig(DEFAULTS, { storage: { backend: envBackend } });
+    return readConfig(withEnv, `环境变量 ${STORAGE_ENV}`);
+  }
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -200,7 +218,9 @@ export function loadConfig(path?: string | null): ProofConfig {
     throw new Error(`配置文件不是合法 JSON：${path}（${detail}）`);
   }
   if (!isRecord(parsed)) throw new Error(`配置文件必须是 JSON 对象：${path}`);
-  return readConfig(mergeConfig(DEFAULTS, parsed), path);
+  const merged = mergeConfig(DEFAULTS, parsed);
+  if (envBackend === undefined) return readConfig(merged, path);
+  return readConfig(mergeConfig(merged, { storage: { backend: envBackend } }), `${path} + 环境变量 ${STORAGE_ENV}`);
 }
 
 export const CONFIG: ProofConfig = loadConfig(process.env.PROOF_CONFIG);
