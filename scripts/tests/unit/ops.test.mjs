@@ -9,9 +9,9 @@ import {
   coreDiff,
   isProtectedTrimRow,
   planEventTrim,
-} from "../../../src/engine/ops/trim.ts";
+} from "../../../src/engine/proofread/trim.ts";
 import { covers, grow, tokens } from "../../../src/engine/text/segment.ts";
-import { han, rawMapOf, scanSentence } from "../../../src/engine/ops/scan.ts";
+import { han, rawMapOf, scanSentence } from "../../../src/engine/proofread/scan.ts";
 
 test("交互命令：事件 ID、句级取句、收敛分词与扫描映射", () => {
   assert.deepEqual(

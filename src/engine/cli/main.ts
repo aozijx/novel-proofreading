@@ -90,8 +90,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   if (name === "import-patch") return await (await import("./import-patch.ts")).main(rest);
   if (name === "locate") return (await import("../ops/locate.ts")).main(rest);
   if (name === "review") return (await import("../ops/review.ts")).main(rest);
-  if (name === "scan") return (await import("../ops/scan.ts")).main(rest);
-  if (name === "trim") return (await import("../ops/trim.ts")).main(rest);
+  if (name === "scan") return (await import("./scan.ts")).main(rest);
+  if (name === "trim") return (await import("./trim.ts")).main(rest);
   return (await import("../ops/event.ts")).main(rest);
 }
 

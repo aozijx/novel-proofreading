@@ -8,7 +8,7 @@ import * as build from "../../../src/engine/cli/build.ts";
 import * as products from "../../../src/engine/cli/products.ts";
 import * as hygiene from "../../../src/engine/cli/hygiene.ts";
 import * as tables from "../../../src/engine/cli/tables.ts";
-import * as scan from "../../../src/engine/ops/scan.ts";
+import * as scan from "../../../src/engine/cli/scan.ts";
 import * as event from "../../../src/engine/ops/event.ts";
 import * as baseline from "../../../src/engine/cli/baseline.ts";
 import * as importPatch from "../../../src/engine/cli/import-patch.ts";

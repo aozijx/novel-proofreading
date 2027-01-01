@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
 import { chapterHash } from "../../../src/engine/io/json.ts";
 import { parseMainText } from "../../../src/engine/text/parse.ts";
-import { main as trimMain } from "../../../src/engine/ops/trim.ts";
+import { main as trimMain } from "../../../src/engine/cli/trim.ts";
 import { withTempDirAsync } from "../helpers.mjs";
 
 const CHAPTER_FIELDS = ["chapter_id", "volume_id", "chapter_no", "title", "content_hash"];

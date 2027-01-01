@@ -5,13 +5,13 @@
 ```
 src/engine/
 ├── README.md                       # 本文件：目录速览与边界
-├── cli/                            # 统一入口 main.ts、build/products/tables/hygiene 命令入口、产物回归基线 baseline.ts
-├── ops/                            # 交互命令：locate / review / scan / trim（jieba 候选与定位白名单）/ event 与参数解析
+├── cli/                            # 统一入口 main.ts、build/check/scan/trim 等命令入口、产物回归基线 baseline.ts
+├── ops/                            # 交互命令：locate / review / event 与参数解析
 ├── write/                          # 阅读页写回领域：文本写操作、请求解析、错误码、文本辅助、事务与补丁
 ├── books/                          # 封面（Sharp 转码）、参照来源字典
 ├── text/                           # Unicode 码点/分行/空白、标点集合、正文解析、jieba 分词（segment.ts）
 ├── ledger/                         # 三表模型、输入装载、事件 ID、行索引与校验（词表读 contracts/category_map.json）
-├── proofread/                      # 事件铸造、定位、匹配、冲突
+├── proofread/                      # 事件铸造、定位、匹配、冲突、扫描对照与词边界候选算法
 ├── build/                          # 构建模型、分片、清单、指纹、目录与构建编排
 ├── validate/                       # Ajv Schema 校验、产物校验、正文编码扫描
 │   └── schemas/                    # JSON Schema（book / event / patch）

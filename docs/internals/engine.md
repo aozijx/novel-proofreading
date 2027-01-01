@@ -22,13 +22,13 @@ src/engine/
 │   ├── tables.ts        # check tables 命令入口：词表与三表自身校验结果
 │   ├── hygiene.ts       # check hygiene 命令入口：正文文本编码检查
 │   ├── import-patch.ts  # import-patch 命令入口：导入补丁文件（默认干跑，--write 落盘）
+│   ├── scan.ts          # scan 命令入口：读取 OCR 文本、输出与回填扫描对照结果
+│   ├── trim.ts          # trim 命令入口：输出词边界候选，--apply 仅写定位白名单
 │   └── baseline.ts      # 产物回归基线：capture / verify
 ├── ops/
 │   ├── args.ts          # 命令行参数解析（长/短选项、位置参数、--help、UsageError）
 │   ├── locate.ts        # locate：按事件 ID 输出章/段/区间/上下文
 │   ├── review.ts        # review：导出人工复核表 CSV
-│   ├── scan.ts          # scan：在正文中重新扫描错字（5-gram 投票 + 相似度）
-│   ├── trim.ts          # trim：jieba 词边界候选，只报告；--apply 仅写定位白名单
 │   └── event.ts         # event：事件 id / add / regen
 ├── write/
 │   ├── input.ts         # 文本改动与事件 ID 请求解析
@@ -58,7 +58,9 @@ src/engine/
 │   ├── events.ts        # 事件铸造：词表展开、决策合并、合规标注
 │   ├── match.ts         # 编辑距离匹配器与相似度 ratio
 │   ├── locate.ts        # 章 → 段 → 区间定位、收窄、纯删字、跨段
-│   └── conflicts.ts     # 同段区间重叠冲突分组
+│   ├── conflicts.ts     # 同段区间重叠冲突分组
+│   ├── scan.ts          # 扫描对照算法：OCR 文本映射、5-gram 定位与改前/改后判定
+│   └── trim.ts          # 词边界收紧候选与定位白名单（jieba 词边界）
 ├── build/
 │   ├── model.ts         # 构建内存模型与提交结果类型
 │   ├── payload.ts       # 统计、章节分片、索引、清单与封面载荷（纯计算）
