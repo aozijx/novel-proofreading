@@ -135,7 +135,7 @@ ID 由统一函数计算，`npm run engine -- event id|add|regen`（即 `node sr
 
 ### 阅读页改写生成的行
 
-server 模式（`npm run dev` 或 `npm run serve`）的阅读页改写（`src/engine/write/operations.ts`，写接口见 [../internals/engine.md](../internals/engine.md)）按编辑单位是「整段」或「段内选区」各生成一行事件与一行决策，口径固定：
+server 模式（`npm run dev` 或 `npm run serve`）的阅读页改写（`src/engine/write/edit.ts`，写接口见 [../internals/engine.md](../internals/engine.md)）按编辑单位是「整段」或「段内选区」各生成一行事件与一行决策，口径固定：
 
 - `before_text` 与 `reference_text` 都写编辑前的完整原文（整段或选区，按用户口径作比对原文）；`after_text` 写改写后的完整文本，纯删为空。高亮与定位仍只用最小改动核，不把整段涂亮。
 - 定位：按码点去掉 `before` / `after` 的公共前后缀得到改动核，替换与补入取 `afterCore` 在新段中的区间，`anchor_text=afterCore`；纯删取删除点到句末标点（。！？…）或最多 40 码点的窗口作 `anchor_text`，`span` 为同一窗口。`occurrence` 按最终段落文本重算。
