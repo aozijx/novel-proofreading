@@ -8,8 +8,7 @@ import type { BookConfig } from "../../../contracts/index.ts";
 // 封面占位用的首字：从书名自动取，书名带书名号或空格也照取第一个字
 export function coverTextOf(title: string): string {
   for (const char of title) {
-    const codePoint = char.codePointAt(0) as number;
-    if ((codePoint >= 0x4e00 && codePoint <= 0x9fff) || /[\p{L}\p{N}]/u.test(char)) return char;
+    if (/[\p{L}\p{N}]/u.test(char)) return char;
   }
   return "书";
 }

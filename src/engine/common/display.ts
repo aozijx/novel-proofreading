@@ -32,10 +32,9 @@ export function quoteText(value: unknown): string {
   if (typeof value === "string") return quoteString(value);
   if (typeof value === "boolean") return value ? "True" : "False";
   if (typeof value === "number") return String(value);
-  if (Array.isArray(value)) return `[${value.map(quoteText).join(", ")}]`;
+  if (Array.isArray(value)) return listText(value);
   if (typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>);
-    return `{${entries.map(([key, item]) => `${quoteString(key)}: ${quoteText(item)}`).join(", ")}}`;
+    return dictText(Object.entries(value as Record<string, unknown>));
   }
   return String(value);
 }

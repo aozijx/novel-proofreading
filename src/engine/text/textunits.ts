@@ -30,26 +30,22 @@ export function isOpener(char: string): boolean {
   return Array.from(char).length === 1 && OPENERS.includes(char);
 }
 
-const SENTENCE_ENDS = ["。", "！", "？", "…"] as const;
+const SENTENCE_ENDS = new Set("。！？…");
 
 // 按句末标点取 at 所在整句的字符范围（不含标点在句内，含句末标点）
 export function sentenceBounds(chars: readonly string[], at: number): [number, number] {
   let left = -1;
-  for (const mark of SENTENCE_ENDS) {
-    for (let index = Math.min(at, chars.length) - 1; index >= 0; index -= 1) {
-      if (chars[index] === mark) {
-        left = Math.max(left, index);
-        break;
-      }
+  for (let index = Math.min(at, chars.length) - 1; index >= 0; index -= 1) {
+    if (SENTENCE_ENDS.has(chars[index] as string)) {
+      left = index;
+      break;
     }
   }
   let right = chars.length;
-  for (const mark of SENTENCE_ENDS) {
-    for (let index = Math.max(0, at); index < chars.length; index += 1) {
-      if (chars[index] === mark) {
-        right = Math.min(right, index + 1);
-        break;
-      }
+  for (let index = Math.max(0, at); index < chars.length; index += 1) {
+    if (SENTENCE_ENDS.has(chars[index] as string)) {
+      right = index + 1;
+      break;
     }
   }
   return [left + 1, right];

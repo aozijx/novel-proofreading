@@ -34,10 +34,10 @@ export function labelsOf(categoryMap: CategoryMapData): CategoryLabels {
 
 export function loadVocabulary(): Vocabulary {
   const registry = loadCategoryMap();
-  const labels = registry.labels ?? {};
+  const labels = labelsOf(registry);
   return {
-    primaries: new Set(Object.keys(labels.primary ?? {})),
-    secondaries: new Set(Object.keys(labels.secondary ?? {})),
+    primaries: new Set(Object.keys(labels.primary)),
+    secondaries: new Set(Object.keys(labels.secondary)),
     parents: registry.secondary_parent ?? {},
   };
 }

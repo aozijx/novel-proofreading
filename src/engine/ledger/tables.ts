@@ -7,6 +7,7 @@ import { quoteText } from "../common/display.ts";
 import { countBySorted } from "../common/counts.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
+import { EVENT_ACTIONS, EXECUTION_STATUSES } from "../../../contracts/event.ts";
 import { expectPositionals, parseArgs } from "../ops/args.ts";
 import {
   chapterRowModel,
@@ -18,9 +19,9 @@ import {
 import type { ChapterRow, DecisionRow, EventRow, RowIssue } from "./rows.ts";
 
 const REFERENCE_STATUSES = new Set(["matched", "also_wrong", "unavailable", "none", "editorial"]);
-const ACTIONS = new Set(["replace", "delete", "insert", "retain"]);
+const ACTIONS = new Set<string>(EVENT_ACTIONS);
 const STATUSES = new Set(["pending", "approved", "rejected", "needs_author", "false_positive", "retained"]);
-const EXEC_STATUSES = new Set(["not_applied", "applied", "verified", "failed", "rolled_back"]);
+const EXEC_STATUSES = new Set<string>(EXECUTION_STATUSES);
 const EXEC_RULES = new Map<string, Set<string>>([
   ["approved", EXEC_STATUSES],
   ["verified", EXEC_STATUSES],
@@ -83,15 +84,15 @@ export function checkBook(bookDir: string): string[] {
   errors.push(...structureErrors);
   const { chapters, events, decisions } = tables;
 
-  const chapterIds: string[] = [];
+  const knownChapters = new Set<string>();
   for (let index = 0; index < chapters.length; index += 1) {
     const row = chapters[index] as ChapterRow;
     const order = index + 1;
     const chapterId = row.chapter_id;
-    if (chapterIds.includes(chapterId)) {
+    if (knownChapters.has(chapterId)) {
       errors.push(`chapters.csv 第 ${order} 行 chapter_id 重复：${chapterId}`);
     }
-    chapterIds.push(chapterId);
+    knownChapters.add(chapterId);
     if (!chapterId.startsWith("ch_") || codePointLength(chapterId) !== 11) {
       errors.push(`chapters.csv ${chapterId}: chapter_id 应形如 ch_xxxxxxxx`);
     }
@@ -106,16 +107,15 @@ export function checkBook(bookDir: string): string[] {
     }
   }
 
-  const knownChapters = new Set(chapterIds);
-  const eventIds: string[] = [];
+  const eventIdSet = new Set<string>();
   for (let index = 0; index < events.length; index += 1) {
     const row = events[index] as EventRow;
     const order = index + 2;
     const eventId = row.event_id;
-    if (eventIds.includes(eventId)) {
+    if (eventIdSet.has(eventId)) {
       errors.push(`events.csv 第 ${order} 行 event_id 重复：${eventId}`);
     }
-    eventIds.push(eventId);
+    eventIdSet.add(eventId);
     if (row.chapter_id && !knownChapters.has(row.chapter_id)) {
       errors.push(`events.csv ${eventId}: chapter_id 不存在 ${row.chapter_id}`);
     }
@@ -153,7 +153,6 @@ export function checkBook(bookDir: string): string[] {
     }
   }
 
-  const eventIdSet = new Set(eventIds);
   const seen = new Set<string>();
   for (let index = 0; index < decisions.length; index += 1) {
     const row = decisions[index] as DecisionRow;

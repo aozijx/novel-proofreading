@@ -3,10 +3,10 @@ import "../styles/review/list.css";
 import "../styles/review/detail.css";
 import "../styles/review/responsive.css";
 import reviewHtml from "./review/index.html?raw";
-import { formatNumber } from "../shared/format.js";
 import { state } from "../app/store.js";
 import { chapterHash } from "../app/router.js";
 import { openEventDialogAction } from "../components/edit-dialog/index.js";
+import { toggleFold } from "../components/diff-view.js";
 import { queryReviewDom } from "./review/dom.js";
 import { renderChapterHeader, renderEventList, updateEventSelection } from "./review/render.js";
 import { renderDetail } from "./review/detail.js";
@@ -54,12 +54,7 @@ export function createReviewView(root: HTMLElement): AppView {
       return;
     }
     if (action !== "toggle-fold") return;
-    const folded = control.nextElementSibling as HTMLElement | null;
-    const expand = folded?.hidden;
-    if (!folded) return;
-    folded.hidden = !expand;
-    control.setAttribute("aria-expanded", String(expand));
-    control.textContent = expand ? "收起" : `展开 · ${formatNumber(Array.from(folded.textContent || "").length)} 字`;
+    toggleFold(control);
   }, { signal });
 
   function destroy(): void {

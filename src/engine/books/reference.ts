@@ -24,17 +24,16 @@ export function labelOf(book: BookConfig, sourceId: string): string {
 
 // 从路径猜参照来源：先按 reference_sources 键匹配，再看配置里的提示
 export function guessSource(bookDir: string, path: string): string {
-  const haystack = path;
   const book = readJsonFile<BookConfig>(join(bookDir, "book.json"));
   const keys = Object.keys(book.reference_sources ?? {});
-  const hits = keys.filter((key) => haystack.includes(key));
+  const hits = keys.filter((key) => path.includes(key));
   if (hits.length > 0) {
     let best = hits[0] as string;
     for (const hit of hits) if (hit.length > best.length) best = hit;
     return best;
   }
   for (const [needle, source] of Object.entries(CONFIG.reference.source_hints)) {
-    if (haystack.includes(needle)) return source;
+    if (path.includes(needle)) return source;
   }
   return "";
 }

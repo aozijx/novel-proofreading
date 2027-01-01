@@ -10,9 +10,7 @@ export function enqueue<T>(task: () => Promise<T>): Promise<T> {
   if (queueDepth >= MAX_QUEUE_DEPTH) return Promise.reject(new QueueFullError("服务繁忙，请稍后重试"));
   queueDepth += 1;
   const run = queue.then(task, task);
-  queue = run.then(
-    () => { queueDepth -= 1; },
-    () => { queueDepth -= 1; },
-  );
+  const done = (): void => { queueDepth -= 1; };
+  queue = run.then(done, done);
   return run;
 }

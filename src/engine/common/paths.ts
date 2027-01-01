@@ -12,14 +12,13 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..")
 export const WEB = resolve(ROOT, CONFIG.paths.web);
 export const OUT = resolve(ROOT, CONFIG.paths.out);
 
-function isStrictAncestor(ancestor: string, descendant: string): boolean {
-  const rel = relative(ancestor, descendant);
-  return rel !== "" && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-}
-
 export function isWithin(parent: string, child: string): boolean {
   const rel = relative(parent, child);
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+function isStrictAncestor(ancestor: string, descendant: string): boolean {
+  return relative(ancestor, descendant) !== "" && isWithin(ancestor, descendant);
 }
 
 // 严格路径解析：拒绝绝对路径、..、以及任何符号链接（含指向根外的软链）

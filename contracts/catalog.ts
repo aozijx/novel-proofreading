@@ -110,7 +110,6 @@ export interface BookManifest {
 
 export interface BooksCatalogEntry extends BookEntry {
   visibility: Visibility;
-  cover_text: string;
 }
 
 export interface BooksCatalog {

@@ -42,6 +42,20 @@ function appendWithBreaks(container: Element, text: unknown): void {
   appendBroken(container, String(text ?? ""), (parent, piece) => parent.append(document.createTextNode(piece)));
 }
 
+function foldButtonLabel(count: number, expanded: boolean): string {
+  return expanded ? "收起" : `展开 · ${formatNumber(count)} 字`;
+}
+
+// 折叠按钮后紧跟被折叠的片段：点击只切换显隐与按钮文案
+export function toggleFold(control: HTMLElement): void {
+  const folded = control.nextElementSibling as HTMLElement | null;
+  if (!folded) return;
+  const expand = Boolean(folded.hidden);
+  folded.hidden = !expand;
+  control.setAttribute("aria-expanded", String(expand));
+  control.textContent = foldButtonLabel(Array.from(folded.textContent || "").length, expand);
+}
+
 function appendFoldableText(container: Element, text: string): void {
   const characters = Array.from(text);
   if (characters.length <= 240) {
@@ -52,7 +66,7 @@ function appendFoldableText(container: Element, text: string): void {
   const middle = characters.slice(edgeLength, -edgeLength);
   const folded = element("span", "folded-content", middle.join(""));
   folded.hidden = true;
-  const button = element("button", "fold-button", `展开 · ${formatNumber(middle.length)} 字`);
+  const button = element("button", "fold-button", foldButtonLabel(middle.length, false));
   button.type = "button";
   button.dataset.action = "toggle-fold";
   button.setAttribute("aria-expanded", "false");

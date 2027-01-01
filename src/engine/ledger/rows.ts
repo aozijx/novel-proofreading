@@ -4,7 +4,7 @@ import { quoteText } from "../common/display.ts";
 import { stripUnicodeSpace } from "../text/unicode.ts";
 import { REQUIRED_FIELDS } from "../common/constants/index.ts";
 import type { CsvRowData } from "../io/csv.ts";
-// 台账与决策 CSV 的行模型类型：字段名与表头、台账规则保持一致
+
 export type RawCsvRow = Record<string, string | null | undefined>;
 
 // 标签按 ASCII 分号拆分去重
@@ -116,21 +116,29 @@ interface RowParseResult<T> {
   issues: RowIssue[];
 }
 
-function parseChapterRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<ChapterRow> {
+function rowAccess(raw: CsvRowData, table: string, rowNumber: number) {
   const reader: RowReader = { table, rowNumber, issues: [] };
+  return {
+    reader,
+    value: (field: string): string => readValue(raw, field, reader),
+    optionalInt: (field: string): number | null => readOptionalInt(raw, field, reader),
+  };
+}
+
+function parseChapterRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<ChapterRow> {
+  const { reader, value, optionalInt } = rowAccess(raw, table, rowNumber);
   const row: ChapterRow = {
-    chapter_id: readValue(raw, "chapter_id", reader),
-    volume_id: readValue(raw, "volume_id", reader),
-    chapter_no: readOptionalInt(raw, "chapter_no", reader),
-    title: readValue(raw, "title", reader),
-    content_hash: readValue(raw, "content_hash", reader),
+    chapter_id: value("chapter_id"),
+    volume_id: value("volume_id"),
+    chapter_no: optionalInt("chapter_no"),
+    title: value("title"),
+    content_hash: value("content_hash"),
   };
   return { row, issues: reader.issues };
 }
 
 function parseEventRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<EventRow> {
-  const reader: RowReader = { table, rowNumber, issues: [] };
-  const value = (field: string): string => readValue(raw, field, reader);
+  const { reader, value, optionalInt } = rowAccess(raw, table, rowNumber);
   const row: EventRow = {
     event_id: value("event_id"),
     chapter_id: value("chapter_id"),
@@ -144,9 +152,9 @@ function parseEventRow(raw: CsvRowData, table: string, rowNumber: number): RowPa
     description: value("description"),
     reason: value("reason"),
     anchor_text: value("anchor_text"),
-    start_offset: readOptionalInt(raw, "start_offset", reader),
-    end_offset: readOptionalInt(raw, "end_offset", reader),
-    occurrence: readOptionalInt(raw, "occurrence", reader),
+    start_offset: optionalInt("start_offset"),
+    end_offset: optionalInt("end_offset"),
+    occurrence: optionalInt("occurrence"),
     reference_text: value("reference_text"),
     reference_source: value("reference_source"),
     reference_note: value("reference_note"),
@@ -161,8 +169,7 @@ function parseEventRow(raw: CsvRowData, table: string, rowNumber: number): RowPa
 }
 
 function parseDecisionRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<DecisionRow> {
-  const reader: RowReader = { table, rowNumber, issues: [] };
-  const value = (field: string): string => readValue(raw, field, reader);
+  const { reader, value } = rowAccess(raw, table, rowNumber);
   const row: DecisionRow = {
     decision_id: value("decision_id"),
     event_id: value("event_id"),

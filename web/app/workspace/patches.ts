@@ -26,19 +26,21 @@ function ensurePatchDialog(): void {
   document.body.append(dialogHost);
 }
 
-function patchDialog(): HTMLDialogElement | null {
+function patchPart<T extends HTMLElement>(id: string): T | null {
   ensurePatchDialog();
-  return document.getElementById("patch-dialog") as HTMLDialogElement | null;
+  return document.getElementById(id) as T | null;
+}
+
+function patchDialog(): HTMLDialogElement | null {
+  return patchPart<HTMLDialogElement>("patch-dialog");
 }
 
 function patchList(): HTMLElement | null {
-  ensurePatchDialog();
-  return document.getElementById("patch-list");
+  return patchPart<HTMLElement>("patch-list");
 }
 
 function patchError(message: string): void {
-  ensurePatchDialog();
-  setNotice(document.getElementById("patch-error"), message);
+  setNotice(patchPart<HTMLElement>("patch-error"), message);
 }
 
 function patchButtonLabel(): string {
@@ -174,6 +176,17 @@ async function findPatch(key: string) {
   return patches.find((item) => patchKey(item.patch) === key) ?? null;
 }
 
+async function runPatchAction(run: () => Promise<boolean | void>): Promise<true> {
+  let refresh = true;
+  try {
+    refresh = (await run()) !== false;
+  } catch (error) {
+    patchError(saveErrorCopy(error));
+  }
+  if (refresh) await refreshPatchUI();
+  return true;
+}
+
 export async function handlePatchAction(action: string, key: string | null): Promise<boolean> {
   if (action === "toggle-patches") {
     void openPatchDialog();
@@ -185,20 +198,16 @@ export async function handlePatchAction(action: string, key: string | null): Pro
   }
   if (action === "patch-delete") {
     if (!key) return true;
-    try {
+    return runPatchAction(async () => {
       await deletePatch(key);
       announce("已删除待导出改动");
-    } catch (error) {
-      patchError(saveErrorCopy(error));
-    }
-    await refreshPatchUI();
-    return true;
+    });
   }
   if (action === "patch-download") {
     if (!key) return true;
-    try {
+    return runPatchAction(async () => {
       const item = await findPatch(key);
-      if (!item) return true;
+      if (!item) return false;
       const entry = item.patch;
       const name = entry.kind === "delete-event"
         ? `proofread-delete-event-${entry.event_id}.json`
@@ -208,24 +217,18 @@ export async function handlePatchAction(action: string, key: string | null): Pro
       downloadPatchFile([entry], name);
       await markPatchExported(key);
       announce("已导出补丁文件");
-    } catch (error) {
-      patchError(saveErrorCopy(error));
-    }
-    await refreshPatchUI();
-    return true;
+      return true;
+    });
   }
   if (action === "patch-download-all") {
-    try {
+    return runPatchAction(async () => {
       const patches = await listPatches();
-      if (patches.length === 0) return true;
+      if (patches.length === 0) return false;
       downloadPatchFile(patches.map((item) => item.patch), "proofread-patches.json");
       for (const item of patches) await markPatchExported(patchKey(item.patch));
       announce("已导出全部待导出改动");
-    } catch (error) {
-      patchError(saveErrorCopy(error));
-    }
-    await refreshPatchUI();
-    return true;
+      return true;
+    });
   }
   return false;
 }
