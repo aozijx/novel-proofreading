@@ -507,6 +507,21 @@ async function submitDrop(): Promise<void> {
   }
 }
 
+// 阅读页与审阅页共用的事件操作入口：按按钮动作打开编辑、撤销或删除对话框
+export function openEventDialogAction(action: string, event: ProofEvent): void {
+  if (action === "edit-event") {
+    if (event.location.status !== "located") {
+      announce("这一处不在正文里，改不了");
+      return;
+    }
+    openEventEditDialog(event);
+  } else if (action === "revert-edit") {
+    openRevertDialog(event);
+  } else if (action === "drop-event") {
+    openDropDialog(event);
+  }
+}
+
 // patch 模式删除：把「删这条」存成待导出的一步，正文此刻不动，导入时由引擎执行同一套删除
 async function saveDroppedPatch(event: ProofEvent): Promise<void> {
   const book = state.book;

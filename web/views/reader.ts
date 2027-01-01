@@ -7,7 +7,6 @@ import "../styles/reader/editor.css";
 import "../styles/reader/responsive.css";
 import readerHtml from "./reader/index.html?raw";
 import { setChapterInHeader } from "../app/workspace/header.js";
-import { announce } from "../app/workspace/status.js";
 import { state } from "../app/store.js";
 import { queryReaderDom } from "./reader/dom.js";
 import { renderChapter } from "./reader/chapter.js";
@@ -19,7 +18,7 @@ import { createSettingsView } from "./reader/settings-view.js";
 import { createPanels } from "./reader/panels.js";
 import { renderReaderTools } from "./reader/tools.js";
 import { createReaderEdit } from "./reader/edit/index.js";
-import { openDropDialog, openEventEditDialog, openRevertDialog } from "../components/edit-dialog/index.js";
+import { openEventDialogAction } from "../components/edit-dialog/index.js";
 import type { ProofEvent } from "../../contracts/index.ts";
 import type { AppView } from "../types.js";
 
@@ -129,17 +128,6 @@ export function createReaderView(root: HTMLElement): AppView {
     return (target as Element | null)?.closest<HTMLElement>("[data-eid]") ?? null;
   }
 
-  // 改写与撤销都走应用级对话框：这里只负责把当前事件交给它
-  function editCurrent(control: HTMLElement): void {
-    const event = currentEvent(control);
-    if (!event) return;
-    if (event.location.status !== "located") {
-      announce("这一处不在正文里，改不了");
-      return;
-    }
-    openEventEditDialog(event);
-  }
-
   document.addEventListener("click", (event) => {
     const control = (event.target as Element | null)?.closest<HTMLElement>("[data-action]");
     if (!control) return;
@@ -147,15 +135,11 @@ export function createReaderView(root: HTMLElement): AppView {
     if (action === "toggle-issues") panels.toggleIssues(control);
     else if (action === "toggle-settings") panels.toggleSettings(undefined, control);
     else if (action === "close-settings") panels.closeSettings();
-    else if (action === "edit-event") editCurrent(control);
     else if (action === "reset-settings") settingsView.reset();
     else if (action === "locate-event") scrollToEvent(dom, control.dataset.eid);
-    else if (action === "revert-edit") {
+    else if (action === "edit-event" || action === "revert-edit" || action === "drop-event") {
       const event = currentEvent(control);
-      if (event) openRevertDialog(event);
-    } else if (action === "drop-event") {
-      const event = currentEvent(control);
-      if (event) openDropDialog(event);
+      if (event) openEventDialogAction(action, event);
     }
   }, { signal });
 
