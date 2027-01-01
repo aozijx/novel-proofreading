@@ -37,7 +37,7 @@ export interface LedgerReader {
   // 整张表快照
   readTable(table: LedgerTableName): TableSnapshot;
   // 三张台账对应的源摘要条目
-  sourceDigests(): Record<LedgerSourceKey, SourceDigest>;
+  sourceDigests(): Readonly<Record<string, SourceDigest>>;
 }
 
 export interface LedgerSession extends LedgerReader {

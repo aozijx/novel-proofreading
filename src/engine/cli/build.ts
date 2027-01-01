@@ -1,12 +1,11 @@
 // build 命令入口：解析参数并逐书调用构建编排
 import { join } from "node:path";
-import { readJsonFile } from "../io/json.ts";
 import { CONFIG } from "../common/config.ts";
 import { expectPositionals, optionFlag, optionString, parseArgs, UsageError } from "../ops/args.ts";
 import { discoverBooks, displayPath, outputDir, resolveBook } from "../common/paths.ts";
 import { buildBook } from "../build/assemble.ts";
 import { pruneStaleBooks, writeBooksIndex } from "../build/catalog.ts";
-import type { BookConfig } from "../../../contracts/index.ts";
+import { storage } from "../storage/store.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts build [书目目录名或 slug] [-o/--out <目录>] [--only-with-events] [--changed | --chapter <章ID>[,<章ID>...]]";
 
@@ -42,9 +41,8 @@ export async function main(argv: string[] = []): Promise<number> {
   let removedSlugs: string[] = [];
   if (book === undefined) {
     // 全量构建以仓库里的书为准，清掉已失效的书籍数据目录；单书构建不动其他书
-    const allSlugs = new Set(
-      discoverBooks().map((bookDir) => readJsonFile<BookConfig>(join(bookDir, "book.json")).slug),
-    );
+    const store = storage();
+    const allSlugs = new Set(discoverBooks().map((bookDir) => store.getBook(bookDir).slug));
     removedSlugs = pruneStaleBooks(dataRoot, allSlugs);
   }
   for (const bookDir of targets) {

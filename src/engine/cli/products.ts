@@ -1,9 +1,9 @@
 // check products 命令入口：解析参数并逐书输出产物校验结果
 import { basename, join } from "node:path";
-import { readJsonFile } from "../io/json.ts";
 import { CONFIG } from "../common/config.ts";
 import { expectPositionals, optionString, parseArgs } from "../ops/args.ts";
 import { discoverBooks, outputDir, resolveBook } from "../common/paths.ts";
+import { storage } from "../storage/store.ts";
 import { validateBook } from "../validate/products.ts";
 
 const USAGE = "用法：node src/engine/cli/main.ts check products [书目目录名或 slug] [-o/--out <目录>]";
@@ -21,7 +21,7 @@ export async function main(argv: string[] = []): Promise<number> {
   const dataRoot = join(outputDir(optionString(parsed, "out")), "data");
   let failed = false;
   for (const bookDir of books) {
-    const slug = readJsonFile<{ slug: string }>(join(bookDir, "book.json")).slug;
+    const slug = storage().getBook(bookDir).slug;
     const { errors, warnings, expected, metrics } = await validateBook(bookDir, join(dataRoot, slug));
     const name = basename(bookDir);
     if (errors.length > 0) {

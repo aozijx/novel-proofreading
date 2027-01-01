@@ -1,6 +1,4 @@
 // 正文还原与记录删除：撤销阅读页改写、删除记录并在需要时把正文改回原文后重建
-import { join } from "node:path";
-import { loadChapters } from "../ledger/inputs.ts";
 import { writeCsv } from "../io/csv.ts";
 import { decisionIndexKeys, eventIndexKeys, splitTags } from "../ledger/rows.ts";
 import { indexRows } from "../ledger/row-index.ts";
@@ -11,9 +9,7 @@ import { WriteError } from "./errors.ts";
 import { parseEventIdInput } from "./input.ts";
 import { statsOf, writeAndRebuild } from "./transaction.ts";
 import {
-  editableIndex,
   isLandedStatus,
-  loadInputs,
   loadLedgerTable,
   loadWriteContext,
   prepareSourceEdit,
@@ -23,6 +19,7 @@ import {
 } from "./context.ts";
 import type { WriteTextOptions } from "./context.ts";
 import type { CsvRecord } from "../io/csv.ts";
+import type { ParsedChapter } from "../text/parse.ts";
 import type { WriteStats } from "../../../contracts/write.ts";
 
 // 删行不能让其余行的 ID 漂移（同 payload 兄弟行的 dup_index 会前移）
@@ -54,7 +51,7 @@ type RestorePlan =
 // 按事件行反推「把正文改回 before」的区间：span 记的是改动核起点，减去公共前缀即改动起点。
 // 正文该位置已经不是 after 了（被后续改动覆盖或本来就没落地）时返回失败，由调用方决定降级还是拒绝。
 function planRestore(
-  chapterById: ReturnType<typeof loadChapters>["chapterById"],
+  chapterById: Map<string, ParsedChapter>,
   row: CsvRecord,
   messages: RestoreMessages,
 ): RestorePlan {
@@ -111,8 +108,8 @@ export async function deleteEvent(
   const { eventId } = parseEventIdInput(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, contentVersion } = loadInputs(bookDir);
-  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, ledger, "events");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要删除的事件");
   const row = events[rowIndex] as CsvRecord;
@@ -130,20 +127,17 @@ export async function deleteEvent(
     };
   }
 
-  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, ledger, "decisions");
   const decision = indexRows(decisions, decisionIndexKeys).find(eventId);
   if (!decision) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
   const landed = isLandedStatus(decision.execution_status);
 
-  const { chapters, chapterById } = loadChapters(bookDir, book, files);
   const plan = landed ? planRestore(chapterById, row, DROP_MESSAGES) : null;
   const restore = plan !== null && plan.ok ? plan : null;
 
   const remaining = removeRowStable(events, rowIndex, "删除这条记录会改变其他事件的 ID，已取消删除");
 
   const kept = decisions.filter((item) => item.event_id !== eventId);
-  const dataDir = join(outDir, "data", book.slug);
-  const currentIndex = editableIndex(dataDir, contentVersion);
 
   if (!write) {
     return {
@@ -171,7 +165,9 @@ export async function deleteEvent(
     return { applied: 1, eventId, dataVersion: result.dataVersion, stats: result.stats, restoredText: false, restorePlanned: false };
   }
 
-  const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, restore.chapterId, restore.paragraphIndex, restore.newText);
+  const sourceEdit = prepareSourceEdit(
+    bookDir, book, files, ledger, chapters, restore.chapterId, restore.paragraphIndex, restore.newText,
+  );
   const result = await writeAndRebuild({
     files: sourceEditFiles(sourceEdit, eventsPath, reviewPath),
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
@@ -202,9 +198,9 @@ export async function restoreText(
   const { eventId } = parseEventIdInput(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
 
-  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, ledger, "events");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要撤销的事件");
   const row = events[rowIndex] as CsvRecord;
@@ -224,12 +220,14 @@ export async function restoreText(
 
   const remaining = removeRowStable(events, rowIndex, "删除这条记录会改变其他事件的 ID，已取消撤销");
 
-  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, ledger, "decisions");
   const decisionIndex = indexRows(decisions, decisionIndexKeys).indexOf(eventId);
   if (decisionIndex < 0) throw new WriteError("state", "找不到对应的决策行，请先修复台账");
   decisions.splice(decisionIndex, 1);
 
-  const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, restore.chapterId, restore.paragraphIndex, restore.newText);
+  const sourceEdit = prepareSourceEdit(
+    bookDir, book, files, ledger, chapters, restore.chapterId, restore.paragraphIndex, restore.newText,
+  );
   if (!write) return { applied: 0, eventId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
   const result = await writeAndRebuild({

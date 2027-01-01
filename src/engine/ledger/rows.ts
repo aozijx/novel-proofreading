@@ -1,9 +1,8 @@
 // ledger/review CSV 的轻量行模型：字段与表头、台账规则保持一致
-import { readCsvFields } from "../io/csv.ts";
 import { quoteText } from "../common/display.ts";
 import { stripUnicodeSpace } from "../text/unicode.ts";
 import { REQUIRED_FIELDS } from "../common/constants/index.ts";
-import type { CsvRowData } from "../io/csv.ts";
+import type { TableRow, TableSnapshot } from "../storage/types.ts";
 
 export type RawCsvRow = Record<string, string | null | undefined>;
 
@@ -88,7 +87,7 @@ interface RowReader {
   issues: RowIssue[];
 }
 
-function readValue(raw: CsvRowData, field: string, reader: RowReader): string {
+function readValue(raw: TableRow, field: string, reader: RowReader): string {
   if (!Object.hasOwn(raw.values, field) || raw.values[field] === null) {
     reader.issues.push({ table: reader.table, row: reader.rowNumber, field, message: "缺少值" });
     return "";
@@ -96,7 +95,7 @@ function readValue(raw: CsvRowData, field: string, reader: RowReader): string {
   return raw.values[field] ?? "";
 }
 
-function readOptionalInt(raw: CsvRowData, field: string, reader: RowReader): number | null {
+function readOptionalInt(raw: TableRow, field: string, reader: RowReader): number | null {
   const value = readValue(raw, field, reader);
   if (!value) return null;
   if (!/^[+-]?\d+$/.test(value.trim())) {
@@ -116,7 +115,7 @@ interface RowParseResult<T> {
   issues: RowIssue[];
 }
 
-function rowAccess(raw: CsvRowData, table: string, rowNumber: number) {
+function rowAccess(raw: TableRow, table: string, rowNumber: number) {
   const reader: RowReader = { table, rowNumber, issues: [] };
   return {
     reader,
@@ -125,7 +124,7 @@ function rowAccess(raw: CsvRowData, table: string, rowNumber: number) {
   };
 }
 
-function parseChapterRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<ChapterRow> {
+function parseChapterRow(raw: TableRow, table: string, rowNumber: number): RowParseResult<ChapterRow> {
   const { reader, value, optionalInt } = rowAccess(raw, table, rowNumber);
   const row: ChapterRow = {
     chapter_id: value("chapter_id"),
@@ -137,7 +136,7 @@ function parseChapterRow(raw: CsvRowData, table: string, rowNumber: number): Row
   return { row, issues: reader.issues };
 }
 
-function parseEventRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<EventRow> {
+function parseEventRow(raw: TableRow, table: string, rowNumber: number): RowParseResult<EventRow> {
   const { reader, value, optionalInt } = rowAccess(raw, table, rowNumber);
   const row: EventRow = {
     event_id: value("event_id"),
@@ -168,7 +167,7 @@ function parseEventRow(raw: CsvRowData, table: string, rowNumber: number): RowPa
   return { row, issues: reader.issues };
 }
 
-function parseDecisionRow(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<DecisionRow> {
+function parseDecisionRow(raw: TableRow, table: string, rowNumber: number): RowParseResult<DecisionRow> {
   const { reader, value } = rowAccess(raw, table, rowNumber);
   const row: DecisionRow = {
     decision_id: value("decision_id"),
@@ -188,7 +187,7 @@ function parseDecisionRow(raw: CsvRowData, table: string, rowNumber: number): Ro
 
 interface RowModel<T> {
   fields: readonly string[];
-  parse(raw: CsvRowData, table: string, rowNumber: number): RowParseResult<T>;
+  parse(raw: TableRow, table: string, rowNumber: number): RowParseResult<T>;
 }
 
 export const chapterRowModel: RowModel<ChapterRow> = { fields: REQUIRED_FIELDS.chapters, parse: parseChapterRow };
@@ -200,9 +199,13 @@ export const chapterIndexKeys = { id: "chapter_id" } as const;
 export const eventIndexKeys = { id: "event_id", group: "chapter_id" } as const;
 export const decisionIndexKeys = { id: "event_id" } as const;
 
-// 读取并解析一张表；允许新增列，但不允许缺少模型需要的列
-export function loadCsvRows<T>(path: string, model: RowModel<T>, table: string): { rows: T[]; issues: RowIssue[] } {
-  const { fields, rows } = readCsvFields(path);
+// 解析一张表快照；允许新增列，但不允许缺少模型需要的列
+export function parseTableRows<T>(
+  snapshot: TableSnapshot,
+  model: RowModel<T>,
+  table: string,
+): { rows: T[]; issues: RowIssue[] } {
+  const { fields, rows } = snapshot;
   const issues: RowIssue[] = [];
   const missing = model.fields.filter((field) => !fields.includes(field));
   for (const field of missing) {
@@ -212,7 +215,7 @@ export function loadCsvRows<T>(path: string, model: RowModel<T>, table: string):
 
   const parsed: T[] = [];
   for (let index = 0; index < rows.length; index += 1) {
-    const raw = rows[index] as CsvRowData;
+    const raw = rows[index] as TableRow;
     const rowNumber = index + 2;
     if (raw.extra.length > 0) {
       issues.push({ table, row: rowNumber, field: null, message: "存在多余的单元格" });

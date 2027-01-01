@@ -6,13 +6,14 @@ import { isDirectory, isFile } from "../io/fs.ts";
 import { OUT, discoverBooks, displayPath } from "../common/paths.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 import { coverTextOf } from "../books/cover.ts";
-import type { BookConfig, BookManifest, BooksCatalogEntry } from "../../../contracts/index.ts";
+import { storage } from "../storage/store.ts";
+import type { BookManifest, BooksCatalogEntry } from "../../../contracts/index.ts";
 
 export function writeBooksIndex(outDir: string = OUT): void {
   const dataRoot = join(outDir, "data");
   const books: BooksCatalogEntry[] = [];
   for (const bookDir of discoverBooks()) {
-    const book = readJsonFile<BookConfig>(join(bookDir, "book.json"));
+    const book = storage().getBook(bookDir);
     const bookDataDir = join(dataRoot, book.slug);
     if (!isFile(join(bookDataDir, "index.json"))) continue;
     // 只需版本号：读同目录的小清单 manifest.json，不必解析可能几百 KB 的 index.json

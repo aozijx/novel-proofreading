@@ -6,6 +6,7 @@ import { compareCodePoints } from "../text/unicode.ts";
 import type { SourceFiles } from "../ledger/inputs.ts";
 import { BUILD_VERSION } from "./meta.ts";
 import type { BookConfig, SourceManifestEntry } from "../../../contracts/index.ts";
+import type { SourceDigest } from "../storage/types.ts";
 
 interface SourceManifestResult {
   sources: Record<string, SourceManifestEntry>;
@@ -13,14 +14,21 @@ interface SourceManifestResult {
   dataVersion: string;
 }
 
+// 源摘要 = 存储层给的台账摘要 + 正文等文件源字节摘要
 export function sourceManifestFromFiles(
   book: BookConfig,
   files: SourceFiles,
+  ledgerDigests: Readonly<Record<string, SourceDigest>>,
   onlyWithEvents = false,
 ): SourceManifestResult {
   const sources: Record<string, SourceManifestEntry> = {};
   const entries = Object.entries(book.sources).toSorted(([left], [right]) => compareCodePoints(left, right));
   for (const [logicalName, relativePath] of entries) {
+    const ledgerEntry = ledgerDigests[logicalName];
+    if (ledgerEntry !== undefined) {
+      sources[logicalName] = ledgerEntry;
+      continue;
+    }
     const payload = files.get(logicalName);
     if (!payload) continue;
     sources[logicalName] = {

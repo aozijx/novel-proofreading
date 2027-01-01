@@ -6,9 +6,10 @@
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { loadBook, loadBookChapters } from "../ledger/inputs.ts";
-import { appendCsv, readCsvValues } from "../io/csv.ts";
+import { appendCsv, rowsAsRecords } from "../io/csv.ts";
 import { isDirectory, isFile, readText } from "../io/fs.ts";
-import { resolveBook, resolveInside } from "../common/paths.ts";
+import { resolveBook } from "../common/paths.ts";
+import { storage } from "../storage/store.ts";
 import { dictText } from "../common/display.ts";
 import { incrementCount } from "../common/counts.ts";
 import { compareCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
@@ -76,7 +77,7 @@ export function main(argv: string[] = []): number {
   const book = loadBook(bookDir);
   const chapters = loadBookChapters(bookDir, book).chapterById;
   const reference = loadReference(bookDir);
-  const events = readCsvValues(resolveInside(bookDir, book.sources.events_csv));
+  const events = rowsAsRecords(storage().reader(bookDir, book).readTable("events"));
 
   const rows: Array<Record<string, string>> = [];
   const counts = new Map<string, number>();

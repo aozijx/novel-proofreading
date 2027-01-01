@@ -1,18 +1,16 @@
 // 校验三表（chapters / events / review_decisions）自身的一致性
-// 只管 CSV，不看构建产物：表能过这里，构建才有意义
-import { join } from "node:path";
-import { readJsonFile } from "../io/json.ts";
-import { resolveInside } from "../common/paths.ts";
+// 只管台账内容，不看构建产物：表能过这里，构建才有意义
 import { quoteText } from "../common/display.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { EVENT_ACTIONS, EXECUTION_STATUSES } from "../../../contracts/event.ts";
+import { storage } from "../storage/store.ts";
 import {
   chapterRowModel,
   decisionRowModel,
   eventRowModel,
   formatRowIssue,
-  loadCsvRows,
+  parseTableRows,
 } from "./rows.ts";
 import type { ChapterRow, DecisionRow, EventRow, RowIssue } from "./rows.ts";
 
@@ -54,13 +52,14 @@ interface LoadedTables {
   decisions: DecisionRow[];
 }
 
-// 按 book.json 声明的三表路径读取，不假设固定文件名
+// 三张台账通过存储层读取，不假设固定文件名
 function loadTableRows(bookDir: string): { tables: LoadedTables; issues: string[] } {
-  const book = readJsonFile<{ sources: Record<string, string> }>(join(bookDir, "book.json"));
-  const sources = book.sources;
-  const chapters = loadCsvRows(resolveInside(bookDir, sources.chapters_csv as string), chapterRowModel, "chapters.csv");
-  const events = loadCsvRows(resolveInside(bookDir, sources.events_csv as string), eventRowModel, "events.csv");
-  const decisions = loadCsvRows(resolveInside(bookDir, sources.review_csv as string), decisionRowModel, "review_decisions.csv");
+  const store = storage();
+  const book = store.getBook(bookDir);
+  const ledger = store.reader(bookDir, book);
+  const chapters = parseTableRows(ledger.readTable("chapters"), chapterRowModel, "chapters.csv");
+  const events = parseTableRows(ledger.readTable("events"), eventRowModel, "events.csv");
+  const decisions = parseTableRows(ledger.readTable("decisions"), decisionRowModel, "review_decisions.csv");
   const issues: RowIssue[] = [...chapters.issues, ...events.issues, ...decisions.issues];
   return {
     tables: { chapters: chapters.rows, events: events.rows, decisions: decisions.rows },

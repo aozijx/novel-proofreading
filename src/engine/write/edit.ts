@@ -60,7 +60,7 @@ export async function writeText(
   const edit = parseTextChange(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
   const chapter = chapterById.get(edit.chapter_id);
   if (!chapter) throw new WriteError("invalid", "找不到要编辑的章节");
   const paragraphIndex = chapter.paragraphs.findIndex((item) => item.pid === edit.paragraph_id);
@@ -97,7 +97,7 @@ export async function writeText(
     throw new WriteError("conflict", "选区与既有校对记录重叠，请先处理已有记录或缩小范围");
   }
 
-  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, ledger, "events");
   const newRow = emptyCsvRecord(eventsTable.fields);
   const now = nowIsoUtcSeconds();
   newRow.chapter_id = chapter.id;
@@ -134,7 +134,7 @@ export async function writeText(
   }
   newRow.event_id = eventId;
 
-  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, ledger, "decisions");
   const newDecision = emptyCsvRecord(decisionsTable.fields);
   Object.assign(newDecision, {
     decision_id: decisionId,
@@ -151,7 +151,7 @@ export async function writeText(
   });
   decisions.push(newDecision);
 
-  const sourceEdit = prepareSourceEdit(bookDir, book, files, chapters, chapter.id, paragraphIndex, newText);
+  const sourceEdit = prepareSourceEdit(bookDir, book, files, ledger, chapters, chapter.id, paragraphIndex, newText);
   if (!write) return { applied: 0, eventId, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
   const result = await writeAndRebuild({
@@ -178,9 +178,9 @@ export async function updateEvent(
   const edit = parseEventUpdate(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
 
-  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, files, "events_csv");
+  const { path: eventsPath, table: eventsTable, rows: events } = loadLedgerTable(bookDir, book, ledger, "events");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(edit.event_id);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要改的记录");
   const row = events[rowIndex] as CsvRecord;
@@ -202,7 +202,7 @@ export async function updateEvent(
 
   validateCategory(edit.category, edit.subcategory);
 
-  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, files, "review_csv");
+  const { path: reviewPath, table: decisionsTable, rows: decisions } = loadLedgerTable(bookDir, book, ledger, "decisions");
   const decisionIndex = indexRows(decisions, decisionIndexKeys).indexOf(edit.event_id);
   if (decisionIndex < 0) throw new WriteError("state", "找不到这条记录对应的审阅状态，请先修复台账");
   const decision = decisions[decisionIndex] as CsvRecord;
@@ -280,7 +280,7 @@ export async function updateEvent(
   if (!write) return { applied: 0, eventId: edit.event_id, decisionId, dataVersion: currentIndex.data_version, stats: statsOf(currentIndex) };
 
   const sourceEdit = textChanged && newBody !== null
-    ? prepareSourceEdit(bookDir, book, files, chapters, chapterId, paragraphIndex, newBody)
+    ? prepareSourceEdit(bookDir, book, files, ledger, chapters, chapterId, paragraphIndex, newBody)
     : null;
   const result = await writeAndRebuild({
     files: sourceEdit ? sourceEditFiles(sourceEdit, eventsPath, reviewPath) : [eventsPath],

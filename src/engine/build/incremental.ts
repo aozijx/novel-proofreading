@@ -14,6 +14,7 @@ import { BUILD_VERSION } from "./meta.ts";
 import { chapterPayloadText, chapterShardFiles, textPayloadText } from "./payload.ts";
 import type { BookConfig, BookIndex, BookManifest, WireChapterRef, WireVolumeRef } from "../../../contracts/index.ts";
 import type { ParsedChapter } from "../text/parse.ts";
+import type { LedgerReader } from "../storage/types.ts";
 import type { BookModel, BuildCommitResult } from "./model.ts";
 
 const STATE_DIR = ".build-state";
@@ -235,6 +236,7 @@ export async function commitIncremental(
   dataDir: string,
   statePath: string,
   plan: IncrementalPlan,
+  ledger: LedgerReader,
 ): Promise<BuildCommitResult> {
   const updates = incrementalFiles(model, dataDir, plan.chapters);
   const { backups, written } = await applyOutputUpdates(updates);
@@ -244,6 +246,7 @@ export async function commitIncremental(
       dataDir,
       changedChapterIds: new Set(plan.chapters),
       events: model.events,
+      ledger,
     });
     throwBuildErrors(errors);
   } catch (error) {

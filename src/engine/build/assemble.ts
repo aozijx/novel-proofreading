@@ -10,6 +10,7 @@ import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
 import { encodeCoverWebp, findCover } from "../books/cover.ts";
 import { assembleEvents } from "../proofread/events.ts";
 import { loadBook, loadChapters, loadEventRows, loadSourceFiles } from "../ledger/inputs.ts";
+import { storage } from "../storage/store.ts";
 import { sourceManifestFromFiles } from "./manifest.ts";
 import {
   buildIndex,
@@ -34,6 +35,7 @@ import {
 } from "./incremental.ts";
 import type { IncrementalPlan } from "./incremental.ts";
 import type { BookModel, BuildCommitResult } from "./model.ts";
+import type { LedgerReader } from "../storage/types.ts";
 import type {
   BookConfig,
   BookIndex,
@@ -45,17 +47,34 @@ import type {
 export interface ComposeOptions {
   onlyWithEvents?: boolean;
   oldManifest?: BookManifest | null;
+  // 复用调用方已打开的台账视图（写会话内重建时传入会话）
+  ledger?: LedgerReader;
 }
 
 // 纯计算：读输入、定位事件、排盘统计、生成索引与清单对象，不写任何文件
 export function composeBook(bookDir: string, options: ComposeOptions = {}): BookModel {
-  const onlyWithEvents = options.onlyWithEvents ?? false;
   const book = loadBook(bookDir);
+  const ledger = options.ledger ?? storage().reader(bookDir, book);
+  return composeModel(bookDir, book, ledger, options);
+}
+
+function composeModel(
+  bookDir: string,
+  book: BookConfig,
+  ledger: LedgerReader,
+  options: ComposeOptions,
+): BookModel {
+  const onlyWithEvents = options.onlyWithEvents ?? false;
   const labels = labelsOf(loadCategoryMap());
   const files = loadSourceFiles(bookDir, book);
-  const { sources, contentVersion, dataVersion } = sourceManifestFromFiles(book, files, onlyWithEvents);
-  const { volumes, chapters, chapterById } = loadChapters(bookDir, book, files);
-  const { decisions, rows } = loadEventRows(bookDir, book, files);
+  const { sources, contentVersion, dataVersion } = sourceManifestFromFiles(
+    book,
+    files,
+    ledger.sourceDigests(),
+    onlyWithEvents,
+  );
+  const { volumes, chapters, chapterById } = loadChapters(book, files, ledger);
+  const { decisions, rows } = loadEventRows(book, ledger);
 
   const issues: NeedsReviewRow[] = [];
   const addIssue = (event: WireProofEvent, field: string, reason: string): void => {
@@ -108,6 +127,8 @@ export interface BuildOptions {
   // 指定受影响章节（阅读页写回用）或按摘要自动找变化章节（--changed）；都不给就全量构建
   changedChapters?: readonly string[];
   incremental?: boolean;
+  // 写会话内重建时传入会话，让装配与校验看到未提交的台账
+  ledger?: LedgerReader;
 }
 
 export interface PreparedBuild {
@@ -116,12 +137,16 @@ export interface PreparedBuild {
   dataDir: string;
   // null 表示走全量；非空时只重写这些章节的分片与全书级小文件
   incremental: IncrementalPlan | null;
+  // 本次构建使用的台账视图：全量校验与差量校验都从它取当前源摘要
+  ledger: LedgerReader;
 }
 
 // 装载并决定落盘方式：增量不满足前置条件（无构建状态、代码或开关变了、章节结构变了）时回落全量
 export function prepareBuild(bookDir: string, options: BuildOptions = {}): PreparedBuild {
   const outDir = options.outDir ?? OUT;
-  const slug = readJsonFile<BookConfig>(join(bookDir, "book.json")).slug;
+  const book = loadBook(bookDir);
+  const slug = book.slug;
+  const ledger = options.ledger ?? storage().reader(bookDir, book);
   const dataDir = join(outDir, "data", slug);
   const manifestPath = join(dataDir, "manifest.json");
   let oldManifest: BookManifest | null = null;
@@ -132,7 +157,7 @@ export function prepareBuild(bookDir: string, options: BuildOptions = {}): Prepa
       oldManifest = null;
     }
   }
-  const model = composeBook(bookDir, { onlyWithEvents: options.onlyWithEvents ?? false, oldManifest });
+  const model = composeModel(bookDir, book, ledger, { onlyWithEvents: options.onlyWithEvents ?? false, oldManifest });
   const requested = options.changedChapters;
   const wantsIncremental = requested !== undefined || options.incremental === true;
   let incremental: IncrementalPlan | null = null;
@@ -142,10 +167,15 @@ export function prepareBuild(bookDir: string, options: BuildOptions = {}): Prepa
     }
     incremental = planIncremental(model, dataDir, stateFileFor(outDir, slug), requested ?? []);
   }
-  return { model, outDir, dataDir, incremental };
+  return { model, outDir, dataDir, incremental, ledger };
 }
 
-async function commitFull(model: BookModel, outDir: string, dataDir: string): Promise<BuildCommitResult> {
+async function commitFull(
+  model: BookModel,
+  outDir: string,
+  dataDir: string,
+  ledger: LedgerReader,
+): Promise<BuildCommitResult> {
   const updates: OutputUpdate[] = [];
   const keep = new Set<string>();
   // 章节分片文本既要落盘比较，也是构建状态里的章节摘要来源，只生成一次
@@ -187,7 +217,7 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
     const removed = staleResult.removed;
     // 一个文件都没动说明目标目录已是本次构建的产出，上次构建已校验过同一份字节与构建指纹
     if (written > 0 || removed > 0) {
-      const { errors } = await validateBook(model.bookDir, dataDir);
+      const { errors } = await validateBook(model.bookDir, dataDir, ledger);
       throwBuildErrors(errors);
     }
     writeFullBuildState(model, outDir, digests);
@@ -202,11 +232,11 @@ async function commitFull(model: BookModel, outDir: string, dataDir: string): Pr
 }
 
 export async function commitBuild(prepared: PreparedBuild): Promise<BuildCommitResult> {
-  const { model, outDir, dataDir, incremental } = prepared;
+  const { model, outDir, dataDir, incremental, ledger } = prepared;
   if (incremental !== null) {
-    return commitIncremental(model, dataDir, stateFileFor(outDir, model.book.slug), incremental);
+    return commitIncremental(model, dataDir, stateFileFor(outDir, model.book.slug), incremental, ledger);
   }
-  return commitFull(model, outDir, dataDir);
+  return commitFull(model, outDir, dataDir, ledger);
 }
 
 function chapterLabel(model: BookModel, chapterId: string): string {

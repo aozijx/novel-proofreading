@@ -4,12 +4,13 @@
 //   2. paragraph_id 必须在这一章里存在，指向别章直接报错，不跨章找；
 //   3. span / anchor 只在这一段里核对，对不上就报「区间与锚不一致」。
 import { loadBook, loadBookChapters } from "../ledger/inputs.ts";
-import { readCsvValues } from "../io/csv.ts";
+import { rowsAsRecords } from "../io/csv.ts";
 import { indexRows } from "../ledger/row-index.ts";
 import { eventIndexKeys } from "../ledger/rows.ts";
 import { CONFIG } from "../common/config.ts";
 import { quoteText } from "../common/display.ts";
-import { resolveBook, resolveInside } from "../common/paths.ts";
+import { resolveBook } from "../common/paths.ts";
+import { storage } from "../storage/store.ts";
 import { codePointSlice } from "../text/unicode.ts";
 import { expectPositionals, optionString, parseArgs, parseIntOption } from "./args.ts";
 import type { BookConfig } from "../../../contracts/index.ts";
@@ -24,8 +25,8 @@ function loadChapter(bookDir: string, book: BookConfig, chapterId: string): Pars
   return chapter;
 }
 
-function findEvent(bookDir: string, book: BookConfig, eventId: string): Record<string, string | null> {
-  const rows = readCsvValues(resolveInside(bookDir, book.sources.events_csv));
+function findEvent(bookDir: string, book: BookConfig, eventId: string): Record<string, string> {
+  const rows = rowsAsRecords(storage().reader(bookDir, book).readTable("events"));
   const event = indexRows(rows, eventIndexKeys).find(eventId);
   if (event === undefined) throw new Error(`events.csv 里没有 ${eventId}`);
   return event;

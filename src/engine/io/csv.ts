@@ -119,7 +119,10 @@ export function emptyCsvRecord(fields: readonly string[]): CsvRecord {
   return Object.fromEntries(fields.map((field) => [field, ""]));
 }
 
-export function rowsAsRecords(table: CsvTable): CsvRecord[] {
+export function rowsAsRecords(table: {
+  fields: readonly string[];
+  rows: ReadonlyArray<{ values: Record<string, string | null> }>;
+}): CsvRecord[] {
   return table.rows.map((row) => {
     const result: CsvRecord = {};
     for (const field of table.fields) result[field] = row.values[field] ?? "";

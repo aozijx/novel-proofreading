@@ -8,7 +8,7 @@ import {
   chapterRowModel,
   decisionRowModel,
   eventRowModel,
-  loadCsvRows,
+  parseTableRows,
 } from "../../../src/engine/ledger/rows.ts";
 import { ROOT, withTempDir } from "../helpers.mjs";
 
@@ -51,18 +51,18 @@ test("CSV：真实台账读写逐字节一致且行数正确", () => {
 });
 
 test("行模型：真实三表解析无问题", () => {
-  const chapters = loadCsvRows(join(ROOT, "夜明珠/ledger/chapters.csv"), chapterRowModel, "chapters");
+  const chapters = parseTableRows(readCsvFields(join(ROOT, "夜明珠/ledger/chapters.csv")), chapterRowModel, "chapters");
   assert.equal(chapters.rows.length, 160);
   assert.deepEqual(chapters.issues, []);
   assert.equal(typeof chapters.rows[0].chapter_no, "number");
 
-  const events = loadCsvRows(join(ROOT, "夜明珠/ledger/events.csv"), eventRowModel, "events");
+  const events = parseTableRows(readCsvFields(join(ROOT, "夜明珠/ledger/events.csv")), eventRowModel, "events");
   assert.equal(events.rows.length, 694);
   assert.deepEqual(events.issues, []);
   assert.ok(events.rows.some((row) => row.start_offset === null));
   assert.ok(events.rows.some((row) => typeof row.start_offset === "number"));
 
-  const decisions = loadCsvRows(join(ROOT, "穷鬼的上下两千年/review/review_decisions.csv"), decisionRowModel, "decisions");
+  const decisions = parseTableRows(readCsvFields(join(ROOT, "穷鬼的上下两千年/review/review_decisions.csv")), decisionRowModel, "decisions");
   assert.equal(decisions.rows.length, 691);
   assert.deepEqual(decisions.issues, []);
 });

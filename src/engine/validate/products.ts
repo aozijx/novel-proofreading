@@ -22,7 +22,9 @@ import {
   countCodePoints,
   stripUnicodeSpace,
 } from "../text/unicode.ts";
-import { formatSchemaIssues, validateBookConfig, validateEventObject } from "./schemas.ts";
+import { storage } from "../storage/store.ts";
+import { formatSchemaIssues, validateEventObject } from "./schemas.ts";
+import type { LedgerReader } from "../storage/types.ts";
 import type {
   BookConfig,
   BookIndex,
@@ -41,16 +43,13 @@ const COVER_BUDGET = 24 * 1024;
 const INDEX_WARN_GZIP_BYTES = 150 * 1024;
 const INDEX_WARN_BYTES_PER_CHAPTER = 1024;
 
-function validateBookSchema(book: unknown, errors: string[]): void {
-  errors.push(...formatSchemaIssues("book.json", validateBookConfig(book)));
-}
-
 // 版本与源摘要：工具指纹、data_version 重算、index/manifest 对账、源文件未改
 function validateManifest(
   bookDir: string,
   book: BookConfig,
   manifest: BookManifest,
   index: BookIndex,
+  ledger: LedgerReader,
   errors: string[],
 ): void {
   const currentFingerprint = buildFingerprint();
@@ -84,7 +83,16 @@ function validateManifest(
   if (canonicalJson(index.stats ?? null) !== canonicalJson(manifest.stats ?? null)) {
     errors.push("index.json 与 manifest.json 的 stats 不一致");
   }
-  for (const source of Object.values(manifest.sources ?? {})) {
+  // 台账三表向读取器取当前摘要，其余文件源直接读文件
+  const ledgerDigests = ledger.sourceDigests();
+  for (const [logicalName, source] of Object.entries(manifest.sources ?? {})) {
+    const current = ledgerDigests[logicalName];
+    if (current !== undefined) {
+      if (current.sha256 !== source.sha256) {
+        errors.push(`源文件摘要已变化：${basename(current.path)}`);
+      }
+      continue;
+    }
     let sourcePath: string;
     try {
       sourcePath = resolveInside(bookDir, source.path);
@@ -596,21 +604,34 @@ export interface DeltaValidationInput {
   changedChapterIds: ReadonlySet<string>;
   // 本次构建的全书事件（含未分章），来自内存模型；未改动章节的分片沿用上次构建的校验结果
   events: readonly WireProofEvent[];
+  // 写会话内校验时传入会话，让同一次替换的台账摘要参与核对
+  ledger?: LedgerReader;
 }
 
 // 差量校验：重读索引、清单、封面、送检章节分片与全书记账。
 // 未改动章节的分片本次没写、上次全量构建已校验，不重读；事件图与统计用内存里的全书事件对账。
-export async function validateBookDelta({ bookDir, dataDir, changedChapterIds, events }: DeltaValidationInput): Promise<string[]> {
+export async function validateBookDelta({
+  bookDir,
+  dataDir,
+  changedChapterIds,
+  events,
+  ledger,
+}: DeltaValidationInput): Promise<string[]> {
   const errors: string[] = [];
-  const book = readJsonFile<unknown>(join(bookDir, "book.json"));
-  validateBookSchema(book, errors);
+  const store = storage();
+  let book: BookConfig;
+  try {
+    book = store.getBook(bookDir);
+  } catch (error) {
+    return [errorMessage(error)];
+  }
   const products = readProductFiles(bookDir, dataDir);
   if ("error" in products) return [products.error];
   const { manifest, index } = products;
 
-  validateManifest(bookDir, book as BookConfig, manifest, index, errors);
-  validateCover(book as BookConfig, bookDir, dataDir, index, errors);
-  const checker = new EventChecker(sourcesOf(book as BookConfig), errors);
+  validateManifest(bookDir, book, manifest, index, ledger ?? store.reader(bookDir, book), errors);
+  validateCover(book, bookDir, dataDir, index, errors);
+  const checker = new EventChecker(sourcesOf(book), errors);
   const changedPaths: string[] = [];
   for (const volumeRef of index.volumes ?? []) {
     for (const chapterRef of volumeRef.chapters ?? []) {
@@ -643,12 +664,26 @@ interface BookValidationResult {
   };
 }
 
-export async function validateBook(bookDir: string, dataDir?: string): Promise<BookValidationResult> {
-  const resolvedDataDir = dataDir ?? dataDirFor(bookDir);
+export async function validateBook(
+  bookDir: string,
+  dataDir?: string,
+  ledger?: LedgerReader,
+): Promise<BookValidationResult> {
   const errors: string[] = [];
   const warnings: string[] = [];
-  const book = readJsonFile<unknown>(join(bookDir, "book.json"));
-  validateBookSchema(book, errors);
+  const store = storage();
+  let book: BookConfig;
+  try {
+    book = store.getBook(bookDir);
+  } catch (error) {
+    return {
+      errors: [errorMessage(error)],
+      warnings,
+      expected: {},
+      metrics: { index_bytes: 0, index_gzip_bytes: 0, chapters: 0, bytes_per_chapter: 0 },
+    };
+  }
+  const resolvedDataDir = dataDir ?? dataDirFor(bookDir);
   const indexPath = join(resolvedDataDir, "index.json");
   const products = readProductFiles(bookDir, resolvedDataDir);
   if ("error" in products) {
@@ -661,9 +696,9 @@ export async function validateBook(bookDir: string, dataDir?: string): Promise<B
   }
   const { manifest, index } = products;
 
-  validateManifest(bookDir, book as BookConfig, manifest, index, errors);
-  validateCover(book as BookConfig, bookDir, resolvedDataDir, index, errors);
-  const referenceSources = sourcesOf(book as BookConfig);
+  validateManifest(bookDir, book, manifest, index, ledger ?? store.reader(bookDir, book), errors);
+  validateCover(book, bookDir, resolvedDataDir, index, errors);
+  const referenceSources = sourcesOf(book);
   const checker = new EventChecker(referenceSources, errors);
   const { events, chapterIds } = await loadChapters(index, resolvedDataDir, checker, errors);
   validateEventGraph(events, index, checker, errors);

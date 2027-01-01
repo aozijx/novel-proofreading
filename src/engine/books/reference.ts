@@ -1,6 +1,4 @@
 // 参照来源：book.json 里 reference_sources 的唯一读取口，认标签、认正版、按路径猜来源
-import { join } from "node:path";
-import { readJsonFile } from "../io/json.ts";
 import { CONFIG } from "../common/config.ts";
 import type { BookConfig, ReferenceSourceInfo } from "../../../contracts/index.ts";
 
@@ -23,8 +21,7 @@ export function labelOf(book: BookConfig, sourceId: string): string {
 }
 
 // 从路径猜参照来源：先按 reference_sources 键匹配，再看配置里的提示
-export function guessSource(bookDir: string, path: string): string {
-  const book = readJsonFile<BookConfig>(join(bookDir, "book.json"));
+export function guessSource(book: BookConfig, path: string): string {
   const keys = Object.keys(book.reference_sources ?? {});
   const hits = keys.filter((key) => path.includes(key));
   if (hits.length > 0) {

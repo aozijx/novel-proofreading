@@ -101,7 +101,7 @@ export function main(argv: string[] = []): number {
     for (const paragraph of chapter.paragraphs) paragraphs.set(paragraph.pid, paragraph.text);
   }
 
-  const sourceId = sourceIdArg || guessSource(bookDir, scanArg);
+  const sourceId = sourceIdArg || guessSource(book, scanArg);
   if (!sourceId) {
     throw new Error(
       `认不出参照来源：${scanArg}\n用 --source-id 指定，或在 config.reference.source_hints 里加别名`,
