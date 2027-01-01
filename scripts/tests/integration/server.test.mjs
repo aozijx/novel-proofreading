@@ -8,7 +8,7 @@ import { loadServerConfig } from "../../../src/server/config.ts";
 import { capabilitiesFor } from "../../../src/server/capabilities.ts";
 import { createServerFor } from "../../../src/server/main.ts";
 import { resolveBook } from "../../../src/engine/common/paths.ts";
-import { loadBook } from "../../../src/engine/build/inputs.ts";
+import { loadBook } from "../../../src/engine/ledger/inputs.ts";
 import { ROOT } from "../helpers.mjs";
 import { withTempDirAsync } from "../helpers.mjs";
 
@@ -47,7 +47,7 @@ function postJson(base, path, body, headers = {}) {
 test("能力探测：dev 与 serve 两个入口的 capabilities 字段一致", async () => {
   const devConfig = loadServerConfig({ WRITE_ROOT: ROOT }, ROOT);
   const serveConfig = loadServerConfig({ WRITE_ROOT: ROOT, WRITE_HOST: "127.0.0.1" }, ROOT);
-  assert.deepEqual(capabilitiesFor(devConfig), capabilitiesFor(serveConfig));
+  assert.deepEqual(capabilitiesFor(devConfig.patchHttp), capabilitiesFor(serveConfig.patchHttp));
   await withServer(serveConfig, async (base) => {
     const response = await fetch(`${base}/api/write/capabilities`);
     assert.equal(response.status, 200);
@@ -64,7 +64,7 @@ test("能力探测：dev 与 serve 两个入口的 capabilities 字段一致", a
       import_patches: false,
       vocabulary: true,
     });
-    assert.deepEqual(body.data, capabilitiesFor(devConfig));
+    assert.deepEqual(body.data, capabilitiesFor(devConfig.patchHttp));
   });
 });
 

@@ -1,7 +1,7 @@
 // 统一写接口路由：能力探测、分类词表、正文写入、文本还原、删除记录与补丁导入；dev 中间件与自托管入口共用
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { errorMessage } from "../engine/common/error.ts";
-import { writeText, deleteEvent, restoreText, updateEvent } from "../engine/ops/text.ts";
+import { writeText, deleteEvent, restoreText, updateEvent } from "../engine/write/operations.ts";
 import { WriteError } from "../engine/write/errors.ts";
 import { parseTextChange } from "../engine/write/input.ts";
 import { importPatchEntry, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
@@ -96,7 +96,7 @@ export async function handleWriteApi(
       sendFail(res, 405, "只支持 GET");
       return true;
     }
-    sendSuccess(res, route === "capabilities" ? capabilitiesFor(config) : vocabulary());
+    sendSuccess(res, route === "capabilities" ? capabilitiesFor(config.patchHttp) : vocabulary());
     return true;
   }
   const writeOptions = { write: true, outDir: config.distDir };

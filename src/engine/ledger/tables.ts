@@ -1,14 +1,12 @@
 // 校验三表（chapters / events / review_decisions）自身的一致性
 // 只管 CSV，不看构建产物：表能过这里，构建才有意义
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { readJsonFile } from "../io/json.ts";
-import { discoverBooks, resolveInside } from "../common/paths.ts";
+import { resolveInside } from "../common/paths.ts";
 import { quoteText } from "../common/display.ts";
-import { countBySorted } from "../common/counts.ts";
 import { compareCodePoints, codePointLength } from "../text/unicode.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { EVENT_ACTIONS, EXECUTION_STATUSES } from "../../../contracts/event.ts";
-import { expectPositionals, parseArgs } from "../ops/args.ts";
 import {
   chapterRowModel,
   decisionRowModel,
@@ -71,7 +69,7 @@ function loadTableRows(bookDir: string): { tables: LoadedTables; issues: string[
 }
 
 // 读取已经通过结构校验的三表
-function loadTables(bookDir: string): LoadedTables {
+export function loadTables(bookDir: string): LoadedTables {
   const { tables, issues } = loadTableRows(bookDir);
   if (issues.length > 0) throw new Error(issues.join("\n"));
   return tables;
@@ -185,39 +183,4 @@ export function checkBook(bookDir: string): string[] {
     errors.push(`有 ${missing.length} 条事件没有决策，例如 [${sample}]`);
   }
   return errors;
-}
-
-const USAGE = "用法：node src/engine/cli/main.ts check tables";
-
-export function main(argv: string[] = []): number {
-  const parsed = parseArgs(argv, []);
-  if (parsed.help) {
-    console.log(USAGE);
-    return 0;
-  }
-  expectPositionals(parsed, 0, 0, USAGE);
-  const registryErrors = checkRegistry();
-  if (registryErrors.length > 0) {
-    console.log(`[失败] category_map.json：${registryErrors.length} 项`);
-    for (const error of registryErrors.slice(0, 30)) console.log(`  - ${error}`);
-    return 1;
-  }
-  let total = 0;
-  for (const bookDir of discoverBooks()) {
-    const errors = checkBook(bookDir);
-    const name = basename(bookDir);
-    if (errors.length > 0) {
-      total += errors.length;
-      console.log(`[失败] ${name}：${errors.length} 项`);
-      for (const error of errors.slice(0, 30)) console.log(`  - ${error}`);
-      continue;
-    }
-    const { chapters, events, decisions } = loadTables(bookDir);
-    console.log(
-      `[通过] ${name}：chapters=${chapters.length}，events=${events.length}，decisions=${decisions.length}，` +
-        `by_status=${quoteText(countBySorted(decisions.map((row) => row.status)))}，` +
-        `by_execution=${quoteText(countBySorted(decisions.map((row) => row.execution_status)))}`,
-    );
-  }
-  return total > 0 ? 1 : 0;
 }

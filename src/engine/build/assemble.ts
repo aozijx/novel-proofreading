@@ -9,7 +9,7 @@ import { OUT, displayPath } from "../common/paths.ts";
 import { labelsOf, loadCategoryMap } from "../ledger/vocabulary.ts";
 import { encodeCoverWebp, findCover } from "../books/cover.ts";
 import { assembleEvents } from "../proofread/events.ts";
-import { loadBook, loadChapters, loadEventRows, loadSourceFiles } from "./inputs.ts";
+import { loadBook, loadChapters, loadEventRows, loadSourceFiles } from "../ledger/inputs.ts";
 import { sourceManifestFromFiles } from "./manifest.ts";
 import {
   buildIndex,

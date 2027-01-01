@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { writeText } from "../../../src/engine/ops/text.ts";
+import { writeText } from "../../../src/engine/write/operations.ts";
 import { buildBook } from "../../../src/engine/build/assemble.ts";
 import { stateFileFor } from "../../../src/engine/build/incremental.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";

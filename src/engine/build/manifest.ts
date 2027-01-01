@@ -3,7 +3,7 @@ import { SCHEMA_VERSION } from "../common/constants/index.ts";
 import { sha256Hex } from "../io/hash.ts";
 import { canonicalHash } from "../io/json.ts";
 import { compareCodePoints } from "../text/unicode.ts";
-import type { SourceFiles } from "./inputs.ts";
+import type { SourceFiles } from "../ledger/inputs.ts";
 import { BUILD_VERSION } from "./meta.ts";
 import type { BookConfig, SourceManifestEntry } from "../../../contracts/index.ts";
 

@@ -2,8 +2,8 @@
 // 首期只做单条改动（整段或段内选区），仅由本地写接口调用
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadBook, loadChapters, loadSourceFiles, sourceRawText, sourceText } from "../build/inputs.ts";
-import type { SourceFiles } from "../build/inputs.ts";
+import { loadBook, loadChapters, loadSourceFiles, sourceRawText, sourceText } from "../ledger/inputs.ts";
+import type { SourceFiles } from "../ledger/inputs.ts";
 import { sourceManifestFromFiles } from "../build/manifest.ts";
 import { emptyCsvRecord, parseCsvTable, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { readJsonFile } from "../io/json.ts";
@@ -14,10 +14,10 @@ import { OUT, resolveInside } from "../common/paths.ts";
 import { changeCore, locateSegment } from "../../../contracts/write.ts";
 import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { idsFor } from "../ledger/event-ids.ts";
-import { WriteError } from "../write/errors.ts";
-import { parseTextChange, parseEventIdInput, parseEventUpdate } from "../write/input.ts";
-import { statsOf, writeAndRebuild } from "../write/transaction.ts";
-import { trimAscii, normalizeSentence, defaultDescription, deletionWindow, prepareSourceChange } from "../write/text.ts";
+import { WriteError } from "./errors.ts";
+import { parseTextChange, parseEventIdInput, parseEventUpdate } from "./input.ts";
+import { statsOf, writeAndRebuild } from "./transaction.ts";
+import { trimAscii, normalizeSentence, defaultDescription, deletionWindow, prepareSourceChange } from "./text.ts";
 import { nowIsoUtcSeconds } from "../common/time.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { BookConfig, BookIndex, BookManifest, VolumePayload } from "../../../contracts/index.ts";

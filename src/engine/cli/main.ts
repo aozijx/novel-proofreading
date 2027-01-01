@@ -30,9 +30,9 @@ const CHECK_USAGE = "用法：node src/engine/cli/main.ts check <pre|post|all|ta
 
 async function runCheck(stage: string, rest: string[]): Promise<number> {
   // 子命令按需加载：只跑表格检查或定位某条事件时，不必把构建、Ajv、Sharp 都载入内存
-  if (stage === "tables") return (await import("../ledger/tables.ts")).main(rest);
+  if (stage === "tables") return (await import("./tables.ts")).main(rest);
   if (stage === "products") return await (await import("./products.ts")).main(rest);
-  if (stage === "hygiene") return (await import("../validate/hygiene.ts")).main(rest);
+  if (stage === "hygiene") return (await import("./hygiene.ts")).main(rest);
   if (stage === "pre" || stage === "post" || stage === "all") {
     const parsed = parseArgs(rest, [{ name: "out", flags: ["-o", "--out"], takesValue: true }]);
     if (parsed.help) {
@@ -44,8 +44,8 @@ async function runCheck(stage: string, rest: string[]): Promise<number> {
     const outArgs = out ? ["--out", out] : [];
     const steps: Array<[string, number]> = [];
     if (stage !== "post") {
-      const tables = await import("../ledger/tables.ts");
-      const hygiene = await import("../validate/hygiene.ts");
+      const tables = await import("./tables.ts");
+      const hygiene = await import("./hygiene.ts");
       console.log("== 构建前：三表自身 ==");
       steps.push(["tables", tables.main([])]);
       console.log("== 构建前：正文编码 ==");

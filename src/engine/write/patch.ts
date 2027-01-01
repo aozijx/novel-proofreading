@@ -1,14 +1,14 @@
 // 补丁：结构解析、基于当前构建的整段文本改动导入
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { loadBook } from "../build/inputs.ts";
+import { loadBook } from "../ledger/inputs.ts";
 import { readJsonFile } from "../io/json.ts";
 import { OUT } from "../common/paths.ts";
 import { codePointLength } from "../text/unicode.ts";
 import { WriteError } from "./errors.ts";
 import { parseTextChange } from "./input.ts";
-import { writeText, deleteEvent, updateEvent } from "../ops/text.ts";
-import type { WriteTextOptions, DeleteEventResult } from "../ops/text.ts";
+import { writeText, deleteEvent, updateEvent } from "./operations.ts";
+import type { WriteTextOptions, DeleteEventResult } from "./operations.ts";
 import type { BookIndex } from "../../../contracts/index.ts";
 import { isRecord } from "../../../contracts/json.ts";
 import { PATCH_VERSION } from "../../../contracts/write.ts";

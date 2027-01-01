@@ -19,6 +19,8 @@ src/engine/
 │   ├── main.ts          # 统一入口：build / check / locate / review / scan / trim / event / import-patch
 │   ├── build.ts         # build 命令入口：参数解析与逐书构建
 │   ├── products.ts      # check products 命令入口：逐书输出产物校验结果
+│   ├── tables.ts        # check tables 命令入口：词表与三表自身校验结果
+│   ├── hygiene.ts       # check hygiene 命令入口：正文文本编码检查
 │   ├── import-patch.ts  # import-patch 命令入口：导入补丁文件（默认干跑，--write 落盘）
 │   └── baseline.ts      # 产物回归基线：capture / verify
 ├── ops/
@@ -27,13 +29,13 @@ src/engine/
 │   ├── review.ts        # review：导出人工复核表 CSV
 │   ├── scan.ts          # scan：在正文中重新扫描错字（5-gram 投票 + 相似度）
 │   ├── trim.ts          # trim：jieba 词边界候选，只报告；--apply 仅写定位白名单
-│   ├── text.ts          # 正文文本写操作：写入改动、还原文本、删除记录，写回正文与三表并重建
 │   └── event.ts         # event：事件 id / add / regen
 ├── write/
 │   ├── input.ts         # 文本改动与事件 ID 请求解析
 │   ├── errors.ts        # WriteError 错误码
 │   ├── text.ts          # 文本清理与最小改动核辅助
 │   ├── transaction.ts   # 写回事务：源文件与产物快照、校验失败回滚、增量/全量重建
+│   ├── operations.ts    # 正文文本写操作：写入改动、还原文本、删除记录，写回正文与三表并重建
 │   └── patch.ts         # 补丁解析与 importPatchEntry 导入
 ├── books/
 │   ├── cover.ts         # 封面查找、首字占位、webp 转码（Sharp）
@@ -46,6 +48,8 @@ src/engine/
 ├── ledger/
 │   ├── rows.ts          # 三表行模型、字段读取、索引键列与问题定位
 │   ├── row-index.ts     # 表行内存索引：按主键与分组列取行（整表读入后建 Map，不跨请求缓存）
+│   ├── inputs.ts        # 读 book.json、正文、三表并与 chapters.csv 对齐
+│   ├── event-ids.ts     # 事件与决策 ID 的确定性生成规则
 │   ├── vocabulary.ts    # 读 contracts/category_map.json 的词表与 labels
 │   └── tables.ts        # 三表自身校验（表头、ID、引用、状态机）
 ├── proofread/
@@ -54,13 +58,14 @@ src/engine/
 │   ├── locate.ts        # 章 → 段 → 区间定位、收窄、纯删字、跨段
 │   └── conflicts.ts     # 同段区间重叠冲突分组
 ├── build/
-│   ├── inputs.ts        # 读 book.json、正文、三表并与 chapters.csv 对齐
+│   ├── model.ts         # 构建内存模型与提交结果类型
 │   ├── payload.ts       # 统计、章节分片、索引、清单与封面载荷（纯计算）
 │   ├── manifest.ts      # 源摘要与 content_version / data_version
 │   ├── meta.ts          # build_version（构建入口可达模块与 JSON 指纹）
 │   ├── commit.ts        # 差异落盘：逐文件比对、原子替换、旧字节备份还原与多余产物清理
 │   ├── incremental.ts   # 增量构建：章节分片摘要、构建状态、差量校验
-│   └── assemble.ts      # 构建编排：装配模型 → 决定全量或增量 → 落盘与校验 → 书目
+│   ├── catalog.ts       # 书目索引写出与失效书籍目录清理
+│   └── assemble.ts      # 构建编排：装配模型 → 决定全量或增量 → 落盘与校验
 ├── validate/
 │   ├── schemas/         # JSON Schema（book / event / patch）
 │   ├── json-schema.ts   # JSON Schema Draft 2020-12 校验（Ajv 薄封装）
@@ -87,7 +92,8 @@ src/server/
 ├── config.ts      # WRITE_ROOT / WRITE_DIST_DIR / WRITE_HOST / WRITE_PORT / 鉴权 / WRITE_PATCH_HTTP / SITE_BASE
 ├── write-api.ts   # handleWriteApi：六条路由的编排、书籍解析与错误映射
 ├── jsend.ts       # JSend 封套与 JSON 写出（sendJson / sendSuccess / sendFail / sendError）
-├── request.ts     # 请求体读取、POST / 同源 / JSON / 写请求头校验与 loopback Host 判定
+├── request.ts     # 请求体读取、POST / 同源 / JSON / 写请求头校验
+├── address.ts     # 回环地址判定（服务绑定地址与 Host 头共用 IPv4 规则）
 ├── auth.ts        # token / basic 鉴权、时序安全比对与来源失败限流
 ├── queue.ts       # 进程内串行写队列与排队深度限制
 ├── capabilities.ts# 能力探测响应
@@ -140,9 +146,9 @@ src/server/
 - 路径安全：`book.json` 的 `sources.*` / `cover` 与书目解析都走 `resolveInside`，拒绝绝对路径、`..` 与符号链接；静态服务拒绝 dotfile、符号链接、未知扩展名、`manifest.json` 与 `needs_review.csv`，并输出 `nosniff` / `frame-ancestors 'none'`。
 - 静态服务：`/data/books.json` 为 `no-store`，`/data/*` 与 `/assets/*` 为长缓存（`?v=` 失效），`index.html` 与 SPA fallback 为 `no-cache`；无 Range、无目录列表；顺序为 API → 静态 → SPA fallback。
 - 补丁导入：`src/engine/write/patch.ts` 的 `importPatchEntry` 先核对补丁的 `content_version`，再按 `kind` 交给 `writeText`（文本补丁的 `base.content_version` 与 `paragraph_text` 精确比对）/ `deleteEvent` / `updateEvent`；补丁文件与条目版本为 2，`kind` 为 `text`、`delete-event` 或 `update-event`，旧版本直接按格式错误拒绝。`npm run engine -- import-patch <文件> [--write]` 与 `POST /api/write/import-patches` 都是薄壳，默认干跑。
-- 写入：`ops/text.ts` 的 `writeText` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后经 `write/transaction.ts` 的 `writeAndRebuild` 改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再用 `prepareBuild` 组装全书模型并核对 `unresolved` / `needs_review` / `conflicts` 不增加（核对在落盘前，不靠写完再回滚），随后按增量清单（受影响章节分片 + `index.json` / `manifest.json` / `needs_review.csv` + `books.json` + 构建状态）做文件级快照并 `commitBuild`，最后 `writeBooksIndex`；增量不可用时回落全量（整目录快照 `dist/data/<slug>`、`books.json` 与状态文件），失败或校验不通过即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。增量判定与状态格式见 [pipeline.md](pipeline.md) 的「⑤ 落盘」。
-- 还原文本：`ops/text.ts` 的 `restoreText` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的改动范围，校验当前段落仍是改动后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
-- 删除记录：`ops/text.ts` 的 `deleteEvent` 删除一条事件行与其决策行；若改动已落到正文（`applied` / `verified` 或 `tags` 含「阅读页改写」），先把正文改回 before 再删，其余情况只删两行后重建。
+- 写入：`write/operations.ts` 的 `writeText` 做形状与词表校验、最小改动核定位、与既有事件区间重叠检查，然后经 `write/transaction.ts` 的 `writeAndRebuild` 改写正文目标行、`chapters.csv` 的 `content_hash`、追加两张表，再用 `prepareBuild` 组装全书模型并核对 `unresolved` / `needs_review` / `conflicts` 不增加（核对在落盘前，不靠写完再回滚），随后按增量清单（受影响章节分片 + `index.json` / `manifest.json` / `needs_review.csv` + `books.json` + 构建状态）做文件级快照并 `commitBuild`，最后 `writeBooksIndex`；增量不可用时回落全量（整目录快照 `dist/data/<slug>`、`books.json` 与状态文件），失败或校验不通过即整体回滚。ID 只拦「新增行让既有行 `dup_index` 前移」这一种漂移；表里既有行 ID 与现规则不一致（历史口径变更、尚未 `event regen`）不阻止改写，保持原样交给 `regen`。增量判定与状态格式见 [pipeline.md](pipeline.md) 的「⑤ 落盘」。
+- 还原文本：`write/operations.ts` 的 `restoreText` 按 `start_offset` 减去 `changeCore` 的公共前缀反推当时的改动范围，校验当前段落仍是改动后的样子后把正文改回、删除该事件行与对应决策行、重算该章 `content_hash` 并重建；删除行前先核对其余行的 ID 不会因 `dup_index` 前移而变化，事务与回滚口径同写入。
+- 删除记录：`write/operations.ts` 的 `deleteEvent` 删除一条事件行与其决策行；若改动已落到正文（`applied` / `verified` 或 `tags` 含「阅读页改写」），先把正文改回 before 再删，其余情况只删两行后重建。
 - 并发：模块级 Promise 队列串行化同一进程内的写入；CLI 与 dev 服务器同时写同一本书不在保护范围内，不要并行操作。
 - 错误码：`WriteError.code` 为 `invalid`（400）、`stale` / `conflict` / `state`（409）时按 JSend `fail` 返回，`data.message` 是可直接展示给用户的中文说明，`data.reason` 保留原错误码；`build` 与未知异常按 JSend `error` 返回 500（`code: 500`，`build` 在 `data.reason` 标出，构建细节只写服务端日志）。
 

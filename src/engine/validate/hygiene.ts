@@ -2,19 +2,11 @@
 // 换行交给 .gitattributes / .editorconfig，CSV 的 BOM 由 CSV 读写层保证，其他文件格式交给编辑器/Prettier
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative } from "node:path";
-import { CONFIG } from "../common/config.ts";
-import { ROOT } from "../common/paths.ts";
-import { expectPositionals, optionFlag, optionString, parseArgs } from "../ops/args.ts";
 import { compareCodePoints } from "../text/unicode.ts";
 
 const TEXT_EXT = ".txt";
-const USAGE = "用法：node src/engine/cli/main.ts check hygiene [--path <目录>] [--quiet]";
 
-function skipDirs(): Set<string> {
-  return new Set(CONFIG.hygiene.skip_dirs);
-}
-
-function walk(root: string, skip: Set<string>): string[] {
+function walk(root: string, skip: ReadonlySet<string>): string[] {
   const files: string[] = [];
   const visit = (dir: string): void => {
     let entries;
@@ -34,11 +26,6 @@ function walk(root: string, skip: Set<string>): string[] {
   };
   visit(root);
   return files.toSorted(compareCodePoints);
-}
-
-interface CliArgs {
-  path: string;
-  quiet: boolean;
 }
 
 // 返回第一个非法 UTF-8 字节的下标；全部合法返回 null
@@ -85,43 +72,24 @@ function decodeError(body: Buffer): string | null {
   return `第 ${position} 字节 0x${byte.toString(16).padStart(2, "0")} 不是合法 UTF-8`;
 }
 
-function show<T>(title: string, rows: T[], format: (row: T) => string): number {
-  if (rows.length === 0) return 0;
-  console.log(`\n${title}（${rows.length}）`);
-  for (const row of rows) console.log(`  ${format(row)}`);
-  return rows.length;
+export interface HygieneScanResult {
+  total: number;
+  bomBad: string[];
+  notUtf8: Array<[string, string]>;
 }
 
-export function main(argv: string[] = []): number {
-  const parsed = parseArgs(argv, [
-    { name: "path", flags: ["--path"], takesValue: true, defaultValue: ROOT },
-    { name: "quiet", flags: ["--quiet"] },
-  ]);
-  if (parsed.help) {
-    console.log(USAGE);
-    return 0;
-  }
-  expectPositionals(parsed, 0, 0, USAGE);
-  const args: CliArgs = { path: optionString(parsed, "path", ROOT), quiet: optionFlag(parsed, "quiet") };
-  const skip = skipDirs();
+export function scanTextFiles(root: string, skip: ReadonlySet<string>): HygieneScanResult {
   const bomBad: string[] = [];
   const notUtf8: Array<[string, string]> = [];
   let total = 0;
-  for (const path of walk(args.path, skip)) {
+  for (const path of walk(root, skip)) {
     total += 1;
     const raw = readFileSync(path);
-    const rel = relative(args.path, path);
+    const rel = relative(root, path);
     const hasBom = raw.length >= 3 && raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf;
     if (hasBom) bomBad.push(rel);
     const error = decodeError(hasBom ? raw.subarray(3) : raw);
     if (error !== null) notUtf8.push([rel, error]);
   }
-
-  let bad = 0;
-  bad += show("带 BOM（正文不应带）", bomBad, (row) => row);
-  bad += show("非 UTF-8", notUtf8, ([rel, detail]) => `${rel}  ${detail}`);
-  if (!args.quiet) {
-    console.log(`\n扫描 ${total} 个正文文本文件：${bad === 0 ? "干净" : `${bad} 项待处理`}`);
-  }
-  return bad === 0 ? 0 : 1;
+  return { total, bomBad, notUtf8 };
 }

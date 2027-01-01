@@ -4,7 +4,7 @@ import { errorMessage } from "../common/error.ts";
 import { checkCsvFields, parseCsvTable } from "../io/csv.ts";
 import { isFile, readBytes, stripBom } from "../io/fs.ts";
 import { chapterHash, readJsonFile } from "../io/json.ts";
-import type { RawCsvRow } from "../ledger/rows.ts";
+import type { RawCsvRow } from "./rows.ts";
 import { REQUIRED_FIELDS } from "../common/constants/index.ts";
 import { resolveInside } from "../common/paths.ts";
 import { assertBookConfig } from "../validate/schemas.ts";

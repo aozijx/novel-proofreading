@@ -10,7 +10,7 @@
 // - `unavailable` 对不齐或改位落在 OCR 噪声段，不给结论
 import { readdirSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { loadBook, loadBookChapters } from "../build/inputs.ts";
+import { loadBook, loadBookChapters } from "../ledger/inputs.ts";
 import { readCsvFields, readCsvValues, rowsAsRecords, writeCsv } from "../io/csv.ts";
 import { isDirectory, readText } from "../io/fs.ts";
 import { guessSource } from "../books/reference.ts";

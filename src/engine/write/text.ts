@@ -1,6 +1,6 @@
 import { parseMainText } from "../text/parse.ts";
 import { chapterHash } from "../io/json.ts";
-import type { loadBook, loadChapters } from "../build/inputs.ts";
+import type { loadBook, loadChapters } from "../ledger/inputs.ts";
 // 阅读页改写的文本处理与正文结构校验
 import { codePointArray } from "../text/unicode.ts";
 import { isSentenceEnd } from "../text/textunits.ts";

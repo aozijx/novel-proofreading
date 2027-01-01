@@ -5,7 +5,7 @@
 // 这里只把它翻成一句话，不再用字符串替换拼「改前句」去猜。
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
-import { loadBook, loadBookChapters } from "../build/inputs.ts";
+import { loadBook, loadBookChapters } from "../ledger/inputs.ts";
 import { appendCsv, readCsvValues } from "../io/csv.ts";
 import { isDirectory, isFile, readText } from "../io/fs.ts";
 import { resolveBook, resolveInside } from "../common/paths.ts";

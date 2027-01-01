@@ -3,7 +3,7 @@
 //   1. chapter_id 决定读哪一章（章节表里的标题、行号一并给出），不匹配就停；
 //   2. paragraph_id 必须在这一章里存在，指向别章直接报错，不跨章找；
 //   3. span / anchor 只在这一段里核对，对不上就报「区间与锚不一致」。
-import { loadBook, loadBookChapters } from "../build/inputs.ts";
+import { loadBook, loadBookChapters } from "../ledger/inputs.ts";
 import { readCsvValues } from "../io/csv.ts";
 import { indexRows } from "../ledger/row-index.ts";
 import { eventIndexKeys } from "../ledger/rows.ts";
