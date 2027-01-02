@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { errorMessage } from "../engine/common/error.ts";
 import { writeText, updateEvent } from "../engine/write/edit.ts";
 import { deleteEvent, restoreText } from "../engine/write/restore.ts";
-import { WriteError } from "../engine/write/errors.ts";
+import { WriteError } from "../engine/common/error.ts";
 import { parseTextChange } from "../engine/write/input.ts";
 import { importPatchEntry, currentContentVersion, parsePatchFile } from "../engine/write/patch.ts";
 import { resolveBook } from "../engine/common/paths.ts";

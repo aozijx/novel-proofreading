@@ -2,6 +2,7 @@
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { errorMessage } from "../common/error.ts";
+import { acquireBookLock } from "../common/lock.ts";
 import { ROOT, resolveInside } from "../common/paths.ts";
 import { csvText, readCsvFields } from "../io/csv.ts";
 import { isDirectory, isFile, readBytes, writeBytesAtomic } from "../io/fs.ts";
@@ -49,11 +50,13 @@ function createCsvReader(bookDir: string, book: BookConfig): LedgerReader {
 
 interface TableWrite {
   fields: string[];
-  rows: Array<Record<string, string>>;
+  rows: Array<Record<string, string | null>>;
 }
 
-// 写会话：首次替换某张表前备份原字节；替换立即落盘且对读取可见，rollback 写回原字节，commit 后不再可改
+// 写会话：首次替换某张表前备份原字节；替换立即落盘且对读取可见，rollback 写回原字节，commit 后不再可改。
+// 会话期间持有书级写锁，commit / rollback 自动释放：CLI 直接写台账与网页写入互斥
 function createCsvSession(bookDir: string, book: BookConfig): LedgerSession {
+  const lock = acquireBookLock(bookDir);
   const snapshots = new Map<LedgerTableName, TableSnapshot>();
   const writes = new Map<LedgerTableName, TableWrite>();
   const backups = new Map<LedgerTableName, { path: string; bytes: Buffer }>();
@@ -87,10 +90,11 @@ function createCsvSession(bookDir: string, book: BookConfig): LedgerSession {
       if (!backups.has(table)) backups.set(table, { path, bytes: readBytes(path) });
       const copiedFields = [...fields];
       const copiedRows = rows.map((row) => ({ ...row }));
+      // 与 readCsvFields 同口径：缺列的字段是 null，不因为换过一次表就变成空串
       snapshots.set(table, {
         fields: copiedFields,
         rows: copiedRows.map((row) => ({
-          values: Object.fromEntries(copiedFields.map((name) => [name, row[name] ?? ""])),
+          values: Object.fromEntries(copiedFields.map((name) => [name, row[name] ?? null])),
           extra: [],
         })),
       });
@@ -102,14 +106,20 @@ function createCsvSession(bookDir: string, book: BookConfig): LedgerSession {
       finished = true;
       writes.clear();
       backups.clear();
+      lock.release();
     },
     rollback() {
       if (finished) return;
       finished = true;
-      for (const backup of backups.values()) writeBytesAtomic(backup.path, backup.bytes);
-      writes.clear();
-      backups.clear();
-      snapshots.clear();
+      try {
+        for (const backup of backups.values()) writeBytesAtomic(backup.path, backup.bytes);
+        writes.clear();
+        backups.clear();
+        snapshots.clear();
+      } finally {
+        // 回滚失败也必须放锁，否则整本书在本进程内一直写不进去
+        lock.release();
+      }
     },
   };
 }

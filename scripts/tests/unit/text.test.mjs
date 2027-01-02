@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { changeCore } from "../../../contracts/write.ts";
-import { WriteError } from "../../../src/engine/write/errors.ts";
+import { WriteError } from "../../../src/engine/common/error.ts";
 import { parseTextChange } from "../../../src/engine/write/input.ts";
 
 test("文本改动：最小改动核按 Unicode 码点计算", () => {

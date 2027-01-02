@@ -1,10 +1,10 @@
 // 正文还原与记录删除：撤销阅读页改写、删除记录并在需要时把正文改回原文后重建
+import { WriteError } from "../common/error.ts";
 import { decisionIndexKeys, eventIndexKeys, splitTags } from "../ledger/rows.ts";
 import { indexRows } from "../ledger/row-index.ts";
 import { changeCore, locateSegment } from "../../../contracts/write.ts";
 import { codePointArray, stripUnicodeSpace } from "../text/unicode.ts";
 import { idsFor } from "../ledger/event-ids.ts";
-import { WriteError } from "./errors.ts";
 import { parseEventIdInput } from "./input.ts";
 import { statsOf, writeAndRebuild } from "./transaction.ts";
 import {
@@ -15,7 +15,7 @@ import {
   writeSettings,
   writeSourceEdit,
 } from "./context.ts";
-import type { WriteTextOptions } from "./context.ts";
+import type { WriteContext, WriteTextOptions } from "./context.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { ParsedChapter } from "../text/parse.ts";
 import type { WriteStats } from "../../../contracts/write.ts";
@@ -103,10 +103,24 @@ export async function deleteEvent(
   input: unknown,
   options: WriteTextOptions = {},
 ): Promise<DeleteEventResult> {
+  const ctx = loadWriteContext(bookDir, writeSettings(options).outDir);
+  try {
+    return await applyDeleteEvent(bookDir, ctx, input, options);
+  } finally {
+    ctx.close();
+  }
+}
+
+async function applyDeleteEvent(
+  bookDir: string,
+  ctx: WriteContext,
+  input: unknown,
+  options: WriteTextOptions,
+): Promise<DeleteEventResult> {
   const { eventId } = parseEventIdInput(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = ctx;
   const { table: eventsTable, rows: events } = loadLedgerTable(ledger, "events");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
   if (rowIndex < 0) throw new WriteError("invalid", "找不到要删除的事件");
@@ -152,6 +166,9 @@ export async function deleteEvent(
   if (!restore) {
     // 正文没落地（或已经对不上），只删两行；重建校验兜住「删完让别的记录失去依据」
     const result = await writeAndRebuild({
+      book,
+      op: "delete-event",
+      target: { event_id: eventId },
       rawPath: null,
       dataDir, outDir, bookDir, currentIndex, updateCatalog,
       changedChapters: row.chapter_id !== undefined && chapterById.has(row.chapter_id) ? [row.chapter_id] : [],
@@ -169,6 +186,9 @@ export async function deleteEvent(
     bookDir, book, files, ledger, chapters, restore.chapterId, restore.paragraphIndex, restore.newText,
   );
   const result = await writeAndRebuild({
+    book,
+    op: "delete-event",
+    target: { event_id: eventId, chapter_id: restore.chapterId },
     rawPath: sourceEdit.rawPath,
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [restore.chapterId],
@@ -196,10 +216,24 @@ export async function restoreText(
   input: unknown,
   options: WriteTextOptions = {},
 ): Promise<RestoreTextResult> {
+  const ctx = loadWriteContext(bookDir, writeSettings(options).outDir);
+  try {
+    return await applyRestoreText(bookDir, ctx, input, options);
+  } finally {
+    ctx.close();
+  }
+}
+
+async function applyRestoreText(
+  bookDir: string,
+  ctx: WriteContext,
+  input: unknown,
+  options: WriteTextOptions,
+): Promise<RestoreTextResult> {
   const { eventId } = parseEventIdInput(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = ctx;
 
   const { table: eventsTable, rows: events } = loadLedgerTable(ledger, "events");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(eventId);
@@ -235,6 +269,9 @@ export async function restoreText(
   }
 
   const result = await writeAndRebuild({
+    book,
+    op: "restore-text",
+    target: { event_id: eventId, chapter_id: restore.chapterId },
     rawPath: sourceEdit.rawPath,
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [restore.chapterId],

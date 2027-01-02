@@ -6,6 +6,12 @@ import { fileURLToPath } from "node:url";
 import { OUT, ROOT } from "../../src/engine/common/paths.ts";
 
 export { ROOT };
+
+// 测试里的写操作一律把审计流水写到临时文件，不往仓库根 .audit 里掺测试数据
+if (process.env.PROOF_AUDIT_FILE === undefined) {
+  process.env.PROOF_AUDIT_FILE = join(mkdtempSync(join(tmpdir(), "engine-audit-")), "audit.log");
+}
+
 export const DATA_ROOT = join(OUT, "data");
 export const HAS_DIST = existsSync(join(DATA_ROOT, "books.json"));
 const FIXTURES_DIR = resolve(fileURLToPath(new URL("./fixtures", import.meta.url)));

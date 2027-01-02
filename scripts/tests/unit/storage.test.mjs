@@ -124,3 +124,26 @@ test("存储层：CSV 写会话替换、回滚与提交", () => {
     assert.throws(() => committed.replaceTable("chapters", CHAPTER_FIELDS, rows), /已结束/);
   });
 });
+
+test("存储层：缺列读入是 null，整表替换后写回仍是缺列", () => {
+  withTempDir((root) => {
+    const bookDir = makeBook(root, "书", "book-three");
+    const store = storage();
+    const book = store.getBook(bookDir);
+    const chaptersPath = join(bookDir, "ledger/chapters.csv");
+    // 这行的单元格比表头少一列：content_hash 缺失
+    writeFileSync(chaptersPath, "\uFEFFchapter_id,volume_id,chapter_no,title,content_hash\nch_aaaaaaaa,vol01,1,第一章\n");
+
+    const session = store.session(bookDir, book);
+    const loaded = session.readTable("chapters");
+    assert.equal(loaded.rows[0].values.content_hash, null);
+    session.replaceTable("chapters", CHAPTER_FIELDS, loaded.rows.map((row) => row.values));
+    assert.equal(session.readTable("chapters").rows[0].values.content_hash, null);
+    assert.equal(
+      readFileSync(chaptersPath, "utf8"),
+      "\uFEFFchapter_id,volume_id,chapter_no,title,content_hash\nch_aaaaaaaa,vol01,1,第一章\n",
+    );
+    session.commit();
+    assert.equal(store.reader(bookDir, book).readTable("chapters").rows[0].values.content_hash, null);
+  });
+});

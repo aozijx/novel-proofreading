@@ -145,41 +145,47 @@ function escapeCsvField(value: string, singleField: boolean): string {
   return value;
 }
 
-function formatCsvRecord(fields: readonly string[], row: Readonly<Record<string, string>>): string {
+// 行尾连续的 null 不写单元格：缺列读进来是 null，写回去仍是缺列，不悄悄补成空串
+function formatCsvRecord(fields: readonly string[], row: Readonly<Record<string, string | null>>): string {
   const singleField = fields.length === 1;
-  return fields.map((field) => {
+  let end = fields.length - 1;
+  while (end >= 0 && (row[fields[end] as string] ?? null) === null) end -= 1;
+  const cells: string[] = [];
+  for (let index = 0; index <= end; index += 1) {
+    const field = fields[index] as string;
     const value = row[field];
     if (value === undefined) throw new Error(`CSV 行缺少字段：${field}`);
-    return escapeCsvField(value, singleField);
-  }).join(",");
+    cells.push(escapeCsvField(value ?? "", singleField));
+  }
+  return cells.join(",");
 }
 
 function csvHeader(fields: readonly string[]): string {
   return formatCsvRecord(fields, Object.fromEntries(fields.map((field) => [field, field])));
 }
 
-function formatCsvRows(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): string {
+function formatCsvRows(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string | null>>>): string {
   return rows.map((row) => formatCsvRecord(fields, row)).join("\n");
 }
 
-function formatCsv(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): string {
+function formatCsv(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string | null>>>): string {
   const body = formatCsvRows(fields, rows);
   return body ? `${csvHeader(fields)}\n${body}\n` : `${csvHeader(fields)}\n`;
 }
 
 // 整表文本：UTF-8 BOM、LF，与 writeCsv 写出的字节一致
-export function csvText(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): string {
+export function csvText(fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string | null>>>): string {
   return `\uFEFF${formatCsv(fields, rows)}`;
 }
 
 // 整表覆写：UTF-8 BOM、LF
-export function writeCsv(path: string, fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): void {
+export function writeCsv(path: string, fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string | null>>>): void {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, csvText(fields, rows), "utf8");
 }
 
 // 追加：文件已存在就不再写表头，避免中途多出一行列名
-export function appendCsv(path: string, fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string>>>): void {
+export function appendCsv(path: string, fields: readonly string[], rows: ReadonlyArray<Readonly<Record<string, string | null>>>): void {
   mkdirSync(dirname(path), { recursive: true });
   const exists = existsSync(path);
   const header = csvHeader(fields);

@@ -1,6 +1,7 @@
 // 写操作共用上下文：源文件与构建索引装载、重叠检查、分类校验与源文件编辑准备
 import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import { errorMessage, WriteError } from "../common/error.ts";
 import { loadBook, loadChapters, loadSourceFiles, sourceRawText } from "../ledger/inputs.ts";
 import type { SourceFiles } from "../ledger/inputs.ts";
 import { sourceManifestFromFiles } from "../build/manifest.ts";
@@ -11,7 +12,8 @@ import { indexRows } from "../ledger/row-index.ts";
 import { loadVocabulary } from "../ledger/vocabulary.ts";
 import { OUT, resolveInside } from "../common/paths.ts";
 import { storage } from "../storage/store.ts";
-import { WriteError } from "./errors.ts";
+import { acquireBookLock } from "../common/lock.ts";
+import { recoverJournal, recoverMessage } from "./journal.ts";
 import { prepareSourceChange } from "./text.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { LedgerReader, LedgerSession, LedgerTableName, TableSnapshot } from "../storage/types.ts";
@@ -50,23 +52,46 @@ export function overlapsCore(spans: readonly Span[], oldStart: number, oldEnd: n
   return spans.some((span) => span.start < oldStart && oldStart < span.end);
 }
 
-// 写操作共用前置：开会话、读源文本与章节、核对当前构建索引
-// 会话从读完到写完就收在同一事务里：干跑或异常由调用方的 finally 统一 rollback
+// 写操作共用前置：取书级写锁、收拾上次未完成的事务、开会话、读源文本与章节、核对当前构建索引
+// 先取锁再恢复：别进程正持锁写盘时，它的 open 日志不算残留
 export function loadWriteContext(bookDir: string, outDir: string) {
-  const book = loadBook(bookDir);
-  const files = loadSourceFiles(bookDir, book);
-  const ledger = storage().session(bookDir, book);
+  const lock = acquireBookLock(bookDir);
+  let session: LedgerSession | null = null;
   try {
+    const recovered = recoverJournal(bookDir);
+    if (recovered !== null) console.log(`[事务] ${recoverMessage(basename(bookDir), recovered)}`);
+    const book = loadBook(bookDir);
+    const files = loadSourceFiles(bookDir, book);
+    session = storage().session(bookDir, book);
+    const ledger = session;
     const contentVersion = sourceManifestFromFiles(book, files, ledger.sourceDigests(), false).contentVersion;
     const { chapters, chapterById } = loadChapters(book, files, ledger);
     const dataDir = join(outDir, "data", book.slug);
     const currentIndex = editableIndex(dataDir, contentVersion);
-    return { book, files, ledger, chapters, chapterById, dataDir, currentIndex };
+    return {
+      book, files, ledger, chapters, chapterById, dataDir, currentIndex,
+      // 收尾：会话没提交就回滚，再放锁；回滚失败只报错，不掩盖调用方原本的结果
+      close(): void {
+        try {
+          session?.rollback();
+        } catch (error) {
+          console.error(`[事务] 会话回滚失败：${errorMessage(error)}`);
+        }
+        lock.release();
+      },
+    };
   } catch (error) {
-    ledger.rollback();
+    try {
+      session?.rollback();
+    } catch (rollbackError) {
+      console.error(`[事务] 会话回滚失败：${errorMessage(rollbackError)}`);
+    }
+    lock.release();
     throw error;
   }
 }
+
+export type WriteContext = ReturnType<typeof loadWriteContext>;
 
 // 阅读页改写只在全量构建产物上工作；瘦身构建里章节/正文分片不完整，直接给出准确提示
 export function editableIndex(dataDir: string, contentVersion: string): BookIndex {

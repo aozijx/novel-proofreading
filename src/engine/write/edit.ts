@@ -1,11 +1,11 @@
 // 正文写入与既有记录更新：校验、最小改动核定位、写回正文与三表并重建
+import { WriteError } from "../common/error.ts";
 import { emptyCsvRecord } from "../io/csv.ts";
 import { decisionIndexKeys, eventIndexKeys, splitTags } from "../ledger/rows.ts";
 import { indexRows } from "../ledger/row-index.ts";
 import { changeCore, locateSegment } from "../../../contracts/write.ts";
 import { codePointArray, codePointLength, countCodePoints, stripUnicodeSpace } from "../text/unicode.ts";
 import { idsFor } from "../ledger/event-ids.ts";
-import { WriteError } from "./errors.ts";
 import { parseTextChange, parseEventUpdate } from "./input.ts";
 import { statsOf, writeAndRebuild } from "./transaction.ts";
 import { trimAscii, normalizeSentence, defaultDescription, deletionWindow } from "./text.ts";
@@ -22,7 +22,7 @@ import {
   writeSettings,
   writeSourceEdit,
 } from "./context.ts";
-import type { Span, WriteTextOptions } from "./context.ts";
+import type { Span, WriteContext, WriteTextOptions } from "./context.ts";
 import type { CsvRecord } from "../io/csv.ts";
 import type { ChangeCore, TextChange, WriteResult } from "../../../contracts/write.ts";
 
@@ -56,10 +56,24 @@ export async function writeText(
   input: TextChange,
   options: WriteTextOptions = {},
 ): Promise<WriteResult> {
+  const ctx = loadWriteContext(bookDir, writeSettings(options).outDir);
+  try {
+    return await applyTextChange(bookDir, ctx, input, options);
+  } finally {
+    ctx.close();
+  }
+}
+
+async function applyTextChange(
+  bookDir: string,
+  ctx: WriteContext,
+  input: TextChange,
+  options: WriteTextOptions,
+): Promise<WriteResult> {
   const edit = parseTextChange(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = ctx;
   const chapter = chapterById.get(edit.chapter_id);
   if (!chapter) throw new WriteError("invalid", "找不到要编辑的章节");
   const paragraphIndex = chapter.paragraphs.findIndex((item) => item.pid === edit.paragraph_id);
@@ -157,6 +171,9 @@ export async function writeText(
   }
 
   const result = await writeAndRebuild({
+    book,
+    op: "text",
+    target: { event_id: eventId, chapter_id: chapter.id, paragraph_id: paragraph.pid },
     rawPath: sourceEdit.rawPath,
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapter.id],
@@ -178,10 +195,24 @@ export async function updateEvent(
   input: unknown,
   options: WriteTextOptions = {},
 ): Promise<WriteResult> {
+  const ctx = loadWriteContext(bookDir, writeSettings(options).outDir);
+  try {
+    return await applyEventUpdate(bookDir, ctx, input, options);
+  } finally {
+    ctx.close();
+  }
+}
+
+async function applyEventUpdate(
+  bookDir: string,
+  ctx: WriteContext,
+  input: unknown,
+  options: WriteTextOptions,
+): Promise<WriteResult> {
   const edit = parseEventUpdate(input);
   const { write, outDir, updateCatalog } = writeSettings(options);
 
-  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = loadWriteContext(bookDir, outDir);
+  const { book, files, ledger, chapters, chapterById, dataDir, currentIndex } = ctx;
 
   const { table: eventsTable, rows: events } = loadLedgerTable(ledger, "events");
   const rowIndex = indexRows(events, eventIndexKeys).indexOf(edit.event_id);
@@ -289,6 +320,9 @@ export async function updateEvent(
     ? prepareSourceEdit(bookDir, book, files, ledger, chapters, chapterId, paragraphIndex, newBody)
     : null;
   const result = await writeAndRebuild({
+    book,
+    op: "update-event",
+    target: { event_id: edit.event_id, chapter_id: chapterId },
     rawPath: sourceEdit === null ? null : sourceEdit.rawPath,
     dataDir, outDir, bookDir, currentIndex, updateCatalog,
     changedChapters: [chapterId],

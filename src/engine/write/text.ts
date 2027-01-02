@@ -1,3 +1,4 @@
+import { WriteError } from "../common/error.ts";
 import { parseMainText } from "../text/parse.ts";
 import { chapterHash } from "../io/json.ts";
 import type { loadBook, loadChapters } from "../ledger/inputs.ts";
@@ -6,7 +7,6 @@ import { codePointArray } from "../text/unicode.ts";
 import { isSentenceEnd } from "../text/textunits.ts";
 import type { ChangeCore } from "../../../contracts/write.ts";
 import type { ParsedChapter, ParsedVolume } from "../text/parse.ts";
-import { WriteError } from "./errors.ts";
 
 export function trimAscii(value: string): string {
   return value.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "");

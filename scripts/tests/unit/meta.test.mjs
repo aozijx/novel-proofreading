@@ -46,6 +46,7 @@ test("构建指纹：输入清单快照（含 contracts 词表与 common 目录�
     "contracts/index.ts",
     "contracts/json.ts",
     "contracts/write.ts",
+    "src/engine/audit/log.ts",
     "src/engine/books/cover.ts",
     "src/engine/books/reference.ts",
     "src/engine/build/assemble.ts",
@@ -60,6 +61,7 @@ test("构建指纹：输入清单快照（含 contracts 词表与 common 目录�
     "src/engine/common/counts.ts",
     "src/engine/common/display.ts",
     "src/engine/common/error.ts",
+    "src/engine/common/lock.ts",
     "src/engine/common/paths.ts",
     "src/engine/common/regex.ts",
     "src/engine/common/time.ts",
@@ -85,5 +87,6 @@ test("构建指纹：输入清单快照（含 contracts 词表与 common 目录�
     "src/engine/validate/schemas.ts",
     "src/engine/validate/schemas/book.schema.json",
     "src/engine/validate/schemas/event.schema.json",
+    "src/engine/write/journal.ts",
   ]);
 });

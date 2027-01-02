@@ -1,16 +1,17 @@
 // 文本写入集成测试：在临时目录建最小书，走完写入、重建、拒绝与回滚
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeText } from "../../../src/engine/write/edit.ts";
 import { deleteEvent, restoreText } from "../../../src/engine/write/restore.ts";
-import { WriteError } from "../../../src/engine/write/errors.ts";
+import { WriteError } from "../../../src/engine/common/error.ts";
 import { buildBook } from "../../../src/engine/build/assemble.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
 import { chapterHash, readJsonFile } from "../../../src/engine/io/json.ts";
 import { idsFor } from "../../../src/engine/ledger/event-ids.ts";
 import { parseMainText } from "../../../src/engine/text/parse.ts";
+import { beginJournal, journalDir } from "../../../src/engine/write/journal.ts";
 import { withTempDirAsync } from "../helpers.mjs";
 
 const CHAPTER_FIELDS = ["chapter_id", "volume_id", "chapter_no", "title", "content_hash"];
@@ -546,5 +547,51 @@ test("删除记录：连改两次后删后一条回到上一次的状态，再�
     assert.equal(readFileSync(mainPath, "utf8"), MAIN_TEXT);
     assert.equal(readRows(join(fixture.bookDir, "ledger/events.csv")).length, 1);
     assert.equal(readRows(join(fixture.bookDir, "review/review_decisions.csv")).length, 1);
+  });
+});
+
+test("文本写入：事务日志与审计流水随提交落幕", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const auditFile = process.env.PROOF_AUDIT_FILE;
+    assert.equal(typeof auditFile, "string");
+    const before = existsSync(auditFile) ? readFileSync(auditFile, "utf8").trim().split("\n").length : 0;
+
+    await writeText(fixture.bookDir, editFor(), { outDir: fixture.outDir, updateCatalog: false });
+
+    assert.equal(existsSync(journalDir(fixture.bookDir)), false);
+    const lines = readFileSync(auditFile, "utf8").trim().split("\n").slice(before).map((line) => JSON.parse(line));
+    assert.deepEqual(lines.map((line) => line.event), ["begin", "commit"]);
+    assert.equal(lines[0].id, lines[1].id);
+    assert.equal(lines[0].slug, "test-book");
+    assert.equal(lines[0].op, "text");
+    assert.deepEqual(lines[0].files.map((file) => file.path), [
+      "ledger/chapters.csv", "ledger/events.csv", "main.txt", "review/review_decisions.csv",
+    ]);
+    assert.match(lines[0].target.event_id, /^ev_[0-9a-f]{8}$/);
+    assert.equal(typeof lines[0].target.paragraph_id, "string");
+  });
+});
+
+test("文本写入：上次强杀留下的未完成事务在写入前自动回滚", async () => {
+  await withTempDirAsync(async (dir) => {
+    const fixture = await setup(dir);
+    const mainPath = join(fixture.bookDir, "main.txt");
+    // 模拟崩溃现场：日志登记了两份原字节，正文已经被改了一半
+    beginJournal(fixture.bookDir, [mainPath, join(fixture.bookDir, "ledger/chapters.csv")], {
+      book: "测试书",
+      slug: "test-book",
+      op: "text",
+    });
+    writeFileSync(mainPath, MAIN_TEXT.replace("她看着远方", "她看着半截"));
+
+    const result = await writeText(fixture.bookDir, editFor(), { outDir: fixture.outDir, updateCatalog: false });
+    assert.equal(result.applied, 1);
+    // 半截正文先被写回原文，再在原文基础上改动；没有恢复的话这里会按半截段判断 stale
+    assert.equal(
+      readFileSync(mainPath, "utf8"),
+      MAIN_TEXT.replace("她看着远方，没有说话。", "她看着远处，没有说话。"),
+    );
+    assert.equal(existsSync(journalDir(fixture.bookDir)), false);
   });
 });

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { importPatchEntry, parseTextPatch } from "../../../src/engine/write/patch.ts";
-import { WriteError } from "../../../src/engine/write/errors.ts";
+import { WriteError } from "../../../src/engine/common/error.ts";
 import { buildBook } from "../../../src/engine/build/assemble.ts";
 import { readCsvFields, rowsAsRecords, writeCsv } from "../../../src/engine/io/csv.ts";
 import { chapterHash, readJsonFile } from "../../../src/engine/io/json.ts";

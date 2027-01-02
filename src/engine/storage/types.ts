@@ -41,11 +41,12 @@ export interface LedgerReader {
 }
 
 export interface LedgerSession extends LedgerReader {
-  // 整表替换：会话内立即对读取可见，commit 前可整体回滚
+  // 整表替换：会话内立即对读取可见，commit 前可整体回滚。
+  // 行值可为 null（缺列），写回时行尾的 null 不落单元格，读回来仍是 null
   replaceTable(
     table: LedgerTableName,
     fields: readonly string[],
-    rows: ReadonlyArray<Readonly<Record<string, string>>>,
+    rows: ReadonlyArray<Readonly<Record<string, string | null>>>,
   ): void;
   commit(): void;
   rollback(): void;

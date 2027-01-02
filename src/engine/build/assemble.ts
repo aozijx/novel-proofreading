@@ -1,5 +1,5 @@
 // 构建编排：装载与组装（compose）→ 决定全量或增量（prepare）→ 落盘与校验（commit）
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { validateBook } from "../validate/products.ts";
 import { readJsonFile } from "../io/json.ts";
 import { isFile, pruneEmptyDirs } from "../io/fs.ts";
@@ -11,6 +11,8 @@ import { encodeCoverWebp, findCover } from "../books/cover.ts";
 import { assembleEvents } from "../proofread/events.ts";
 import { loadBook, loadChapters, loadEventRows, loadSourceFiles } from "../ledger/inputs.ts";
 import { storage } from "../storage/store.ts";
+import { acquireBookLock } from "../common/lock.ts";
+import { recoverJournal, recoverMessage } from "../write/journal.ts";
 import { sourceManifestFromFiles } from "./manifest.ts";
 import {
   buildIndex,
@@ -262,12 +264,21 @@ export function logBuild(model: BookModel, dataDir: string, result: BuildCommitR
 }
 
 export async function buildBook(bookDir: string, options: BuildOptions = {}): Promise<BookIndex> {
-  const prepared = prepareBuild(bookDir, options);
-  const wantsIncremental = options.changedChapters !== undefined || options.incremental === true;
-  if (wantsIncremental && prepared.incremental === null) {
-    console.log("  [增量] 现有产物或构建状态不可复用，改为全书构建");
+  // 与写事务共用书级锁：构建读到的正文与台账必须是完整状态
+  const lock = acquireBookLock(bookDir);
+  try {
+    // 上次被强杀留下的未完成写入先写回去，否则读到的正文与台账可能各半
+    const recovered = recoverJournal(bookDir);
+    if (recovered !== null) console.log(`[事务] ${recoverMessage(basename(bookDir), recovered)}`);
+    const prepared = prepareBuild(bookDir, options);
+    const wantsIncremental = options.changedChapters !== undefined || options.incremental === true;
+    if (wantsIncremental && prepared.incremental === null) {
+      console.log("  [增量] 现有产物或构建状态不可复用，改为全书构建");
+    }
+    const result = await commitBuild(prepared);
+    logBuild(prepared.model, prepared.dataDir, result);
+    return result.index;
+  } finally {
+    lock.release();
   }
-  const result = await commitBuild(prepared);
-  logBuild(prepared.model, prepared.dataDir, result);
-  return result.index;
 }

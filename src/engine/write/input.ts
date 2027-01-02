@@ -1,7 +1,7 @@
 // 正文改动与事件 ID 请求的解析
+import { WriteError } from "../common/error.ts";
 import { isRecord } from "../../../contracts/json.ts";
 import type { TextChange, EventUpdate } from "../../../contracts/write.ts";
-import { WriteError } from "./errors.ts";
 
 function requireStringFields<K extends string>(
   record: Record<string, unknown>,

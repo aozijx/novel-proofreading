@@ -1,11 +1,11 @@
 // 补丁：结构解析、基于当前构建的整段文本改动导入
+import { WriteError } from "../common/error.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadBook } from "../ledger/inputs.ts";
 import { readJsonFile } from "../io/json.ts";
 import { OUT } from "../common/paths.ts";
 import { codePointLength } from "../text/unicode.ts";
-import { WriteError } from "./errors.ts";
 import { parseTextChange } from "./input.ts";
 import { writeText, updateEvent } from "./edit.ts";
 import { deleteEvent } from "./restore.ts";
