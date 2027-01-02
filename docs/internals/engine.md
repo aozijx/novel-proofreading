@@ -16,11 +16,12 @@
 src/engine/
 ├── README.md            # 目录约定与边界
 ├── cli/
-│   ├── main.ts          # 统一入口：build / check / locate / review / scan / trim / event / import-patch
+│   ├── main.ts          # 统一入口：build / check / locate / review / scan / trim / event / export / import-patch
 │   ├── build.ts         # build 命令入口：参数解析与逐书构建
 │   ├── products.ts      # check products 命令入口：逐书输出产物校验结果
 │   ├── tables.ts        # check tables 命令入口：词表与三表自身校验结果
 │   ├── hygiene.ts       # check hygiene 命令入口：正文文本编码检查
+│   ├── export.ts        # export 命令入口：按需导出待复核问题清单（-o 时写 CSV）
 │   ├── import-patch.ts  # import-patch 命令入口：导入补丁文件（默认干跑，--write 落盘）
 │   ├── scan.ts          # scan 命令入口：读取 OCR 文本、输出与回填扫描对照结果
 │   ├── trim.ts          # trim 命令入口：输出词边界候选，--apply 仅写定位白名单
@@ -141,7 +142,7 @@ src/server/
 
 ## 入口与命令
 
-- 统一入口 `src/engine/cli/main.ts`：`build` / `check` / `locate` / `review` / `scan` / `trim` / `event` / `patch`，参数见 [../guide/cli.md](../guide/cli.md)。
+- 统一入口 `src/engine/cli/main.ts`：`build` / `check` / `locate` / `review` / `scan` / `trim` / `event` / `export` / `import-patch`；`check` 的子项为 `pre` / `post` / `all` / `tables` / `products` / `hygiene`。命令与参数只写在 [../guide/cli.md](../guide/cli.md)。
 - 产物回归基线直接运行 `node src/engine/cli/baseline.ts capture|verify`。
 - 外部脚本见 [../guide/scripts.md](../guide/scripts.md)。
 
