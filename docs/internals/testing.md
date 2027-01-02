@@ -45,6 +45,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `paths.test.mjs` | 仓库路径与书目解析（目录名/slug） |
 | `unicode.test.mjs` | Unicode 码点长度/切片/比较、分行与空白裁剪、标点集合 |
 | `rows.test.mjs` | 三表行模型、字段读取与问题定位 |
+| `storage.test.mjs` | 存储层：后端注册与未知后端报错、CSV 后端列书取书与配置校验、读取器表快照与源摘要、写会话替换/回滚/提交 |
 | `row-index.test.mjs` | 行索引：主键取行与行号、重复主键取首条、分组取行保序、缺列与未知键落空 |
 | `schemas.test.mjs` | Schema、词表与共享契约枚举对齐 |
 | `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |
@@ -63,6 +64,7 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `incremental.test.mjs` | 增量与全量构建：写回只重写改动章节、未改章节分片不动、产物与全量逐字节一致、状态缺失回落全量、章节不存在报错、全量构建清掉多余产物 |
 | `server.test.mjs` | 自托管写服务：dev / serve capabilities 一致、JSend 封套（`success` / `fail`）、API 未知子路径 JSON 404、静态缓存头与 SPA fallback、路径越界 400、符号链接与 `book.json` sources/cover 越界拒绝、静态内部文件与 dotfile 404、`none` 非 loopback Host / 非法 loopback Host 403、请求体过大 413、token / basic 鉴权 |
 | `patch.test.mjs` | 补丁导入：整段导入成功、重复导入与旧 `content_version` 409、结构非法 400、正文不符 409、干跑不改文件 |
+| `export.test.mjs` | `export` 命令按需导出待复核清单：列固定、`-o` 落盘、不给 `-o` 不写文件 |
 | `trim.test.mjs` | 临时书验证 trim 默认只报告不写回、阅读页改写记录受保护、`--apply` 只写定位白名单字段并保护原始证据 |
 | `text.test.mjs` | 文本写入：临时目录建最小书后整段/段内改动、纯删窗口、干跑、拒绝场景与回滚（断言只改目标行、行尾与 BOM 保持、`content_hash` 更新、两张表追加且既有 ID 不漂移、既有行 ID 与现规则不一致时仍可追加、`unresolved` 增加时整体回滚）；撤销后正文还原、追加的两行被删除、重复撤销被拒 |
 
