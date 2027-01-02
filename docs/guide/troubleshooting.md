@@ -47,6 +47,8 @@
 | 撤销报「删除这条记录会改变其他事件的 ID」 | 删掉这行会让同 payload 的兄弟行 `dup_index` 前移 | 先 `event regen` 干跑确认，再手工删除两张表的对应行 |
 | `/api/write/*` 返回 404 / 403 / 401 | 写接口只在 `npm run dev` 与 `npm run serve` 存在，要求同源、`Content-Type: application/json` 与 `X-Proofread-Write: 1`；`serve` 的 `token` / `basic` 模式还要求鉴权 | 用对应服务器打开页面；`token` 模式在提示时输入 `WRITE_TOKEN`，`basic` 模式按浏览器提示登录 |
 | 静态站保存后提示待导出，但正文没变 | patch 模式只把补丁存在浏览器，不写服务器 | 在顶栏「待导出」下载补丁文件，回到仓库执行 `npm run engine -- import-patch <文件> --write` |
+| 保存报「这本书正在被另一个进程写入（pid …）」 | 书级写锁被占：另一个 CLI 正在改同一本书，或服务进程里有未结束的写入 | 等对方结束再试；确认没有遗留 `node` 进程后重试，持有者已退出时残留锁会自动清理 |
+| 写入或构建时打印「已回滚 <书名> 上次未完成的写入」 | 上次写事务被强杀或崩溃，事务日志处于未完成状态 | 正常恢复：正文与三张表已按原字节写回，`.journal` 已清理；重跑构建后继续 |
 
 `/api/write/*` 与自托管 JSON 响应遵循 JSend：`status` 为 `success` 时数据在 `data`；为 `fail` 时说明在 `data.message`（`data.reason` 是机器可读原因）；为 `error` 时看 `message` 与数字 `code`。
 

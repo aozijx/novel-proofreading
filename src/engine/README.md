@@ -7,7 +7,8 @@ src/engine/
 ├── README.md                       # 本文件：目录速览与边界
 ├── cli/                            # 统一入口 main.ts、build/check/scan/trim 等命令入口、产物回归基线 baseline.ts
 ├── ops/                            # 交互命令：locate / review / event 与参数解析
-├── write/                          # 阅读页写回领域：文本写操作、请求解析、错误码、文本辅助、事务与补丁
+├── write/                          # 阅读页写回领域：文本写操作、请求解析、错误码、文本辅助、事务日志、事务与补丁
+├── audit/                          # 写入审计流水：写前 begin、写后 commit / rollback
 ├── books/                          # 封面（Sharp 转码）、参照来源字典
 ├── text/                           # Unicode 码点/分行/空白、标点集合、正文解析、jieba 分词（segment.ts）
 ├── ledger/                         # 三表模型、输入装载、事件 ID、行索引与校验（词表读 contracts/category_map.json）
@@ -16,7 +17,7 @@ src/engine/
 ├── validate/                       # Ajv Schema 校验、产物校验、正文编码扫描
 │   └── schemas/                    # JSON Schema（book / event / patch）
 ├── io/                             # JSON、CSV、哈希、文件系统
-└── common/                         # 常量、配置、路径、展示文本、配置正则
+└── common/                         # 常量、配置、路径、展示文本、书级写锁、配置正则
 ```
 
 ## 边界

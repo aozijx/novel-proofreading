@@ -45,7 +45,8 @@ npm run check   # typecheck → test → check all（单独校验用）
 | `paths.test.mjs` | 仓库路径与书目解析（目录名/slug） |
 | `unicode.test.mjs` | Unicode 码点长度/切片/比较、分行与空白裁剪、标点集合 |
 | `rows.test.mjs` | 三表行模型、字段读取与问题定位 |
-| `storage.test.mjs` | 存储层：后端注册与未知后端报错、CSV 后端列书取书与配置校验、读取器表快照与源摘要、写会话替换/回滚/提交 |
+| `storage.test.mjs` | 存储层：后端注册与未知后端报错、CSV 后端列书取书与配置校验、读取器表快照与源摘要、写会话替换/回滚/提交、缺列读入与写回保持 `null` |
+| `journal.test.mjs` | 写事务保障：事务日志备份与写回、open / committed 残留的恢复分支、备份损坏拒绝回滚、书级写锁重入与跨进程冲突与残留清理、审计 `begin` / `commit` 与值脱敏 |
 | `row-index.test.mjs` | 行索引：主键取行与行号、重复主键取首条、分组取行保序、缺列与未知键落空 |
 | `schemas.test.mjs` | Schema、词表与共享契约枚举对齐 |
 | `locating.test.mjs` | 序列比对固定样本与定位固定样本 `fixtures/locating.json` |

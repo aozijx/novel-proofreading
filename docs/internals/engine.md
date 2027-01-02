@@ -35,11 +35,14 @@ src/engine/
 │   ├── input.ts         # 文本改动与事件 ID 请求解析
 │   ├── errors.ts        # WriteError 错误码
 │   ├── text.ts          # 文本清理与最小改动核辅助
-│   ├── transaction.ts   # 写回事务：源文件与产物快照、校验失败回滚、增量/全量重建
-│   ├── context.ts       # 写操作共用上下文：索引与台账装载、区间检查、分类校验、源文件编辑准备
+│   ├── journal.ts       # 事务日志：改前原字节落盘、commit 清理、崩溃后写回
+│   ├── transaction.ts   # 写回事务：事务日志与审计前置、产物快照、分步恢复、增量/全量重建
+│   ├── context.ts       # 写操作共用上下文：书级锁、未完成事务恢复、索引与台账装载
 │   ├── edit.ts          # 正文写入与既有记录更新
 │   ├── restore.ts       # 正文还原与记录删除
 │   └── patch.ts         # 补丁解析与 importPatchEntry 导入
+├── audit/
+│   └── log.ts           # 审计流水：写前 begin（文件摘要与定位）、写后 commit / rollback
 ├── books/
 │   ├── cover.ts         # 封面查找、首字占位、webp 转码（Sharp）
 │   └── reference.ts     # 参照来源字典与标签
@@ -88,6 +91,7 @@ src/engine/
 │   └── fs.ts            # 文本读取、路径工具、目录同步
 └── common/
     ├── constants/       # 版本号、字段清单、正则、状态映射、封面常量
+    ├── lock.ts          # 书级写锁：锁文件、进程内重入、残留锁清理
     ├── config.ts        # 配置默认值、深合并与字段校验
     ├── paths.ts         # 仓库路径与书目解析
     ├── display.ts       # 报错/展示用文本格式（quoteText/displayText/listText/dictText）
@@ -119,7 +123,20 @@ src/server/
 - **接口按数据动作定义**，不按 SQL 语义：`listBooks`（列书）/ `resolveBook`（按目录名或 slug 定位）/ `getBook`（取校验后的配置）/ `reader`（只读：整表快照 + 台账源摘要）/ `session`（写会话：整表替换 → `commit` 或 `rollback`）。后端取最小数据动作，不需要支持任意查询。
 - **后端选择**：`config.json` 的 `storage.backend`（默认 `csv`），环境变量 `PROOF_STORAGE_BACKEND` 覆盖；未知后端名直接报错并列出可用项。实例在命令执行或写请求处理时按当前配置创建，不含跨请求状态。
 - **CSV 后端**：列书＝扫书目录找 `book.json`；取书＝读 JSON + `assertBookConfig` + `volume_mode` 与 `sources` / `cover` 的 `resolveInside` 校验；台账路径取自 `book.sources` 的 `chapters_csv` / `events_csv` / `review_csv`；源摘要按文件字节算 `sha256`，与旧路径逐字节一致，因此 `content_version` 不变；写会话首次替换前备份原字节，`rollback` 写回，`commit` 后会话定型。
-- **写事务**：`write/transaction.ts` 的 `writeAndRebuild` 顺序为正文（先备份原字节）→ 会话替换台账 → 同一会话内重建并校验 → 冲突检查 → 产物快照 → 提交构建 → 更新书目 → 会话 `commit`；失败按相反顺序恢复：产物快照 → 会话 `rollback` → 正文原字节。
+- **缺列语义**：一行单元格少于表头时，缺的字段读进来是 `null`；整表替换允许值为 `null`，写回时行尾连续的 `null` 不落单元格，因此「缺列」在读写两侧保持同一个值，不会被悄悄补成空串。中间列的空值仍写成空单元格（CSV 没有别的方式表达）。
+- **写会话持锁**：`session()` 建立时取书级写锁，`commit` / `rollback` 自动释放；只写台账的 CLI（`scan` / `trim` / `event --apply`）也走这条路径，因此与网页写入互斥。
+
+## 写事务：锁、事务日志与审计流水
+
+- **书级写锁**（`common/lock.ts`）：`<书目录>/.lock` 用 `wx` 打开，文件内记 `pid` / `host` / `at`。同进程按书目录重入计数（删除记录转撤销这类嵌套不重复建文件）；发现持有者进程已退出、锁文件损坏或半截，按残留清理后重试；进程退出时删掉自己建的锁。写上下文（`loadWriteContext`）和构建（`buildBook`）都先取锁，因此 CLI 与自托管服务、以及两次修饰同书的构建不会交错。
+- **事务日志**（`write/journal.ts`）：`writeAndRebuild` 在任何文件改动之前，把正文与三张台账的原字节复制到 `<书目录>/.journal/`，最后原子写 `manifest.json`（`state: "open"`）作为「事务已登记」的切换点；备份没写完就崩溃时没有 manifest，恢复直接丢弃日志目录，不会误回滚。
+  - `commit`：先把 manifest 改成 `committed`，再删日志目录——崩在这两步之间时恢复只清目录、不回滚。
+  - `rollback`：按 manifest 逐个校验备份的 `sha256` 再写回原字节，备份被改坏时直接报错，不冒充原数据。
+  - **恢复时机**：`loadWriteContext` 先取锁再恢复（别进程正持锁写盘时它的 open 日志不算残留），`buildBook` 在构建前也恢复一次；两者都打印「已回滚 <书名> 上次未完成的写入」并补一条 `rollback` 审计；备份按原字节写回，BOM、行尾与编码不重新生成。
+- **审计流水**（`audit/log.ts`）：默认追加到仓库根 `.audit/audit.log`（JSONL，测试用 `PROOF_AUDIT_FILE` 换位置），不进普通日志轮转。写事务开始前先落一条 `begin`（事务 id、书名与 slug、操作名、每个文件的相对路径 / 字节数 / `sha256`、定位用的 `event_id` / `chapter_id` / `paragraph_id`），成功补 `commit`，失败补 `rollback` 并记原因；崩溃恢复也会补一条 `rollback`（`reason: "crash-recovery"`）。只记路径与摘要，正文内容与凭据不进流水；值里的控制字符换成空格、超长截断。
+  - 为什么先写：`begin` 落不下去就不动文件，事后既能按 id 对上「谁在什么时候改了哪些文件」，也能和 open 的事务日志互相印证。
+- **写事务顺序**：事务日志 → `begin` 审计 → 正文改写 → 会话替换台账 → 同一会话内重建并校验 → 冲突检查 → 产物快照 → 提交构建 → 更新书目 → 会话 `commit` → 事务日志 `commit` → `commit` 审计。
+- **失败恢复**：产物快照 → 会话 `rollback` → 事务日志写回，每一步各自 `try`，失败只记原因不打断后续步骤，最后把「恢复未完成」的项连同原始错误一起抛出，不让恢复失败掩盖原因。
 - **为什么不做 SQL 中间件**：不同数据库的方言、类型与事务语义差异无法用一层薄适配抹平，而本项目对台账的访问只有「整表读、按主键取行、整表替换」三件事，抽象成接口即可换后端；接数据库时由后端实现内部决定表结构与语句。
 
 ## 共享数据文件

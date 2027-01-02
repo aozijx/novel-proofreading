@@ -7,6 +7,7 @@
 ```
 小说校对/
 ├── .github/              # GitHub Pages 发布工作流
+├── .audit/               # 写入审计流水：audit.log（JSONL，写事务的 begin / commit / rollback）
 ├── docs/                 # 文档索引见 docs/README.md
 ├── scripts/              # 外部脚本；tests/ 放单元、集成与契约测试
 ├── web/                  # 前端源码（Vite 根）
@@ -20,6 +21,7 @@
 ├── tsconfig.json         # TypeScript 复合工程根（引用 engine / web 两个工程）
 ├── .env.example          # 自托管写服务环境变量示例
 └── <书名>/
+    ├── .journal/         # 仅事务进行中存在：未完成时改前原字节与 manifest
     ├── 《书名》作者.txt    # 正文
     ├── book.json         # 书目配置：slug、封面、四份输入的位置
     ├── ledger/           # 校对台账：chapters.csv（章节索引）、events.csv（校对事件）
