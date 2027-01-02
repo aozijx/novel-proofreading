@@ -157,4 +157,6 @@ npm run preview    # 本地预览
 npm run serve      # 自托管：静态 + /api/write（先 npm run build；配置见 .env.example）
 ```
 
+需要人工过一遍待复核问题：`node src/engine/cli/main.ts export <书名> -o review/issues.csv` 按需导出（不给 `-o` 只打印条数），口径见 [cli.md](cli.md) 的 `export` 与 [../reference/artifacts.md](../reference/artifacts.md) 的「待复核清单」。
+
 推送到 `master` 后，GitHub Actions 会执行 `npm run verify` 并部署 Pages。部署配置见 [deploy.md](deploy.md)。
